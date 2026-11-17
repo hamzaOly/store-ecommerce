@@ -1,7 +1,7 @@
 # مرجع مشروع المتجر الإلكتروني — AGENTS.md
 
-**الإصدار:** 1.0  
-**تاريخ المرجع:** 2026-11-16  
+**الإصدار:** 1.1
+**تاريخ المرجع:** 2026-11-17
 **الأسواق المستهدفة:** الأردن والكويت  
 **الحالة:** خطة معمارية وتنفيذية أولية، لا يوجد كود منفّذ أو مختبَر بعد.  
 **الغرض:** مرجع أساسي لصاحب المشروع ووكلاء البرمجة داخل VS Code، بمن فيهم OpenAI Codex.  
@@ -47,17 +47,36 @@
 
 ---
 
-## ب. المهمة والمتطلبات الأصلية
+## Approved business baseline — 2026-11-17
+
+These owner-approved decisions supersede the earlier draft. Technical proposals and remaining operational details still require review. Stage 0 acceptance remains **FAIL**; Stage 1 is not authorized.
+
+| ID | Approved requirement |
+|---|---|
+| B01 | Physical products only; no digital goods or services. |
+| B02 | External delivery company; generate structured delivery reports with controlled staff access. Carrier API integration is not required by this decision. |
+| B03 | Visa and Mastercard only through a hosted payment page with 3D Secure. Other card brands and wallet payment methods are outside scope. |
+| B04 | Display JOD for Jordan and KWD for Kuwait; charge USD. Preserve display currency and amount, exchange rate and source, exchange rate timestamp, USD payment amount, and currency conversion and rounding rules. Do not assume a fixed exchange rate. |
+| B05 | Browse and prepare an anonymous cart before authentication. After cart confirmation require Google or Apple authentication before checkout/payment; no anonymous checkout payment. |
+| B06 | No voluntary returns or exchanges. Preserve legally required remedies, payment error refunds and chargeback handling; do not present this policy as a waiver of legal rights. |
+| B07 | Automated tax module deferred. Legal tax obligations remain; resolve applicable invoicing, tax treatment and approved manual handling before taking payments. |
+| B08 | Hosting provider selection is optional during local development. Warehouse configuration includes warehouse address/location, contact phone and contact email independently of hosting. Actual operational values are required before fulfillment readiness; synthetic values suffice for local documentation/fixtures. |
+
+Warehouse information describes the physical dispatch operation, not the server location. Warehouse count and allocation strategy remain open; a single stock pool is a proposal, not an approved limitation. No production hosting selection is needed to record warehouse requirements.
+
+---
+
+## ب. المهمة والمتطلبات المعتمدة
 
 ### الهدف
-إنشاء متجر إلكتروني بواجهتين: **واجهة العميل** و**واجهة الإدارة**، يدعم دفع Visa، ويخدم السوقين الأردني والكويتي بتصميم بسيط وألوان ملائمة ودعم العربية والإنجليزية.
+إنشاء متجر إلكتروني بواجهتين: **واجهة العميل** و**واجهة الإدارة**، للمنتجات المادية فقط، يدعم دفع Visa وMastercard فقط، ويخدم السوقين الأردني والكويتي بتصميم بسيط وألوان ملائمة ودعم العربية والإنجليزية.
 
 ### الوحدات المطلوبة
 - الكتالوج والمنتجات والتصنيفات والبحث والفلاتر وصور المنتجات ومتغيراتها.
 - السلة وتدقيق `product_id` و`variant_id` والكمية والسعر من الخادم.
 - حجز مخزون مؤقت عند بدء Checkout قبل الدفع، وتحويل الحجز إلى بيع عند تأكيد الدفع النهائي.
 - تحقق من الجلسة ومكافحة الاحتيال في رحلة الشراء دون إجراءات تجسس أو ادعاء إمكانية فحص كل برامج جهاز العميل.
-- Visa عبر بوابة دفع خارجية مع 3D Secure، وعدم اعتماد رجوع المتصفح دليلًا على الدفع.
+- Visa وMastercard فقط عبر بوابة دفع خارجية مع 3D Secure، وعدم اعتماد رجوع المتصفح دليلًا على الدفع.
 - إدارة المنتجات والطلبات والمخزون والموظفين والصلاحيات.
 - سجل حركة لكل عملية حساسة: إضافة/تعديل/أرشفة منتج، حجز/تحرير مخزون، بيع/إلغاء/استرداد، تعديل صلاحيات، ومحاولات دخول.
 - مالية: تكلفة المنتج، سعر العرض، الخصم، رسوم الدفع والشحن، الربح المتوقع والفعلي والتقارير.
@@ -86,8 +105,8 @@
 | Database | PostgreSQL | معاملات ACID وقيود البيانات |
 | ORM | Prisma | وصول منظّم وآمن نسبيًا للبيانات مع تجنب SQL الخام الخطير |
 | Cache/Rate Limits | Redis | ذاكرة مؤقتة وتحديد معدل الطلبات حسب التصميم |
-| Auth | Secure server-side sessions | جلسات آمنة وصلاحيات |
-| Payments | مزود خارجي مناسب للأردن/الكويت، MyFatoorah مرشح للفحص | دفع Visa وصفحة مستضافة |
+| Auth | Google / Apple customer authentication + Secure server-side sessions | تصفح وسلة قبل الدخول؛ المصادقة بعد تأكيد السلة وقبل Checkout والدفع، مع صلاحيات مستقلة للإدارة |
+| Payments | مزود خارجي مناسب للأردن/الكويت، MyFatoorah مرشح للفحص | دفع USD ببطاقات Visa وMastercard فقط وصفحة مستضافة |
 | Card Verification | EMV 3-D Secure | تحقق البنك من حامل البطاقة |
 | Files | Private Object Storage | ملفات خاصة وصور |
 | Tests | Vitest + Supertest + Playwright | وحدات وتكامل وAPI وE2E |
@@ -112,7 +131,7 @@ Internet → CDN/WAF → Customer Frontend + Admin Frontend
                           ↓
                   Hosted Payment Gateway
                           ↓
-                      Visa / Bank
+                      Visa / Mastercard / Bank
                           ↓
                     EMV 3-D Secure
 ```
@@ -128,7 +147,7 @@ Internet → CDN/WAF → Customer Frontend + Admin Frontend
 - واجهة عربية RTL وإنجليزية LTR.
 - تصميم Mobile First متجاوب، مع الوصول المستهدف WCAG 2.2 AA.
 - الألوان المقترحة: خلفية أبيض دافئ `#FAFAF7`، أخضر داكن `#176B55`، ذهبي هادئ `#C6A66B`، نص داكن `#242424`، رمادي فاتح `#ECEDE9`.
-- العملات: `JOD` و`KWD`، لكل منهما **ثلاث منازل عشرية**، مع قواعد عملة الطلب وأسعار الصرف والتقارير.
+- العرض: `JOD` للأردن و`KWD` للكويت بثلاث منازل عشرية؛ التحصيل `USD` بمنزلتين. احفظ عملة ومبلغ العرض ومبلغ USD وسعر الصرف ومصدره وتوقيته وقواعد التحويل والتقريب؛ لا تفترض سعر صرف ثابتًا.
 - لا تستخدم `float` للمبالغ؛ استخدم `NUMERIC/DECIMAL` أو تمثيل وحدات صغرى صحيح مدروس وتحقق من قواعد عملة المزود.
 
 ---
@@ -142,7 +161,7 @@ Internet → CDN/WAF → Customer Frontend + Admin Frontend
 **القبول:** اعتماد المتطلبات والمخططات ونموذج المخاطر وخيارات التقنية.
 
 ### المرحلة 1 — بيئة التشغيل الآمنة والعزل
-**العمل:** Development/Staging/Production منفصلة؛ قاعدة إنتاج خاصة؛ أسرار إنتاج داخل Secrets Manager؛ WAF وHTTPS وHSTS؛ Docker بدون Root؛ مبدأ Least Privilege؛ قواعد شبكة خاصة لـ PostgreSQL/Redis؛ النسخ الاحتياطي المشفر؛ المراقبة وفحص تبعيات وصور الحاويات.  
+**العمل:** بيئة تطوير محلية أولًا دون إلزام اختيار مزود استضافة؛ فصل Development/Staging/Production عند اعتماد تجهيز كل منها؛ قاعدة إنتاج خاصة؛ أسرار إنتاج داخل Secrets Manager؛ WAF وHTTPS وHSTS؛ Docker بدون Root؛ مبدأ Least Privilege؛ قواعد شبكة خاصة لـ PostgreSQL/Redis؛ النسخ الاحتياطي المشفر؛ المراقبة وفحص تبعيات وصور الحاويات.
 **الاختبارات:** قاعدة البيانات وRedis غير قابلتين للوصول العام؛ لا أسرار في Frontend/Git؛ المنافذ محصورة؛ HTTPS سليم؛ خدمة بدون صلاحيات زائدة؛ نجاح استعادة نسخة احتياطية تجريبية.  
 **القبول:** معالجة جميع العيوب الأمنية الحرجة والعالية المكتشفة.
 
@@ -159,13 +178,13 @@ product_costs, financial_transactions
 audit_logs, security_events
 ```
 
-**العمل:** Prisma وParameterized Queries، TLS للاتصال، AES-256-GCM للحقل الحساس عند الحاجة، Argon2id لكلمات المرور، Migrations، مفاتيح `FK/UNIQUE/CHECK`، قيود وصول، إخفاء تفاصيل خطأ SQL. سجلات الأموال غير قابلة للتعديل غير الموثق.  
+**العمل:** Prisma وParameterized Queries، TLS للاتصال، AES-256-GCM للحقل الحساس عند الحاجة، Google/Apple للعملاء؛ Argon2id فقط لأي كلمات مرور إدارة معتمدة، Migrations، مفاتيح `FK/UNIQUE/CHECK`، قيود وصول، إخفاء تفاصيل خطأ SQL. سجلات الأموال غير قابلة للتعديل غير الموثق.
 **الاختبارات:** حقن SQL، معرفات غير موجودة، العلاقات، `COMMIT/ROLLBACK`، التزامن، منع تكرار السجلات، التشفير والصلاحيات.  
 **القبول:** سلامة المعاملات والمفاتيح والقيود مع مراجعة أمنية.
 
 ### المرحلة 3 — الهوية والجلسات والصلاحيات
 **الأدوار:** Customer، Product Manager، Inventory Manager، Finance Manager، Admin، Super Admin.  
-**العمل:** Secure Sessions، Cookies `HttpOnly/Secure/SameSite`، CSRF protections عند اللزوم، MFA للإدارة ويفضّل Passkey/TOTP، حدود محاولات الدخول، إبطال جلسة، إعادة تحقق للعمليات الحساسة، رفض IDOR/BOLA.  
+**العمل:** Google أو Apple للعميل بعد تأكيد السلة وقبل Checkout؛ Secure Sessions، Cookies `HttpOnly/Secure/SameSite`، CSRF protections عند اللزوم، MFA للإدارة ويفضّل Passkey/TOTP، حدود محاولات الدخول، إبطال جلسة، إعادة تحقق للعمليات الحساسة، رفض IDOR/BOLA.
 **الاختبارات:** الوصول دون إذن، الاطلاع على طلب آخر، الجلسة المنتهية، تجديد الجلسة، MFA، محاولات التخمين، إعادة تعيين كلمة المرور، تعديل الدور عبر API.  
 **القبول:** جميع اختبارات المصادقة والصلاحيات الحرجة ناجحة.
 
@@ -182,14 +201,14 @@ audit_logs, security_events
 
 ### المرحلة 6 — السلة والحجز المؤقت
 **عند إضافة منتج:** الخادم يراجع `product_id` و`variant_id` والكمية وحالة المنتج والسعر الصحيح من DB؛ الإضافة إلى السلة ليست حجزًا.  
-**عند بدء Checkout:** تحقق من توافر المخزون → Database Transaction/Row Locks (`SELECT ... FOR UPDATE` عند الملاءمة) → حجز مؤقت → إنشاء Pending Order.  
+**عند بدء Checkout:** اشترط مصادقة Google/Apple وتأكيد عرض تحويل صالح إلى USD ثم تحقق من توافر المخزون → Database Transaction/Row Locks (`SELECT ... FOR UPDATE` عند الملاءمة) → حجز مؤقت → إنشاء Pending Order.
 **الحالات:** `ACTIVE → CONFIRMED | RELEASED | EXPIRED`. مدة مبدئية 15 دقيقة قابلة للتكوين ومتوافقة مع دورة الدفع. انتهاء الوقت وحده لا يجيز تحرير الحجز لو هناك دفع معلّق يجب تسويته مع المزود.  
 **بعد الدفع المؤكد:** معاملة آمنة تتحقق من Idempotency وتخصم `Stock On Hand` و`Reserved Stock` مرة واحدة وتثبت Order `PAID` وسجل حركة ومحاسبة. مثال التزامن: متاح 5؛ عميل يحجز 3 وينجح؛ طلب عميل آخر 4 يفشل.  
 **الاختبارات:** معرف وهمي، تعديل سعر من DevTools، تجاوز مخزون، سباق آخر قطعة، Rollback، طلب مكرر، حجز منتهي، Webhook مكرر، تأكيد متأخر، خصم مرة واحدة.  
 **القبول:** لا بيع زائد، ولا خصم مخزون مزدوج، ولا حجز أو طلب يتيم غير مُعالج.
 
 ### المرحلة 7 — الدفع و3D Secure
-**العمل:** بوابة **Hosted Payment Page** خارجية؛ لا استقبال ولا تخزين `PAN/CVV`، والتحقق من أهلية المزود لدى التاجر للأردن والكويت ودعم JOD/KWD وVisa و3DS.  
+**العمل:** بوابة **Hosted Payment Page** خارجية؛ لا استقبال ولا تخزين `PAN/CVV`، والتحقق من أهلية المزود لدى التاجر للأردن والكويت ودعم التحصيل USD وVisa وMastercard فقط و3DS؛ عرض JOD/KWD منفصل عن عملة التحصيل.
 **التدفق:** Pending Order → Payment Intent/Attempt → External Gateway → Bank/3D Secure → Signed Webhook → Verify Signature + Amount + Currency + Order + Provider Status → Idempotent Settlement → Order Paid + Inventory + Invoice.  
 **تنبيه:** صفحة نجاح العميل ليست دليلًا على نجاح الدفع؛ OTP ليس إلزاميًا في كل تدفق 3DS. التأكد من PCI DSS scope مع مزود الدفع والجهة المختصة.  
 **الاختبارات:** ناجح، مرفوض، فشل 3DS، انقطاع اتصال، إغلاق متصفح، Webhook مكرر أو متأخر أو مزور، مبلغ/عملة خطأ، إعادة دفع، انهيار DB، Refund، reconciliation.  
@@ -202,12 +221,12 @@ audit_logs, security_events
 **القبول:** جلسة موثقة وآمنة وتقييم مخاطر متناسب.
 
 ### المرحلة 9 — لوحة الإدارة
-**العمل:** Dashboard: Total Sales, Orders, Pending Orders, Available/Reserved Inventory, Expected/Actual Gross Profit, Refunds, Security Alerts؛ إدارة منتجات/طلبات/موظفين، فصل صلاحيات Finance وProducts وInventory، وإلغاء/استرجاع وفق أدوار.  
+**العمل:** إعداد المستودع (العنوان/الموقع والهاتف والبريد) مستقل عن الاستضافة، وتقارير توصيل منظمة للشركة الخارجية؛ لا إرجاع أو استبدال اختياري مع إبقاء المعالجات القانونية واسترداد أخطاء الدفع والاعتراضات؛ Dashboard: Total Sales, Orders, Pending Orders, Available/Reserved Inventory, Expected/Actual Gross Profit, Refunds, Security Alerts؛ إدارة منتجات/طلبات/موظفين، فصل صلاحيات Finance وProducts وInventory، وإلغاء/استرجاع وفق أدوار.
 **الاختبارات:** Role Matrix، تغيير المنتج والطلب، صلاحيات Refund، فصل المهام، API checks مستقلة عن الواجهة.  
 **القبول:** عدم تسرب صلاحيات بين الأدوار.
 
 ### المرحلة 10 — النظام المالي
-**العمل:** Cost، Selling Price، Discount، Payment Fees، Shipping Cost، Estimated/Actual Profit؛ حفظ Cost/Selling Price snapshot في Order Items؛ تقارير يومية وشهرية ومقارنة البلدان، إيراد، COGS، ربح إجمالي، تكاليف، رد مدفوعات. افصل العملات مع قواعد Exchange Rates والضرائب والرسوم حسب البلد.  
+**العمل:** وحدة الضرائب الآلية مؤجلة مع إبقاء الالتزامات القانونية والمعالجة اليدوية المعتمدة؛ فصل عرض JOD/KWD عن تحصيل USD وتسوية المزود مع حفظ معلومات الصرف؛ Cost، Selling Price، Discount، Payment Fees، Shipping Cost، Estimated/Actual Profit؛ حفظ Cost/Selling Price snapshot في Order Items؛ تقارير يومية وشهرية ومقارنة البلدان، إيراد، COGS، ربح إجمالي، تكاليف، رد مدفوعات. افصل العملات مع قواعد Exchange Rates والضرائب والرسوم حسب البلد.
 **مثال:** تكلفة 10.000 JOD، سعر 20.000، خصم 2.000، شحن على المتجر 1.000، رسوم مفترضة 0.500 → ربح تقديري 6.500 JOD قبل أية تكاليف/ضرائب إضافية.  
 **الاختبارات:** الربح، خصم، رسوم، استرجاع جزئي، عملات، تحديث التكلفة، مطابقة حسابات مع بوابة الدفع.  
 **القبول:** مطابقة السيناريوهات المالية المرجعية.
@@ -215,7 +234,7 @@ audit_logs, security_events
 ### المرحلة 11 — العروض والكوبونات
 **العمل:** عروض منتج وقسم ووقت وكمية ودولة وفئة عميل؛ حقول Promotion ID/Type/Discount/Start/End/Usage Limit/Eligible Products & Customers/Countries/Status؛ حساب السعر/الخصم في Backend؛ سياسة جمع العروض.  
 **الاختبارات:** كوبون منتهٍ/وهمي/مكرر، منتج غير مؤهل، تعديل خصم من المتصفح، تجاوز الاستخدام مع تزامن، أسعار سالبة.  
-**القبول:** المبالغ متطابقة في السلة والطلب والدفع.
+**القبول:** مبالغ العرض متطابقة في السلة المؤكدة والطلب؛ مبلغ USD مشتق من عرض صرف محفوظ ويطابق الدفع وفق قواعد التقريب.
 
 ### المرحلة 12 — سجلات التدقيق والتقارير
 **الأحداث المهمة:**
@@ -257,6 +276,9 @@ PROMOTION_CREATED / PROMOTION_UPDATED
 ```text
 Product Selection
    → Cart (not yet reserved)
+   → Cart Confirmation
+   → Google / Apple Authentication
+   → Confirm Display Total + Expiring USD FX Quote
    → Checkout Validation (server-side)
    → Atomic Inventory Reservation
    → Pending Order + Payment Attempt
@@ -390,4 +412,10 @@ Next proposed stage (do not begin before approval):
 
 ---
 
-**حالة المشروع الحالية عند إنشاء هذا المرجع:** التخطيط فقط؛ لم تبدأ المرحلة 0 عمليًا، ولم تُنفذ أو تُختبر أي وظيفة أو خدمة. يجب التحقق من أي قرارات حديثة للمزود والدفع والتبعيات عند وقت التنفيذ؛ هذه الخطة لا تمثل اعتمادًا قانونيًا أو أمنيًا أو امتثالًا مكتملًا.
+**حالة المشروع الحالية:** مراجعة توثيق المرحلة 0 فقط؛ بوابة القبول FAIL حتى إغلاق العوائق والاعتماد. لم تبدأ المرحلة 1 ولم تُنفذ أو تُختبر أي وظيفة تجارية أو خدمة. يجب التحقق من أي قرارات حديثة للمزود والدفع والتبعيات عند وقت التنفيذ؛ هذه الخطة لا تمثل اعتمادًا قانونيًا أو أمنيًا أو امتثالًا مكتملًا.
+
+## Revision implementation constraints
+
+The detailed Stage 0 model in [domain-model.md](docs/architecture/domain-model.md) and [workflows.md](docs/architecture/workflows.md) distinguishes display, USD charge and provider settlement currencies. Proposed decimal precision, quote expiry/retry, refund allocation and finance reconciliation must be approved and tested in their feature stages. The legacy JOD profit example is display-currency arithmetic only, not a USD capture or settlement assertion.
+
+Stages 0–14 retain their sequence. Stage 1 may prepare isolated local development without selecting hosting; staging/production infrastructure requires later explicit authorization and hosting/data-region review. Stage 2 models external identities, anonymous carts, FX snapshots and warehouse/report records. Stages 3/4 enforce the Google/Apple boundary. Stage 7 validates USD hosted Visa/Mastercard only, refunds and chargebacks. Stage 9 adds external-delivery reports and warehouse settings. Stage 10 adds display/USD/settlement reconciliation; automated tax implementation remains deferred without removing tax duties. Exceptional physical remedies remain distinct from voluntary returns/exchanges, which are disallowed.

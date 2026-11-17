@@ -29,11 +29,11 @@ The provider page is a separate browser destination. Card input stays there. Bot
 
 | Module | Owns | Must not trust |
 |---|---|---|
-| Identity | Users, credentials, sessions, MFA, role/permission assignments | Client role, raw resource ID as authorization |
+| Identity | Google/Apple external customer identities, anonymous cart capabilities, secure sessions, staff credentials/MFA, role/permission assignments | Client role, raw resource ID as authorization |
 | Catalog | Categories, products, variants, translations, images, country prices, cost access | Client price, MIME alone, public cost visibility |
-| Cart/Checkout | Cart validation, server quote, checkout/session/idempotency, order snapshot orchestration | Stale cart totals or unsigned quotes |
+| Cart/Checkout | Anonymous cart validation/ownership transfer after Google or Apple authentication, expiring display/USD FX quote, checkout/session/idempotency, order snapshot orchestration | Stale cart totals or unsigned quotes |
 | Inventory | Balances, reservations, movements and controlled restock | Redis counters, arbitrary admin quantity overwrite |
-| Orders | Order identity, items, addresses, policy transitions and fulfillment | Browser success/cancellation as money evidence |
+| Orders | Order identity, items, addresses, policy transitions, warehouse configuration and external delivery reports | Browser success/cancellation as money evidence |
 | Payments | Provider adapter, attempts, event inbox, status verification, refunds, reconciliation | Event without verified origin and matching amount/currency/account/order |
 | Finance | Immutable postings, fees, snapshots, currency-separated reporting | Mutable catalog values applied to old sales |
 | Promotions | Rules, eligibility, quota allocation and redemption | Client-calculated discounts |
@@ -49,13 +49,13 @@ Route names are illustrative contracts, not implemented endpoints. Use `/api/v1`
 | Boundary / representative route | Caller and enforcement | Authority / effects |
 |---|---|---|
 | GET /catalog, /products/:id | Public, limited | Public active fields only, localized; no cost/private image metadata |
-| POST /sessions; DELETE /sessions/current | Identity, login limits, CSRF where applicable | Rotate/revoke server session; staff MFA before protected work |
-| GET/PUT /cart/items/:variantId | Session-bound owner, CSRF on changes | Resolve variant/product association, quantity and current DB price; zero inventory effects |
-| POST /checkouts | Owner, CSRF, Idempotency-Key | Reprice country/currency/tax/shipping/promotions; atomically reserve and create pending order |
+| GET /auth/:provider/start; GET /auth/:provider/callback; DELETE /sessions/current | Google or Apple customer identity after cart confirmation; state/nonce/PKCE checks, login limits; separate staff auth | Rotate/revoke server session; staff MFA before protected work |
+| GET/PUT /cart/items/:variantId | Anonymous capability or authenticated session-bound owner, CSRF on changes | Resolve variant/product association, quantity and current DB price; zero inventory effects |
+| POST /checkouts | Owner, CSRF, Idempotency-Key | Require Google/Apple and customer-confirmed unexpired FX quote; validate display and USD amounts, approved manual tax/shipping/promotions; atomically reserve and create pending order |
 | POST /orders/:id/payment-attempts | Owner, CSRF, idempotency, state check | At most one unresolved attempt; provider/account chosen by backend; return allowed hosted URL |
 | GET /orders/:id; /orders/:id/invoice | Owner or specifically scoped staff | Persisted server state/private document authorization; client cannot mark paid |
 | POST /orders/:id/cancellation-requests | Owner or scoped staff, CSRF, idempotency | Policy check; reconcile payment before release, refund path if captured |
-| POST /orders/:id/return-requests | Owner, policy/ownership | Record request; no money/stock effect until approved processes |
+| POST /orders/:id/remedy-requests | Owner, policy/ownership | No voluntary returns or exchanges; legally required remedy/payment-error case only; no automatic money/stock effects |
 | POST /webhooks/:provider | HTTPS, exact versioned signature verification, body limits | Durable verified event inbox; worker verifies provider state and applies guarded effects |
 | GET/POST/PATCH /admin/products | Scoped staff, MFA, CSRF | Validate/scan upload; archive historical products; audit nonsecret changes |
 | POST /admin/inventory-adjustments | Inventory permission, MFA, CSRF, idempotency and reason | Balance locks + movement + audit; cannot take on-hand below reserved |
@@ -72,3 +72,13 @@ Prefer same-origin browser/API routing per interface to simplify cookies/CSRF. P
 Separate development, staging and production accounts/credentials/data; synthetic fixtures only outside production. Private DB/Redis, runtime roles without schema administration, migrations via separately scoped identity, TLS in transit and encrypted backups. Application containers run non-root. Only approved public image derivatives are published; originals/private invoices remain access controlled.
 
 Rate limits and abuse limits apply to login, cart, checkout, provider creation, webhook and exports. Cache/catalog reads may degrade; loss of authoritative session access or DB integrity must deny sensitive writes. Reconciliation backlog, reservation age, dead letters, payment mismatches, stock conflicts and backup failures require alerts. Recovery objectives and actual capacity remain Q10, not invented SLA claims. Exact versions/dependencies and compatibility checks occur only after approval.
+
+## Revised trust and operational boundaries
+
+Physical products only. External delivery company fulfills orders; structured delivery reports are generated by Orders/fulfillment and exposed only to scoped staff. Proposed routes: `GET/PATCH /admin/warehouses/:id`, `POST /admin/delivery-reports`, and `GET /admin/delivery-reports/:id/export` with backend permission, MFA, CSRF on writes, field validation, audit and expiring private downloads. Export a minimal CSV/JSON schema as defined in requirements.md; escape CSV formula cells, prevent duplicate dispatch and reconcile quantities. No automatic carrier integration is assumed.
+
+A server FX adapter supplies timestamped quotes; it is not a payment provider and cannot authorize payments. `POST /checkout-quotes` requires Google or Apple after cart confirmation, resolves server totals and creates the expiring quote. `POST /checkouts` binds that consented quote atomically to order/reservation/attempt. Display JOD for Jordan / KWD for Kuwait; charge USD. Preserve display currency and amount, exchange rate and source, exchange rate timestamp, USD payment amount, conversion and rounding rules. No fixed exchange rate; no frontend rate or USD override. Hosted provider accepts Visa and Mastercard only; a generic card method must prove other brands and wallet methods can be excluded for this merchant.
+
+Require Google or Apple authentication after cart confirmation and before checkout/payment. This is identity, not Apple Pay or Google Pay acceptance. Validate identity server-side and issue the merchant session. Anonymous cart capability grants cart access only; merge/transfer under a transaction after authentication and explicit conflict handling, rotate the capability and reprice/reconfirm before checkout. Never merge by a client-supplied user ID or automatically link users by matching email.
+
+Warehouse address/location, contact phone and contact email are required independently of hosting before fulfillment readiness. Hosting provider optional during local development; local DB/Redis/worker design does not require cloud selection. Review data regions/processors before hosted staging/production. Automated tax module deferred; legal tax obligations remain with an approved manual invoicing/tax process. No voluntary returns or exchanges; keep legally required remedies, payment error refunds and chargeback handling.
