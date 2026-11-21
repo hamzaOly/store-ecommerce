@@ -66,6 +66,81 @@ CONTRADICTIONS = (
 )
 
 
+# Bounded assertions in the owning documents, not a substitute for design review.
+HYBRID_CONTRACTS = {
+    "../../AGENTS.md": ("Warehouse, Dropshipping and Hybrid", "Supplier-reported availability is not guaranteed reserved stock", "Manual supplier operations are required", "Production payments require applicable legal and provider approvals"),
+    "../../ECOMMERCE_MASTER_REFERENCE.md": ("**الإصدار:** 1.2", "multiple warehouses", "supplier-reported availability is not guaranteed reserved stock", "authorization/capture versus immediate capture", "supplier_purchase_orders", "fulfillment_allocations", "Stage 0 remains FAIL", "Production merchant registration/account approval is not a local-development gate"),
+    "requirements.md": ("one product/variant record", "Manual supplier operations are mandatory", "supplier API integrations are optional", "No owned physical warehouse, commercial registration or configured merchant account", "Supplier-reported availability is not guaranteed reserved stock", "Q17", "Supplier Operations staff"),
+    "domain-model.md": ("unique (variant_id, inventory_location_id)", "supplier_product_offers", "supplier_availability", "supplier_purchase_orders", "supplier_confirmations", "supplier_costs", "supplier_failures", "supplier_cancellations", "fulfillment_allocations", "order_fulfillment_groups", "shipment_items", "tracking_events", "inventory_id XOR offer_id", "same order", "operation_key UNIQUE", "payment_operations", "warehouse_id XOR supplier_id", "Authorization alone leaves reservations ACTIVE", "PARTIALLY_FULFILLED_CLOSED", "Supplier-reported availability is not guaranteed reserved stock"),
+    "system-design.md": ("Procurement owns", "Supplier-reported availability is not guaranteed reserved stock", "POST /admin/supplier-orders/:id/confirmations", "POST /supplier-webhooks/:adapter", "outside locks", "Secrets Manager", "no owned warehouse, commercial registration or production merchant account needed"),
+    "workflows.md": ("supplier stock rejection", "supplier timeout", "supplier price changes", "Supplier-reported availability is not guaranteed reserved stock", "unique (supplier, merchant_reference)", "all required supplier allocations confirmed", "Supplier failure after payment", "Supplier allocations never decrement warehouse inventory", "authorization alone", "PARTIALLY_FULFILLED_CLOSED", "customer refund must not wait for supplier reimbursement", "A cancellation request is not acknowledgment"),
+    "payment-feasibility.md": ("PG11", "Authorization/capture", "Confirm-first immediate capture", "Immediate capture before confirmation", "Disabled by default", "No option is assumed supported", "authorization is not PAID", "No second customer charge", "Supplier reimbursements cannot delay owed customer refunds", "Stage 0 approves selection criteria, conditional flows and the evidence plan"),
+    "security-privacy.md": ("Cross-supplier or cross-warehouse IDOR", "SSRF", "Supplier-reported availability is not guaranteed reserved stock", "Stable business idempotency", "Sensitive delivery information", "actor/time/source/business reference"),
+    "stage-plan.md": ("manual supplier PO/confirmation/cancellation backend", "PG11", "supplier API integrations are optional", "Stages 0–14 are retained", "Supplier-reported availability is not guaranteed reserved stock", "No physical warehouse ownership, commercial registration or production merchant configuration"),
+    "README.md": ("master version 1.2", "Supplier-reported availability is not guaranteed reserved stock", "multiple shipments", "PG11", "V27–V42", "commercial registration/account approval is not a prerequisite for local development"),
+    "verification.md": ("V27–V42", "H01–H10", "Acceptance gate: FAIL", "runtime Not run"),
+}
+# Topic and outcome belong in the same traceable scenario row.
+HYBRID_SCENARIOS = {
+    "V27": ("Warehouse fulfillment", "atomic reservation"),
+    "V28": ("Dropshipping fulfillment", "supplier confirmation/PO"),
+    "V29": ("Multi-supplier orders", "each PO/group scoped"),
+    "V30": ("Multi-warehouse inventory", "independent location balances"),
+    "V31": ("Mixed-source orders", "all required sources gate"),
+    "V32": ("Supplier stock rejection", "block collection/capture"),
+    "V33": ("Supplier timeout", "stable reference"),
+    "V34": ("Supplier price changes", "no silent price increase"),
+    "V35": ("Partial fulfillment", "cannot mark order fully fulfilled"),
+    "V36": ("Supplier fulfillment failure after payment", "no second charge"),
+    "V37": ("Refund/reconciliation scenarios", "unknown refund holds capacity"),
+    "V38": ("Duplicate supplier order prevention", "same operation key/reference"),
+    "V39": ("Warehouse reservation concurrency", "no negative balance"),
+    "V40": ("Authorization/capture capability gate", "Unsupported capability disabled"),
+    "V41": ("Supplier and warehouse permissions", "Cross-source"),
+    "V42": ("Local versus production readiness", "production payments need legal/provider approvals"),
+}
+HYBRID_CONTRADICTIONS = (
+    "Supplier-reported availability is guaranteed reserved stock.",
+    "Dropshipping allocations decrement warehouse inventory.",
+    "Authorization alone marks the order PAID.",
+    "A single delivered group marks the order fully fulfilled.",
+    "Physical warehouse ownership is required for local development.",
+    "Commercial registration is required for sandbox testing.",
+    "Authorization/capture is supported by the selected provider.",
+    "Retry an unknown supplier order with a new operation key.",
+    "Stage 0 requires production merchant account approval before local development.",
+    "Stage 0 requires commercial registration before sandbox testing.",
+)
+
+
+def check_hybrid(base=BASE):
+    errors = []
+    for filename, tokens in HYBRID_CONTRACTS.items():
+        path = base / filename
+        if not path.is_file():
+            continue
+        content = re.sub(r"\s+", " ", path.read_text(encoding="utf-8"))
+        for token in tokens:
+            if token.casefold() not in content.casefold():
+                errors.append(f"missing hybrid contract {token}: {filename}")
+    for filename in REQUIRED:
+        path = base / filename
+        if not path.is_file():
+            continue
+        content = re.sub(r"\s+", " ", path.read_text(encoding="utf-8")).casefold()
+        for statement in HYBRID_CONTRADICTIONS:
+            if statement.casefold() in content:
+                errors.append(f"conflicting hybrid policy {statement}: {filename}")
+    report = base / "verification.md"
+    content = report.read_text(encoding="utf-8") if report.is_file() else ""
+    for identifier, tokens in HYBRID_SCENARIOS.items():
+        row = re.search(rf"^\| {identifier} \|.*$", content, re.M)
+        for token in tokens:
+            if not row or token.casefold() not in row.group().casefold():
+                errors.append(f"missing hybrid scenario {identifier}: {token}")
+    return errors
+
+
 def check_documents(base=BASE):
     errors = []
     for filename in REQUIRED:
@@ -93,9 +168,10 @@ def check_traceability(base=BASE):
     errors = []
     for filename, prefix, count in (
         ("../../ECOMMERCE_MASTER_REFERENCE.md", "B", 8),
-        ("requirements.md", "R", 14), ("requirements.md", "D", 10),
-        ("requirements.md", "Q", 14), ("security-privacy.md", "T", 12),
-        ("payment-feasibility.md", "PG", 10), ("verification.md", "V", 26),
+        ("requirements.md", "R", 20), ("requirements.md", "D", 14),
+        ("requirements.md", "Q", 20), ("security-privacy.md", "T", 17),
+        ("payment-feasibility.md", "PG", 11), ("verification.md", "V", 42),
+        ("../../ECOMMERCE_MASTER_REFERENCE.md", "H", 10),
     ):
         path = base / filename
         content = path.read_text(encoding="utf-8") if path.is_file() else ""
@@ -143,7 +219,7 @@ def self_test():
         for filename in REQUIRED:
             (base / filename).write_text((BASE / filename).read_text(), encoding="utf-8")
         (base / "verify_docs.py").write_text("# Link target fixture only\n")
-        assert not (check_documents(base) + check_traceability(base) + check_consistency(base)), "valid fixture rejected"
+        assert not (check_documents(base) + check_traceability(base) + check_consistency(base) + check_hybrid(base)), "valid fixture rejected"
         checks += 1
         path = base / "README.md"
         original = path.read_text()
@@ -190,8 +266,56 @@ def self_test():
         checks += 1
         path.write_text(original)
         plan = base / "stage-plan.md"
-        plan.write_text(plan.read_text().replace("| 14 |", "| REMOVED |", 1))
+        original_plan = plan.read_text()
+        plan.write_text(original_plan.replace("| 14 |", "| REMOVED |", 1))
         assert any("missing stage 14" in e for e in check_traceability(base))
+        checks += 1
+        plan.write_text(original_plan)
+        # Every hybrid contract has an actual removal regression fixture.
+        for filename, tokens in HYBRID_CONTRACTS.items():
+            path = base / filename
+            original = path.read_text()
+            for token in tokens:
+                path.write_text(re.sub(re.escape(token), "REMOVED", original, flags=re.I))
+                assert f"missing hybrid contract {token}: {filename}" in check_hybrid(base), (filename, token)
+                checks += 1
+            path.write_text(original)
+        path = base / "verification.md"
+        original = path.read_text()
+        for identifier, tokens in HYBRID_SCENARIOS.items():
+            for token in tokens:
+                row_pattern = rf"^\| {identifier} \|.*$"
+                mutated = re.sub(row_pattern, lambda m: re.sub(re.escape(token), "REMOVED", m.group(), flags=re.I), original, flags=re.M)
+                path.write_text(mutated)
+                assert f"missing hybrid scenario {identifier}: {token}" in check_hybrid(base), (identifier, token)
+                checks += 1
+        path.write_text(original)
+        for filename, prefix, first, last in (
+            ("../../ECOMMERCE_MASTER_REFERENCE.md", "H", 1, 10),
+            ("requirements.md", "R", 15, 20),
+            ("requirements.md", "D", 11, 14),
+            ("requirements.md", "Q", 15, 20),
+            ("security-privacy.md", "T", 13, 17),
+            ("payment-feasibility.md", "PG", 11, 11),
+            ("verification.md", "V", 27, 42),
+        ):
+            path = base / filename
+            original = path.read_text()
+            for number in range(first, last + 1):
+                identifier = f"{prefix}{number:02d}"
+                path.write_text(re.sub(rf"^\| {identifier}(?:\s+[^|]*)?\s*\|.*\n?", "", original, flags=re.M))
+                assert f"missing table row {identifier}: {filename}" in check_traceability(base), (filename, identifier)
+                checks += 1
+            path.write_text(original)
+        for filename in REQUIRED:
+            path = base / filename
+            original = path.read_text()
+            for statement in HYBRID_CONTRADICTIONS:
+                path.write_text(original + "\n" + statement)
+                assert any(e.startswith("conflicting hybrid policy") and e.endswith(f": {filename}") for e in check_hybrid(base)), (filename, statement)
+                checks += 1
+            path.write_text(original)
+        assert not (check_documents(base) + check_traceability(base) + check_consistency(base) + check_hybrid(base)), "fixture restoration failed"
         checks += 1
     with localcontext() as context:
         context.prec = 60
@@ -202,7 +326,7 @@ def self_test():
         for display, rate, usd in (("1.001", "1.2345", "1.24"), ("1.000", "1.005", "1.01"), ("2.345", "3.2468", "7.61")):
             assert (Decimal(display) * Decimal(rate)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP) == Decimal(usd)
             checks += 1
-    print(f"PASS: {checks} self-checks (structure, policy/contract removal, contradictions, traceability, synthetic decimal examples)")
+    print(f"PASS: {checks} self-checks (structure, policy/contract removal, contradictions, traceability, hybrid contracts/scenarios, synthetic decimal examples)")
 
 
 if __name__ == "__main__":
@@ -212,12 +336,12 @@ if __name__ == "__main__":
         print("Usage: verify_docs.py [--self-test]")
         sys.exit(2)
     else:
-        failures = check_documents() + check_traceability() + check_consistency()
+        failures = check_documents() + check_traceability() + check_consistency() + check_hybrid()
         if failures:
             for failure in failures:
                 print(f"FAIL: {failure}")
             sys.exit(1)
         print("PASS: 11 documents; titles, local file links, balanced fences and NUL checks")
-        print("PASS: B01–B08, R01–R14, D01–D10, Q01–Q14, T01–T12, PG01–PG10, V01–V26; stages 0–14")
-        print("PASS: approved policy wording, domain/provider contracts and known contradiction checks")
+        print("PASS: B01–B08, H01–H10, R01–R20, D01–D14, Q01–Q20, T01–T17, PG01–PG11, V01–V42; stages 0–14")
+        print("PASS: approved policy wording, domain/provider contracts and hybrid contracts/scenarios and known contradiction checks")
         print("LIMIT: bounded textual checks only; no runtime, legal, external-link, anchor or Mermaid rendering proof")

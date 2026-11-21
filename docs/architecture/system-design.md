@@ -21,6 +21,10 @@ flowchart TD
   Worker --> Provider
   Worker --> Notify[Invoice / notification delivery]
   Worker --> Objects
+  Worker --> Supplier[Supplier adapter: manual required, API optional]
+  Supplier --> Evidence[Validated confirmations / status evidence]
+  Evidence --> API
+  Worker --> Carrier[External delivery / structured reports]
 ```
 
 The provider page is a separate browser destination. Card input stays there. Both public and admin applications call protected backend routes; hiding an admin URL offers no authorization. The webhook has provider authentication rather than customer-session authentication. Network exposure, TLS, WAF, isolation and recovery implementation belong to Stage 1 and are not asserted to exist.
@@ -32,7 +36,7 @@ The provider page is a separate browser destination. Card input stays there. Bot
 | Identity | Google/Apple external customer identities, anonymous cart capabilities, secure sessions, staff credentials/MFA, role/permission assignments | Client role, raw resource ID as authorization |
 | Catalog | Categories, products, variants, translations, images, country prices, cost access | Client price, MIME alone, public cost visibility |
 | Cart/Checkout | Anonymous cart validation/ownership transfer after Google or Apple authentication, expiring display/USD FX quote, checkout/session/idempotency, order snapshot orchestration | Stale cart totals or unsigned quotes |
-| Inventory | Balances, reservations, movements and controlled restock | Redis counters, arbitrary admin quantity overwrite |
+| Inventory | Warehouse/location balances, atomic reservations, movements and controlled restock | Redis counters, arbitrary admin quantity overwrite |
 | Orders | Order identity, items, addresses, policy transitions, warehouse configuration and external delivery reports | Browser success/cancellation as money evidence |
 | Payments | Provider adapter, attempts, event inbox, status verification, refunds, reconciliation | Event without verified origin and matching amount/currency/account/order |
 | Finance | Immutable postings, fees, snapshots, currency-separated reporting | Mutable catalog values applied to old sales |
@@ -51,7 +55,7 @@ Route names are illustrative contracts, not implemented endpoints. Use `/api/v1`
 | GET /catalog, /products/:id | Public, limited | Public active fields only, localized; no cost/private image metadata |
 | GET /auth/:provider/start; GET /auth/:provider/callback; DELETE /sessions/current | Google or Apple customer identity after cart confirmation; state/nonce/PKCE checks, login limits; separate staff auth | Rotate/revoke server session; staff MFA before protected work |
 | GET/PUT /cart/items/:variantId | Anonymous capability or authenticated session-bound owner, CSRF on changes | Resolve variant/product association, quantity and current DB price; zero inventory effects |
-| POST /checkouts | Owner, CSRF, Idempotency-Key | Require Google/Apple and customer-confirmed unexpired FX quote; validate display and USD amounts, approved manual tax/shipping/promotions; atomically reserve and create pending order |
+| POST /checkouts | Owner, CSRF, Idempotency-Key | Require Google/Apple and customer-confirmed unexpired FX quote; validate display and USD amounts, approved manual tax/shipping/promotions; atomically reserve warehouse allocations, persist supplier groups/PO intents and create pending order |
 | POST /orders/:id/payment-attempts | Owner, CSRF, idempotency, state check | At most one unresolved attempt; provider/account chosen by backend; return allowed hosted URL |
 | GET /orders/:id; /orders/:id/invoice | Owner or specifically scoped staff | Persisted server state/private document authorization; client cannot mark paid |
 | POST /orders/:id/cancellation-requests | Owner or scoped staff, CSRF, idempotency | Policy check; reconcile payment before release, refund path if captured |
@@ -81,4 +85,24 @@ A server FX adapter supplies timestamped quotes; it is not a payment provider an
 
 Require Google or Apple authentication after cart confirmation and before checkout/payment. This is identity, not Apple Pay or Google Pay acceptance. Validate identity server-side and issue the merchant session. Anonymous cart capability grants cart access only; merge/transfer under a transaction after authentication and explicit conflict handling, rotate the capability and reprice/reconfirm before checkout. Never merge by a client-supplied user ID or automatically link users by matching email.
 
-Warehouse address/location, contact phone and contact email are required independently of hosting before fulfillment readiness. Hosting provider optional during local development; local DB/Redis/worker design does not require cloud selection. Review data regions/processors before hosted staging/production. Automated tax module deferred; legal tax obligations remain with an approved manual invoicing/tax process. No voluntary returns or exchanges; keep legally required remedies, payment error refunds and chargeback handling.
+Warehouse address/location, contact phone and contact email are required independently of hosting before active warehouse fulfillment readiness. Hosting provider optional during local development; local DB/Redis/worker design does not require cloud selection. Review data regions/processors before hosted staging/production. Automated tax module deferred; legal tax obligations remain with an approved manual invoicing/tax process. No voluntary returns or exchanges; keep legally required remedies, payment error refunds and chargeback handling.
+
+## Hybrid orchestration and supplier trust boundaries
+
+Release one includes Warehouse fulfillment and Dropshipping fulfillment, multiple warehouses, multiple suppliers, multi-supplier orders, mixed-source orders and multiple shipments. Catalog owns shared product/variant identity and fulfillment mode; Inventory owns only warehouse/location stock. Sourcing owns versioned offers, supplier availability and routing policy. Procurement owns supplier purchase orders, manual confirmations, supplier costs and failure/cancellation evidence. Fulfillment owns groups, allocations, shipments, tracking and structured delivery reports. Orders orchestrates these modules with Payments/Finance through the same PostgreSQL domain services, not distributed transactions across external suppliers.
+
+Supplier-reported availability is not guaranteed reserved stock. Remote network calls and manual waiting occur after durable transaction commits and outside locks. Transactional outbox creates a stable procurement intent; supplier acknowledgment is validated into a separate inbox or staff-evidence command. Partial/unknown remote effects use reconciliation and compensation, never pretend that a local rollback cancelled an external PO. Worker retries preserve the same business identity. Routing revalidates service region, offer freshness, cost and commitment deadlines; the client cannot choose a cheaper supplier cost or assert a confirmation.
+
+| Proposed boundary | Backend caller / authority |
+|---|---|
+| GET/POST/PATCH /admin/suppliers; /admin/supplier-offers | Supplier Operations scoped grants, staff MFA, CSRF on writes; validate source identity/variant mapping, region, cost and freshness; cost writes require explicit cost authority |
+| GET/PATCH /admin/warehouses/:id/locations | Assigned warehouse permission and backend resource checks; movements remain journaled; no cross-warehouse grant through a submitted location ID |
+| POST /admin/supplier-orders/:id/confirmations | Assigned PO and confirmation permission; evidence, quantity/cost/expiry validation, optimistic version/idempotency, append audit; cannot mark customer paid |
+| POST /admin/supplier-orders/:id/cancellation-requests | Scoped procurement grant; durable request and external reconciliation; request is not supplier acknowledgment |
+| POST /supplier-webhooks/:adapter | Only configured optional adapter, sender-specific authentication/signature/replay checks and limits; supplier evidence cannot authorize payment settlement |
+| POST /admin/fulfillment-groups/:id/shipments; /shipments/:id/tracking-events | Source/group-scoped staff or approved authenticated carrier adapter; bounded allocation quantities, verified capture and source commitment; audited status transitions |
+| GET /orders/:id/fulfillment-groups | Owner or scoped staff; public response excludes supplier costs, secret IDs and other customers' group/tracking data |
+
+No supplier portal is required. Manual procurement is a controlled backend workflow with actor/evidence/deadline and conflict detection; optional APIs implement the same commands. Supplier endpoint configuration is privileged, allowlisted and protected against SSRF, unsafe redirects, private-network targets, oversized/malicious responses and spreadsheet injection. Credentials are secret references in Secrets Manager, isolated by supplier and environment, rotated and never sent to React/logs.
+
+Local/sandbox readiness allows synthetic source configuration, stub suppliers/FX and payment adapter fixtures; no owned warehouse, commercial registration or production merchant account needed. Real sandbox calls require authorized provider access, not production activation. Production readiness separately records merchant legal/provider approval and active dispatch source origin/contact data. Hosting remains optional locally. Alerts cover supplier confirmation/cancellation deadlines, unknown PO outcomes, price drift, aged authorization/warehouse holds, failed fulfillment, delivery mismatch and unmatched supplier invoice/credit. Ownership/SLAs remain Q16/Q20.

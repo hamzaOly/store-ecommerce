@@ -1,7 +1,7 @@
 # مرجع مشروع المتجر الإلكتروني — AGENTS.md
 
-**الإصدار:** 1.1
-**تاريخ المرجع:** 2026-11-17
+**الإصدار:** 1.2
+**تاريخ المرجع:** 2026-11-21
 **الأسواق المستهدفة:** الأردن والكويت  
 **الحالة:** خطة معمارية وتنفيذية أولية، لا يوجد كود منفّذ أو مختبَر بعد.  
 **الغرض:** مرجع أساسي لصاحب المشروع ووكلاء البرمجة داخل VS Code، بمن فيهم OpenAI Codex.  
@@ -60,9 +60,9 @@ These owner-approved decisions supersede the earlier draft. Technical proposals 
 | B05 | Browse and prepare an anonymous cart before authentication. After cart confirmation require Google or Apple authentication before checkout/payment; no anonymous checkout payment. |
 | B06 | No voluntary returns or exchanges. Preserve legally required remedies, payment error refunds and chargeback handling; do not present this policy as a waiver of legal rights. |
 | B07 | Automated tax module deferred. Legal tax obligations remain; resolve applicable invoicing, tax treatment and approved manual handling before taking payments. |
-| B08 | Hosting provider selection is optional during local development. Warehouse configuration includes warehouse address/location, contact phone and contact email independently of hosting. Actual operational values are required before fulfillment readiness; synthetic values suffice for local documentation/fixtures. |
+| B08 | Hosting provider selection is optional during local development. Warehouse configuration includes warehouse address/location, contact phone and contact email independently of hosting. Actual operational values are required before active warehouse fulfillment readiness; synthetic values suffice locally. The 2026-11-21 hybrid revision below clarifies that owning a warehouse is optional. |
 
-Warehouse information describes the physical dispatch operation, not the server location. Warehouse count and allocation strategy remain open; a single stock pool is a proposal, not an approved limitation. No production hosting selection is needed to record warehouse requirements.
+Warehouse information describes the physical dispatch operation, not the server location. Multiple warehouses and supplier sources are required from release one; actual source count, capacity and routing policy remain open. The former single stock pool proposal is superseded. No production hosting selection is needed to record warehouse requirements.
 
 ---
 
@@ -74,7 +74,7 @@ Warehouse information describes the physical dispatch operation, not the server 
 ### الوحدات المطلوبة
 - الكتالوج والمنتجات والتصنيفات والبحث والفلاتر وصور المنتجات ومتغيراتها.
 - السلة وتدقيق `product_id` و`variant_id` والكمية والسعر من الخادم.
-- حجز مخزون مؤقت عند بدء Checkout قبل الدفع، وتحويل الحجز إلى بيع عند تأكيد الدفع النهائي.
+- حجز مخزون المستودع مؤقتًا عند Checkout وتحويله إلى بيع مرة واحدة عند تأكيد التحصيل؛ مسار منفصل لتوافر المورد وتأكيده وأمر شرائه دون خصم مخزون مستودع.
 - تحقق من الجلسة ومكافحة الاحتيال في رحلة الشراء دون إجراءات تجسس أو ادعاء إمكانية فحص كل برامج جهاز العميل.
 - Visa وMastercard فقط عبر بوابة دفع خارجية مع 3D Secure، وعدم اعتماد رجوع المتصفح دليلًا على الدفع.
 - إدارة المنتجات والطلبات والمخزون والموظفين والصلاحيات.
@@ -156,7 +156,7 @@ Internet → CDN/WAF → Customer Frontend + Admin Frontend
 
 ### المرحلة 0 — تحليل المتطلبات والتصميم المعماري
 **الهدف:** اعتماد نطاق المنتجات والأسواق والعملات والشحن والإلغاء والاسترجاع وصلاحيات الموظفين.  
-**العمل:** Use Cases، Domain Model، مخطط قاعدة البيانات، مخطط تدفق الحجز/الدفع، API boundaries، Threat Model، متطلبات الأمن والخصوصية، اختيار مزود الدفع والتحقق التجاري منه.  
+**العمل:** Use Cases، Domain Model متعدد المصادر، مخطط قاعدة البيانات وتدفقات المورد/الحجز/الدفع، API boundaries، Threat Model، الأمن والخصوصية ومعايير اختيار مزود الدفع وبوابات أدلته. تعديل 1.2: اعتماد الحساب التجاري وتفعيل الإنتاج ليسا شرطًا للتطوير المحلي؛ أدلة التكامل الفعلية مطلوبة قبل تنفيذه واختباره، وموافقات القانون والمزود قبل تفعيل الإنتاج.
 **الاختبارات:** مراجعة تعارضات المتطلبات، حالات النظام والفشل، انقطاع الاتصال أثناء الدفع، متطلبات الخصوصية، جدوى البوابة.  
 **القبول:** اعتماد المتطلبات والمخططات ونموذج المخاطر وخيارات التقنية.
 
@@ -171,9 +171,13 @@ Internet → CDN/WAF → Customer Frontend + Admin Frontend
 ```text
 users, roles, permissions, user_sessions
 categories, products, product_variants, product_images
-inventory, stock_reservations, stock_movements
+suppliers, warehouses, inventory_locations, inventory
+supplier_product_offers, supplier_availability, supplier_purchase_orders
+supplier_purchase_order_items, supplier_confirmations, supplier_costs
+fulfillment_allocations, order_fulfillment_groups, stock_reservations, stock_movements
+shipments, shipment_items, tracking_events, supplier_failures, supplier_cancellations
 carts, cart_items, orders, order_items
-payments, refunds, promotions, coupons
+payments, payment_operations (only for verified capabilities), refunds, promotions, coupons
 product_costs, financial_transactions
 audit_logs, security_events
 ```
@@ -195,7 +199,7 @@ audit_logs, security_events
 
 ### المرحلة 5 — المنتجات والمخزون
 **العمل:** CRUD مع الأرشفة بدل الحذف عند ارتباط المنتج بمعاملات؛ رفع ملفات آمن؛ إدارة Variants؛ تحديد Cost/Selling Price؛ تتبع Movements.  
-**المعادلة:** `Available Stock = Stock On Hand - Reserved Stock`. مثال: 10 بالمخزون، 3 محجوز، 7 متاحة.  
+**لمخزون المستودع فقط — المعادلة:** `Available Stock = Stock On Hand - Reserved Stock`. مثال: 10 بالمخزون، 3 محجوز، 7 متاحة.
 **الاختبارات:** رفض بيانات وأسعار/كميات سالبة؛ صورة غير صالحة؛ صلاحيات التعديل؛ تحديثات متزامنة؛ لكل تغيير سجل حركة.  
 **القبول:** التطابق التام بين أرصدة المخزون والحركات.
 
@@ -203,7 +207,7 @@ audit_logs, security_events
 **عند إضافة منتج:** الخادم يراجع `product_id` و`variant_id` والكمية وحالة المنتج والسعر الصحيح من DB؛ الإضافة إلى السلة ليست حجزًا.  
 **عند بدء Checkout:** اشترط مصادقة Google/Apple وتأكيد عرض تحويل صالح إلى USD ثم تحقق من توافر المخزون → Database Transaction/Row Locks (`SELECT ... FOR UPDATE` عند الملاءمة) → حجز مؤقت → إنشاء Pending Order.
 **الحالات:** `ACTIVE → CONFIRMED | RELEASED | EXPIRED`. مدة مبدئية 15 دقيقة قابلة للتكوين ومتوافقة مع دورة الدفع. انتهاء الوقت وحده لا يجيز تحرير الحجز لو هناك دفع معلّق يجب تسويته مع المزود.  
-**بعد الدفع المؤكد:** معاملة آمنة تتحقق من Idempotency وتخصم `Stock On Hand` و`Reserved Stock` مرة واحدة وتثبت Order `PAID` وسجل حركة ومحاسبة. مثال التزامن: متاح 5؛ عميل يحجز 3 وينجح؛ طلب عميل آخر 4 يفشل.  
+**بعد التحصيل المؤكد، ولمخصصات المستودع المؤهلة فقط (التفويض ليس تحصيلًا):** معاملة آمنة تتحقق من Idempotency وتخصم `Stock On Hand` و`Reserved Stock` مرة واحدة وتثبت Order `PAID` وسجل حركة ومحاسبة. مثال التزامن: متاح 5؛ عميل يحجز 3 وينجح؛ طلب عميل آخر 4 يفشل.
 **الاختبارات:** معرف وهمي، تعديل سعر من DevTools، تجاوز مخزون، سباق آخر قطعة، Rollback، طلب مكرر، حجز منتهي، Webhook مكرر، تأكيد متأخر، خصم مرة واحدة.  
 **القبول:** لا بيع زائد، ولا خصم مخزون مزدوج، ولا حجز أو طلب يتيم غير مُعالج.
 
@@ -280,8 +284,10 @@ Product Selection
    → Google / Apple Authentication
    → Confirm Display Total + Expiring USD FX Quote
    → Checkout Validation (server-side)
-   → Atomic Inventory Reservation
+   → Source Allocation + Atomic Warehouse Reservation + Durable Supplier Intents
    → Pending Order + Payment Attempt
+   → Supplier Confirmation Gate (before collection; authorization-first only if verified)
+   → Confirm-before-payment OR Verified Authorization/Capture Policy
    → Hosted Gateway and 3-D Secure
    → Verified Provider Webhook / Reconciliation
    → Idempotent Order Confirmation
@@ -293,7 +299,7 @@ Product Selection
 1. احتفظ بمعرف مستقل لكل `payment_attempt` ورقم مرجع المزود وحالته.
 2. طبّق قيود `UNIQUE` على معرف الحدث/المعاملة لدى مزود الدفع حسب مواصفات تكامله.
 3. استخدم Outbox/Queue عند الحاجة لربط تأكيد DB بالتنبيهات والأعمال اللاحقة، دون إرسال Invoice مرتين.
-4. لا تخفض قيمة المخزون في مرحلتي الحجز وتأكيد الدفع معًا؛ في الحجز تزيد `reserved` فقط، وعند التأكيد تخفض `on_hand` و`reserved` معًا.
+4. لمخصصات المستودع فقط: لا تخفض قيمة المخزون في مرحلتي الحجز وتأكيد الدفع معًا؛ في الحجز تزيد `reserved` فقط، وعند التأكيد تخفض `on_hand` و`reserved` معًا.
 5. عالج الحالات المتأخرة والملغاة عبر reconciliation وعمليات تعويض/استرجاع واضحة بدل الاعتماد على Frontend.
 6. احفظ snapshot للسعر والخصم والتكلفة والعملة والضريبة عند إنشاء الطلب وفق السياسة المعتمدة.
 7. عرّف سياسة حجز المخزون عند تعثر البنك ووقت انتهاء الدفع مع المزود تجاريًا قبل الإنتاج.
@@ -419,3 +425,28 @@ Next proposed stage (do not begin before approval):
 The detailed Stage 0 model in [domain-model.md](docs/architecture/domain-model.md) and [workflows.md](docs/architecture/workflows.md) distinguishes display, USD charge and provider settlement currencies. Proposed decimal precision, quote expiry/retry, refund allocation and finance reconciliation must be approved and tested in their feature stages. The legacy JOD profit example is display-currency arithmetic only, not a USD capture or settlement assertion.
 
 Stages 0–14 retain their sequence. Stage 1 may prepare isolated local development without selecting hosting; staging/production infrastructure requires later explicit authorization and hosting/data-region review. Stage 2 models external identities, anonymous carts, FX snapshots and warehouse/report records. Stages 3/4 enforce the Google/Apple boundary. Stage 7 validates USD hosted Visa/Mastercard only, refunds and chargebacks. Stage 9 adds external-delivery reports and warehouse settings. Stage 10 adds display/USD/settlement reconciliation; automated tax implementation remains deferred without removing tax duties. Exceptional physical remedies remain distinct from voluntary returns/exchanges, which are disallowed.
+
+## Hybrid release baseline — 2026-11-21
+
+Version 1.2 records the owner's requested change from a proposed single stock pool to hybrid fulfillment from the first release. B01–B07 remain binding. B08 still separates hosting from dispatch configuration; its physical warehouse requirement applies only to active warehouse sources. A supplier-only operation does not need a merchant-owned warehouse. Commercial registration and merchant account configuration are supported production-readiness records, not prerequisites for local development or authorized sandbox testing. Applicable legal/provider approvals are mandatory before production payment activation. Synthetic warehouses/suppliers and simulated adapters suffice locally; provider-issued test access may be required for real sandbox calls. Stage 0 remains FAIL pending design decisions and owner acceptance; this scope authorization is not Stage 1 approval. Production merchant registration/account approval is not a local-development gate. Provider selection requires merchant-specific evidence when pursued before integration; missing production onboarding cannot block synthetic local work after Stage 0 design acceptance.
+
+| ID | Required hybrid release behavior | Detailed authority |
+|---|---|---|
+| H01 | Warehouse fulfillment, multiple warehouses and inventory locations; per-location atomic PostgreSQL reservations and no overselling | [Domain](docs/architecture/domain-model.md), [workflows](docs/architecture/workflows.md) |
+| H02 | Dropshipping fulfillment, multiple suppliers, versioned supplier product offers/availability/costs; supplier-reported availability is not guaranteed reserved stock | [Requirements](docs/architecture/requirements.md), [domain](docs/architecture/domain-model.md) |
+| H03 | Warehouse, Dropshipping and Hybrid modes on one product/variant identity; multiple sources per variant, multi-supplier orders, mixed-source orders and multiple shipments | [Domain](docs/architecture/domain-model.md) |
+| H04 | Durable supplier purchase orders, manual supplier confirmations as a required path; optional supplier API integrations, no blind retry of unknown supplier orders | [Boundaries](docs/architecture/system-design.md), [workflows](docs/architecture/workflows.md) |
+| H05 | Supplier stock rejection, supplier timeout, supplier price changes, cancellation and recovery/compensation with immutable evidence | [Workflows](docs/architecture/workflows.md) |
+| H06 | Compare authorization/capture versus immediate capture using actual merchant-specific capabilities; do not collect before commitments without explicit risk acceptance | [Payment](docs/architecture/payment-feasibility.md) |
+| H07 | Fulfillment allocations and order fulfillment groups; warehouse-to-customer and supplier-to-customer external delivery, tracking and structured delivery reports | [Domain](docs/architecture/domain-model.md), [workflows](docs/architecture/workflows.md) |
+| H08 | Partial fulfillment, supplier fulfillment failure after payment, refunds/reconciliation and duplicate supplier order prevention; no duplicate charge or incorrect warehouse deduction | [Verification](docs/architecture/verification.md) |
+| H09 | Supplier/warehouse scoped permissions, credential security, validated supplier data, minimal delivery disclosure and audit | [Security](docs/architecture/security-privacy.md) |
+| H10 | Local development without a physical warehouse, commercial registration or configured merchant account; production legal/provider approvals and source readiness remain mandatory | [Requirements](docs/architecture/requirements.md) |
+
+### Revised scope and dependencies within stages 0–14
+
+This section extends the existing stage descriptions without adding, removing or reordering stages. Stage 0 reviews hybrid requirements, source-aware ERD, supplier/payment failure flows, threat model and open operating choices. Stage 1 supports synthetic local supplier/warehouse fixtures and future supplier secrets separation. Stage 2 models the source tables above with scoped FKs, immutable costs, quantity/uniqueness guards and supplier inbox/outbox. Stage 3 enforces warehouse/supplier action and resource grants. Stage 4 exposes split delivery estimates, confirmation/pending and partial progress using fixtures until Stages 6/7/9. Stage 5 manages multiple warehouses/locations, offers and supplier freshness. Stage 6 implements source routing, warehouse reservations, durable manual supplier confirmation/PO orchestration, timeout/rejection/price compensation and simulated payment contracts. Stage 7 proves the selected hosted USD Visa/Mastercard + 3DS payment timing policy in an authorized sandbox, including authorization/capture only if verified. Stage 8 extends abuse limits to supplier holds and callbacks. Stage 9 delivers staff supplier/warehouse operations, groups/shipments/tracking/reports and partial cancellation. Stage 10 reconciles supplier commitments, costs, payables and cancellations separately from customer USD payments/payouts. Stage 11 preserves discount/refund component allocations across groups. Stage 12 governs source and shipment audit. Stage 13 proves mixed-source, multi-supplier/multi-warehouse concurrency and fault recovery. Stage 14 requires operating approvals, source readiness and reconciliation/alert runbooks.
+
+Required supplier backend operations belong in Stage 6 even when the admin UI arrives in Stage 9. Optional live supplier API adapters may follow an approved supplier contract; the manual path makes the hybrid release independent of those integrations. No live hybrid checkout before Stage 7 evidence and Stage 9 operational readiness. Supplier failure does not initiate a second customer charge. Warehouse sale movements occur once per active reserved allocation upon verified capture; supplier allocations never decrement warehouse inventory. Authorization alone does not sell stock. Paid is a money fact, never proof of supplier commitment or complete delivery.
+
+Operational decisions remain unresolved: actual suppliers/locations and service regions, routing priority/splits, supplier commitments and cancellation enforceability, freshness/confirmation SLAs, payment capabilities and hold periods, price-change loss limits, partial cancellation/customer consent, supplier cost/invoice settlement and lawful cross-border/data handling. See Q15–Q20; no provider or fixed exchange rate is selected.
