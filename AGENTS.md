@@ -4,7 +4,7 @@
 
 ## Project definition
 
-An e-commerce store for Jordan and Kuwait with customer and administration interfaces, Arabic/English localization, physical products only, hosted Visa and Mastercard payments with 3D Secure, products, carts, inventory reservations, orders, payments, refunds, finance, promotions and audit logs. Proposed stack: React/TypeScript, NestJS/TypeScript, PostgreSQL/Prisma, Redis, Docker and CI/CD.
+An e-commerce store for Jordan and Kuwait with customer and administration interfaces, Arabic/English localization, physical products only, hosted Visa and Mastercard payments with 3D Secure, products, carts, inventory reservations, orders, payments, refunds, finance, promotions and audit logs. BD17-approved stack: React, TypeScript, NestJS, PostgreSQL, Prisma, Redis and Docker, with a modular monolith backend. CI/CD remains planned; unapproved ancillary choices and versions remain open.
 
 ## Mandatory implementation rules
 
@@ -62,3 +62,13 @@ Follow BD01–BD13 in [the v1.3 baseline](ECOMMERCE_MASTER_REFERENCE.md#stage-0-
 Domestic sources only for each market in release one. No voluntary customer cancellation, returns or exchanges; preserve mandatory legal rights, payment-error remedies, chargebacks and merchant-initiated unavailable-item resolution. Keep all other B/H baseline requirements unless expressly superseded. Technical repository documentation must be English; customer Arabic/English and RTL/LTR remain required.
 
 Update documentation and documentation tests only on `docs/stage-0-revision`. After review and successful checks commit and push as requested; do not merge or start Stage 1. Stage 0 remains FAIL pending unresolved design decisions and explicit owner acceptance. Operational values may close at their stated integration/dispatch/production gates; do not invent values or require production registration locally.
+
+## Authorized Stage 0 v1.4 — 2026-11-22
+
+Preserve B01–B08, H01–H10 and BD01–BD13. Follow [BD14–BD18](ECOMMERCE_MASTER_REFERENCE.md#stage-0-v14-owner-decisions--2026-11-22): Finance handles authorized refunds; large refunds require additional Store Owner approval with configurable, unselected monetary thresholds and separate request/approval/execution grants. Internal approval must not delay legally required refunds beyond applicable deadlines.
+
+Minimum-cost local development uses Ubuntu, free local tools where practical, Docker Engine and Docker Compose. No paid hosting, production environment, commercial provider subscription or production merchant account is required for Stage 1 local work. Initial catalog is fewer than 100 products; this sets no traffic, concurrency, uptime or capacity target. React, TypeScript, NestJS, PostgreSQL, Prisma, Redis and Docker and the modular monolith are approved; versions await Stage 1 compatibility review. Keep storefront/admin logically separated with backend authorization.
+
+Plan isolated PostgreSQL/Redis networks, persistent PostgreSQL storage and an approved backup/restore strategy, minimal port exposure, synthetic fixtures, secret exclusion from Git/images, and review Docker socket access, privileges, mounts, image provenance and development configuration. Production Secrets Manager and other later production controls remain mandatory at their readiness gates; local development does not require paid services.
+
+The owner wants to understand every implementation decision: use the [Stage 1 learning checklist](docs/architecture/stage-plan.md#stage-1-learning-checklist--v14), explaining purpose, tradeoffs, file changes, test expectations and actual results after each later authorized step. This revision documents the checklist only. No application code, dependencies, infrastructure, migrations, merge or Stage 1 execution. After successful documentation checks and review, commit/push docs/stage-0-revision as requested. Stage 0 acceptance remains pending (FAIL); only explicit owner approval can open Stage 1.

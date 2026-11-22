@@ -1,10 +1,10 @@
 # Stage 0 revision verification and report
 
-Date: 2026-11-22 (Asia/Amman). Branch: `docs/stage-0-revision`. This v1.3 report supersedes previous run results. Documentation-only revision; Stage 1 has not started.
+Date: 2026-11-22 (Asia/Amman). Branch: `docs/stage-0-revision`. This v1.4 report supersedes previous run results. Documentation-only revision; Stage 1 has not started.
 
 ## Approved requirement alignment
 
-B01–B08 and BD01–BD13 in the master are owner-approved; BD08 supersedes the earlier confirm-first default. Product type, external delivery/reporting, card brands, display/charge currency direction, authentication sequence, no voluntary returns/exchanges, deferred automated tax and optional local hosting are resolved business decisions. Remaining implementation choices do not reopen these decisions. Warehouse configuration is required independently of hosting: actual address/location, phone and email are due before active warehouse dispatch, while supplier dispatch uses its own valid origin/contact data; no merchant-owned warehouse is required locally or for supplier-only operation.
+B01–B08, BD01–BD13 and BD14–BD18 in the master are owner-approved; BD08 supersedes the earlier confirm-first default. Product type, external delivery/reporting, card brands, display/charge currency direction, authentication sequence, no voluntary returns/exchanges, deferred automated tax and optional local hosting are resolved business decisions. Remaining implementation choices do not reopen these decisions. Warehouse configuration is required independently of hosting: actual address/location, phone and email are due before active warehouse dispatch, while supplier dispatch uses its own valid origin/contact data; no merchant-owned warehouse is required locally or for supplier-only operation.
 
 ## Scenario review
 
@@ -67,6 +67,8 @@ H01–H10 are release-scope requirements; R15–R20, D11–D14, Q15–Q20, T13�
 
 ## v1.3 scenario review
 
+V43–V55 retain their v1.3 design requirements; v1.4 adds V56–V62.
+
 BD01–BD13 tests below are documentary contracts with negative mutation fixtures, not executed application behavior. Runtime Not run for every scenario.
 
 | ID | Decisions | Scenario | Required design result | Review result |
@@ -87,9 +89,9 @@ BD01–BD13 tests below are documentary contracts with negative mutation fixture
 
 ## Documentation checks and limits
 
-Verifier checks document structure/local file existence, original B/H traceability, BD01–BD13 decision-row and scenario contracts, owning-file v1.3 controls, known contradictory statements and English-only technical text. Self-tests remove each required assertion/row and inject known unsafe alternatives; they are bounded textual regression checks, not general semantic proof. No external-link, anchor or Mermaid-rendering validation or fresh public-source review.
+Verifier checks document structure/local file existence, original B/H traceability, BD01–BD18 decision-row and V01–V62 scenario contracts, owning-file v1.3/v1.4 controls, L01–L11 learning explanations/tests, known contradictory statements and English-only technical text. Self-tests remove each required assertion/row and inject known unsafe alternatives; they are bounded textual regression checks, not general semantic proof. No external-link, anchor or Mermaid-rendering validation or fresh public-source review.
 
-## Commands executed and results
+## Historical v1.3 commands and results (retained evidence)
 
 | Command / action | Actual v1.3 result |
 |---|---|
@@ -105,40 +107,78 @@ Application lint/typecheck/unit/integration/API/E2E/security/concurrency tests, 
 
 ## Remaining blockers
 
-Stage 0 design acceptance: owner approval of revised diagrams, conditional flow, threat/privacy model, technology, detailed grants and remaining design policies (Q01–Q10/Q14–Q20). BD01–BD13 directions are resolved; payment timing, domestic scope and role families are not reopened. Stage 0 remains FAIL; Stage 1 has not started.
+Stage 0 design acceptance: owner approval of revised diagrams, conditional flow, threat/privacy model, remaining technical details (BD17 core stack and BD18 local platform approved), detailed grants and remaining design policies (Q01–Q10/Q14–Q20). BD01–BD13 directions are resolved; payment timing, domestic scope and role families are not reopened. Stage 0 remains FAIL; Stage 1 has not started.
 
 Operational values before affected activation: supplier confirmation SLA durations, global supplier timeout maximum, price-loss thresholds/authorities, refund approval thresholds, shipping allocation rules, refund processing deadlines and customer notification/consent procedures. FX source/TTL/rounding/accounting, legal manual tax/invoice/remedy handling, privacy/retention and incident/reconciliation ownership also remain open. Actual suppliers/warehouse counts, contacts and domestic service coverage are due before source dispatch, independently of hosting. No values are invented.
 
 Provider integration requires actual PG01 eligibility assessment, PG02–PG11 capability/refund/idempotency evidence and authorized sandbox access. Production requires applicable merchant registration/legal/provider approvals, consumer protection and tax compliance, source readiness, funded refund/exposure controls and explicit activation authorization. No selected provider or fixed FX. These production values are not local-fixture prerequisites. Owed customer refunds cannot depend on supplier reimbursement.
 
+## v1.4 scenario review
+
+BD14–BD18 extend previous decisions; documentary design coverage only, runtime Not run.
+
+| ID | Decisions | Scenario | Required design result | Review result |
+|---|---|---|---|---|
+| V56 | BD14 | Large refund approval | Finance handles authorized refunds; large refunds require additional Store Owner approval, separate request/approval/execution grants, exact payload/version evidence and cumulative anti-splitting checks; missing owner approval denies discretionary execution | Documented; runtime Not run |
+| V57 | BD14 | Refund deadline and duplicate/excess controls | Internal approval cannot prevent legally required refunds within applicable deadlines; approved coverage/escalation preserves legal rights; pending/UNKNOWN/dispute capacity and idempotency prevent duplicate or excessive refunds, original USD allocation unchanged | Documented; runtime Not run |
+| V58 | BD15 | Minimum-cost local development | Ubuntu/free local tools wherever practical; no paid hosting, production environment, commercial provider subscription or production merchant account as a Stage 1 prerequisite; production operating costs remain undecided | Documented; runtime Not run |
+| V59 | BD16 | Small extensible product catalog | Fewer than 100 products initially, no schema cap at 99, relational variants and hybrid sources preserved; no unnecessary distributed infrastructure or specialized search; no traffic/concurrency/uptime/capacity target inferred | Documented; runtime Not run |
+| V60 | BD17 | Approved stack and modular monolith | React, TypeScript, NestJS, PostgreSQL, Prisma, Redis and Docker approved; modular monolith and logically separate storefront/admin use backend permissions; dependency versions await Stage 1 compatibility review | Documented; runtime Not run |
+| V61 | BD18 | Local isolation persistence and secret safety | Ubuntu with Docker Engine and Docker Compose; isolated DB/Redis networks, no unnecessary published ports, persistent PostgreSQL plus approved backup/restore strategy; socket/privileges/mounts/image provenance/configuration reviewed, secrets excluded from Git/images, synthetic fixtures only | Documented; runtime Not run |
+| V62 | BD15 BD17 BD18 | Stage 1 learning without execution | L01–L11 explain every future decision, image/container, Engine/Compose, Dockerfile/.dockerignore, services/networks, volumes, logs, environment/secrets, health, DB/Redis connectivity, privileges/security and testing; tests follow each future step, Stage 1 not executed | Documented; runtime Not run |
+
+<a id="commands-executed-and-results"></a>
+
+## Current v1.4 commands and results
+
+| Command / review | Actual v1.4 result |
+|---|---|
+| `python3 docs/architecture/verify_docs.py` | PASS, exit 0: 11 Markdown documents, baseline/hybrid/BD01–BD18 owning-file and row contracts, T01–T24, V01–V62, L01–L11, English-script checks and all stages 0–14 |
+| `python3 docs/architecture/verify_docs.py --self-test` | PASS, exit 0: 1526 standard-library documentary self-checks. Includes removal of each new contract/decision/scenario/learning-row assertion, missing-row traceability, 29 unsafe-policy injections across all 11 Markdown files, and all previous negative/English-script/Decimal checks |
+| `python3 docs/architecture/verify_docs.py --scan-arabic` | PASS, exit 0: 12 tracked technical files, 0 matching lines |
+| `git diff --check` | PASS, exit 0 |
+| Focused `git diff` review of all 11 changed files | Core stack/local budget/platform/catalog/owner approval directions resolved; operational values kept open. Refund controls retain legal deadlines, original USD, idempotency and held capacity. Existing payment, hybrid, localization and 15-stage requirements preserved |
+| Read-only Python comparison using `git show HEAD:<file>` | PASS: all 31 master B01–B08 / H01–H10 / BD01–BD13 rows unchanged; all 34 per-document existing Markdown link targets retained. Legacy anchors retained for renamed headings |
+| Intermediate documentation check | Initial verifier FAILED on missing V43–V55 range label after report editing; label restored and checks rerun successfully. No failed check ignored |
+
+Application/runtime lint/typecheck/unit/integration/API/E2E/security/concurrency, Docker/Compose execution or installation, real database/persistence/backup restore, dependency/image scans, provider/supplier sandbox and legal compliance verification: **Not run**. Only documentation and its standard-library verifier changed. Learning checklist tests describe future obligations, not executed evidence. No dependencies, application code, infrastructure, migrations or production configuration created; no Stage 1 work performed. Historical v1.3 results above remain historical evidence only.
+
+## Remaining Stage 0 acceptance decisions after v1.4
+
+Resolved: Finance refund handling/additional Store Owner approval for large refunds, minimum-cost Ubuntu/free local tools, fewer than 100 products, approved core stack/modular monolith and Ubuntu Docker Engine/Compose direction. These do not remain open choices. Dependency versions are not locked; no traffic/concurrency/uptime/capacity promise follows from product count.
+
+Still requires explicit owner acceptance: revised design/diagrams, remaining D03–D14 details, detailed backend grants and refund separation/coverage policy, FX precision/rounding and source/TTL design, reservation/late-payment recovery, identity/session/privacy/retention rules, domestic shipping/refund allocation and consent, supplier SLA/loss and reconciliation escalation design. See Q01–Q20; actual suppliers/warehouse data, thresholds/durations, notification/refund deadlines and legal/tax/provider evidence remain due at their stated integration/operational/production gates. Actual refund monetary threshold is unselected; internal approval must not delay legally required refunds beyond applicable deadlines.
+
+Stage 1 compatibility/host-resource review and local backup/restore strategy are due before their implementation after authorization; Stage 0 does not select versions or fabricate recovery objectives. Traffic/load/RTO/RPO and production operating costs remain undecided. No paid hosting, production environment/subscription or production merchant account is required for local development. Explicit Stage 0 acceptance and separate Stage 1 authorization remain mandatory; no merge.
+
 ## Revised Stage 0 report
 
 ```text
-Stage: 0 — v1.3 business decisions and English documentation
-Work completed: BD01–BD13 architecture, domestic rule routing, conditional
-  immediate capture before supplier confirmation, alternative sourcing,
-  consent-gated available-item fulfillment, original-USD partial/full refunds,
-  dynamic shipping, SLA/loss controls, finance risk and named role grants.
-  All technical documentation translated to English; customer Arabic/English
-  RTL/LTR preserved. No application, dependencies or production changes.
-Files changed: AGENTS.md, ECOMMERCE_MASTER_REFERENCE.md, nine architecture
-  Markdown files and verify_docs.py (12 files).
-Tests added: BD01–BD13 contracts, V43–V55, negative/removal/consistency and
-  English script checks. Documentation tests only.
-Commands executed: See actual command/result table above.
+Stage: 0 — v1.4 owner decisions and learning plan
+Work completed: BD14–BD18 recorded; approval matrix/refund evidence,
+  approved core technology/local environment, extensible small catalog,
+  container security and Stage 1 learning checklist L01–L11 documented.
+  B01–B08, H01–H10, BD01–BD13, all stages and localization preserved.
+Files changed: AGENTS.md, ECOMMERCE_MASTER_REFERENCE.md; architecture README,
+  requirements, system-design, security-privacy, stage-plan, verification,
+  verify_docs.py; workflows and domain-model for refund consistency (11 files).
+Tests added: BD14–BD18/V56–V62/L01–L11 contract, removal and negative
+  consistency fixtures, retaining baseline and English-only checks.
+Commands executed: See current v1.4 command/result table above.
 Results (Passed/Failed/Not run): Documentation verifier PASS; self-test PASS
-  (1014 checks); whitespace PASS; tracked Arabic scan PASS (12 files, 0 hits).
-  Intermediate failures corrected as reported above. Application/provider,
-  database/security/concurrency runtime Not run; no implementation exists.
-Security review and risks: T01–T17 retained; T18–T21 add paid-unconfirmed
-  exposure/refund funding, alternative routing/consent, loss authority and
-  shipping/refund abuse controls. Proposed controls, no runtime proof.
-Database/migrations checked: Logical keys, quantity/currency and transaction
-  invariants reviewed; no database/migration created, applied or executed.
-Known issues: Open design acceptance and operational/evidence gates above.
-Acceptance gate: FAIL — passing documentation checks is not owner acceptance.
-Approval required before next stage: Explicit owner Stage 0 acceptance and
-  Stage 1 authorization. Do not merge or begin Stage 1.
+  (1526 checks); tracked Arabic scan PASS (12 files, 0 hits); diff check PASS.
+  Earlier missing-range failure corrected as reported above. Application,
+  Docker/database/restore/provider/security runtime Not run.
+Security review and risks: Refund privilege/threshold splitting, stale
+  approval, duplicate/excess refund and deadline delays; Docker host access,
+  mounts, port/secret/image leakage and persistence/restore risks documented.
+  Controls proposed only; no runtime safety claim.
+Database/migrations checked: Logical refund evidence/locks reviewed;
+  no database, schema migration or restore executed.
+Known issues: Remaining acceptance, thresholds, operational policies,
+  compatibility/backup and production evidence/cost gates above.
+Acceptance gate: FAIL — pending explicit owner approval.
+Approval required before next stage: Yes; no Stage 1 execution or merge.
 ```
 
 Git workflow: review and commit/push docs/stage-0-revision after successful checks.

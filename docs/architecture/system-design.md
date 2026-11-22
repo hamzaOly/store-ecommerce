@@ -27,7 +27,7 @@ flowchart TD
   Worker --> Carrier[External delivery / structured reports]
 ```
 
-The provider page is a separate browser destination. Card input stays there. Both public and admin applications call protected backend routes; hiding an admin URL offers no authorization. The webhook has provider authentication rather than customer-session authentication. Network exposure, TLS, WAF, isolation and recovery implementation belong to Stage 1 and are not asserted to exist.
+The provider page is a separate browser destination. Card input stays there. Both public and admin applications call protected backend routes; hiding an admin URL offers no authorization. The webhook has provider authentication rather than customer-session authentication. Local isolation/recovery belongs to Stage 1 after authorization. The edge/TLS/WAF and production Secrets Manager model applies to separately authorized hosted environments, not paid local prerequisites. None is asserted to exist.
 
 ## Domain ownership
 
@@ -123,3 +123,26 @@ Quotes owns BD10 shipping inputs: delivery company, origin, destination region, 
 | PUT /admin/suppliers/:id/sla-policy | Explicit supplier configuration grant/resource scope, valid supplier duration bounded by approved global maximum; versioned audit, no invented defaults |
 
 BD06 Store Owner / Super Admin, Product Management, Warehouse Operations, Supplier Operations, Order Management, Finance and Security and Audit are role families, not permission bypasses. Apply action-level and resource-level authorization to all HTTP, bulk/export, worker and manual paths; supplier callback cannot approve refunds or mark customer paid. Finance request/approve/execute and loss override remain separate grants with configured thresholds. No voluntary customer cancellation API; remedy requests preserve legal/payment rights (BD09).
+
+## v1.4 approved technology responsibilities and local boundaries
+
+BD17 approves the core stack and retains the modular monolith. Customer storefront and administrative interface remain logically separate; backend action/resource authorization applies regardless of which UI sends a request. A separately runnable worker shares domain services and PostgreSQL invariants, not independently authoritative services. BD16 fewer than 100 products supports a simple extensible relational catalog and ordinary PostgreSQL queries/indexes; no unnecessary distributed infrastructure or specialized search service. Product count does not determine traffic, concurrency, uptime or capacity. Measure those separately before scaling.
+
+| Approved technology | Responsibility | Relevant tradeoff / review before Stage 1 implementation |
+|---|---|---|
+| React | Separate customer/admin UI composition; Arabic/English RTL/LTR | UI state cannot authorize payment, price or permissions; avoid unnecessary frontend complexity |
+| TypeScript | Typed UI/API/domain code and shared contracts | Compile-time types do not validate untrusted runtime input; backend validation still required |
+| NestJS | Modular monolith API, domain boundaries, guards and orchestration | Framework conventions help organization but do not prove resource authorization or transactional correctness |
+| PostgreSQL | Authoritative relational catalog, warehouse reservation, payment/finance/audit state and transactions | Locks, indexes, constraints, persistent storage and tested restore remain essential even with a small catalog |
+| Prisma | Typed database access and reviewed migrations in Stage 2 | Explicit SQL/locks/constraints may be required; ORM alone does not prevent concurrency bugs |
+| Redis | Cache/rate-limit acceleration where justified | Adds a local service; cache loss must not release stock, authorize money or destroy financial truth. Recoverability must be tested independently |
+| Docker | Reproducible local service packaging/isolation | Containers share host trust boundaries; daemon/socket privileges, mounts, image provenance and secret leakage require review |
+| Ubuntu + Docker Engine + Docker Compose | BD18-approved local OS, container runtime and multi-service configuration | Host/version compatibility and resource use need Stage 1 review. No dependency versions are locked in Stage 0 |
+
+BD15 minimum-cost local development uses free tools wherever practical; no paid hosting, production environment, commercial provider subscription or production merchant account is required. Production operating costs remain undecided; real provider sandbox use still needs authorized access. The production edge/storage/Secrets Manager diagram is a later deployment model, not a list of paid local prerequisites. Tailwind/test tools/CI configuration and future hosting remain proposals where not independently approved.
+
+Local network design: only services that need PostgreSQL/Redis join the appropriate isolated Compose network. Database and Redis have no unnecessary host-published ports; if a later approved debugging need requires access, scope it to loopback, least privilege and temporary exposure, then test it. Service-to-service connections use service identities/DNS and scoped credentials, not a browser's direct DB connection. Restrict outbound access where practical without preventing necessary authorized development operations. A network label alone is not proof of host isolation.
+
+Use a named PostgreSQL volume with a reviewed lifecycle; restarting/recreating a container must preserve data. A volume is not a backup: approve backup location, access/encryption, retention, schedule, restore compatibility and recovery objectives, then test restoration into separate disposable local storage with synthetic records before destructive actions. Redis remains disposable or recoverable under its approved cache/rate-limit policy, never a financial authority. Stage 2 owns application schema/migrations; local readiness checks in Stage 1 do not authorize those migrations.
+
+BD14 Payments/Finance separates refund request, Finance approval, additional Store Owner approval for large refunds and execution. Backend verifies current policy/approval evidence and held refundable capacity under order/payment locks immediately before creating the idempotent provider operation. Supplier/order staff cannot bypass it; Store Owner role alone is not an unrestricted execution grant. Workflow details preserve original USD allocation, UNKNOWN reconciliation, immutable audit and timely statutory refunds.

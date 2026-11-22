@@ -70,7 +70,7 @@ CONTRADICTIONS = (
 # Bounded assertions in the owning documents, not a substitute for design review.
 HYBRID_CONTRACTS = {
     "../../AGENTS.md": ("Warehouse, Dropshipping and Hybrid", "Supplier-reported availability is not guaranteed reserved stock", "Manual supplier operations are required", "Production payments require applicable legal and provider approvals"),
-    "../../ECOMMERCE_MASTER_REFERENCE.md": ("**Version:** 1.3", "multiple warehouses", "supplier-reported availability is not guaranteed reserved stock", "authorization/capture versus immediate capture", "supplier_purchase_orders", "fulfillment_allocations", "Stage 0 remains FAIL", "Production merchant registration/account approval is not a local-development gate"),
+    "../../ECOMMERCE_MASTER_REFERENCE.md": ("**Version:** 1.4", "multiple warehouses", "supplier-reported availability is not guaranteed reserved stock", "authorization/capture versus immediate capture", "supplier_purchase_orders", "fulfillment_allocations", "Stage 0 remains FAIL", "Production merchant registration/account approval is not a local-development gate"),
     "requirements.md": ("one product/variant record", "Manual supplier operations are mandatory", "supplier API integrations are optional", "No owned physical warehouse, commercial registration or configured merchant account", "Supplier-reported availability is not guaranteed reserved stock", "Q17", "Supplier Operations staff"),
     "domain-model.md": ("unique (variant_id, inventory_location_id)", "supplier_product_offers", "supplier_availability", "supplier_purchase_orders", "supplier_confirmations", "supplier_costs", "supplier_failures", "supplier_cancellations", "fulfillment_allocations", "order_fulfillment_groups", "shipment_items", "tracking_events", "inventory_id XOR offer_id", "same order", "operation_key UNIQUE", "payment_operations", "warehouse_id XOR supplier_id", "Authorization alone leaves reservations ACTIVE", "PARTIALLY_FULFILLED_CLOSED", "Supplier-reported availability is not guaranteed reserved stock"),
     "system-design.md": ("Procurement owns", "Supplier-reported availability is not guaranteed reserved stock", "POST /admin/supplier-orders/:id/confirmations", "POST /supplier-webhooks/:adapter", "outside locks", "Secrets Manager", "no owned warehouse, commercial registration or production merchant account needed"),
@@ -78,7 +78,7 @@ HYBRID_CONTRACTS = {
     "payment-feasibility.md": ("PG11", "Authorization/capture", "Confirm-first immediate capture", "Immediate capture before confirmation", "Actual collection disabled", "No option is assumed supported", "authorization is not PAID", "No second customer charge", "Supplier reimbursements cannot delay owed customer refunds", "Stage 0 approves selection criteria, conditional flows and the evidence plan"),
     "security-privacy.md": ("Cross-supplier or cross-warehouse IDOR", "SSRF", "Supplier-reported availability is not guaranteed reserved stock", "Stable business idempotency", "Sensitive delivery information", "actor/time/source/business reference"),
     "stage-plan.md": ("manual supplier PO/confirmation/cancellation backend", "PG11", "supplier API integrations are optional", "Stages 0–14 are retained", "Supplier-reported availability is not guaranteed reserved stock", "No physical warehouse ownership, commercial registration or production merchant configuration"),
-    "README.md": ("master version 1.3", "Supplier-reported availability is not guaranteed reserved stock", "multiple shipments", "PG11", "V27–V42", "commercial registration/account approval is not a prerequisite for local development"),
+    "README.md": ("master version 1.4", "Supplier-reported availability is not guaranteed reserved stock", "multiple shipments", "PG11", "V27–V42", "commercial registration/account approval is not a prerequisite for local development"),
     "verification.md": ("V27–V42", "H01–H10", "Acceptance gate: FAIL", "runtime Not run"),
 }
 # Topic and outcome belong in the same traceable scenario row.
@@ -169,11 +169,12 @@ def check_traceability(base=BASE):
     errors = []
     for filename, prefix, count in (
         ("../../ECOMMERCE_MASTER_REFERENCE.md", "B", 8),
-        ("../../ECOMMERCE_MASTER_REFERENCE.md", "BD", 13),
+        ("../../ECOMMERCE_MASTER_REFERENCE.md", "BD", 18),
         ("requirements.md", "R", 20), ("requirements.md", "D", 14),
-        ("requirements.md", "Q", 20), ("security-privacy.md", "T", 21),
-        ("payment-feasibility.md", "PG", 11), ("verification.md", "V", 55),
+        ("requirements.md", "Q", 20), ("security-privacy.md", "T", 24),
+        ("payment-feasibility.md", "PG", 11), ("verification.md", "V", 62),
         ("../../ECOMMERCE_MASTER_REFERENCE.md", "H", 10),
+        ("stage-plan.md", "L", 11),
     ):
         path = base / filename
         content = path.read_text(encoding="utf-8") if path.is_file() else ""
@@ -216,7 +217,7 @@ V13_CONTRACTS = {'../../AGENTS.md': ('BD01–BD13',
                      'BD08 supersedes',
                      'explicit activation authorization',
                      'Technical repository documentation must be English'),
- '../../ECOMMERCE_MASTER_REFERENCE.md': ('**Version:** 1.3',
+ '../../ECOMMERCE_MASTER_REFERENCE.md': ('**Version:** 1.4',
                                          'Owner-selected commercial risk',
                                          'explicit activation authorization',
                                          'supplier-specific configurable confirmation SLAs',
@@ -269,7 +270,7 @@ V13_CONTRACTS = {'../../AGENTS.md': ('BD01–BD13',
  'stage-plan.md': ('BD01–BD13',
                    'immediate capture before confirmation',
                    'explicit activation authorization'),
- 'README.md': ('master version 1.3', 'BD01–BD13', 'customer Arabic/English RTL/LTR is preserved'),
+ 'README.md': ('master version 1.4', 'BD01–BD13', 'customer Arabic/English RTL/LTR is preserved'),
  'verification.md': ('BD01–BD13',
                      'V43–V55',
                      'Acceptance gate: FAIL',
@@ -464,6 +465,250 @@ def scan_tracked_arabic():
     return bool(failures)
 
 
+
+# v1.4 owning-file and row-scoped contracts; textual design checks only.
+V14_CONTRACTS = {'../../AGENTS.md': ('Authorized Stage 0 v1.4',
+                     'additional Store Owner approval',
+                     'free local tools',
+                     'Docker Engine and Docker Compose',
+                     'Stage 1 learning checklist'),
+ '../../ECOMMERCE_MASTER_REFERENCE.md': ('**Version:** 1.4',
+                                         'BD14–BD18',
+                                         'Production operating costs remain undecided',
+                                         'dependency versions await Stage 1 compatibility review',
+                                         'Stage 0 acceptance remains pending (FAIL)'),
+ 'README.md': ('master version 1.4',
+               'v1.4 owner decisions and learning plan',
+               'Stage 1 learning checklist'),
+ 'requirements.md': ('BD17 APPROVED',
+                     'additional Store Owner approval for large refunds',
+                     'monetary threshold/currency/boundary',
+                     'no artificial schema cap at 99',
+                     'before implementation. Do not lock versions now'),
+ 'system-design.md': ('v1.4 approved technology responsibilities',
+                      'no unnecessary distributed infrastructure or specialized search service',
+                      'A volume is not a backup',
+                      'Production operating costs remain undecided',
+                      'no dependency versions are locked in Stage 0',
+                      'no unnecessary host-published ports'),
+ 'workflows.md': ('v1.4 refund approval and deadline controls',
+                  'a second Finance approver cannot substitute for the owner',
+                  'monetary threshold is not yet selected',
+                  'splitting or concurrent requests cannot evade owner approval',
+                  'Internal approval processes must not prevent legally required refunds within '
+                  'applicable deadlines',
+                  'Missing coverage is an operational blocker for new collection'),
+ 'domain-model.md': ('v1.4 refund approval evidence',
+                     'additional Store Owner approval for large refunds',
+                     'Threshold amount, currency/boundary and aggregation values remain unselected',
+                     'pending/UNKNOWN requests/disputes'),
+ 'security-privacy.md': ('v1.4 local container and refund security review',
+                         'T22 High',
+                         'T23 High',
+                         'T24 High',
+                         'Docker socket and docker-group membership as privileged host access',
+                         'image layers/history',
+                         'No real customer or payment data'),
+ 'stage-plan.md': ('Stage 1 learning checklist — v1.4',
+                   'explain purpose, alternatives/tradeoffs',
+                   'actual test commands/results',
+                   'Planning only: do not execute Stage 1 tasks',
+                   'Production operating costs remain undecided'),
+ 'verification.md': ('Current v1.4 commands and results',
+                     'Remaining Stage 0 acceptance decisions after v1.4',
+                     'BD14–BD18/V56–V62/L01–L11',
+                     'Acceptance gate: FAIL')}
+
+V14_ROWS = {'../../ECOMMERCE_MASTER_REFERENCE.md': {'BD14': ('Finance staff',
+                                                  'additional Store Owner approval',
+                                                  'configurable thresholds',
+                                                  'separate request/approval/execution',
+                                                  'audit',
+                                                  'duplicate/excess',
+                                                  'applicable deadlines',
+                                                  'monetary threshold'),
+                                         'BD15': ('Minimum-cost local development',
+                                                  'Ubuntu',
+                                                  'free local tools',
+                                                  'No paid hosting',
+                                                  'production environment',
+                                                  'commercial provider subscription',
+                                                  'production merchant account',
+                                                  'Production operating costs remain undecided'),
+                                         'BD16': ('fewer than 100 products',
+                                                  'relational catalog extensible',
+                                                  'unnecessary distributed infrastructure',
+                                                  'specialized search services',
+                                                  'traffic, concurrency, uptime or capacity'),
+                                         'BD17': ('React, TypeScript, NestJS, PostgreSQL, Prisma, '
+                                                  'Redis and Docker',
+                                                  'modular monolith',
+                                                  'logically separated storefront/admin',
+                                                  'backend-enforced permissions',
+                                                  'responsibilities/tradeoffs',
+                                                  'dependency versions await Stage 1 compatibility '
+                                                  'review'),
+                                         'BD18': ('Ubuntu with Docker Engine and Docker Compose',
+                                                  'Isolate database/Redis networks',
+                                                  'persistent PostgreSQL',
+                                                  'approved backup/restore',
+                                                  'unnecessary published DB/Redis',
+                                                  'secrets from Git/images',
+                                                  'Docker socket access',
+                                                  'privileges',
+                                                  'mounts',
+                                                  'image provenance',
+                                                  'development configuration',
+                                                  'No real customer or payment data')},
+ 'verification.md': {'V56': ('BD14',
+                             'Large refund approval',
+                             'Finance handles authorized refunds; large refunds require additional '
+                             'Store Owner approval, separate request/approval/execution grants, '
+                             'exact payload/version evidence and cumulative anti-splitting checks; '
+                             'missing owner approval denies discretionary execution'),
+                     'V57': ('BD14',
+                             'Refund deadline and duplicate/excess controls',
+                             'Internal approval cannot prevent legally required refunds within '
+                             'applicable deadlines; approved coverage/escalation preserves legal '
+                             'rights; pending/UNKNOWN/dispute capacity and idempotency prevent '
+                             'duplicate or excessive refunds, original USD allocation unchanged'),
+                     'V58': ('BD15',
+                             'Minimum-cost local development',
+                             'Ubuntu/free local tools wherever practical; no paid hosting, '
+                             'production environment, commercial provider subscription or '
+                             'production merchant account as a Stage 1 prerequisite; production '
+                             'operating costs remain undecided'),
+                     'V59': ('BD16',
+                             'Small extensible product catalog',
+                             'Fewer than 100 products initially, no schema cap at 99, relational '
+                             'variants and hybrid sources preserved; no unnecessary distributed '
+                             'infrastructure or specialized search; no '
+                             'traffic/concurrency/uptime/capacity target inferred'),
+                     'V60': ('BD17',
+                             'Approved stack and modular monolith',
+                             'React, TypeScript, NestJS, PostgreSQL, Prisma, Redis and Docker '
+                             'approved; modular monolith and logically separate storefront/admin '
+                             'use backend permissions; dependency versions await Stage 1 '
+                             'compatibility review'),
+                     'V61': ('BD18',
+                             'Local isolation persistence and secret safety',
+                             'Ubuntu with Docker Engine and Docker Compose; isolated DB/Redis '
+                             'networks, no unnecessary published ports, persistent PostgreSQL plus '
+                             'approved backup/restore strategy; socket/privileges/mounts/image '
+                             'provenance/configuration reviewed, secrets excluded from Git/images, '
+                             'synthetic fixtures only'),
+                     'V62': ('BD15 BD17 BD18',
+                             'Stage 1 learning without execution',
+                             'L01–L11 explain every future decision, image/container, '
+                             'Engine/Compose, Dockerfile/.dockerignore, services/networks, '
+                             'volumes, logs, environment/secrets, health, DB/Redis connectivity, '
+                             'privileges/security and testing; tests follow each future step, '
+                             'Stage 1 not executed')},
+ 'stage-plan.md': {'L01': ('Image vs. container',
+                           'template',
+                           'Inspect image/container',
+                           'start/stop/recreate'),
+                   'L02': ('Docker Engine and Docker Compose',
+                           'compatib',
+                           'validate a minimal',
+                           'review effective settings'),
+                   'L03': ('Dockerfile and .dockerignore',
+                           'build context',
+                           'synthetic canary',
+                           'image filesystem/history/logs'),
+                   'L04': ('Services and networks',
+                           'Published host ports',
+                           'deny unneeded peer/external access',
+                           'loopback-only'),
+                   'L05': ('Volumes and persistence',
+                           'not a backup',
+                           'restart/recreate persistence',
+                           'restore to separate disposable',
+                           'Do not apply application migrations'),
+                   'L06': ('Logs and debugging',
+                           'credentials',
+                           'controlled harmless startup/configuration error',
+                           'redact synthetic secret canaries'),
+                   'L07': ('Environment variables and secrets',
+                           'restricted untracked',
+                           'missing/invalid configuration',
+                           'no server secrets'),
+                   'L08': ('Health checks',
+                           'service ready',
+                           'healthy/unhealthy',
+                           'bounded failures',
+                           'recovery'),
+                   'L09': ('PostgreSQL and Redis connectivity',
+                           'least-privilege',
+                           'denied wrong credentials',
+                           'safe cache loss/recovery'),
+                   'L10': ('Container privileges and security',
+                           'Docker socket/group access',
+                           'image provenance',
+                           'Inspect effective',
+                           'scans'),
+                   'L11': ('Basic testing and troubleshooting',
+                           'record actual results',
+                           'each changed step',
+                           'before Stage 2')},
+ 'requirements.md': {'D01': ('BD17 APPROVED', 'Versions await Stage 1 compatibility review'),
+                     'D02': ('BD17 retains modular monolith',),
+                     'Q10': ('BD15', 'BD16', 'BD17', 'BD18', 'production costs remain open'),
+                     'Q13': ('Do not lock versions now',)}}
+
+V14_UNSAFE = ('Large refunds require Finance approval only.',
+ 'Another Finance approver replaces Store Owner approval for large refunds.',
+ 'A refund executor may approve its own request without separate permission.',
+ 'Missing refund threshold grants unlimited Finance authority.',
+ 'Split refund requests to avoid Store Owner approval.',
+ 'Legally required refunds must wait indefinitely for Store Owner approval.',
+ 'Internal approval resets the legal refund deadline.',
+ 'Pending or UNKNOWN refunds do not consume refundable capacity.',
+ 'Stage 1 requires paid hosting.',
+ 'Stage 1 requires a production environment.',
+ 'Stage 1 requires a commercial provider subscription.',
+ 'Stage 1 requires a production merchant account.',
+ 'Production operating costs are approved.',
+ 'Fewer than 100 products guarantees low traffic.',
+ 'Product count defines concurrency and uptime targets.',
+ 'The catalog schema is limited to 99 products.',
+ 'Stage 1 requires specialized search services.',
+ 'The core technology stack remains unapproved.',
+ 'The backend must use microservices in release one.',
+ 'Admin UI checks replace backend authorization.',
+ 'Dependency versions are locked in Stage 0.',
+ 'PostgreSQL and Redis must be published on all host interfaces.',
+ 'A persistent PostgreSQL volume replaces backups.',
+ 'Application containers require Docker socket access.',
+ 'All development containers run privileged by default.',
+ 'Copy local secrets into Docker images.',
+ 'Commit development secrets to the repository.',
+ 'Use real customer or payment data in local fixtures.',
+ 'Stage 1 has started.')
+
+def check_v14(base=BASE):
+    errors = []
+    contents = {}
+    for filename in REQUIRED:
+        path = base / filename
+        contents[filename] = path.read_text(encoding="utf-8") if path.is_file() else ""
+        normalized = re.sub(r"\s+", " ", contents[filename]).casefold()
+        for token in V14_CONTRACTS.get(filename, ()):
+            if token.casefold() not in normalized:
+                errors.append(f"missing v1.4 contract {token}: {filename}")
+        for statement in V14_UNSAFE:
+            if statement.casefold() in normalized:
+                errors.append(f"conflicting v1.4 policy {statement}: {filename}")
+    for filename, cases in V14_ROWS.items():
+        for identifier, tokens in cases.items():
+            # L rows include a descriptive label in their first cell.
+            row = re.search(rf"^\| {identifier}(?: [^|]*)? \|.*$", contents[filename], re.M)
+            for token in tokens:
+                if not row or token.casefold() not in row.group().casefold():
+                    errors.append(f"missing v1.4 row {identifier}: {token}: {filename}")
+    return errors
+
+
 def self_test():
     checks = 0
     with TemporaryDirectory(prefix="ecommerce-stage0-") as directory:
@@ -474,7 +719,7 @@ def self_test():
         for filename in REQUIRED:
             (base / filename).write_text((BASE / filename).read_text(), encoding="utf-8")
         (base / "verify_docs.py").write_text("# Link target fixture only\n")
-        assert not (check_documents(base) + check_traceability(base) + check_consistency(base) + check_hybrid(base) + check_v13(base)), "valid fixture rejected"
+        assert not (check_documents(base) + check_traceability(base) + check_consistency(base) + check_hybrid(base) + check_v13(base) + check_v14(base)), "valid fixture rejected"
         checks += 1
         path = base / "README.md"
         original = path.read_text()
@@ -610,7 +855,38 @@ def self_test():
                 assert f"Arabic script in technical documentation: {filename}" in check_v13(base)
                 checks += 1
             path.write_text(original)
-        assert not (check_documents(base) + check_traceability(base) + check_consistency(base) + check_hybrid(base) + check_v13(base)), "fixture restoration failed"
+        # v1.4 regression fixtures remove every new assertion/row and inject
+        # each known unsafe alternative into every technical Markdown file.
+        for filename, tokens in V14_CONTRACTS.items():
+            path = base / filename
+            original = path.read_text()
+            for token in tokens:
+                path.write_text(re.sub(re.escape(token), "REMOVED", original, flags=re.I))
+                assert f"missing v1.4 contract {token}: {filename}" in check_v14(base), (filename, token)
+                checks += 1
+            path.write_text(original)
+        for filename, cases in V14_ROWS.items():
+            path = base / filename
+            original = path.read_text()
+            for identifier, tokens in cases.items():
+                pattern = rf"^\| {identifier}(?: [^|]*)? \|.*$"
+                for token in tokens:
+                    path.write_text(re.sub(pattern, lambda m: re.sub(re.escape(token), "REMOVED", m.group(), flags=re.I), original, flags=re.M))
+                    assert f"missing v1.4 row {identifier}: {token}: {filename}" in check_v14(base), (filename, identifier, token)
+                    checks += 1
+                path.write_text(re.sub(pattern, "", original, flags=re.M))
+                assert f"missing table row {identifier}: {filename}" in check_traceability(base), (filename, identifier)
+                checks += 1
+            path.write_text(original)
+        for filename in REQUIRED:
+            path = base / filename
+            original = path.read_text()
+            for statement in V14_UNSAFE:
+                path.write_text(original + "\n" + statement)
+                assert f"conflicting v1.4 policy {statement}: {filename}" in check_v14(base)
+                checks += 1
+            path.write_text(original)
+        assert not (check_documents(base) + check_traceability(base) + check_consistency(base) + check_hybrid(base) + check_v13(base) + check_v14(base)), "fixture restoration failed"
         checks += 1
     with localcontext() as context:
         context.prec = 60
@@ -621,7 +897,7 @@ def self_test():
         for display, rate, usd in (("1.001", "1.2345", "1.24"), ("1.000", "1.005", "1.01"), ("2.345", "3.2468", "7.61")):
             assert (Decimal(display) * Decimal(rate)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP) == Decimal(usd)
             checks += 1
-    print(f"PASS: {checks} self-checks (structure, policy/contract removal, contradictions, traceability, hybrid contracts/scenarios, v1.3 decision/removal/negative/English fixtures, synthetic decimal examples)")
+    print(f"PASS: {checks} self-checks (structure, policy/contract removal, contradictions, traceability, hybrid contracts/scenarios, v1.3/v1.4 decision/removal/negative/learning/English fixtures, synthetic decimal examples)")
 
 
 if __name__ == "__main__":
@@ -633,12 +909,12 @@ if __name__ == "__main__":
         print("Usage: verify_docs.py [--self-test | --scan-arabic]")
         sys.exit(2)
     else:
-        failures = check_documents() + check_traceability() + check_consistency() + check_hybrid() + check_v13()
+        failures = check_documents() + check_traceability() + check_consistency() + check_hybrid() + check_v13() + check_v14()
         if failures:
             for failure in failures:
                 print(f"FAIL: {failure}")
             sys.exit(1)
         print("PASS: 11 documents; titles, local file links, balanced fences and NUL checks")
-        print("PASS: B01–B08, H01–H10, R01–R20, D01–D14, Q01–Q20, T01–T21, PG01–PG11, V01–V55; BD01–BD13; stages 0–14")
-        print("PASS: approved policy wording, domain/provider contracts and hybrid contracts/scenarios and v1.3 decision/negative-consistency/English-script checks")
+        print("PASS: B01–B08, H01–H10, R01–R20, D01–D14, Q01–Q20, T01–T24, PG01–PG11, V01–V62; BD01–BD18; L01–L11; stages 0–14")
+        print("PASS: approved policy wording, domain/provider contracts and hybrid contracts/scenarios and v1.3/v1.4 decision/learning/negative-consistency/English-script checks")
         print("LIMIT: bounded textual checks only; no runtime, legal, external-link, anchor or Mermaid rendering proof")

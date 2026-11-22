@@ -27,8 +27,8 @@ Customer paths: browse physical products → anonymous cart → cart confirmatio
 
 | Decision | Proposal and rationale | Tradeoff / status |
 |---|---|---|
-| D01 | Retain proposed React/TypeScript, Tailwind, NestJS, PostgreSQL/Prisma, Redis, Docker and GitHub Actions | Matches master; versions and cloud vendor unselected; proposed |
-| D02 | Modular monolith API with a separately runnable worker sharing domain services and DB | Easier atomic stock/payment/ledger writes; future extraction requires measured need; proposed |
+| D01 | BD17 APPROVED: React, TypeScript, NestJS, PostgreSQL, Prisma, Redis and Docker | Versions await Stage 1 compatibility review; Tailwind, test tools and GitHub Actions remain proposals; cloud vendor unselected |
+| D02 | Modular monolith API with a separately runnable worker sharing domain services and DB | BD17 retains modular monolith; avoids distributed coordination, extraction requires measured need; worker shares domain invariants |
 | D03 | PostgreSQL is authoritative for stock, payment processing, sessions and financial records; Redis for cache/rate limiting | Cache loss cannot release stock or authorize a payment; DB session load needs measurement; proposed |
 | D04 | NUMERIC(20,3) display money, NUMERIC(20,2) USD charges, NUMERIC(38,18) FX rates, exact decimal arithmetic and explicit currency per amount | Provider serialization and rounding must be proven; no binary float; proposed |
 | D05 | Country-specific JOD/KWD display prices plus immutable server FX quote into USD per order; no fixed exchange rate | Approved currency direction (B04); FX source/TTL/rounding and tax/manual reporting policy still need approval; proposed details |
@@ -40,7 +40,7 @@ Customer paths: browse physical products → anonymous cart → cart confirmatio
 
 ## Proposed minimum permission matrix
 
-All rights are backend checks on resource/action/ownership. No role-name shortcut grants unrestricted access. Multiple roles require explicit assignment and audit. BD06 approves the role families; detailed grants and approval thresholds remain Q07. The revised action matrix below is authoritative.
+All rights are backend checks on resource/action/ownership. No role-name shortcut grants unrestricted access. Multiple roles require explicit assignment and audit. BD06 approves role families; BD14 approves Finance refund handling plus additional Store Owner approval for large refunds. Detailed grants and threshold values remain Q07. The revised action matrix below is authoritative.
 
 | Action | Customer | Product Management | Warehouse Operations | Supplier Operations | Order Management | Finance | Security and Audit | Store Owner / Super Admin |
 |---|---|---|---|---|---|---|---|---|
@@ -49,12 +49,12 @@ All rights are backend checks on resource/action/ownership. No role-name shortcu
 | Warehouse receipt/adjustment/dispatch | — | — | Assigned locations + reason | — | Assigned shipment coordination | Scoped read | Audit read | Explicit location grants |
 | Supplier PO/confirmation/cancellation evidence | — | — | — | Assigned suppliers; evidence/idempotency | Assigned order coordination | Cost approval separately | Audit read | Explicit supplier grants |
 | Source replacement/material delivery changes | Consent when required | — | Granted location evidence | Granted supplier evidence | Policy-checked proposal; approval separately | Loss approval if granted | Audit read | Explicit approval grant |
-| Refund request/approval/execution | Own mandatory/payment remedy request only | — | — | Evidence only | Request only | Separate request/approve/execute grants + reauthentication/thresholds | Read audit, no execution | Explicit audited finance grants; no automatic bypass |
+| Refund request/approval/execution | Own mandatory/payment remedy request only | — | — | Evidence only | Request only | Separate request/approve/execute grants + reauthentication; authorized refund handling | Read audit, no execution | Additional Store Owner approval for large refunds; explicit audited grants, no automatic bypass |
 | Staff/role administration | — | — | — | — | — | — | Explicit security administration grant | Privileged grant + reauthentication; no self-escalation |
 | Financial reports/costs | Own invoice only | — | — | Scoped costs only if granted | — | Scoped finance grants | Explicit scoped audit read | Explicit cost grants |
 | Audit/security review/export | — | — | — | — | — | Finance scope | Assigned review/export; no history deletion | Explicit scoped read |
 
-MFA is required for staff. Nobody may delete financial/audit history through normal APIs. Prevent self-escalation, delegating rights one does not hold, and removal of the last recovery-capable administrator. Refund threshold, dual approval and break-glass procedure need explicit policy. Bootstrap administrative identity is a controlled operation, not public registration.
+MFA is required for staff. Nobody may delete financial/audit history through normal APIs. Prevent self-escalation, delegating rights one does not hold, and removal of the last recovery-capable administrator. BD14 requires additional Store Owner approval for large refunds; monetary threshold and lawful deadline escalation/coverage remain open. Internal approval cannot block legally required refunds by their deadlines. Bootstrap administrative identity is a controlled operation, not public registration.
 
 ## Owner questions and blocking decisions
 
@@ -62,19 +62,19 @@ B01–B08 were **APPROVED** on 2026-11-17; the 2026-11-21 hybrid request clarifi
 
 | ID | Priority / due | Decision needed; proposed option where useful |
 |---|---|---|
-| Q01 | P0 / Stage 0 | Physical products only approved. Remaining: categories/restrictions, variant attributes, initial SKU volume, actual warehouse/supplier count and routing weights under BD03; multi-source capability is required, not open. Warehouse address/location, contact phone and contact email required independently of hosting before active warehouse fulfillment; supplier sources require their own valid origin/contact data. |
+| Q01 | P0 / Stage 0 | Physical products only approved. Remaining: categories/restrictions, variant attributes and exact initial mix within BD16 fewer than 100 products, actual warehouse/supplier count and routing weights under BD03; multi-source capability is required, not open. Warehouse address/location, contact phone and contact email required independently of hosting before active warehouse fulfillment; supplier sources require their own valid origin/contact data. |
 | Q02 | P1 / before actual provider integration; activation approval before production | Production merchant legal entity/bank country, seller of record, eligible Jordan/Kuwait accounts; which provider and written commercial evidence? Local development/sandbox fixtures do not require registration or merchant account configuration. See payment-feasibility.md. |
 | Q03 | P0 / Stage 0 | JOD/KWD display and USD charge approved. Select FX source/freshness/TTL, conversion/rounding policy and accounting basis; resolve legal tax/invoicing duties and manual handling while automated tax module is deferred. |
 | Q04 | P0 / Stage 0 | External delivery company and structured delivery reports approved. Remaining: company, domestic regions, dynamic charges/times, report format/required fields and handoff; international customer shipping excluded by BD02. Reject unserviceable addresses before payment. |
 | Q05 | P0 / Stage 0 | No voluntary returns or exchanges approved. BD09 disallows voluntary customer cancellation. Define legally required remedies, payment-error refunds, chargeback operations, shipping/fee allocation and exceptional physical inspection/restock with qualified review. |
 | Q06 | P0 / Stage 0 | Approve reservation/payment lifetime and pending-payment escalation; how to handle verified late payments after release? Proposal: hold while uncertain, late released-stock capture goes to refund review, never oversell. |
-| Q07 | P0 / Stage 0 | BD06 role families approved; approve detailed action/resource grants, cost visibility, refund thresholds, dual approval and privileged recovery policy. |
+| Q07 | P0 / Stage 0 | BD06 role families and BD14 Finance handling / additional Store Owner approval for large refunds approved. Remaining: detailed grants, cost visibility, monetary threshold/currency/boundary, cumulative anti-splitting rule and deadline-safe coverage/escalation; privileged recovery policy. |
 | Q08 | P0 / Stage 0 | Anonymous browsing/cart and Google or Apple authentication after cart confirmation, before checkout/payment approved. Remaining: identity configuration, account recovery/linking, cart merge/conflict and session expiry policy; no password or guest-payment fallback for customers. |
 | Q09 | P0 / Stage 0 | Hosting provider selection optional during local development. Approve privacy/retention/access policy and external identity/carrier processing; hosting/data regions due before hosted staging/production, not a local-development blocker. No screen recording proposed. |
-| Q10 | P0 / Stage 0 | Approve D01–D10, diagrams/threat model, initial scale/budget, uptime target, recovery time and acceptable data loss (RTO/RPO). Targets are unselected, not guaranteed. |
+| Q10 | P0 / Stage 0 | BD15 minimum-cost local/free-tools direction, BD16 fewer than 100 products, BD17 core stack/modular monolith and BD18 Ubuntu/Docker Engine/Compose are approved. Accept remaining D03–D10 details/diagrams/threat model; traffic/concurrency, uptime, RTO/RPO, host resources and production costs remain open. Product count does not set capacity targets. |
 | Q11 | P1 / before 11 | Promotion stacking, discount allocation, usage reservation/release and refund effects on coupon eligibility. |
 | Q12 | P1 / before 4, 13 | Supported browsers/devices, content/translation ownership, measurable performance budgets and accessibility evidence. |
-| Q13 | P1 / before 1 implementation | Select supported local versions and local backup/alert plan. Cloud provider/services may remain undecided locally; approve hosting, backup and alert recipients before hosted deployment, consistent with Q09/Q10. |
+| Q13 | P1 / before 1 implementation | BD18 local environment approved; Stage 1 must review version compatibility, host resources and local backup/restore/alert plan before implementation. Do not lock versions now. Cloud provider/services may remain undecided locally; approve hosting, backup and alert recipients before hosted deployment, consistent with Q09/Q10. |
 | Q14 | P0 / Stage 0 | Who owns payment exceptions, reconciliation, chargebacks/disputes and customer communication? Approve escalation times and provider/finance responsibilities. |
 
 ## Requirement conflicts resolved in the proposal
@@ -127,3 +127,15 @@ Supplier Operations staff may view assigned supplier offers/POs and record evide
 BD01–BD13 are approved direction; D14 reflects BD08 while detailed controls still await Stage 0 acceptance. No voluntary customer cancellation is offered (BD09); mandatory legal/payment remedies and merchant unavailable-item resolution remain available.
 
 Customer delivery acceptance includes group-level confirmation/progress, multiple tracking references, partial shipments and exception notices in Arabic/English. Report generation covers both warehouse-to-customer and supplier-to-customer external delivery using the correct dispatch origin snapshot; report generation never proves carrier handoff or customer delivery.
+
+## v1.4 decision trace and remaining scope
+
+| Decision | Requirement / acceptance example | Delivery stages |
+|---|---|---|
+| BD14 | Finance requests, approves and executes only under distinct backend grants. Large refunds also need Store Owner approval; another Finance approval is insufficient. Missing threshold cannot mean unlimited authority. Splitting requests cannot evade owner approval; hold pending/UNKNOWN capacity and serialize approval/execution to prevent excessive/duplicate refunds. Legal deadlines require staffed escalation and timely approval coverage | Design now; implementation/evidence in 3/7/9/10/12 |
+| BD15 | Minimum-cost Ubuntu/free local tools first; no paid hosting, production environment, commercial subscription or production merchant account as a Stage 1 prerequisite. Actual sandbox access still follows provider gates; production costs undecided | Planning now; authorized local work in 1 |
+| BD16 | Fewer than 100 products initially; shared variants and multi-source offers retain relational identities and future expansion. No artificial schema cap at 99; no traffic/concurrency/uptime/capacity inference and no specialized search requirement | Design now; catalog 2/4/5, measured scale evidence 13 |
+| BD17 | Approved seven-technology core stack plus modular monolith; storefront/admin logically separate with backend action/resource permissions. Versions and ancillary tools are not locked by this decision | Compatibility review in 1; feature implementation in its own stage |
+| BD18 | Ubuntu + Docker Engine + Docker Compose local plan, isolated networks, PostgreSQL persistence and approved backup/restore, minimal exposure, synthetic fixtures and container/secret review. Owner explains concepts and sees tests after each step | Learning plan now; implementation only after Stage 0 acceptance and Stage 1 authorization |
+
+Resolved decisions must not reappear as open technology/platform/budget direction. Exact refund thresholds and grants, backup/restore retention and targets, version/host compatibility, scale/recovery requirements and production operating costs remain open at their documented gates. Keep Q03–Q09/Q14–Q20 FX, identity, privacy, supplier, shipping, legal/tax, risk funding and operational policies open as applicable. Overall Stage 0 acceptance remains pending; fewer than 100 products does not weaken financial/warehouse concurrency or security requirements.

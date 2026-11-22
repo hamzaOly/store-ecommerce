@@ -20,9 +20,9 @@ Authority: [AGENTS.md](../../AGENTS.md) and [ECOMMERCE_MASTER_REFERENCE.md](../.
 
 ## Scope and review process
 
-Only documentation and its verification are created. No app, schema migration, environment, payment account, integration, dependency installation or deployment is created. Proposed technical choices below need owner approval. Approved B01–B08 are recorded; remaining operational and design questions are explicitly unresolved.
+Only documentation and its verification are created. No app, schema migration, environment, payment account, integration, dependency installation or deployment is created. BD17/BD18 approve the core stack, modular monolith and local platform; remaining technical choices need owner approval. Approved B01–B08 are recorded; remaining operational and design questions are explicitly unresolved.
 
-Stage 0 acceptance requires approved product/market/currency/shipping/cancellation/refund and role scope; reviewed use cases, ERD, API boundaries, payment and failure flows; accepted threat/privacy model and technology; and approved payment selection criteria, conditional timing/fallback policy and evidence gates. Version 1.3 preserves the separation of local design acceptance from provider integration and production activation: commercial registration/account approval is not a prerequisite for local development. Merchant-specific evidence is mandatory when selecting/integrating a provider; production legal/provider approvals are mandatory before activation. Documentary feasibility never substitutes for those later gates.
+Stage 0 acceptance requires approved product/market/currency/shipping/cancellation/refund and role scope; reviewed use cases, ERD, API boundaries, payment and failure flows; accepted threat/privacy model and remaining technology details (core stack approved by BD17); and approved payment selection criteria, conditional timing/fallback policy and evidence gates. Version 1.3 preserves the separation of local design acceptance from provider integration and production activation: commercial registration/account approval is not a prerequisite for local development. Merchant-specific evidence is mandatory when selecting/integrating a provider; production legal/provider approvals are mandatory before activation. Documentary feasibility never substitutes for those later gates.
 
 Owner review starts with remaining P0 details in Q01–Q10 and Q14–Q20; hosting selection alone does not block local development. See requirements.md. Record explicit answers and approval in this package before Stage 1. Do not infer approval from silence or a passing documentation check.
 
@@ -30,7 +30,9 @@ Owner review starts with remaining P0 details in Q01–Q10 and Q14–Q20; hostin
 
 Branch: `docs/stage-0-revision`. See [approved baseline](../../ECOMMERCE_MASTER_REFERENCE.md#approved-business-baseline--2026-11-17) and [revised report](verification.md). Physical-only, external delivery/reporting, Visa/Mastercard-only USD charging, JOD/KWD display with immutable FX, anonymous cart then Google/Apple login, statutory/payment/dispute remedies without voluntary returns/exchanges, deferred automated tax and hosting-independent source-aware warehouse/supplier configuration are aligned. No provider selected, no merge, no Stage 1, no application/dependencies/production changes.
 
-## Hybrid architecture revision — master version 1.3
+<a id="hybrid-architecture-revision--master-version-13"></a>
+
+## Hybrid architecture revision — master version 1.4
 
 Release one supports Warehouse fulfillment and Dropshipping fulfillment together: multiple warehouses/locations, multiple suppliers/offers per shared variant, multi-supplier orders, mixed-source orders and multiple shipments. Supplier-reported availability is not guaranteed reserved stock. PostgreSQL atomic warehouse reservations remain separate from supplier confirmation/PO commitments. Manual supplier operation is required; supplier API integrations are optional. Required groups complete independently and all must be delivered before full order fulfillment; partial cancellation cannot masquerade as full delivery.
 
@@ -41,3 +43,9 @@ Local development/synthetic sandbox fixtures require no physical warehouse, comm
 ## v1.3 review entry point
 
 [BD01–BD13](../../ECOMMERCE_MASTER_REFERENCE.md#stage-0-v13-business-decisions--2026-11-22) select supplier-neutral domestic hybrid fulfillment, configurable sourcing, explicit role families, conditional immediate capture before supplier confirmation, no voluntary customer cancellation, dynamic pre-payment shipping, alternatives then available-item continuation/original-USD partial or full refunds, supplier SLAs and merchant loss absorption controls. This supersedes prior confirm-first normative wording; payment capabilities and activation remain unapproved. Technical documentation is English; customer Arabic/English RTL/LTR is preserved. Review new V43–V55 and T18–T21, the action matrix and operational/design readiness split before owner acceptance.
+
+## v1.4 owner decisions and learning plan
+
+[BD14–BD18](../../ECOMMERCE_MASTER_REFERENCE.md#stage-0-v14-owner-decisions--2026-11-22) add Finance refund handling with additional Store Owner approval for large refunds, minimum-cost local development, fewer than 100 initial products, the approved React/TypeScript/NestJS/PostgreSQL/Prisma/Redis/Docker modular monolith, and Ubuntu with Docker Engine and Docker Compose. Thresholds, dependency versions, traffic/capacity and production costs are unselected. No paid local service prerequisite and no production approval is inferred.
+
+Read [responsibilities/tradeoffs](system-design.md#v14-approved-technology-responsibilities-and-local-boundaries), [refund controls](workflows.md#v14-refund-approval-and-deadline-controls), [security review](security-privacy.md#v14-local-container-and-refund-security-review), [Stage 1 learning checklist](stage-plan.md#stage-1-learning-checklist--v14) and [verification](verification.md). Every future implementation step must explain its purpose/tradeoffs and show actual tests, failure cases and recovery. This update documents the plan only; Stage 1 has not started. B01–B08, H01–H10, BD01–BD13 and customer Arabic/English RTL/LTR remain binding. Stage 0 acceptance gate FAIL remains pending explicit owner approval.

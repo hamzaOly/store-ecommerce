@@ -1,13 +1,13 @@
 # E-commerce project master reference
 
-**Version:** 1.3
+**Version:** 1.4
 **Reference date:** 2026-11-22 (Asia/Amman)
 **Target markets:** Jordan and Kuwait
 **Status:** Preliminary architecture and execution plan; no business application implemented or tested.
 **Purpose:** Authoritative reference for the owner and coding agents in VS Code, including OpenAI Codex.
 **Documentation language:** English. Customer interfaces retain Arabic RTL and English LTR.
 
-This reference preserves original requirements and the 15-stage plan (0–14), agent conduct, tests and approval gates. Never claim an unexecuted test passed or promise 100% security. Later explicit owner decisions supersede conflicting earlier proposals; BD01–BD13 below govern v1.3.
+This reference preserves original requirements and the 15-stage plan (0–14), agent conduct, tests and approval gates. Never claim an unexecuted test passed or promise 100% security. Later explicit owner decisions supersede conflicting earlier proposals; BD01–BD13 retain their v1.3 authority and BD14–BD18 extend them in v1.4.
 
 ## A. Mandatory agent contract
 
@@ -91,9 +91,11 @@ Build customer and administration interfaces for physical products only in Jorda
 - External programs/VPN: a normal website cannot enumerate/close all programs or detect every VPN; use proportionate risk signals and step-up verification.
 - Security 100/100: target strong controls and continuous verification against established standards without promising zero vulnerabilities.
 
-## C. Proposed architecture and technologies
+<a id="c-proposed-architecture-and-technologies"></a>
 
-| Area | Proposed technology | Purpose |
+## C. Approved core stack and remaining technology proposals
+
+| Area | Technology / decision status | Purpose |
 |---|---|---|
 | Customer Frontend | React + TypeScript | Customer interface |
 | Admin Frontend | React + TypeScript | Staff interface |
@@ -108,10 +110,10 @@ Build customer and administration interfaces for physical products only in Jorda
 | Files | Private Object Storage | Private documents and images |
 | Tests | Vitest + Supertest + Playwright | Unit, integration, API and E2E |
 | Security | OWASP ZAP + Semgrep + dependency scans | Security checks |
-| Infrastructure | Docker + Managed Cloud | Isolated operation and updates |
+| Infrastructure | Approved Ubuntu + Docker Engine + Docker Compose locally; managed cloud unselected for later deployment | Minimum-cost local isolation; no paid hosting prerequisite |
 | CI/CD | GitHub Actions | Test/deployment gates |
 
-Choices need Stage 0 acceptance. Before provider selection validate merchant-specific legal/commercial country, currency, 3DS and fee support. Historical candidate references are not current capability evidence.
+BD17 approves React, TypeScript, NestJS, PostgreSQL, Prisma, Redis and Docker with the modular monolith; BD18 approves Ubuntu with Docker Engine and Docker Compose locally. Other listed tools remain proposals; dependency versions await Stage 1 compatibility review. Overall Stage 0 acceptance is still pending. Before provider selection validate merchant-specific legal/commercial country, currency, 3DS and fee support. Historical candidate references are not current capability evidence.
 
 ```text
 Internet → CDN/WAF → Customer Frontend + Admin Frontend
@@ -145,11 +147,11 @@ Admin pages: dashboard, products, inventory, orders, customers, staff/permission
 
 ### Stage 0 — Requirements analysis and architectural design
 
-Goal: approve product, market, currency, shipping, cancellation/remedy and staff scope. Deliver use cases, multi-source domain model/ERD, supplier/reservation/payment and failure flows, API boundaries, threat/privacy model and payment selection/evidence gates. Version 1.3 adds BD01–BD13 including conditional payment before supplier confirmation; no implemented/provider-approved capability is implied. Commercial registration/production activation are not local-development gates. Tests: documentary contradictions, states/failures/network loss, privacy and provider feasibility review. Acceptance: explicit approval of requirements, diagrams, risks, technology and conditional design; operational values close at stated later gates.
+Goal: approve product, market, currency, shipping, cancellation/remedy and staff scope. Version 1.4 records BD14–BD18 and a Stage 1 learning plan without executing it. Deliver use cases, multi-source domain model/ERD, supplier/reservation/payment and failure flows, API boundaries, threat/privacy model and payment selection/evidence gates. Version 1.3 adds BD01–BD13 including conditional payment before supplier confirmation; no implemented/provider-approved capability is implied. Commercial registration/production activation are not local-development gates. Tests: documentary contradictions, states/failures/network loss, privacy and provider feasibility review. Acceptance: explicit approval of requirements, diagrams, risks, technology and conditional design; operational values close at stated later gates.
 
 ### Stage 1 — Secure environment and isolation
 
-Local development first without mandatory hosting selection. Isolate approved Development/Staging/Production; private production DB, Secrets Manager, WAF/HTTPS/HSTS, non-root Docker, least privilege, private PostgreSQL/Redis networks, encrypted backup, monitoring and dependency/container scans. Test public reachability denial, frontend/Git secret absence, port restrictions, TLS, privilege limits and backup restoration. Acceptance: resolve discovered Critical/High findings.
+BD15/BD18 select minimum-cost Ubuntu local development with Docker Engine and Docker Compose, free tools where practical and no paid hosting, production environment, subscription or production merchant account prerequisite. Follow the Stage 1 learning checklist in stage-plan.md only after explicit authorization. Plan isolated DB/Redis networks, persistent PostgreSQL storage, approved backup/restore, no unnecessary DB/Redis publication, secret exclusion from Git/images and socket/privilege/mount/image/configuration review. Production controls below apply when those environments are separately authorized. Local development first without mandatory hosting selection. Isolate approved Development/Staging/Production; private production DB, Secrets Manager, WAF/HTTPS/HSTS, non-root Docker, least privilege, private PostgreSQL/Redis networks, encrypted backup, monitoring and dependency/container scans. Test public reachability denial, frontend/Git secret absence, port restrictions, TLS, privilege limits and backup restoration. Acceptance: resolve discovered Critical/High findings.
 
 ### Stage 2 — Database and SQL security
 
@@ -369,8 +371,22 @@ BD01–BD13 are owner-approved decisions from the current request. Preserve B01�
 
 ### Design acceptance versus operational readiness
 
-Stage 0 must obtain explicit owner acceptance of this design, diagrams, threat controls, proposed technical choices and remaining design policies (Q01–Q10/Q14–Q20). BD01–BD13 are resolved business direction; do not reopen payment timing, domestic scope, role families or unavailable-item resolution as undecided.
+Stage 0 must obtain explicit owner acceptance of this design, diagrams, threat controls, remaining technical choices and design policies (Q01–Q10/Q14–Q20); BD17/BD18 now approve the core stack, modular monolith and local environment, without approving versions or the whole stage. BD01–BD13 are resolved business direction; do not reopen payment timing, domestic scope, role families or unavailable-item resolution as undecided.
 
 Operational values may close later: actual suppliers/warehouse locations and contact data before active-source dispatch; supplier SLA durations/global maximum, loss/refund approval thresholds, shipping allocation rules, refund deadlines, notification and consent procedures before affected checkout/fulfillment activation; actual provider capability/refund/idempotency evidence and authorized sandbox access before integration; applicable registration, legal/provider merchant approvals and consumer-protection/tax/manual-invoice compliance before production payments. No legal conclusion or fixed values are invented. Missing safety-critical operational configuration blocks affected activation, not synthetic local development after Stage 0 acceptance.
 
 Primary risk: captured funds may precede stock/cost commitment. Require approved exposure/outstanding-paid-unconfirmed limits, funded original-USD refund capacity independent of supplier reimbursement, aging alerts, scoped collection circuit breaker, reconciliation and staffed escalation. Actual limits/funding procedures require approval. No owned warehouse, registration or production merchant account is a local-fixture prerequisite. Stage 0 remains FAIL until explicit acceptance; successful documentation checks authorize only reviewed commit/push on docs/stage-0-revision, no merge or Stage 1.
+
+## Stage 0 v1.4 owner decisions — 2026-11-22
+
+These decisions extend, without removing, B01–B08, H01–H10 and BD01–BD13. Prior dated decisions and links remain history; the approved core stack/local environment and initial catalog direction below close those specific choices only. Stage 0 acceptance remains pending (FAIL); no Stage 1 execution is authorized.
+
+| ID | Approved owner decision | Authority / remaining values |
+|---|---|---|
+| BD14 | Finance staff handle authorized refunds. Large refunds require additional Store Owner approval. Use configurable thresholds and separate request/approval/execution permissions, audit evidence and duplicate/excess-refund safeguards. Internal approval must not prevent legally required refunds within applicable deadlines | requirements.md / workflows.md / security-privacy.md; monetary threshold, denomination/boundary, aggregation window, approval coverage and lawful escalation procedure remain unselected before affected activation |
+| BD15 | Minimum-cost local development using Ubuntu and free local tools wherever practical. No paid hosting, production environment, commercial provider subscription or production merchant account is required for Stage 1 local development. Production operating costs remain undecided | system-design.md / stage-plan.md; no paid service procurement or production readiness inferred |
+| BD16 | Initial release targets fewer than 100 products. Keep the relational catalog extensible; avoid unnecessary distributed infrastructure or specialized search services. Product count does not imply traffic, concurrency, uptime or capacity targets | requirements.md / system-design.md; variants/source offers are not duplicate products, operational scale/load targets remain open |
+| BD17 | Approve React, TypeScript, NestJS, PostgreSQL, Prisma, Redis and Docker. Retain the modular monolith backend and logically separated storefront/admin with backend-enforced permissions. Document responsibilities/tradeoffs; dependency versions await Stage 1 compatibility review | system-design.md; this does not approve Tailwind, test tool choices, CI/CD configuration, a cloud vendor or deployment |
+| BD18 | Approve Ubuntu with Docker Engine and Docker Compose locally. Isolate database/Redis networks, use persistent PostgreSQL storage and an approved backup/restore strategy, avoid unnecessary published DB/Redis services, exclude secrets from Git/images and review Docker socket access, privileges, mounts, image provenance and development configuration. No real customer or payment data in local fixtures | security-privacy.md / stage-plan.md; backup retention/restore targets, host resources and exact versions/configuration still require review before implementation |
+
+See [Stage 1 learning checklist](docs/architecture/stage-plan.md#stage-1-learning-checklist--v14): explain every future implementation decision and test after each step. This is planning, not instructions to run Stage 1 now. Preserve immutable FX/original-USD refunds, hosted Visa/Mastercard/3DS, supplier/warehouse separation, domestic routing and all approval gates. Do not infer refund authority from a role name or treat minimum cost as permission to drop security or backup tests.
