@@ -1,8 +1,8 @@
 # Stage 0 — Requirements analysis and architecture
 
-Date: 2026-11-21 (Asia/Amman). Status: draft for owner review; **Stage 0 acceptance gate FAIL / pending decisions and approval**. Stage 1 has not started.
+Date: 2026-11-22 (Asia/Amman). Status: draft for owner review; **Stage 0 acceptance gate FAIL / pending decisions and approval**. Stage 1 has not started.
 
-Authority: [AGENTS.md](../../AGENTS.md) and [ECOMMERCE_MASTER_REFERENCE.md](../../ECOMMERCE_MASTER_REFERENCE.md), particularly sections B/ب, C/ج, D/د Stage 0, and E/هـ. These documents remain authoritative. This revision incorporates owner-approved B01–B08 and the requested H01–H10 hybrid release scope and elaborates remaining proposals without changing stage order.
+Authority: [AGENTS.md](../../AGENTS.md) and [ECOMMERCE_MASTER_REFERENCE.md](../../ECOMMERCE_MASTER_REFERENCE.md), particularly sections B, C, D Stage 0, and E. These documents remain authoritative. This revision incorporates owner-approved B01–B08 and the requested H01–H10 hybrid release scope and elaborates remaining proposals without changing stage order.
 
 ## Deliverables
 
@@ -22,7 +22,7 @@ Authority: [AGENTS.md](../../AGENTS.md) and [ECOMMERCE_MASTER_REFERENCE.md](../.
 
 Only documentation and its verification are created. No app, schema migration, environment, payment account, integration, dependency installation or deployment is created. Proposed technical choices below need owner approval. Approved B01–B08 are recorded; remaining operational and design questions are explicitly unresolved.
 
-Stage 0 acceptance requires approved product/market/currency/shipping/cancellation/refund and role scope; reviewed use cases, ERD, API boundaries, payment and failure flows; accepted threat/privacy model and technology; and approved payment selection criteria, conditional timing/fallback policy and evidence gates. Version 1.2 separates local design acceptance from provider integration and production activation: commercial registration/account approval is not a prerequisite for local development. Merchant-specific evidence is mandatory when selecting/integrating a provider; production legal/provider approvals are mandatory before activation. Documentary feasibility never substitutes for those later gates.
+Stage 0 acceptance requires approved product/market/currency/shipping/cancellation/refund and role scope; reviewed use cases, ERD, API boundaries, payment and failure flows; accepted threat/privacy model and technology; and approved payment selection criteria, conditional timing/fallback policy and evidence gates. Version 1.3 preserves the separation of local design acceptance from provider integration and production activation: commercial registration/account approval is not a prerequisite for local development. Merchant-specific evidence is mandatory when selecting/integrating a provider; production legal/provider approvals are mandatory before activation. Documentary feasibility never substitutes for those later gates.
 
 Owner review starts with remaining P0 details in Q01–Q10 and Q14–Q20; hosting selection alone does not block local development. See requirements.md. Record explicit answers and approval in this package before Stage 1. Do not infer approval from silence or a passing documentation check.
 
@@ -30,10 +30,14 @@ Owner review starts with remaining P0 details in Q01–Q10 and Q14–Q20; hostin
 
 Branch: `docs/stage-0-revision`. See [approved baseline](../../ECOMMERCE_MASTER_REFERENCE.md#approved-business-baseline--2026-11-17) and [revised report](verification.md). Physical-only, external delivery/reporting, Visa/Mastercard-only USD charging, JOD/KWD display with immutable FX, anonymous cart then Google/Apple login, statutory/payment/dispute remedies without voluntary returns/exchanges, deferred automated tax and hosting-independent source-aware warehouse/supplier configuration are aligned. No provider selected, no merge, no Stage 1, no application/dependencies/production changes.
 
-## Hybrid architecture revision — master version 1.2
+## Hybrid architecture revision — master version 1.3
 
 Release one supports Warehouse fulfillment and Dropshipping fulfillment together: multiple warehouses/locations, multiple suppliers/offers per shared variant, multi-supplier orders, mixed-source orders and multiple shipments. Supplier-reported availability is not guaranteed reserved stock. PostgreSQL atomic warehouse reservations remain separate from supplier confirmation/PO commitments. Manual supplier operation is required; supplier API integrations are optional. Required groups complete independently and all must be delivered before full order fulfillment; partial cancellation cannot masquerade as full delivery.
 
-Read [H01–H10](../../ECOMMERCE_MASTER_REFERENCE.md#hybrid-release-baseline--2026-11-21), [R15–R20 / D11–D14 / Q15–Q20](requirements.md), [source model](domain-model.md), [supplier saga](workflows.md), [payment timing / PG11](payment-feasibility.md), [T13–T17](security-privacy.md) and [V27–V42 plus actual checks](verification.md). Authorization/capture and immediate capture are capability-gated alternatives, not claimed provider features. Currency/FX and hosted Visa/Mastercard/3DS policies remain binding; no provider selected.
+Read [H01–H10](../../ECOMMERCE_MASTER_REFERENCE.md#hybrid-release-baseline--2026-11-21), [R15–R20 / D11–D14 / Q15–Q20](requirements.md), [source model](domain-model.md), [supplier saga](workflows.md), [payment timing / PG11](payment-feasibility.md), [T13–T17](security-privacy.md) and [V27–V42 plus actual checks](verification.md). BD08 selects conditional immediate capture before supplier confirmation, superseding the confirm-first preference; authorization/capture remains an unselected historical alternative. Neither is a claimed provider feature. Read BD01–BD13 in the master and the v1.3 contracts in each document. Currency/FX and hosted Visa/Mastercard/3DS policies remain binding; no provider selected.
 
 Local development/synthetic sandbox fixtures require no physical warehouse, commercial registration or production merchant configuration. Actual sandbox access may be provider-issued. Production payments require applicable legal/provider approvals and dispatch requires active source origin/contact readiness. The branch remains `docs/stage-0-revision`; commit/push documentation after verification is requested, merge and Stage 1 are prohibited pending owner approval. Stage 0 acceptance gate FAIL remains independent of passing documentation checks.
+
+## v1.3 review entry point
+
+[BD01–BD13](../../ECOMMERCE_MASTER_REFERENCE.md#stage-0-v13-business-decisions--2026-11-22) select supplier-neutral domestic hybrid fulfillment, configurable sourcing, explicit role families, conditional immediate capture before supplier confirmation, no voluntary customer cancellation, dynamic pre-payment shipping, alternatives then available-item continuation/original-USD partial or full refunds, supplier SLAs and merchant loss absorption controls. This supersedes prior confirm-first normative wording; payment capabilities and activation remain unapproved. Technical documentation is English; customer Arabic/English RTL/LTR is preserved. Review new V43–V55 and T18–T21, the action matrix and operational/design readiness split before owner acceptance.

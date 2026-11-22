@@ -1,10 +1,10 @@
 # Stage 0 revision verification and report
 
-Date: 2026-11-21 (Asia/Amman). Branch: `docs/stage-0-revision`. This hybrid report supersedes previous run results. Documentation-only revision; Stage 1 has not started.
+Date: 2026-11-22 (Asia/Amman). Branch: `docs/stage-0-revision`. This v1.3 report supersedes previous run results. Documentation-only revision; Stage 1 has not started.
 
 ## Approved requirement alignment
 
-B01–B08 in the master are owner-approved. Product type, external delivery/reporting, card brands, display/charge currency direction, authentication sequence, no voluntary returns/exchanges, deferred automated tax and optional local hosting are resolved business decisions. Remaining implementation choices do not reopen these decisions. Warehouse configuration is required independently of hosting: actual address/location, phone and email are due before active warehouse dispatch, while supplier dispatch uses its own valid origin/contact data; no merchant-owned warehouse is required locally or for supplier-only operation.
+B01–B08 and BD01–BD13 in the master are owner-approved; BD08 supersedes the earlier confirm-first default. Product type, external delivery/reporting, card brands, display/charge currency direction, authentication sequence, no voluntary returns/exchanges, deferred automated tax and optional local hosting are resolved business decisions. Remaining implementation choices do not reopen these decisions. Warehouse configuration is required independently of hosting: actual address/location, phone and email are due before active warehouse dispatch, while supplier dispatch uses its own valid origin/contact data; no merchant-owned warehouse is required locally or for supplier-only operation.
 
 ## Scenario review
 
@@ -42,6 +42,8 @@ Review results are design coverage, never claims of running application behavior
 
 ## Hybrid scenario review
 
+V27–V42 retain previous coverage with BD08 timing expectations updated.
+
 H01–H10 are release-scope requirements; R15–R20, D11–D14, Q15–Q20, T13–T17 and PG11 trace their proposed controls and unresolved decisions. Each scenario below is documentary design coverage only: runtime Not run. No supplier/provider API, real database or application test was executed.
 
 | ID | Scenario | Expected design outcome / evidence | Review result |
@@ -50,8 +52,8 @@ H01–H10 are release-scope requirements; R15–R20, D11–D14, Q15–Q20, T13�
 | V28 | Dropshipping fulfillment | Supplier-to-customer group requires supplier confirmation/PO; supplier availability never becomes warehouse reserved stock | Domain + hybrid workflow covered; runtime Not run |
 | V29 | Multi-supplier orders | One shared variant/line can allocate across suppliers; each PO/group scoped; partial confirmation cannot open all-order readiness | Domain + saga covered; runtime Not run |
 | V30 | Multi-warehouse inventory | Same variant has independent location balances; aggregate ordered locks prevent cross-location oversell and misallocation | Domain + saga covered; runtime Not run |
-| V31 | Mixed-source orders | Warehouse and supplier allocations commit locally together; all required sources gate collection/capture and multiple shipments aggregate by group | Domain + saga covered; runtime Not run |
-| V32 | Supplier stock rejection | Reject affected allocation, block collection/capture, compensate accepted POs and reconcile/void payment before safe release | Failure table covered; runtime Not run |
+| V31 | Mixed-source orders | Warehouse and supplier allocations commit locally together; warehouse holds gate collection, supplier commitments gate dispatch and multiple shipments aggregate by group | Domain + saga covered; runtime Not run |
+| V32 | Supplier stock rejection | After capture try alternative sourcing first; partial/full original-USD refund if unavailable; no second charge | Failure table covered; runtime Not run |
 | V33 | Supplier timeout | UNKNOWN submission retains stable reference, blocks blind resubmit/new charge; deadline triggers inquiry/manual escalation, not assumed cancellation | Failure table + PG11 covered; runtime Not run |
 | V34 | Supplier price changes | Preserve original display/USD and supplier cost snapshots; authorized loss absorption or safe consented replacement, no silent price increase | Failure table + Q19 covered; runtime Not run |
 | V35 | Partial fulfillment | Multiple shipments and group quantities remain independent; one delivered group cannot mark order fully fulfilled; cancellations close explicitly | Aggregation + quantity invariants covered; runtime Not run |
@@ -59,67 +61,86 @@ H01–H10 are release-scope requirements; R15–R20, D11–D14, Q15–Q20, T13�
 | V37 | Refund/reconciliation scenarios | Partial/whole customer USD refunds, supplier credits/payables, payout FX/fees and chargeback overlap reconcile separately; unknown refund holds capacity | Payment + failure table covered; runtime Not run |
 | V38 | Duplicate supplier order prevention | Crash after submit/manual duplicate keeps same operation key/reference; unknown remote effect reconciles before another PO | Domain + saga covered; runtime Not run |
 | V39 | Warehouse reservation concurrency | Last-piece/multi-location race has bounded winners, no negative balance, all-local rollback; capture/expiry cannot duplicate movements | Domain + atomic boundaries covered; real PostgreSQL Not run |
-| V40 | Authorization/capture capability gate | Unsupported capability disabled; authorization not PAID; expiry/void/capture UNKNOWN reconciles, no second charge; confirm-first immediate capture requires real evidence | PG11 timing comparison covered; sandbox Not run |
+| V40 | Authorization/capture capability gate | Unsupported capability disabled; authorization not PAID; expiry/void/capture UNKNOWN reconciles, no second charge; BD08 immediate capture before confirmation requires real evidence | PG11 timing comparison covered; sandbox Not run |
 | V41 | Supplier and warehouse permissions | Cross-source PO/location/shipment/export access denied; forged callbacks/client costs cannot authorize money; secret and recipient PII minimized | T13–T17 + API grants covered; security runtime Not run |
 | V42 | Local versus production readiness | Synthetic hybrid sources require no warehouse ownership/registration/production merchant account; production payments need legal/provider approvals and dispatch needs active source readiness | H10 + readiness contracts covered; external approval Not run |
 
+## v1.3 scenario review
+
+BD01–BD13 tests below are documentary contracts with negative mutation fixtures, not executed application behavior. Runtime Not run for every scenario.
+
+| ID | Decisions | Scenario | Required design result | Review result |
+|---|---|---|---|---|
+| V43 | BD01 BD07 | Unselected suppliers and warehouses | Manual multi-supplier adapters and multiple warehouse/location fixtures work without real source ownership or production registration; no supplier-specific dependency | Documented; runtime Not run |
+| V44 | BD02 | Cross-market routing restrictions | Jordan→Kuwait or Kuwait→Jordan source and unknown origin rejected before scoring; domestic eligible local source required; no international fallback | Documented; runtime Not run |
+| V45 | BD03 BD04 | Rule-based sourcing and alternative sourcing | Availability, total fulfillment cost, delivery time, supplier reliability and source eligibility/service region evaluated under versioned rules; rejected supplier searches eligible alternative first, no silent price/quantity/material-term change | Documented; runtime Not run |
+| V46 | BD05 BD08 | Immediate capture before supplier confirmation | Conditional verified hosted USD capture while supplier pending preserves PAID and PAID_AWAITING_CONFIRMATION separately; no supplier dispatch until commitment; absent provider/refund/legal validation or activation authorization blocks collection | Documented; runtime Not run |
+| V47 | BD06 | Permission enforcement | Supplier/warehouse/order staff cannot approve or execute refund without finance action/resource grant; cross-source and wrong-owner IDs denied; Super Admin has no automatic bypass | Documented; runtime Not run |
+| V48 | BD08 BD11 | Supplier rejection after capture | Preserve capture, freeze affected group, alternative sourcing first, notify and obtain required consent; healthy confirmed groups continue only with legal/consent gates; no second charge | Documented; runtime Not run |
+| V49 | BD09 | No voluntary customer cancellation | Voluntary request denied; mandatory legal rights, payment-error remedies, chargebacks and merchant unavailable-item resolution retained | Documented; runtime Not run |
+| V50 | BD10 BD11 | Dynamic shipping allocation and partial refunds | Carrier/origin/destination region/weight/source/shipment count quoted before payment; original USD payment allocation includes approved associated charges; partial/unknown/dispute capacity locked; no new FX or surcharge on split/reroute | Documented; runtime Not run |
+| V51 | BD11 | Complete fulfillment failure | Alternatives exhausted and no item can fulfill triggers full original-USD refund with remaining-capacity checks; legal full-refund rights apply even if partial fulfillment proposed; supplier credit cannot delay refund | Documented; runtime Not run |
+| V52 | BD12 | Supplier timeout and unknown acknowledgment | Supplier-specific SLA bounded by configurable global maximum; inquiry/escalation/manual reconciliation keep stable PO identity; timeout never proves cancellation; late acceptance cannot revive refunded quantities | Documented; runtime Not run |
+| V53 | BD13 | Supplier price changes | Within approved configurable loss threshold merchant absorbs; above threshold alternative sourcing then appropriate approval, partial/full refund if unable; concurrent changes cannot bypass budget; never auto-charge extra | Documented; runtime Not run |
+| V54 | BD08 BD11 | Customer communication and consent | Pre-payment pending-supplier disclosure and shipping/FX consent recorded; material changes require appropriate consent; notification delivery alone never authorizes partial shipment; unknown/failed refunds trigger escalation | Documented; runtime Not run |
+| V55 | BD01–BD13 | English-only technical documentation | Tracked technical files reject Arabic script; customer Arabic/English RTL/LTR support remains required; documentary scan is not localization runtime evidence | Documented; runtime Not run |
+
 ## Documentation checks and limits
 
-The standard-library verifier checks 11 Markdown documents (two references and nine architecture documents), local file links, titles, fences and NUL bytes. It checks baseline policies, H01–H10/R01–R20/D01–D14/Q01–Q20/T01–T17/PG01–PG11/V01–V42 and all 15 stages. Hybrid source/procurement/payment/permission/readiness contracts are checked in their owning documents; scenario rows must retain their named topic and concrete expected-outcome text. Negative fixtures remove contracts, rows and scenario outcomes, inject known contradictions, and break structure; synthetic Decimal examples remain documentation arithmetic only.
-
-Bounded text checks cannot prove semantic consistency in all languages, runtime safety, supplier enforceability, legality, external links/anchors or Mermaid rendering. This revision adds no new provider claim or fresh public-source review; historical links remain dated in payment-feasibility.md. Manual cross-document review is required. No migrations, dependencies, application or production configuration changed.
+Verifier checks document structure/local file existence, original B/H traceability, BD01–BD13 decision-row and scenario contracts, owning-file v1.3 controls, known contradictory statements and English-only technical text. Self-tests remove each required assertion/row and inject known unsafe alternatives; they are bounded textual regression checks, not general semantic proof. No external-link, anchor or Mermaid-rendering validation or fresh public-source review.
 
 ## Commands executed and results
 
-| Command / action | Actual result |
+| Command / action | Actual v1.3 result |
 |---|---|
-| `git status --short --branch`, `git remote -v`, focused `cat`/`sed`/`rg` reads | Clean initial worktree on `docs/stage-0-revision`, tracking origin; expected GitHub repository confirmed; references and all 15 stages reviewed |
-| Temporary Python editing scripts and focused `git diff` reviews | Twelve requested files revised; early editing-script assertions caught unmatched replacement text and were corrected before rerun; no application or dependencies created |
-| `python3 docs/architecture/verify_docs.py` | PASS, exit 0: 11 documents, baseline/hybrid traceability, stages 0–14, source/payment/readiness contracts and scenario coverage |
-| `python3 docs/architecture/verify_docs.py --self-test` | PASS, exit 0: 467 self-checks, including negative hybrid contract/scenario/traceability/contradiction fixtures and fixture-restoration check. Earlier completed runs passed 439 and 442 checks as coverage expanded |
-| `git diff --check` | Initially failed on trailing whitespace in changed Arabic Markdown lines; corrected. Latest completed run PASS, exit 0 |
-| Source/domain/security review | Superseded single-pool and universal warehouse prerequisites; separated supplier commitments from stock and authorization from capture; corrected commercial prerequisites to preserve local development without registration/configuration |
+| `git status --short --branch`; `git remote -v`; reference/stage reads and focused `git diff` review | Started clean on docs/stage-0-revision tracking origin; origin is hamzaOly/store-ecommerce; all affected files and stages 0–14 reviewed |
+| `python3 docs/architecture/verify_docs.py` | PASS, exit 0: 11 Markdown documents; B/H/BD/R/D/Q/T/PG/V traceability, stages 0–14, owning-file baseline/hybrid/v1.3 contracts and English-script checks |
+| `python3 docs/architecture/verify_docs.py --self-test` | PASS, exit 0: 1014 checks covering structure, policy/contract removal, traceability, hybrid/v1.3 scenarios, negative consistency, Arabic-script injections and synthetic Decimal examples |
+| `python3 docs/architecture/verify_docs.py --scan-arabic` | PASS, exit 0: all 12 tracked technical files (11 Markdown + verifier Python), 0 matching lines. Uses git ls-files and Arabic Unicode ranges including supplements, presentation forms and mathematical symbols |
+| `git diff --check` | PASS, exit 0 |
+| Intermediate development checks | Initial verifier runs FAILED on missing contract assertions and a remaining Arabic README reference; corrected. Initial self-test FAILED on a case-sensitive BD11 mutation that did not remove differently cased text; fixed with case-insensitive mutation. A broader contradiction-matcher experiment produced false positives on explicit prohibitions and was reverted; checks remain bounded known-statement checks. Final runs above passed |
+| Architecture/security/database design review | Capture truth separated from supplier/fulfillment status; domestic eligibility and scoped permissions enforced by proposed contracts; original-USD allocation/refund, stock/PO deduplication, funding/exposure/approval and consent controls documented; logical models only |
 
-Application lint/typecheck/unit/integration/API/E2E/security/concurrency, PostgreSQL migrations, supplier APIs and payment sandbox: **Not run**; no application, dependencies, database or integration implemented. No fresh public-source verification, legal/tax/PCI assessment or production configuration performed. Documentary checks do not prove remote supplier stock, provider capabilities or runtime security.
-
-Modified files: `AGENTS.md`, `ECOMMERCE_MASTER_REFERENCE.md`, and under `docs/architecture/`: `requirements.md`, `domain-model.md`, `system-design.md`, `workflows.md`, `security-privacy.md`, `payment-feasibility.md`, `stage-plan.md`, `verification.md`, `README.md`, `verify_docs.py`.
-
-Git workflow: reviewed documentation only is to be committed/pushed on `docs/stage-0-revision` after successful verification. Exact commit SHA and push result are reported in the handoff after those actions; they cannot be embedded in the same commit without self-reference. No merge or Stage 1 is authorized.
+Application lint/typecheck/unit/integration/API/E2E/security/concurrency tests, provider/supplier sandbox, dependency scans, database/migrations: **Not run**. No application, dependencies, services, migrations or production configuration were created. Documentation self-tests do not prove application behavior, legal compliance, provider support, real PostgreSQL concurrency or runtime security. No new external-source/legal/tax/PCI assessment was performed.
 
 ## Remaining blockers
 
-- Q01–Q10/Q14–Q20: product/category restrictions and source/service configuration; routing/splits, confirmation freshness/deadlines/enforceability, safe cancellation, partial fulfillment consent, pricing/loss limits and supplier liability/refund ownership.
-- PG01–PG11: actual merchant/currency/3DS/webhook/refund/payout and authorization/capture or immediate-capture evidence. No provider selected. Production activation needs applicable legal/provider approvals; local development/synthetic sandbox fixtures do not require registration or production accounts. Provider-issued authorized access may be needed for real sandbox tests.
-- FX source/TTL/rounding/accounting, lawful manual tax/invoice process, legal remedies/disputes and shipping/discount/refund allocations; no fixed exchange rate or voluntary returns/exchanges introduced.
-- Supplier/warehouse permissions, processor/privacy/retention agreements, delivery contracts and origin/contact readiness, operational staff/escalation runbooks and scale/recovery targets.
-- Explicit owner acceptance of revised architecture before merge or Stage 1. Passing documentation tests and pushing this branch cannot grant acceptance.
+Stage 0 design acceptance: owner approval of revised diagrams, conditional flow, threat/privacy model, technology, detailed grants and remaining design policies (Q01–Q10/Q14–Q20). BD01–BD13 directions are resolved; payment timing, domestic scope and role families are not reopened. Stage 0 remains FAIL; Stage 1 has not started.
+
+Operational values before affected activation: supplier confirmation SLA durations, global supplier timeout maximum, price-loss thresholds/authorities, refund approval thresholds, shipping allocation rules, refund processing deadlines and customer notification/consent procedures. FX source/TTL/rounding/accounting, legal manual tax/invoice/remedy handling, privacy/retention and incident/reconciliation ownership also remain open. Actual suppliers/warehouse counts, contacts and domestic service coverage are due before source dispatch, independently of hosting. No values are invented.
+
+Provider integration requires actual PG01 eligibility assessment, PG02–PG11 capability/refund/idempotency evidence and authorized sandbox access. Production requires applicable merchant registration/legal/provider approvals, consumer protection and tax compliance, source readiness, funded refund/exposure controls and explicit activation authorization. No selected provider or fixed FX. These production values are not local-fixture prerequisites. Owed customer refunds cannot depend on supplier reimbursement.
 
 ## Revised Stage 0 report
 
 ```text
-Stage: 0 — Hybrid e-commerce architecture revision, master version 1.2
-Work completed: Hybrid sources, procurement, reservations, payment timing,
-  groups/shipments/tracking, compensation, permissions and readiness documented.
-  Currency/card/FX/security policies preserved. Stage 1 has not started.
-Files changed: AGENTS.md; ECOMMERCE_MASTER_REFERENCE.md; nine architecture
-  Markdown documents; docs/architecture/verify_docs.py (12 total).
-Tests added: Hybrid contract/traceability/scenario checks and negative fixtures;
-  V27–V42 future runtime scenarios. See actual command results above.
+Stage: 0 — v1.3 business decisions and English documentation
+Work completed: BD01–BD13 architecture, domestic rule routing, conditional
+  immediate capture before supplier confirmation, alternative sourcing,
+  consent-gated available-item fulfillment, original-USD partial/full refunds,
+  dynamic shipping, SLA/loss controls, finance risk and named role grants.
+  All technical documentation translated to English; customer Arabic/English
+  RTL/LTR preserved. No application, dependencies or production changes.
+Files changed: AGENTS.md, ECOMMERCE_MASTER_REFERENCE.md, nine architecture
+  Markdown files and verify_docs.py (12 files).
+Tests added: BD01–BD13 contracts, V43–V55, negative/removal/consistency and
+  English script checks. Documentation tests only.
 Commands executed: See actual command/result table above.
-Results (Passed/Failed/Not run): Documentation verifier and whitespace check
-  PASS; self-tests PASS (467 checks). Application,
-  provider/supplier sandbox, database, security and concurrency runtime Not run
-  because this scope creates no executable application or integrations.
-Security review and risks: Documentation threat review T13–T17; source IDOR,
-  credential/PII leakage, stale supplier evidence, duplicate PO/capture and paid
-  fulfillment failure addressed by proposed controls, not implementation proof.
-Database/migrations checked: Logical relationships/keys/quantity/currency and
-  transaction invariants reviewed; no migration created/applied or DB run.
-Known issues: Remaining blockers above; merchant/supplier evidence and owner
-  decisions absent. No real provider capability or supplier hold assumed.
-Acceptance gate: FAIL — documentation verification does not close design
-  decisions or explicit owner acceptance. Commercial/legal evidence remains
-  mandatory at provider integration and production activation gates.
-Approval required before next stage: Yes; wait for owner acceptance of Stage 0
-  and explicit authorization for Stage 1. Do not merge.
+Results (Passed/Failed/Not run): Documentation verifier PASS; self-test PASS
+  (1014 checks); whitespace PASS; tracked Arabic scan PASS (12 files, 0 hits).
+  Intermediate failures corrected as reported above. Application/provider,
+  database/security/concurrency runtime Not run; no implementation exists.
+Security review and risks: T01–T17 retained; T18–T21 add paid-unconfirmed
+  exposure/refund funding, alternative routing/consent, loss authority and
+  shipping/refund abuse controls. Proposed controls, no runtime proof.
+Database/migrations checked: Logical keys, quantity/currency and transaction
+  invariants reviewed; no database/migration created, applied or executed.
+Known issues: Open design acceptance and operational/evidence gates above.
+Acceptance gate: FAIL — passing documentation checks is not owner acceptance.
+Approval required before next stage: Explicit owner Stage 0 acceptance and
+  Stage 1 authorization. Do not merge or begin Stage 1.
 ```
+
+Git workflow: review and commit/push docs/stage-0-revision after successful checks.
+Exact commit SHA/push result belong in the final handoff; embedding the commit's
+own SHA is self-referential. No merge or Stage 1 is authorized.

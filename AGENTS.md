@@ -1,25 +1,28 @@
-# AGENTS.md — تعليمات وكيل البرمجة لمشروع المتجر الإلكتروني
+# AGENTS.md — E-commerce coding agent instructions
 
-**المصدر الأساسي للمتطلبات والتفاصيل التقنية والاختبارات:** `ECOMMERCE_MASTER_REFERENCE.md` في جذر المشروع. افتح القسم ذي الصلة عند تنفيذ أي ميزة؛ راجع كامل خطة المراحل عند التخطيط للمرحلة المقبلة أو تغيير معمارية المشروع.
+**Primary requirements, technical details and test reference:** `ECOMMERCE_MASTER_REFERENCE.md` at the repository root. Read the relevant section for each feature; review the entire stage plan before planning the next stage or changing architecture.
 
-## تعريف المشروع
-متجر إلكتروني يستهدف الأردن والكويت، بواجهتي عميل وإدارة، دعم العربية/الإنجليزية، منتجات مادية فقط، Visa وMastercard فقط عبر صفحة دفع مستضافة مع 3D Secure، إدارة منتجات وسلة وحجز مخزون وطلبات ومدفوعات واسترجاع ومالية وعروض وسجلات تدقيق. التقنية المقترحة مبدئيًا: React/TypeScript، NestJS/TypeScript، PostgreSQL/Prisma، Redis، Docker، CI/CD.
+## Project definition
 
-## قواعد التنفيذ الإلزامية
-1. **اعمل مرحلةً بمرحلة** وفق المراحل 0–14 في المرجع. لا تبدأ المرحلة التالية قبل عرض تقرير اختبارات المرحلة الحالية والحصول على موافقة صاحب المشروع.
-2. **قبل تنفيذ أي تغيير جوهري** صف نطاقه، القرارات الهندسية، المخاطر والاختبارات المقترحة. لا تغيّر الاتفاقيات السابقة دون سبب موثق.
-3. **اكتب اختبارات لكل تغيير** بحسب طبيعته: Unit وIntegration وAPI وE2E وSecurity وConcurrency؛ اختبر النجاح والفشل والحالات الحدية.
-4. **شغّل الاختبارات فعليًا** واعرض أوامر التنفيذ والنتائج. لا تدّعِ نجاحًا لا يثبته تشغيل حقيقي، ولا تخفِ اختبارات فاشلة أو غير مشغّلة.
-5. **أمان افتراضي:** أسرار الخادم في Secrets Manager وليس React/Git، صلاحيات دنيا، تشفير النقل، مكوّنات الإنتاج معزولة عن التطوير، وفحص التبعيات.
-6. **تأكيد الدفع لا يأتي من المتصفح:** تحقق من Webhook موقّع وحالة الدفع مع المزود والمبلغ والعملة ورقم الطلب، وطبّق Idempotency. لا تتعامل مع أرقام البطاقات أو CVV.
-7. **منع البيع الزائد والخصم المزدوج:** السلة ليست حجزًا؛ الحجز المؤقت يبدأ عند Checkout، ويُنفّذ بمعاملة آمنة، ويُخصم مخزون المستودع الفعلي مرة واحدة عند تأكيد التحصيل؛ التفويض وحده لا يخصمه. توافر المورد ليس مخزونًا محجوزًا ولا يُخصم من رصيد المستودع.
-8. **تحقق كل الصلاحيات والبيانات على Backend:** تجاهل سعر أو خصم أو دور أو حالة دفع مصدرها العميل؛ امنع IDOR/BOLA.
-9. **لا تحذف التاريخ المالي اعتباطيًا:** استخدم الأرشفة والتدقيق، وسجّل الحركات دون كلمات مرور أو رموز جلسات أو بيانات بطاقات.
-10. **لا تدّعِ أمانًا مطلقًا:** لا يوجد ضمان 100%؛ لا يمكن منع حفظ صورة عامة نهائيًا أو كشف جميع VPN/برامج العميل من موقع ويب.
-11. **لا تستخدم بيانات دفع حقيقية في الاختبارات؛** اختبر بوابة الدفع في Sandbox، وأجرِ فحوص اختراق فقط ضمن بيئات مصرّح بها.
-12. **قبل الانتقال لمرحلة جديدة:** تأكد من نجاح Lint/Typecheck والاختبارات المناسبة والمراجعة الأمنية، ومعالجة الثغرات Critical/High المكتشفة، وتحديث التوثيق والحصول على موافقة.
+An e-commerce store for Jordan and Kuwait with customer and administration interfaces, Arabic/English localization, physical products only, hosted Visa and Mastercard payments with 3D Secure, products, carts, inventory reservations, orders, payments, refunds, finance, promotions and audit logs. Proposed stack: React/TypeScript, NestJS/TypeScript, PostgreSQL/Prisma, Redis, Docker and CI/CD.
 
-## تقرير نهاية كل مرحلة
+## Mandatory implementation rules
+
+1. Work stage by stage through stages 0–14 in the master. Present current-stage test results and obtain explicit owner approval before proceeding.
+2. Before a substantial change, describe scope, engineering decisions, risks and proposed tests. Document a reason before changing previous agreements.
+3. Write appropriate Unit, Integration, API, E2E, Security and Concurrency tests for each change, covering success, failure and boundary cases.
+4. Actually run tests and report commands/results. Never claim an unexecuted test passed or conceal failed/unrun checks.
+5. Secure defaults: server secrets in Secrets Manager, never React/Git; least privilege, encrypted transport, production/development isolation and dependency scanning.
+6. Browser payment return is not confirmation: verify signed webhooks, provider status, amount, currency and order, with idempotency. Never handle card numbers or CVV.
+7. Prevent overselling and duplicate deduction: a cart is not a reservation. At checkout use safe PostgreSQL warehouse reservations; deduct physical on-hand stock once on verified capture, never authorization alone. Supplier availability is neither reserved stock nor a warehouse deduction.
+8. Enforce data and permissions on the backend. Ignore client prices, discounts, roles and payment assertions; prevent IDOR/BOLA.
+9. Do not arbitrarily delete financial history. Archive and audit; exclude passwords, session tokens and card data from logs.
+10. Never promise absolute security, permanent prevention of public-image copying, or detection of every VPN/client program.
+11. Never test with real payment data. Use authorized provider sandbox access; penetration testing is limited to authorized environments.
+12. Before a new stage: pass relevant lint/typecheck/tests and security review, resolve discovered Critical/High vulnerabilities, update documentation and obtain approval.
+
+## End-of-stage report
+
 ```text
 Stage:
 Work completed:
@@ -34,8 +37,9 @@ Acceptance gate: Pass/Fail
 Approval required before next stage:
 ```
 
-## أول إجراء
-ابدأ **بالمرحلة 0 — تحليل المتطلبات والتصميم المعماري** ما لم يكن صاحب المشروع قد وافق صراحة على مرحلة أخرى. اقرأ قسم المرحلة من `ECOMMERCE_MASTER_REFERENCE.md`، وحدد مخرجات التخطيط ومعايير قبولها. لا تبدأ ربط بوابة دفع حقيقية أو نشر إنتاج دون اعتماد المتطلبات.
+## First action
+
+Start with Stage 0 — requirements analysis and architecture unless the owner explicitly authorizes another stage. Read its master section and define planning deliverables and acceptance criteria. Do not integrate real payments or deploy production before requirements approval.
 
 ## Approved Stage 0 revision guardrails — 2026-11-17
 
@@ -50,3 +54,11 @@ The owner requests Warehouse, Dropshipping and Hybrid fulfillment from the first
 No owned physical warehouse, commercial registration or configured merchant account is required for local development or authorized sandbox testing with synthetic fixtures. Provider-issued sandbox access may still be needed. Production payments require applicable legal and provider approvals; production dispatch requires valid origin/contact data for each active source. Keep B01–B07 and B08's hosting independence, all currency/FX/security requirements and approval gates. Neither authorization/capture nor immediate capture capabilities may be assumed. Do not select a provider or a fixed exchange rate.
 
 Update documentation and documentation tests only on `docs/stage-0-revision`. Successful checks authorize the requested reviewed documentation commit and push, not merge or Stage 1. Stage 0 remains FAIL pending operational decisions and explicit owner acceptance. See [hybrid baseline](ECOMMERCE_MASTER_REFERENCE.md#hybrid-release-baseline--2026-11-21) and [verification](docs/architecture/verification.md).
+
+## Authorized Stage 0 v1.3 — 2026-11-22
+
+Follow BD01–BD13 in [the v1.3 baseline](ECOMMERCE_MASTER_REFERENCE.md#stage-0-v13-business-decisions--2026-11-22). BD08 supersedes the former commitment-before-collection default: the owner selects conditional immediate capture before supplier confirmation and accepts the commercial risk. This is design authorization only, never provider capability evidence or permission to activate collection. Provider-specific validation, original-USD full/partial refunds, applicable legal approval and explicit activation authorization remain mandatory.
+
+Domestic sources only for each market in release one. No voluntary customer cancellation, returns or exchanges; preserve mandatory legal rights, payment-error remedies, chargebacks and merchant-initiated unavailable-item resolution. Keep all other B/H baseline requirements unless expressly superseded. Technical repository documentation must be English; customer Arabic/English and RTL/LTR remain required.
+
+Update documentation and documentation tests only on `docs/stage-0-revision`. After review and successful checks commit and push as requested; do not merge or start Stage 1. Stage 0 remains FAIL pending unresolved design decisions and explicit owner acceptance. Operational values may close at their stated integration/dispatch/production gates; do not invent values or require production registration locally.

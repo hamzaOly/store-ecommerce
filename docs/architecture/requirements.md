@@ -1,6 +1,6 @@
 # Requirements, proposals and owner decisions
 
-Status: Stage 0 draft. References: master sections B/ب, C/ج, D/د (all stages), E/هـ and F/و. Requirement IDs below are local traceability labels, not replacements for the source.
+Status: Stage 0 draft. References: master sections B, C, D (all stages), E and F. Requirement IDs below are local traceability labels, not replacements for the source.
 
 ## Scope and use cases
 
@@ -13,7 +13,7 @@ Status: Stage 0 draft. References: master sections B/ب, C/ج, D/د (all stages)
 | R05 | Visa and Mastercard only on external hosted page with provider/bank 3DS; signed webhook and authenticated provider lookup | Forged success redirect cannot mark paid; valid payment settles once | 7 |
 | R06 | Safe expiry, cancellation, retry and outage recovery; no overselling or double stock deduction | Pending provider status retains reservation; duplicates do not repeat sale | 6, 7, 14 |
 | R07 | Customer views own orders/invoices; staff manage catalog, inventory, orders and users under backend RBAC | Customer B cannot retrieve customer A's invoice; product staff cannot refund | 3, 9 |
-| R08 | No voluntary returns or exchanges; full/partial refunds for legal remedies, payment errors and chargebacks, with distinct exceptional return/restock decisions | Two refunds cannot exceed captured funds; refund alone adds no stock | 7, 9, 10 |
+| R08 | No voluntary customer cancellation, returns or exchanges; full/partial refunds for mandatory legal/payment remedies, chargebacks and merchant unavailable-item resolution (BD11), with distinct exceptional return/restock decisions | Two refunds cannot exceed captured funds; refund alone adds no stock | 7, 9, 10 |
 | R09 | Financial snapshots, costs, discount, fees, external delivery, approved manual tax treatment and display/USD/settlement reports; automated tax module deferred | Historical price survives catalog edit; reference profit is 6.500 JOD | 2, 5, 10 |
 | R10 | Promotions/coupons by time, product/category, country, quantity and customer eligibility | Expired coupon fails; concurrent redemptions respect usage cap | 11 |
 | R11 | Sensitive actions and login/security events are attributable and retained without secrets | Trace actor/time/result/correlation; no password, session token or card data | 3 onward, 12 |
@@ -40,35 +40,35 @@ Customer paths: browse physical products → anonymous cart → cart confirmatio
 
 ## Proposed minimum permission matrix
 
-All rights are backend checks on resource/action/ownership. No role-name shortcut grants unrestricted access. Multiple roles require explicit assignment and audit. This matrix awaits owner approval (Q07).
+All rights are backend checks on resource/action/ownership. No role-name shortcut grants unrestricted access. Multiple roles require explicit assignment and audit. BD06 approves the role families; detailed grants and approval thresholds remain Q07. The revised action matrix below is authoritative.
 
-| Action | Customer | Product Manager | Inventory Manager | Finance Manager | Admin | Super Admin |
-|---|---|---|---|---|---|---|
-| Browse / own cart, checkout and order | Own only | — | — | — | — | — |
-| Catalog edit/archive, images and selling price | — | Yes | Read | Read | Explicit grant | Explicit grant |
-| Stock receipt/adjustment | — | — | Yes + reason | Read | Explicit grant | Explicit grant |
-| Cost records and financial reports | — | — | — | Yes | Explicit grant | Explicit grant |
-| Fulfillment / cancellation request handling | Own request | — | Scoped fulfillment | Read | Yes, policy checked | Explicit grant |
-| Refund request / approval | Own request | — | — | Approval + reauthentication | Request only | Explicit audited finance grant |
-| Staff and role administration | — | — | — | — | Scoped staff management | Privileged grants + reauthentication |
-| Audit/security log review | — | — | — | Finance scope | Scoped read | Scoped read |
-| Promotions | — | Proposed scoped grant | — | Read | Scoped grant | Explicit grant |
+| Action | Customer | Product Management | Warehouse Operations | Supplier Operations | Order Management | Finance | Security and Audit | Store Owner / Super Admin |
+|---|---|---|---|---|---|---|---|---|
+| Browse/cart/checkout/orders | Own only | — | — | — | Assigned support read | — | Audited scoped read | Explicit grant |
+| Catalog/images/selling prices/promotions | — | Assigned edit/archive/promotion grants | Scoped stock read | Assigned offer mapping | Scoped read | Scoped cost/report read | Scoped audit read | Explicit grants |
+| Warehouse receipt/adjustment/dispatch | — | — | Assigned locations + reason | — | Assigned shipment coordination | Scoped read | Audit read | Explicit location grants |
+| Supplier PO/confirmation/cancellation evidence | — | — | — | Assigned suppliers; evidence/idempotency | Assigned order coordination | Cost approval separately | Audit read | Explicit supplier grants |
+| Source replacement/material delivery changes | Consent when required | — | Granted location evidence | Granted supplier evidence | Policy-checked proposal; approval separately | Loss approval if granted | Audit read | Explicit approval grant |
+| Refund request/approval/execution | Own mandatory/payment remedy request only | — | — | Evidence only | Request only | Separate request/approve/execute grants + reauthentication/thresholds | Read audit, no execution | Explicit audited finance grants; no automatic bypass |
+| Staff/role administration | — | — | — | — | — | — | Explicit security administration grant | Privileged grant + reauthentication; no self-escalation |
+| Financial reports/costs | Own invoice only | — | — | Scoped costs only if granted | — | Scoped finance grants | Explicit scoped audit read | Explicit cost grants |
+| Audit/security review/export | — | — | — | — | — | Finance scope | Assigned review/export; no history deletion | Explicit scoped read |
 
 MFA is required for staff. Nobody may delete financial/audit history through normal APIs. Prevent self-escalation, delegating rights one does not hold, and removal of the last recovery-capable administrator. Refund threshold, dual approval and break-glass procedure need explicit policy. Bootstrap administrative identity is a controlled operation, not public registration.
 
 ## Owner questions and blocking decisions
 
-B01–B08 were **APPROVED** on 2026-11-17; the 2026-11-21 hybrid request clarifies B08 and supersedes single-pool assumptions. Questions below cover remaining details only; approved scope is not reopened. For Q01/Q04/Q15/Q16/Q19/Q20, design and readiness rules are due in Stage 0; actual suppliers, operational contacts/addresses, contracts and production values are due before enabling the affected integration or dispatch in Stages 7/9/14. P0 design decisions block Stage 0 acceptance and Stage 1 authorization; production operating values and merchant registration/account approvals are due at their explicit later readiness gates, not prerequisites for local work. P1 is an implementation-detail follow-up that must close before its indicated stage. Legal/tax advice is not inferred from this technical design.
+B01–B08 were **APPROVED** on 2026-11-17; the 2026-11-21 hybrid request clarifies B08 and supersedes single-pool assumptions. Questions below cover remaining details only; approved scope is not reopened. For Q01/Q04/Q15/Q16/Q19/Q20, design and readiness rules are due in Stage 0; actual suppliers, operational contacts/addresses, contracts and production values are due before enabling the affected integration, checkout or dispatch in Stages 7/9/14. P0 design decisions block Stage 0 acceptance and Stage 1 authorization; production operating values and merchant registration/account approvals are due at their explicit later readiness gates, not prerequisites for local work. P1 is an implementation-detail follow-up that must close before its indicated stage. Legal/tax advice is not inferred from this technical design.
 
 | ID | Priority / due | Decision needed; proposed option where useful |
 |---|---|---|
-| Q01 | P0 / Stage 0 | Physical products only approved. Remaining: categories/restrictions, variant attributes, initial SKU volume, actual warehouse/supplier count and routing policy; multi-source capability is required, not open. Warehouse address/location, contact phone and contact email required independently of hosting before active warehouse fulfillment; supplier sources require their own valid origin/contact data. |
+| Q01 | P0 / Stage 0 | Physical products only approved. Remaining: categories/restrictions, variant attributes, initial SKU volume, actual warehouse/supplier count and routing weights under BD03; multi-source capability is required, not open. Warehouse address/location, contact phone and contact email required independently of hosting before active warehouse fulfillment; supplier sources require their own valid origin/contact data. |
 | Q02 | P1 / before actual provider integration; activation approval before production | Production merchant legal entity/bank country, seller of record, eligible Jordan/Kuwait accounts; which provider and written commercial evidence? Local development/sandbox fixtures do not require registration or merchant account configuration. See payment-feasibility.md. |
 | Q03 | P0 / Stage 0 | JOD/KWD display and USD charge approved. Select FX source/freshness/TTL, conversion/rounding policy and accounting basis; resolve legal tax/invoicing duties and manual handling while automated tax module is deferred. |
-| Q04 | P0 / Stage 0 | External delivery company and structured delivery reports approved. Remaining: company, regions, charges/times, report format/required fields and handoff, cross-border/customs payer. Reject unserviceable addresses before payment. |
-| Q05 | P0 / Stage 0 | No voluntary returns or exchanges approved. Define cancellation cutoffs, legally required remedies, payment-error refunds, chargeback operations, shipping/fee allocation and exceptional physical inspection/restock with qualified review. |
+| Q04 | P0 / Stage 0 | External delivery company and structured delivery reports approved. Remaining: company, domestic regions, dynamic charges/times, report format/required fields and handoff; international customer shipping excluded by BD02. Reject unserviceable addresses before payment. |
+| Q05 | P0 / Stage 0 | No voluntary returns or exchanges approved. BD09 disallows voluntary customer cancellation. Define legally required remedies, payment-error refunds, chargeback operations, shipping/fee allocation and exceptional physical inspection/restock with qualified review. |
 | Q06 | P0 / Stage 0 | Approve reservation/payment lifetime and pending-payment escalation; how to handle verified late payments after release? Proposal: hold while uncertain, late released-stock capture goes to refund review, never oversell. |
-| Q07 | P0 / Stage 0 | Approve role matrix, cost visibility, refund thresholds, dual approval and privileged recovery policy. |
+| Q07 | P0 / Stage 0 | BD06 role families approved; approve detailed action/resource grants, cost visibility, refund thresholds, dual approval and privileged recovery policy. |
 | Q08 | P0 / Stage 0 | Anonymous browsing/cart and Google or Apple authentication after cart confirmation, before checkout/payment approved. Remaining: identity configuration, account recovery/linking, cart merge/conflict and session expiry policy; no password or guest-payment fallback for customers. |
 | Q09 | P0 / Stage 0 | Hosting provider selection optional during local development. Approve privacy/retention/access policy and external identity/carrier processing; hosting/data regions due before hosted staging/production, not a local-development blocker. No screen recording proposed. |
 | Q10 | P0 / Stage 0 | Approve D01–D10, diagrams/threat model, initial scale/budget, uptime target, recovery time and acceptable data loss (RTO/RPO). Targets are unselected, not guaranteed. |
@@ -101,7 +101,7 @@ The [master H01–H10](../../ECOMMERCE_MASTER_REFERENCE.md#hybrid-release-baseli
 | R16 | Dropshipping fulfillment across multiple suppliers and offers | Stale or supplier-rejected availability blocks commitment; manual confirmation has actor/time/evidence; 2/5/6/9 |
 | R17 | Source allocations, mixed-source orders, multi-supplier orders and split shipments | One line quantity can split across locations/offers without duplicate product; delivered group cannot finish another; 2/6/9 |
 | R18 | Supplier purchase orders, confirmations, rejection, timeout and price-change recovery | Lost acknowledgment stays UNKNOWN; duplicate key yields one supplier order; changed cost never overwrites customer USD; 6/7/9 |
-| R19 | Safe payment timing and supplier failure after payment | Capability-gated authorization/capture or confirm-first immediate capture; failed portion reconciles/refunds original USD without second charge; 6/7/10 |
+| R19 | Safe payment timing and supplier failure after payment | BD08 conditional immediate capture before supplier confirmation; alternative sourcing then available-item continuation and original-USD partial/full refunds, without second charge; 6/7/10 |
 | R20 | Source-scoped security and operational readiness | Cross-supplier/warehouse access denied; no real warehouse/registration needed locally; production dispatch requires active source data; 1/3/9/14 |
 
 | Decision | Proposal and rationale | Tradeoff / status |
@@ -109,19 +109,21 @@ The [master H01–H10](../../ECOMMERCE_MASTER_REFERENCE.md#hybrid-release-baseli
 | D11 | Allocate by variant and versioned source policy into fulfillment groups; group keyed by source, dispatch origin, destination/service and commitment window | Routing, split limits and shipping prices need Q15/Q18 approval; no silent source substitution |
 | D12 | Warehouse inventory uses per-location PostgreSQL reservations; supplier availability and confirmed commitments are separate records | Avoids fabricated supplier stock guarantees; local customer allocation cannot reserve remote stock |
 | D13 | Durable supplier PO operations use transactional outbox, stable merchant reference and manual reconciliation when APIs lack idempotency | Requires operator workload and timeout ownership, Q16; no distributed exactly-once guarantee |
-| D14 | Prefer supplier commitment before collection; consider verified authorization/capture, otherwise confirm-first immediate capture | Hold validity, price changes, binding supplier obligations and residual failure risk remain Q17/Q19 |
+| D14 | BD08 selects conditional immediate capture before supplier confirmation, superseding the former confirm-first preference | Owner-selected commercial risk; activation needs PG11, refund/legal evidence and explicit authorization; no provider support assumed |
 
 | ID | Priority / due | Unresolved decision |
 |---|---|---|
-| Q15 | P0 / Stage 0 | Actual sources/service regions, variant-to-offer mapping, routing priority, split limits, shipping estimates/customs, fallback approval; multiple-source architecture itself is required |
-| Q16 | P0 / Stage 0 | Supplier confirmation evidence, reservation enforceability, freshness TTL, confirmation/payment/delivery deadlines, manual reconciliation staff and cancellation acknowledgment; optional API contract and credential owner |
-| Q17 | P0 / Stage 0 | Approve conditional payment policy per source and unsupported-capability fallback; obtain actual merchant-specific authorization/capture, expiry/void and immediate-capture evidence (PG11) before real integration; explicit acceptance if collecting before confirmation is proposed; otherwise block that route |
-| Q18 | P0 / Stage 0 | Whole-order versus group cancellation, customer consent/disclosure for partial fulfillment, shipping/discount/tax/refund allocations and replacement delivery promises; no silent changed quantity/price |
-| Q19 | P0 / Stage 0 | Supplier cost currencies, price lock, price-change limits/loss authority, deposits/payables, cancellation fees/credits, invoice matching; merchant refunds cannot depend on supplier reimbursement |
+| Q15 | Design approval in Stage 0; values before source activation | BD01–BD03 approve supplier-agnostic manual/API architecture, domestic-only eligible sources and configurable rules. Actual suppliers/warehouses, offer mapping, weights, splits and carrier tariffs remain open; cross-border direct-to-customer scope is deferred |
+| Q16 | Design approval in Stage 0; durations/staff before integration/operations | BD12 selects per-supplier confirmation SLAs bounded by configurable global maximum. Actual durations, freshness TTL, acknowledgment/enforceability, escalation staff and cancellation evidence remain open; timeout is not cancellation |
+| Q17 | BD08 timing APPROVED; evidence before integration/activation | Immediate collection before supplier confirmation is owner-selected commercial risk, not provider-approved capability. Obtain PG11/PG07, applicable legal approval, operational refund funding and explicit activation authorization; unavailable capabilities block collection |
+| Q18 | Design approval in Stage 0; policy values before checkout activation | BD04/BD11 select alternative sourcing first, then available-item continuation and appropriate original-USD partial refund, full refund if none can fulfill or law requires. Shipping allocation, consent/legal gates, refund deadlines and notification procedures remain open; no silent material changes |
+| Q19 | Design approval in Stage 0; thresholds/authorities before operations | BD13 selects merchant absorption within configurable approved loss threshold, otherwise alternative sourcing, appropriate approval and partial/full refund if fulfillment cannot proceed. Actual limits, authorities, cost currencies/FX, deposits/payables/credits remain open; never auto-charge extra |
 | Q20 | P0 / Stage 0 | Supplier due diligence, restricted products, lawful recipient data sharing, dispatch origin/contacts, carrier reporting and failure/incident/reconciliation owners |
 
 Warehouse settings apply only to warehouse sources actually used. Supplier-only fulfillment needs no merchant warehouse; both source types need valid origin/contact and lawful delivery arrangements before production dispatch. A production approval gate is separate from local/sandbox readiness. Version 1.2 revises the old provider-selection prerequisite because the owner explicitly permits local development without registration or merchant configuration. Stage 0 design/owner acceptance stays closed pending design decisions; actual source values are due before dispatch, provider capability evidence before enabling integration, and legal/provider onboarding before production activation. Local fixtures use conditional adapters and cannot claim a real capability.
 
 Supplier Operations staff may view assigned supplier offers/POs and record evidence or request cancellation, but cannot change customer payment, overwrite costs or approve refunds. Warehouse staff may change only granted locations and their shipments. Suppliers have no portal access by default; an eventual supplier identity can view/update only explicitly assigned PO evidence and minimum delivery fields. Finance controls cost visibility, supplier liabilities and customer refunds separately. All assignments require backend action/resource checks, MFA for staff and audit.
+
+BD01–BD13 are approved direction; D14 reflects BD08 while detailed controls still await Stage 0 acceptance. No voluntary customer cancellation is offered (BD09); mandatory legal/payment remedies and merchant unavailable-item resolution remain available.
 
 Customer delivery acceptance includes group-level confirmation/progress, multiple tracking references, partial shipments and exception notices in Arabic/English. Report generation covers both warehouse-to-customer and supplier-to-customer external delivery using the correct dispatch origin snapshot; report generation never proves carrier handoff or customer delivery.
