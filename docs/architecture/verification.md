@@ -210,3 +210,23 @@ The owner approved the **change request** documented in [release-v1.5.md](releas
 | V96 | Stages 0–14 retained; Stage 7 wallet verification and minimum Finance/Sales workflows early | CR19 |
 
 **Manual review only:** This v1.5 documentary mapping does not establish runtime behavior. GitHub writes were made through the connected repository API; no application tests, Docker/Compose, schema migrations, wallet transactions, WhatsApp delivery, OTP verification or real refund tests were run. Historical v1.4 verifier self-test numbers must not be presented as v1.5 test results. Stage 0 gate remains **FAIL pending final design review and explicit owner approval**; Stage 1 and merge remain unauthorized.
+
+## Independent read-only v1.5 review — 2026-11-23
+
+Reviewer inspected the private GitHub branch via the connected repository interface; this is **source/documentary inspection, not execution of the repository's Python verifier or a runtime system**.
+
+| Check performed | Observed outcome | Evidence limit |
+|---|---|---|
+| Read current technical Markdown and verification script | 12 Markdown files and verifier were read through GitHub | No GitHub Actions test run was present |
+| Relative Markdown local links | 75 checked; 0 missing targets in current tree | Targets validated, external URLs, Markdown anchors and rendering not executed |
+| Current decisions | CR01–CR20 present as table rows | Presence is documentary evidence only |
+| New review scenarios | V82–V96 present | Scenario rows do not prove application behavior |
+| English-only technical docs | No Arabic script found in reviewed Markdown or Python source | Current version only |
+| Unsafe v1.5 policy strings | 0 exact matches for known unsafe statements | Known-string checks, not semantic proof |
+| Historical v1.4 policies | Preserved for audit; release-v1.5.md expressly supersedes incompatible launch directions | Historic policy checkers cannot substitute for current-requirements review |
+| Stronger document regression check | Added per-decision CR01–CR20 token assertions and removal fixtures for 58 required clauses | Updated source checked; Python entrypoint and self-tests **Not run** independently |
+| Application, Docker, database, wallet, OTP, WhatsApp and payment tests | Not run | No application implementation exists |
+
+**Next required evidence:** A developer with the checked-out repository must execute `python3 docs/architecture/verify_docs.py`, `python3 docs/architecture/verify_docs.py --self-test`, `python3 docs/architecture/verify_docs.py --scan-arabic`, and `git diff --check` on the current branch. Preserve exact stdout, exit codes, tool versions and commit SHA; repair and retest any failures before Stage 0 approval. Do not report a Python PASS or self-test count without that execution.
+
+**Current acceptance:** FAIL — approval of the v1.5 change request is not full Stage 0 architectural acceptance or authorization to implement Stage 1. Owner still needs to review the remaining policy/risk decisions; real Kuwait-wallet, OTP, refund/legal, shipping and supplier operating values retain the applicable later gates.
