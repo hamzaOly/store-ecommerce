@@ -13,7 +13,7 @@ from tempfile import TemporaryDirectory
 BASE = Path(__file__).resolve().parent
 ROOT = BASE.parent.parent
 REQUIRED = (
-    "README.md", "requirements.md", "system-design.md", "domain-model.md",
+    "README.md", "release-v1.5.md", "requirements.md", "system-design.md", "domain-model.md",
     "workflows.md", "security-privacy.md", "payment-feasibility.md",
     "stage-plan.md", "verification.md", "../../AGENTS.md",
     "../../ECOMMERCE_MASTER_REFERENCE.md",
@@ -70,7 +70,7 @@ CONTRADICTIONS = (
 # Bounded assertions in the owning documents, not a substitute for design review.
 HYBRID_CONTRACTS = {
     "../../AGENTS.md": ("Warehouse, Dropshipping and Hybrid", "Supplier-reported availability is not guaranteed reserved stock", "Manual supplier operations are required", "Production payments require applicable legal and provider approvals"),
-    "../../ECOMMERCE_MASTER_REFERENCE.md": ("**Version:** 1.4", "multiple warehouses", "supplier-reported availability is not guaranteed reserved stock", "authorization/capture versus immediate capture", "supplier_purchase_orders", "fulfillment_allocations", "Stage 0 remains FAIL", "Production merchant registration/account approval is not a local-development gate"),
+    "../../ECOMMERCE_MASTER_REFERENCE.md": ("**Version:** 1.5", "multiple warehouses", "supplier-reported availability is not guaranteed reserved stock", "authorization/capture versus immediate capture", "supplier_purchase_orders", "fulfillment_allocations", "Stage 0 remains FAIL", "Production merchant registration/account approval is not a local-development gate"),
     "requirements.md": ("one product/variant record", "Manual supplier operations are mandatory", "supplier API integrations are optional", "No owned physical warehouse, commercial registration or configured merchant account", "Supplier-reported availability is not guaranteed reserved stock", "Q17", "Supplier Operations staff"),
     "domain-model.md": ("unique (variant_id, inventory_location_id)", "supplier_product_offers", "supplier_availability", "supplier_purchase_orders", "supplier_confirmations", "supplier_costs", "supplier_failures", "supplier_cancellations", "fulfillment_allocations", "order_fulfillment_groups", "shipment_items", "tracking_events", "inventory_id XOR offer_id", "same order", "operation_key UNIQUE", "payment_operations", "warehouse_id XOR supplier_id", "Authorization alone leaves reservations ACTIVE", "PARTIALLY_FULFILLED_CLOSED", "Supplier-reported availability is not guaranteed reserved stock"),
     "system-design.md": ("Procurement owns", "Supplier-reported availability is not guaranteed reserved stock", "POST /admin/supplier-orders/:id/confirmations", "POST /supplier-webhooks/:adapter", "outside locks", "Secrets Manager", "no owned warehouse, commercial registration or production merchant account needed"),
@@ -217,7 +217,7 @@ V13_CONTRACTS = {'../../AGENTS.md': ('BD01–BD13',
                      'BD08 supersedes',
                      'explicit activation authorization',
                      'Technical repository documentation must be English'),
- '../../ECOMMERCE_MASTER_REFERENCE.md': ('**Version:** 1.4',
+ '../../ECOMMERCE_MASTER_REFERENCE.md': ('**Version:** 1.5',
                                          'Owner-selected commercial risk',
                                          'explicit activation authorization',
                                          'supplier-specific configurable confirmation SLAs',
@@ -472,7 +472,7 @@ V14_CONTRACTS = {'../../AGENTS.md': ('Authorized Stage 0 v1.4',
                      'free local tools',
                      'Docker Engine and Docker Compose',
                      'Stage 1 learning checklist'),
- '../../ECOMMERCE_MASTER_REFERENCE.md': ('**Version:** 1.4',
+ '../../ECOMMERCE_MASTER_REFERENCE.md': ('**Version:** 1.5',
                                          'BD14–BD18',
                                          'Production operating costs remain undecided',
                                          'dependency versions await Stage 1 compatibility review',
@@ -709,6 +709,60 @@ def check_v14(base=BASE):
     return errors
 
 
+
+# Current release (2026-11-23): v1.5 overrides dated market/payment rules.
+# Older check_consistency/check_v13/check_v14 assertions are historical
+# traceability checks only, and must not be mistaken for launch policy.
+V15_OWNING = {
+    "../../AGENTS.md": ("release-v1.5.md", "Kuwait", "manual", "Stage 1"),
+    "../../ECOMMERCE_MASTER_REFERENCE.md": ("**Version:** 1.5", "release-v1.5.md", "historical"),
+    "README.md": ("release-v1.5.md", "KWD", "manual"),
+    "release-v1.5.md": ("CR01", "CR20", "KWD", "manually", "Stage 0 gate: FAIL"),
+    "requirements.md": ("release-v1.5.md", "verified phone OTP", "Finance"),
+    "system-design.md": ("release-v1.5.md", "wallet", "Sales"),
+    "domain-model.md": ("release-v1.5.md", "KWD", "Finance"),
+    "workflows.md": ("release-v1.5.md", "customer", "KWD"),
+    "payment-feasibility.md": ("release-v1.5.md", "KWD", "card"),
+    "security-privacy.md": ("release-v1.5.md", "OTP", "wallet"),
+    "stage-plan.md": ("release-v1.5.md", "Stage 7", "wallet"),
+    "verification.md": ("release-v1.5.md", "V82", "V96", "Stage 0"),
+}
+V15_BAD = (
+    "Release-one checkout collects USD.",
+    "Jordan is enabled for first-release customer checkout.",
+    "Cards and 3D Secure must be live at Kuwait launch.",
+    "Opening WhatsApp proves that a message was received.",
+    "WhatsApp API sends all purchase messages without customer action.",
+    "A screenshot alone confirms electronic-wallet payment.",
+    "Sales receives unpaid orders as verified paid.",
+    "A supplier offer is guaranteed stock reserved at a merchant warehouse.",
+    "Wallet refunds are recalculated using a new USD exchange rate.",
+    "Refunding a customer directly overwrites the profit field.",
+    "Stage 1 implementation is authorized by v1.5 documentation alone.",
+)
+def check_v15(base=BASE):
+    errors = []
+    contents = {}
+    for filename in REQUIRED:
+        path = base / filename
+        value = path.read_text(encoding="utf-8") if path.is_file() else ""
+        contents[filename] = value
+        normalized = re.sub(r"\s+", " ", value).casefold()
+        for token in V15_OWNING.get(filename, ()):
+            if token.casefold() not in normalized:
+                errors.append(f"missing current v1.5 contract {filename}: {token}")
+        for unsafe in V15_BAD:
+            if unsafe.casefold() in normalized:
+                errors.append(f"unsafe current v1.5 policy {filename}: {unsafe}")
+    for path, first, last in (("release-v1.5.md", "CR", 20), ("verification.md", "V", 96)):
+        ids = range(1, last + 1) if first == "CR" else range(82, last + 1)
+        content = contents.get(path, "")
+        for i in ids:
+            identifier = f"{first}{i:02d}" if first == "CR" else f"V{i}"
+            if not re.search(rf"^\| {identifier} \|", content, re.M):
+                errors.append(f"missing current v1.5 row {path}: {identifier}")
+    return errors
+
 def self_test():
     checks = 0
     with TemporaryDirectory(prefix="ecommerce-stage0-") as directory:
@@ -719,7 +773,7 @@ def self_test():
         for filename in REQUIRED:
             (base / filename).write_text((BASE / filename).read_text(), encoding="utf-8")
         (base / "verify_docs.py").write_text("# Link target fixture only\n")
-        assert not (check_documents(base) + check_traceability(base) + check_consistency(base) + check_hybrid(base) + check_v13(base) + check_v14(base)), "valid fixture rejected"
+        assert not (check_documents(base) + check_traceability(base) + check_consistency(base) + check_hybrid(base) + check_v13(base) + check_v14(base) + check_v15(base)), "valid fixture rejected"
         checks += 1
         path = base / "README.md"
         original = path.read_text()
@@ -886,7 +940,36 @@ def self_test():
                 assert f"conflicting v1.4 policy {statement}: {filename}" in check_v14(base)
                 checks += 1
             path.write_text(original)
-        assert not (check_documents(base) + check_traceability(base) + check_consistency(base) + check_hybrid(base) + check_v13(base) + check_v14(base)), "fixture restoration failed"
+        assert not (check_documents(base) + check_traceability(base) + check_consistency(base) + check_hybrid(base) + check_v13(base) + check_v14(base) + check_v15(base)), "fixture restoration failed"
+        checks += 1
+        # v1.5 positive/negative documentary fixtures (not application tests).
+        for filename, tokens in V15_OWNING.items():
+            path = base / filename
+            original = path.read_text()
+            for token in tokens:
+                mutated = re.sub(re.escape(token), "REMOVED", original, count=1, flags=re.I)
+                path.write_text(mutated)
+                assert f"missing current v1.5 contract {filename}: {token}" in check_v15(base), (filename, token)
+                checks += 1
+            path.write_text(original)
+        for filename in REQUIRED:
+            path = base / filename
+            original = path.read_text()
+            for unsafe in V15_BAD:
+                path.write_text(original + "\n" + unsafe)
+                assert f"unsafe current v1.5 policy {filename}: {unsafe}" in check_v15(base), (filename, unsafe)
+                checks += 1
+            path.write_text(original)
+        for path_name, ids in (("release-v1.5.md", [f"CR{i:02d}" for i in range(1,21)]), ("verification.md", [f"V{i}" for i in range(82,97)])):
+            path = base / path_name
+            original = path.read_text()
+            for identifier in ids:
+                mutated = re.sub(rf"^\| {identifier} \|.*$", "", original, count=1, flags=re.M)
+                path.write_text(mutated)
+                assert f"missing current v1.5 row {path_name}: {identifier}" in check_v15(base), (path_name, identifier)
+                checks += 1
+            path.write_text(original)
+        assert not check_v15(base), "v1.5 regression fixture restoration failed"
         checks += 1
     with localcontext() as context:
         context.prec = 60
@@ -897,7 +980,7 @@ def self_test():
         for display, rate, usd in (("1.001", "1.2345", "1.24"), ("1.000", "1.005", "1.01"), ("2.345", "3.2468", "7.61")):
             assert (Decimal(display) * Decimal(rate)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP) == Decimal(usd)
             checks += 1
-    print(f"PASS: {checks} self-checks (structure, policy/contract removal, contradictions, traceability, hybrid contracts/scenarios, v1.3/v1.4 decision/removal/negative/learning/English fixtures, synthetic decimal examples)")
+    print(f"PASS: {checks} self-checks (structure, policy/contract removal, contradictions, traceability, hybrid contracts/scenarios, v1.3/v1.4 historical and v1.5 current release decision/removal/negative/learning/English fixtures, synthetic decimal examples)")
 
 
 if __name__ == "__main__":
@@ -909,12 +992,12 @@ if __name__ == "__main__":
         print("Usage: verify_docs.py [--self-test | --scan-arabic]")
         sys.exit(2)
     else:
-        failures = check_documents() + check_traceability() + check_consistency() + check_hybrid() + check_v13() + check_v14()
+        failures = check_documents() + check_traceability() + check_consistency() + check_hybrid() + check_v13() + check_v14() + check_v15()
         if failures:
             for failure in failures:
                 print(f"FAIL: {failure}")
             sys.exit(1)
-        print("PASS: 11 documents; titles, local file links, balanced fences and NUL checks")
-        print("PASS: B01–B08, H01–H10, R01–R20, D01–D14, Q01–Q20, T01–T24, PG01–PG11, V01–V62; BD01–BD18; L01–L11; stages 0–14")
-        print("PASS: approved policy wording, domain/provider contracts and hybrid contracts/scenarios and v1.3/v1.4 decision/learning/negative-consistency/English-script checks")
+        print("PASS: 12 documents; titles, local file links, balanced fences and NUL checks")
+        print("PASS: B01–B08, H01–H10, R01–R20, D01–D14, Q01–Q20, T01–T24, PG01–PG11, V01–V96; BD01–BD18; CR01–CR20; L01–L11; stages 0–14")
+        print("PASS: approved policy wording, domain/provider contracts and hybrid contracts/scenarios and v1.3/v1.4 historical and v1.5 current decision/negative-consistency/English-script checks")
         print("LIMIT: bounded textual checks only; no runtime, legal, external-link, anchor or Mermaid rendering proof")
