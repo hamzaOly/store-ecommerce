@@ -1,5 +1,8 @@
 # Threat model and privacy requirements
 
+> **CURRENT v1.5 RELEASE RULES:** [Kuwait-only KWD manual-wallet and WhatsApp click-to-chat source of truth](release-v1.5.md) supersedes conflicting historical text below. Stage 0 acceptance remains FAIL.
+
+
 Status: Stage 0 design review only. No service has been scanned or security control implemented. Severity is design/business risk, not a discovered exploitable code vulnerability. Required framework mapping follows master Stage 13 (OWASP ASVS 5.0 / API Security Top 10); a control-by-control implementation assessment remains future work.
 
 Assets: credentials/MFA, session secrets, customer/contact/address data, inventory availability, payment identity and money, cost/profit records, private invoices, audit evidence, signing/API keys and backups. Actors: anonymous attacker, malicious customer, compromised staff account, overprivileged insider, compromised dependency/provider, accidental operator and infrastructure failure.
@@ -96,3 +99,7 @@ BD18 approves Ubuntu, Docker Engine and Docker Compose locally, not their instal
 | T24 High | Disposable container mistaken for persistent database or backup | Persistent PostgreSQL volume plus approved backup/restore strategy; a volume is not a backup. Approve retention/access/encryption/recovery targets; restore synthetic data into separate disposable storage, test recreation persistence and prevent accidental volume deletion. No real customer or payment data; local access, backup and log review still required |
 
 Threat ratings are design risks, not findings from executed scans. Stage 1 later verifies actual network reachability, mounts/privileges/socket access, secret exclusion, images and restore behavior with recorded commands/results. No Docker service, image, network, volume, backup, infrastructure or migration is created by this documentation revision. Runtime security remains Not run.
+
+## Active v1.5 Kuwait wallet/WhatsApp/OTP threat overlay
+
+[Current release security authority](release-v1.5.md) adds risks: payment screenshot forgery, wrong/reused wallet reference, impersonation by public order number, WhatsApp click mislabeled as message receipt, late funds after inventory release, malicious wallet payee edits, staff role bypass, duplicate refunds, unsafe residential address exposure and OTP brute force. Mitigations: actual wallet-credit Finance check and immutable audit, unique transfer reference and reconciliation, backend RBAC with order ownership, deny chat-link event as proof of message reception, Finance-to-Sales routing only after verified funds, KWD refund outgoing-transfer proof and Store Owner threshold grant, bounded/locked hold release and safe late transfer action, OTP rate limits/replay protection, minimum customer data in prepared WhatsApp text. No real payment, WhatsApp API subscription, OTP vendor or secrets during local development. Historical hosted-card-specific threat cases remain deferred, not current launch acceptance.
