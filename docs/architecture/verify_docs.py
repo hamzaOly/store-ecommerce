@@ -947,7 +947,7 @@ def self_test():
             path = base / filename
             original = path.read_text()
             for token in tokens:
-                mutated = re.sub(re.escape(token), "REMOVED", original, count=1, flags=re.I)
+                mutated = re.sub(re.escape(token), "REMOVED", original, flags=re.I)
                 path.write_text(mutated)
                 assert f"missing current v1.5 contract {filename}: {token}" in check_v15(base), (filename, token)
                 checks += 1
