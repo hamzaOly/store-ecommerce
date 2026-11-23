@@ -245,3 +245,18 @@ Executed by the developer on a local checkout of `docs/stage-0-revision` at HEAD
 **Message correction:** The verifier summary printed `V01–V96`, but this branch contains only V01–V62 and V82–V96; V63–V81 are an intentional numbering gap, not verified rows. The success message was changed to `V01–V62, V82–V96` with no change to check logic.
 
 **Limit:** Bounded textual checks only. No application, Docker/Compose, database, wallet, OTP, WhatsApp, payment, refund or shipment tests were run. Stage 0 gate remains **FAIL pending final design review and explicit owner approval**; Stage 1 and merge remain unauthorized.
+
+## Stage 0 owner decision record — 2026-11-23
+
+The owner reviewed the remaining Stage 0 checklist on 2026-11-23 and approved the recommended design directions recorded in [requirements.md](requirements.md#v15-owner-design-decisions--2026-11-23): late payment after hold release, phone OTP for every customer, staff role families, privacy minimization, and Q03/Q08 marked superseded for release one.
+
+| Item | State |
+|---|---|
+| Design decisions above | Owner approved 2026-11-23 |
+| Operational values (WhatsApp numbers, wallets, OTP provider, pickup office, tariffs, deadlines, refund thresholds, Kuwait legal/tax/privacy evidence) | Deferred to their stated later gates; no values invented |
+| Documentary checks | To be re-run on the commit that contains this record before it is accepted |
+| Application, Docker, database, wallet, OTP, WhatsApp, payment, refund or shipment tests | Not run |
+| Final Stage 0 architectural acceptance | Not yet given; requires a separate explicit owner statement |
+| Stage 1 authorization and merge to main | Separate decisions; not given |
+
+Stage 0 gate remains **FAIL pending the explicit final owner acceptance statement**; Stage 1 and merge remain unauthorized.

@@ -73,7 +73,7 @@ Finance must independently check actual credited wallet amount, recipient, time 
 
 Partial/full KWD wallet refund requires its own outbound-transfer proof, approval audit, idempotency and finance journal. Recording a refund request does not prove money was returned. Customer legal rights and applicable deadlines override internal queues.
 
-WhatsApp prefilled messages should include order identifier and necessary item totals, without credentials, OTP, dashboard secrets or unnecessary personal details. Recipient address/location is sensitive and should be minimized and protected. Google/Apple identity must not silently replace verified phone OTP controls; social-login mobile contact collection and verification policy remains open.
+WhatsApp prefilled messages should include order identifier and necessary item totals, without credentials, OTP, dashboard secrets or unnecessary personal details. Recipient address/location is sensitive and should be minimized and protected. Google/Apple identity must not silently replace verified phone OTP controls; per the 2026-11-23 owner decision, every customer, including Google/Apple sign-ins, completes verified phone OTP before order confirmation.
 
 ## Stages and testing overlay
 
@@ -116,4 +116,4 @@ Any safe minimum refund procedure must exist before **real** payment collection,
 
 ## Open operational values
 
-Real Finance and Sales numbers, wallet accounts/eligibility, OTP vendor/cost and whether Google/Apple users additionally verify phone, pickup office location, shipping tariff/fee confirmation method, reservation/Finance follow-up deadlines, supplier SLAs, risk exposure/refund funding, KWD wallet refund approvals/thresholds, financial accounting specifics, Kuwait legal/tax/privacy obligations, hosting and recovery targets. Do not invent defaults. Local synthetic development can be approved separately only after full Stage 0 acceptance.
+Real Finance and Sales numbers, wallet accounts/eligibility, OTP vendor/cost (all customers verify phone; decided 2026-11-23), pickup office location, shipping tariff/fee confirmation method, reservation/Finance follow-up deadlines, supplier SLAs, risk exposure/refund funding, KWD wallet refund approvals/thresholds, financial accounting specifics, Kuwait legal/tax/privacy obligations, hosting and recovery targets. Do not invent defaults. Local synthetic development can be approved separately only after full Stage 0 acceptance.
