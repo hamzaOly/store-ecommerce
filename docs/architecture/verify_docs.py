@@ -1040,6 +1040,6 @@ if __name__ == "__main__":
                 print(f"FAIL: {failure}")
             sys.exit(1)
         print("PASS: 12 documents; titles, local file links, balanced fences and NUL checks")
-        print("PASS: B01–B08, H01–H10, R01–R20, D01–D14, Q01–Q20, T01–T24, PG01–PG11, V01–V96; BD01–BD18; CR01–CR20; L01–L11; stages 0–14")
+        print("PASS: B01–B08, H01–H10, R01–R20, D01–D14, Q01–Q20, T01–T24, PG01–PG11, V01–V62, V82–V96; BD01–BD18; CR01–CR20; L01–L11; stages 0–14")
         print("PASS: approved policy wording, domain/provider contracts and hybrid contracts/scenarios and v1.3/v1.4 historical and v1.5 current decision/negative-consistency/English-script checks")
         print("LIMIT: bounded textual checks only; no runtime, legal, external-link, anchor or Mermaid rendering proof")

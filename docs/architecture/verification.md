@@ -230,3 +230,18 @@ Reviewer inspected the private GitHub branch via the connected repository interf
 **Next required evidence:** A developer with the checked-out repository must execute `python3 docs/architecture/verify_docs.py`, `python3 docs/architecture/verify_docs.py --self-test`, `python3 docs/architecture/verify_docs.py --scan-arabic`, and `git diff --check` on the current branch. Preserve exact stdout, exit codes, tool versions and commit SHA; repair and retest any failures before Stage 0 approval. Do not report a Python PASS or self-test count without that execution.
 
 **Current acceptance:** FAIL — approval of the v1.5 change request is not full Stage 0 architectural acceptance or authorization to implement Stage 1. Owner still needs to review the remaining policy/risk decisions; real Kuwait-wallet, OTP, refund/legal, shipping and supplier operating values retain the applicable later gates.
+
+## Local verifier execution — 2026-11-23
+
+Executed by the developer on a local checkout of `docs/stage-0-revision` at HEAD `386827c08c00c7d837363eced13e8ee6e63624cd` with a clean working tree, using Python 3.14.4. This closes the "Not run" item for the verifier entrypoint and self-tests recorded in the independent read-only review above. It is documentary-check evidence only.
+
+| Command | Actual output | Exit code |
+|---|---|---|
+| `python3 docs/architecture/verify_docs.py` | `PASS: 12 documents; titles, local file links, balanced fences and NUL checks` / `PASS: B01–B08, H01–H10, R01–R20, D01–D14, Q01–Q20, T01–T24, PG01–PG11, V01–V96; BD01–BD18; CR01–CR20; L01–L11; stages 0–14` / `PASS: approved policy wording, domain/provider contracts and hybrid contracts/scenarios and v1.3/v1.4 historical and v1.5 current decision/negative-consistency/English-script checks` / `LIMIT: bounded textual checks only; no runtime, legal, external-link, anchor or Mermaid rendering proof` | 0 |
+| `python3 docs/architecture/verify_docs.py --self-test` | `PASS: 1863 self-checks (structure, policy/contract removal, contradictions, traceability, hybrid contracts/scenarios, v1.3/v1.4 historical and v1.5 current release decision/removal/negative/learning/English fixtures, synthetic decimal examples)` | 0 |
+| `python3 docs/architecture/verify_docs.py --scan-arabic` | `PASS: tracked-file Arabic-character scan: 13 technical files, 0 matching lines` | 0 |
+| `git diff --check fb25141acf56e8650dd61046292af2b6ae33195e HEAD` | No output | 0 |
+
+**Message correction:** The verifier summary printed `V01–V96`, but this branch contains only V01–V62 and V82–V96; V63–V81 are an intentional numbering gap, not verified rows. The success message was changed to `V01–V62, V82–V96` with no change to check logic.
+
+**Limit:** Bounded textual checks only. No application, Docker/Compose, database, wallet, OTP, WhatsApp, payment, refund or shipment tests were run. Stage 0 gate remains **FAIL pending final design review and explicit owner approval**; Stage 1 and merge remain unauthorized.
