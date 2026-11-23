@@ -740,6 +740,29 @@ V15_BAD = (
     "Refunding a customer directly overwrites the profit field.",
     "Stage 1 implementation is authorized by v1.5 documentation alone.",
 )
+V15_ROW_TOKENS = {
+    "CR01": ("Kuwait only", "no Jordanian", "release one",),
+    "CR02": ("KWD only", "integer fils", "no USD capture",),
+    "CR03": ("Card payment deferred", "3D Secure", "not part of launch",),
+    "CR04": ("Manual electronic wallets", "Finance", "not an API charge",),
+    "CR05": ("Google", "Apple", "verified phone OTP",),
+    "CR06": ("office pickup or delivery", "Residential address", "Sales",),
+    "CR07": ("atomic temporary warehouse reservation", "immutable KWD order snapshot", "before",),
+    "CR08": ("immediately in the Finance dashboard", "never sends a WhatsApp message",),
+    "CR09": ("customer presses Send manually", "not proof of sending or receipt", "No official WhatsApp API",),
+    "CR10": ("manually matches", "message received", "authoritative database record",),
+    "CR11": ("actual credited funds", "PAID_VERIFIED", "screenshots",),
+    "CR12": ("automatically into the Sales dashboard", "different Sales WhatsApp number", "press Send manually",),
+    "CR13": ("mixed-source orders remain on hold", "Kuwait alternatives", "material delivery-term",),
+    "CR14": ("final approved KWD payment amount", "customer consent", "wallet transfer",),
+    "CR15": ("Admin-configurable expiration", "Finance reconciliation", "cannot oversell",),
+    "CR16": ("KWD wallet refunds", "immutable journal/reversals", "not manually decrement",),
+    "CR17": ("scoped backend roles", "Public order reference is not authorization",),
+    "CR18": ("No unneeded paid WhatsApp subscriptions", "synthetic data", "actual collection",),
+    "CR19": ("Stage 7", "wallet-payment verification", "minimal Finance inbox",),
+    "CR20": ("no-voluntary-cancellation/returns", "mandatory remedies", "refunds preserved",),
+}
+
 def check_v15(base=BASE):
     errors = []
     contents = {}
@@ -759,8 +782,13 @@ def check_v15(base=BASE):
         content = contents.get(path, "")
         for i in ids:
             identifier = f"{first}{i:02d}" if first == "CR" else f"V{i}"
-            if not re.search(rf"^\| {identifier} \|", content, re.M):
+            row = re.search(rf"^\| {identifier} \|.*$", content, re.M)
+            if row is None:
                 errors.append(f"missing current v1.5 row {path}: {identifier}")
+            elif path == "release-v1.5.md":
+                for token in V15_ROW_TOKENS.get(identifier, ()):
+                    if token.casefold() not in row.group().casefold():
+                        errors.append(f"missing current v1.5 decision detail {identifier}: {token}")
     return errors
 
 def self_test():
@@ -969,6 +997,20 @@ def self_test():
                 assert f"missing current v1.5 row {path_name}: {identifier}" in check_v15(base), (path_name, identifier)
                 checks += 1
             path.write_text(original)
+        # Removing a specific decision clause must fail even when its row ID remains.
+        path = base / "release-v1.5.md"
+        original = path.read_text()
+        for identifier, required in V15_ROW_TOKENS.items():
+            for token in required:
+                mutated = re.sub(
+                    rf"^\| {identifier} \|.*$",
+                    lambda m: re.sub(re.escape(token), "REMOVED", m.group(), flags=re.I),
+                    original, count=1, flags=re.M,
+                )
+                path.write_text(mutated)
+                assert f"missing current v1.5 decision detail {identifier}: {token}" in check_v15(base), (identifier, token)
+                checks += 1
+        path.write_text(original)
         assert not check_v15(base), "v1.5 regression fixture restoration failed"
         checks += 1
     with localcontext() as context:
