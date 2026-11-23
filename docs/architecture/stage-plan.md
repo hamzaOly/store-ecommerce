@@ -1,5 +1,8 @@
 # Stage boundaries and acceptance evidence
 
+> **CURRENT v1.5 RELEASE (owner-approved change request):** [Kuwait-only KWD manual wallet/WhatsApp operational design](release-v1.5.md) supersedes conflicting historical Jordan/JOD/USD/Visa launch statements below. Stage 0 acceptance still FAIL; Stage 1 not started.
+
+
 Planning map derived from the complete master plan, stages 0–14. This is a dependency review, not permission to execute any future stage. Each stage requires a real report of appropriate lint/typecheck/tests/security findings, database checks where applicable, updated documentation and explicit owner approval before the next stage.
 
 | Stage | Scope / dependencies | Required evidence before approval |
@@ -73,3 +76,8 @@ Planning only: do not execute Stage 1 tasks until explicit Stage 0 acceptance an
 | L11 — Basic testing and troubleshooting | Work in small reversible steps; configuration validation, readiness, negative connectivity, persistence/restore and secret/privilege checks form a local acceptance report. Document each failure/root cause/fix/retest | Run the relevant checks after each changed step, record actual results and owner explanation. Finish with approved local lint/typecheck/tests where artifacts exist, restore/negative-security checks and a complete Stage 1 report; seek approval before Stage 2 |
 
 All future local fixtures are synthetic: no real customer or payment data. Actual local backup/restore objectives, host resources and compatible supported dependency/image versions remain open before implementation. Checklist tests are Not run here. The approved fewer-than-100 product direction is not permission to skip concurrency/security tests in feature stages. Production operating costs remain undecided. Stage 0 acceptance remains pending (FAIL); no merge or Stage 1 execution.
+
+
+## v1.5 active stage-plan overlay — 2026-11-23
+
+The owner-approved [current Kuwait-only wallet order lifecycle](release-v1.5.md) supersedes Jordan/JOD/USD and release-one card acceptance tests in older stage rows. Preserve stages 0–14, reassign Stage 7 to **manual Finance verification of KWD wallet receipts** and exception control (not card capture); Stage 6 must deliver minimal durable Finance inbox and Sales handoff before checkout can be functionally accepted, despite richer admin features in Stage 9. Stage 2 includes KWD fils and wallet/WhatsApp evidence models, Stage 3 verified phone OTP alongside Google/Apple, Stage 4 Kuwait/pickup/delivery/WhatsApp-prefill, Stage 5 supplier-aware holds, Stage 8 payment/hold fraud controls, Stage 10 KWD refunds and profit reconciliation, Stage 13 synthetic E2E tests, Stage 14 Kuwait production/financial/legal readiness. No Stage 1 implementation now.
