@@ -1,5 +1,7 @@
 # Stage 0 revision verification and report
 
+> **CURRENT v1.5 CHANGE-REQUEST REVIEW:** [Current Kuwait release authority](release-v1.5.md) supersedes conflicting old test-policy assumptions. Earlier test results are historical, not v1.5 proof.
+
 Date: 2026-11-22 (Asia/Amman). Branch: `docs/stage-0-revision`. This v1.4 report supersedes previous run results. Documentation-only revision; Stage 1 has not started.
 
 ## Approved requirement alignment
@@ -184,3 +186,27 @@ Approval required before next stage: Yes; no Stage 1 execution or merge.
 Git workflow: review and commit/push docs/stage-0-revision after successful checks.
 Exact commit SHA/push result belong in the final handoff; embedding the commit's
 own SHA is self-referential. No merge or Stage 1 is authorized.
+
+## Current Stage 0 v1.5 release change review — 2026-11-23
+
+The owner approved the **change request** documented in [release-v1.5.md](release-v1.5.md), not final Stage 0 acceptance. All earlier V01–V62 card/USD/Jordan tests remain dated historical evidence and do not validate the new Kuwait/manual-wallet design. The current source of truth has been added to the master, requirements, workflows, domain, security, payment feasibility and stage plan. This is documentation only, not application implementation.
+
+| Scenario | Current v1.5 documentary expectation | Evidence |
+|---|---|---|
+| V82 | Kuwait customer/fulfillment only, KWD checkout/refunds in integer fils; no USD/JOD/card launch collection | Current release spec CR01–CR03 |
+| V83 | Manual wallet choices configurable by Admin; Finance verifies actual credited funds | CR04, CR11 |
+| V84 | Social sign-in or verified phone OTP, correct pickup/delivery address requirement | CR05–CR06 |
+| V85 | Order/warehouse hold saved and Finance inbox visible before WhatsApp opens | CR07–CR08 |
+| V86 | Customer must press Send in prepared Finance chat; click never proves message received | CR09 |
+| V87 | Finance manually matches incoming order and prepares greeting | CR10 |
+| V88 | Finance sends wallet payment details manually, rejects screenshot-only confirmation | CR11 |
+| V89 | Verified paid order routes to Sales dashboard; separate Sales WhatsApp manual message | CR12 |
+| V90 | Supplier/warehouse validation, alternative source and customer decision for shortages | CR13, CR16 |
+| V91 | Final shipping amount accepted before payment, office pickup or carrier delivery | CR14 |
+| V92 | Configurable hold timeout, uncertain and late wallet transfer recovery without oversell | CR15 |
+| V93 | KWD partial/full wallet refunds, independent transfer proof, correct revenue/profit journals | CR16, CR20 |
+| V94 | Owner sees independent immutable state and staff audit across Finance/Sales | CR17 |
+| V95 | No live WhatsApp API, wallet API or paid hosting assumed; Kuwait production readiness gates | CR18 |
+| V96 | Stages 0–14 retained; Stage 7 wallet verification and minimum Finance/Sales workflows early | CR19 |
+
+**Manual review only:** This v1.5 documentary mapping does not establish runtime behavior. GitHub writes were made through the connected repository API; no application tests, Docker/Compose, schema migrations, wallet transactions, WhatsApp delivery, OTP verification or real refund tests were run. Historical v1.4 verifier self-test numbers must not be presented as v1.5 test results. Stage 0 gate remains **FAIL pending final design review and explicit owner approval**; Stage 1 and merge remain unauthorized.
