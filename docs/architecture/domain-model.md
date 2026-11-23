@@ -1,5 +1,8 @@
 # Logical domain and database model
 
+> **CURRENT v1.5 RELEASE RULES:** [Kuwait-only KWD manual-wallet and WhatsApp click-to-chat source of truth](release-v1.5.md) supersedes conflicting historical text below. Stage 0 acceptance remains FAIL.
+
+
 Status: proposed logical schema, not SQL/Prisma or migrations. All core master Stage 2 tables are represented; extra tables support invariants. UUID-style opaque IDs are proposed; every relationship below needs a real FK where possible. Timestamps use UTC (`timestamptz`); local display is separate. Multiple warehouse locations and supplier sources are required from release one; physical stock and supplier commitments are separate.
 
 ## Core relationships
@@ -187,3 +190,7 @@ BD08 one full immediate capture precedes supplier confirmation; supplier PAID_AW
 ## v1.4 refund approval evidence
 
 BD14 extends refunds/refund_items with logical approval evidence: separate request/Finance approval/additional Store Owner approval for large refunds/execution identities and permissions, exact authorized payload/hash and amount, original USD capture/allocation, threshold/policy version, related-request aggregation, timestamps, legal deadline and escalation history. Threshold amount, currency/boundary and aggregation values remain unselected. Transactional locks must protect aggregate refund capacity including pending/UNKNOWN requests/disputes and prevent split-request threshold evasion. Execution revalidates required approvals; material changes invalidate stale evidence. No arbitrary financial history deletion, duplicated refund effect or deadline reset. Internal approval cannot prevent legally required timely refunds. These are design fields only, not migrations.
+
+## Active v1.5 logical schema changes
+
+[Current release data authority](release-v1.5.md) supersedes older USD currency and conversion models for newly launched orders. Use KWD and integer fils with three display decimals; server authoritative order/item/shipping/refund KWD allocations; immutable wallet receipt/refund postings and supplier/cost evidence. Add logical records: phone OTP verified identity and account linking, finance/sales WhatsApp numbers and prepared-message attempts, Finance manually confirmed incoming WhatsApp receipts, wallet methods (versioned, Admin-configured), customer transfer claims, Finance verified actual-credit records (transaction reference + evidence + actor), Sales handoffs, shipping address for delivery only, configurable reservation expiry and late-payment exceptions, KWD refund executions/reversals, and group-level supplier fulfillment statuses. A public order reference is not authorization; chat-open is not message receipt, receipt screenshot is not verified funds, and refund-request creation is not executed payment. Financial profit derives from retained KWD ledger entries, never a mutable total overwrite.
