@@ -1,5 +1,8 @@
 # Stage 0 — Requirements analysis and architecture
 
+> **CURRENT v1.5 RELEASE (owner-approved change request):** [Kuwait-only KWD manual wallet/WhatsApp operational design](release-v1.5.md) supersedes conflicting historical Jordan/JOD/USD/Visa launch statements below. Stage 0 acceptance still FAIL; Stage 1 not started.
+
+
 Date: 2026-11-22 (Asia/Amman). Status: draft for owner review; **Stage 0 acceptance gate FAIL / pending decisions and approval**. Stage 1 has not started.
 
 Authority: [AGENTS.md](../../AGENTS.md) and [ECOMMERCE_MASTER_REFERENCE.md](../../ECOMMERCE_MASTER_REFERENCE.md), particularly sections B, C, D Stage 0, and E. These documents remain authoritative. This revision incorporates owner-approved B01–B08 and the requested H01–H10 hybrid release scope and elaborates remaining proposals without changing stage order.
@@ -49,3 +52,8 @@ Local development/synthetic sandbox fixtures require no physical warehouse, comm
 [BD14–BD18](../../ECOMMERCE_MASTER_REFERENCE.md#stage-0-v14-owner-decisions--2026-11-22) add Finance refund handling with additional Store Owner approval for large refunds, minimum-cost local development, fewer than 100 initial products, the approved React/TypeScript/NestJS/PostgreSQL/Prisma/Redis/Docker modular monolith, and Ubuntu with Docker Engine and Docker Compose. Thresholds, dependency versions, traffic/capacity and production costs are unselected. No paid local service prerequisite and no production approval is inferred.
 
 Read [responsibilities/tradeoffs](system-design.md#v14-approved-technology-responsibilities-and-local-boundaries), [refund controls](workflows.md#v14-refund-approval-and-deadline-controls), [security review](security-privacy.md#v14-local-container-and-refund-security-review), [Stage 1 learning checklist](stage-plan.md#stage-1-learning-checklist--v14) and [verification](verification.md). Every future implementation step must explain its purpose/tradeoffs and show actual tests, failure cases and recovery. This update documents the plan only; Stage 1 has not started. B01–B08, H01–H10, BD01–BD13 and customer Arabic/English RTL/LTR remain binding. Stage 0 acceptance gate FAIL remains pending explicit owner approval.
+
+
+## v1.5 current release authority
+
+Read [release-v1.5.md](release-v1.5.md) **before all historical B/H/BD requirements**. Kuwait-only, KWD-only and manual electronic-wallet Finance verification replace Jordan/JOD/USD/card checkout for release one. Customer manually sends prefilled Finance WhatsApp, the order is already visible in Finance dashboard, and Sales receives internally verified paid orders with a separate optional manual Sales WhatsApp message. Phone OTP login is an alternative to Google/Apple. The old verifier contains historical-policy tests and cannot alone validate v1.5 until adapted. Stage 0 acceptance still FAIL.
