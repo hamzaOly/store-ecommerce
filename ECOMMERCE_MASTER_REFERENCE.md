@@ -1,6 +1,9 @@
 # E-commerce project master reference
 
-**Version:** 1.4
+> **CURRENT v1.5 RELEASE (owner-approved change request):** [Kuwait-only KWD manual wallet/WhatsApp operational design](docs/architecture/release-v1.5.md) supersedes conflicting historical Jordan/JOD/USD/Visa launch statements below. Stage 0 acceptance still FAIL; Stage 1 not started.
+
+
+**Version:** 1.5
 **Reference date:** 2026-11-22 (Asia/Amman)
 **Target markets:** Jordan and Kuwait
 **Status:** Preliminary architecture and execution plan; no business application implemented or tested.
@@ -390,3 +393,8 @@ These decisions extend, without removing, B01–B08, H01–H10 and BD01–BD13. 
 | BD18 | Approve Ubuntu with Docker Engine and Docker Compose locally. Isolate database/Redis networks, use persistent PostgreSQL storage and an approved backup/restore strategy, avoid unnecessary published DB/Redis services, exclude secrets from Git/images and review Docker socket access, privileges, mounts, image provenance and development configuration. No real customer or payment data in local fixtures | security-privacy.md / stage-plan.md; backup retention/restore targets, host resources and exact versions/configuration still require review before implementation |
 
 See [Stage 1 learning checklist](docs/architecture/stage-plan.md#stage-1-learning-checklist--v14): explain every future implementation decision and test after each step. This is planning, not instructions to run Stage 1 now. Preserve immutable FX/original-USD refunds, hosted Visa/Mastercard/3DS, supplier/warehouse separation, domestic routing and all approval gates. Do not infer refund authority from a role name or treat minimum cost as permission to drop security or backup tests.
+
+
+## Active Stage 0 v1.5 supersession — 2026-11-23
+
+The owner approved the [release-one Kuwait manual-wallet design](docs/architecture/release-v1.5.md). This supersedes historical card-only (B03), JOD/USD/FX (B04/BD05), two-country launch (BD02), card-first capture (BD08), and Google/Apple-only (B05) requirements. For release one use KWD-only pricing/receipts/refunds, manual Finance verification, prepared customer-to-Finance WhatsApp requiring Send, instant Finance dashboard order, separate Sales WhatsApp and Finance-to-Sales dashboard handoff after verified funds, and Google/Apple or verified phone OTP. Earlier tables are preserved for audit history, not current release-one direction. Stage 0 is still pending final architecture acceptance, Stage 1 prohibited.
