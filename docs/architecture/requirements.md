@@ -1,5 +1,8 @@
 # Requirements, proposals and owner decisions
 
+> **CURRENT v1.5 RELEASE RULES:** [Kuwait-only KWD manual-wallet and WhatsApp click-to-chat source of truth](release-v1.5.md) supersedes conflicting historical text below. Stage 0 acceptance remains FAIL.
+
+
 Status: Stage 0 draft. References: master sections B, C, D (all stages), E and F. Requirement IDs below are local traceability labels, not replacements for the source.
 
 ## Scope and use cases
@@ -139,3 +142,7 @@ Customer delivery acceptance includes group-level confirmation/progress, multipl
 | BD18 | Ubuntu + Docker Engine + Docker Compose local plan, isolated networks, PostgreSQL persistence and approved backup/restore, minimal exposure, synthetic fixtures and container/secret review. Owner explains concepts and sees tests after each step | Learning plan now; implementation only after Stage 0 acceptance and Stage 1 authorization |
 
 Resolved decisions must not reappear as open technology/platform/budget direction. Exact refund thresholds and grants, backup/restore retention and targets, version/host compatibility, scale/recovery requirements and production operating costs remain open at their documented gates. Keep Q03–Q09/Q14–Q20 FX, identity, privacy, supplier, shipping, legal/tax, risk funding and operational policies open as applicable. Overall Stage 0 acceptance remains pending; fewer than 100 products does not weaken financial/warehouse concurrency or security requirements.
+
+## Active v1.5 requirements precedence
+
+[Owner-approved current release-one policy](release-v1.5.md) supersedes historical Jordan/JOD/USD, card-only/3DS and Google/Apple-only rows above. Release one: Kuwait customer/dispatch only, KWD (integer fils), manual electronic-wallet transfers with Finance verification, Google/Apple or verified phone OTP, pickup/delivery with final customer-approved shipping cost before payment, saved order and stock hold before prepared Finance WhatsApp chat. The customer manually taps Send, and Finance manually confirms receipt; opening a link does not prove sending. Finance dashboard receives the new order immediately; verified payment routes automatically to Sales dashboard. Distinct optional Sales WhatsApp message requires Finance staff Send. Warehouse/supplier sourcing, timeouts, shortages/customer decisions, KWD refunds and lawful remedies remain required. Exact wallet/OTP contact and risk operating values are unresolved readiness gates. Stage 0 acceptance FAIL; Stage 1 not authorized.
