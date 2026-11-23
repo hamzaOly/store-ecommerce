@@ -1,5 +1,8 @@
 # Components, boundaries and API proposal
 
+> **CURRENT v1.5 RELEASE RULES:** [Kuwait-only KWD manual-wallet and WhatsApp click-to-chat source of truth](release-v1.5.md) supersedes conflicting historical text below. Stage 0 acceptance remains FAIL.
+
+
 Status: proposed, Stage 0 only. No deployed components or API implementation.
 
 ```mermaid
@@ -146,3 +149,7 @@ Local network design: only services that need PostgreSQL/Redis join the appropri
 Use a named PostgreSQL volume with a reviewed lifecycle; restarting/recreating a container must preserve data. A volume is not a backup: approve backup location, access/encryption, retention, schedule, restore compatibility and recovery objectives, then test restoration into separate disposable local storage with synthetic records before destructive actions. Redis remains disposable or recoverable under its approved cache/rate-limit policy, never a financial authority. Stage 2 owns application schema/migrations; local readiness checks in Stage 1 do not authorize those migrations.
 
 BD14 Payments/Finance separates refund request, Finance approval, additional Store Owner approval for large refunds and execution. Backend verifies current policy/approval evidence and held refundable capacity under order/payment locks immediately before creating the idempotent provider operation. Supplier/order staff cannot bypass it; Store Owner role alone is not an unrestricted execution grant. Workflow details preserve original USD allocation, UNKNOWN reconciliation, immutable audit and timely statutory refunds.
+
+## Active v1.5 system design and API overlay
+
+[Authoritative Kuwait-first order design](release-v1.5.md) retains React/TypeScript/NestJS modular monolith/PostgreSQL/Prisma/Redis/Docker Compose. Release one uses KWD fils and manual wallet verification instead of card provider APIs. Backend Orders atomically persists checkout snapshot and warehouse holds; Finance inbox is notified immediately; storefront shows greeting and prepared WhatsApp Finance link (customer manually presses Send). Finance staff manually matches received message and verifies actual wallet credit, then internal event moves order to Sales queue. Optional staff-opened prepared WhatsApp to a distinct Sales number does not gate internal handoff. Sales verifies supplier/warehouse sourcing and arranges office pickup or delivery. Proposed scoped endpoints: POST /checkout/orders, POST /admin/orders/:id/finance-whatsapp-receipts, POST /admin/orders/:id/wallet-verifications, POST /admin/orders/:id/sales-handoff, POST /admin/orders/:id/reservation-extensions, POST /admin/orders/:id/wallet-refunds. All writes require backend roles, ownership, idempotency, audit and exact KWD amounts. Preserve independent payment/communication/inventory/supplier/fulfillment states. No production WhatsApp API, card checkout or wallet API assumed.
