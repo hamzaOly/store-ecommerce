@@ -1,5 +1,8 @@
 # AGENTS.md — E-commerce coding agent instructions
 
+> **CURRENT v1.5 RELEASE (owner-approved change request):** [Kuwait-only KWD manual wallet/WhatsApp operational design](docs/architecture/release-v1.5.md) supersedes conflicting historical Jordan/JOD/USD/Visa launch statements below. Stage 0 acceptance still FAIL; Stage 1 not started.
+
+
 **Primary requirements, technical details and test reference:** `ECOMMERCE_MASTER_REFERENCE.md` at the repository root. Read the relevant section for each feature; review the entire stage plan before planning the next stage or changing architecture.
 
 ## Project definition
@@ -72,3 +75,8 @@ Minimum-cost local development uses Ubuntu, free local tools where practical, Do
 Plan isolated PostgreSQL/Redis networks, persistent PostgreSQL storage and an approved backup/restore strategy, minimal port exposure, synthetic fixtures, secret exclusion from Git/images, and review Docker socket access, privileges, mounts, image provenance and development configuration. Production Secrets Manager and other later production controls remain mandatory at their readiness gates; local development does not require paid services.
 
 The owner wants to understand every implementation decision: use the [Stage 1 learning checklist](docs/architecture/stage-plan.md#stage-1-learning-checklist--v14), explaining purpose, tradeoffs, file changes, test expectations and actual results after each later authorized step. This revision documents the checklist only. No application code, dependencies, infrastructure, migrations, merge or Stage 1 execution. After successful documentation checks and review, commit/push docs/stage-0-revision as requested. Stage 0 acceptance remains pending (FAIL); only explicit owner approval can open Stage 1.
+
+
+## Stage 0 v1.5 current-release agent instruction
+
+The owner approved the [Kuwait manual-wallet/WhatsApp change request](docs/architecture/release-v1.5.md) on 2026-11-23 as the **current release-one design**. This takes precedence over all older active launch instructions in this file. Kuwait only; KWD for prices and manual wallet receipts/refunds; no USD charge, JOD display or release-one Visa/Mastercard/3DS. Preserve future card/market extensibility. Customer-created saved order and temporary stock hold precede a prepared Finance WhatsApp link; **customer manually presses Send**. Finance manually matches receipt and verifies wallet funds before Sales dashboard handoff; optional staff-initiated WhatsApp message to a separate Sales number. Google/Apple OR verified phone OTP. Pickup or Kuwait delivery, with agreed final cost before transfer. Store all state/audit and proper KWD refund/profit journals. No app implementation, merge or Stage 1 authorization.
