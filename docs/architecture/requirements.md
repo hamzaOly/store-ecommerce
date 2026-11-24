@@ -206,3 +206,15 @@ These decisions do not constitute final Stage 0 acceptance or Stage 1 authorizat
 | Legal deadlines | Internal approvals never delay a legally required refund; deadline alerts and owner coverage apply (BD14) |
 
 **Still open (operational values):** the large-refund threshold value, refund processing and legal deadlines, owner backup coverage, and wallet-provider transfer and dispute capabilities.
+
+## v1.5 mixed-source orders — approved 2026-11-24
+
+**Status: Approved by the owner on 2026-11-24.** A mixed-source order contains warehouse items and external-supplier items. Existing rules remain: only warehouse stock is reserved and supplier-reported availability is not a hold (CR07); mixed-source orders stay on hold after PAID_VERIFIED while supplier commitments are checked (CR13); the order is a saga of local transactions with recorded compensation and fulfillment groups per source (D11, R17); suppliers receive only the minimum recipient data (T17).
+
+| Topic | Decision |
+|---|---|
+| Source disclosure | The customer is not told that any item comes from an external supplier, and no pre-payment availability-confirmation note is shown. For release one this supersedes the BD08 pre-payment pending-supplier disclosure. The owner explicitly accepts risk T18 (payment before supplier confirmation can lead to refunds and complaints). A Kuwait legal review of this choice is required before real payment collection |
+| Shortage after alternative sourcing | Sales notifies the customer, who chooses among the CR16 remedies at that time; consent is recorded. If the customer does not answer within the shortage response window, the available items are fulfilled and the unavailable items are refunded under the v1.5 KWD refund design |
+| Shipments | Default is one combined shipment when all items are ready. A split shipment needs customer consent after being told that each shipment carries its own carrier delivery fee, paid to the carrier. Pickup orders may be collected as items become ready |
+
+**Still open (operational values):** the shortage response window duration, supplier confirmation SLAs, and the Kuwait legal review of non-disclosure.

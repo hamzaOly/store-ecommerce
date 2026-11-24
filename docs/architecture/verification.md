@@ -353,3 +353,19 @@ The BD14 controls (separate grants, exact-payload approval binding, anti-splitti
 **Still open:** threshold value, refund processing and legal deadlines, owner backup coverage, wallet-provider transfer and dispute capabilities.
 
 **Limit:** Bounded textual checks only. Stage 0 gate remains **FAIL pending the explicit final owner acceptance statement**; Stage 1 and merge remain unauthorized.
+
+## Owner mixed-source order decision — 2026-11-24
+
+**Record:** The owner approved the release-one mixed-source order rules documented in [requirements.md](requirements.md) ("v1.5 mixed-source orders — approved 2026-11-24"):
+
+| Choice | Decision |
+|---|---|
+| Source disclosure | No disclosure of external suppliers and no pre-payment availability note; supersedes the BD08 pre-payment pending-supplier disclosure for release one |
+| Shortage | Customer chooses a CR16 remedy when the shortage occurs; with no answer inside the response window, available items ship and unavailable items are refunded |
+| Shipments | One combined shipment by default; split shipments only with customer consent to per-shipment carrier fees |
+
+**Risk acceptance:** A softer option (a neutral availability note that hides the supplier) was presented and declined. The owner explicitly accepts threat T18 for release one. V54 and BD08 remain historical records. A Kuwait legal review of non-disclosure is required before real payment collection.
+
+**Still open:** shortage response window duration, supplier confirmation SLAs, Kuwait legal review.
+
+**Limit:** Bounded textual checks only. Stage 0 gate remains **FAIL pending the explicit final owner acceptance statement**; Stage 1 and merge remain unauthorized.
