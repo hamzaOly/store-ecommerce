@@ -337,3 +337,19 @@ The settlement window starts at the recorded time Finance notifies the customer 
 **Record:** After reviewing the proposed matrix, the owner approved it unchanged on 2026-11-24. The Q14 design direction (who owns each exception area and how it escalates) is now decided. Escalation times for each area other than the 24-hour underpayment settlement window, named staff and backup coverage, wallet-provider dispute capabilities and carrier failure and return-fee rules remain operational values for later gates.
 
 **Limit:** Bounded textual checks only. Stage 0 gate remains **FAIL pending the explicit final owner acceptance statement**; Stage 1 and merge remain unauthorized.
+
+## Owner KWD refund-design decision — 2026-11-24
+
+**Record:** The owner approved a consolidated release-one KWD wallet refund design, documented in [requirements.md](requirements.md) ("v1.5 KWD refund design — approved 2026-11-24"). It combines existing approved rules (CR11, CR15, CR16, CR20, BD14 and the Q14 matrix) and adds three owner choices:
+
+| Choice | Decision |
+|---|---|
+| Refund destination | The same wallet that sent the payment; a different destination needs Store Owner approval and confirmation from the verified order phone |
+| Separation of duties | A requester never approves their own request; the same Finance staff member may approve and execute, with every step audited; Store Owner approval above the threshold |
+| Large-refund threshold | Left as an Admin-configured operational value before real collection; until set, every refund requires Store Owner approval |
+
+The BD14 controls (separate grants, exact-payload approval binding, anti-splitting, capacity locks and legal-deadline protection) are retained; the older USD capture/allocation wording is superseded for release one. Documentary acceptance scenario 8 (refund claimed but not transferred) is unchanged.
+
+**Still open:** threshold value, refund processing and legal deadlines, owner backup coverage, wallet-provider transfer and dispute capabilities.
+
+**Limit:** Bounded textual checks only. Stage 0 gate remains **FAIL pending the explicit final owner acceptance statement**; Stage 1 and merge remain unauthorized.

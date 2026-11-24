@@ -183,3 +183,26 @@ These decisions do not constitute final Stage 0 acceptance or Stage 1 authorizat
 **Rules:** Every exception has exactly one primary owner at a time and an auditable record (actor, time, reason, evidence and outcome) visible to Owner/Admin (CR17). A handoff between owners is recorded, never implicit. Internal ownership never delays a legally required refund.
 
 **Still open (operational values):** escalation times for each area (only the 24-hour underpayment settlement window is decided), named staff and backup coverage, wallet-provider dispute capabilities, and carrier failure and return-fee rules.
+
+## v1.5 KWD refund design — approved 2026-11-24
+
+**Status: Approved by the owner on 2026-11-24.** This consolidates CR11, CR15, CR16, CR20, BD14 and the Q14 ownership matrix into one KWD wallet refund design. It supersedes the USD capture/allocation wording of older refund text for release one; the BD14 approval controls are retained.
+
+**Refund reasons:** shortage after alternative sourcing, partial or full (CR16); overpayment excess (CR11); full refund of the received amount when the underpayment settlement window ends (CR11); late payment after hold release with no eligible re-allocation (Q06, CR15); mandatory legal remedy (CR20).
+
+**Lifecycle:** REQUESTED (Sales for a shortage remedy, Finance for every other reason) → APPROVED_FINANCE → OWNER_APPROVAL_REQUIRED → APPROVED_OWNER (above the large-refund threshold only) → TRANSFER_SENT → VERIFIED_COMPLETE. UNKNOWN and FAILED outcomes are reconciled first; a transfer is never re-sent until the earlier attempt is confirmed failed.
+
+| Control | Rule |
+|---|---|
+| Amount | Computed by the system in integer fils from the order snapshot and the verified receipts; never typed by staff; the carrier delivery fee is never included |
+| Capacity | Total refunds, including pending and UNKNOWN ones, never exceed the verified amount received for the order |
+| Duplicates | One refund per reason and order item, protected by a uniqueness constraint and an idempotency key |
+| Destination | The same wallet that sent the payment. A different destination requires Store Owner approval and confirmation from the verified order phone |
+| Separation of duties | A requester never approves their own request. The same Finance staff member may approve and execute a refund, with every step audited. Store Owner approval is always required above the large-refund threshold |
+| Threshold | The large-refund threshold is an Admin-configured operational value set before real collection. Until it is set, every refund requires Store Owner approval |
+| Approval binding | Approval is bound to the exact amount, destination, order, reason and policy version; any change invalidates it and requires re-review (BD14) |
+| Evidence | VERIFIED_COMPLETE requires recorded outbound-transfer proof, Finance actor and timestamp; a request or claim alone never completes a refund |
+| Accounting | Each refund posts immutable journal reversals; revenue and profit are derived from them and never edited directly (CR16) |
+| Legal deadlines | Internal approvals never delay a legally required refund; deadline alerts and owner coverage apply (BD14) |
+
+**Still open (operational values):** the large-refund threshold value, refund processing and legal deadlines, owner backup coverage, and wallet-provider transfer and dispute capabilities.
