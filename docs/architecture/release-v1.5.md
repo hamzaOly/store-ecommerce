@@ -15,7 +15,7 @@ This document supersedes contradictory release-one requirements in B01–B08, H0
 | CR03 | **Card payment deferred:** Visa/Mastercard, hosted card payment and 3D Secure not part of launch; historical gateway feasibility may be retained for reactivation later. |
 | CR04 | **Manual electronic wallets:** Store Admin configures active wallets and protected payee details; Finance communicates payment instructions manually through WhatsApp. Wallet transfer is not an API charge. |
 | CR05 | Customer browses/cart anonymously, then signs in via Google, Apple or phone number before confirming an order. **Every customer, including Google/Apple sign-ins, must complete verified phone OTP before order confirmation** (owner decision 2026-11-23); sign-in method and phone verification are separate steps, and social sign-in alone never verifies phone ownership. Collect a suitable contact name. OTP provider, rates, cost and recovery remain undecided. |
-| CR06 | Customer chooses **office pickup or delivery**. Residential address is collected in checkout only for delivery. The customer may separately share a map location with Sales later on WhatsApp. Pickup place/time is confirmed by Sales once ready. |
+| CR06 | Customer chooses **office pickup or delivery**. Residential address is collected in checkout only for delivery. For delivery, Finance asks the customer to share a map location on WhatsApp before the wallet transfer so the carrier-quoted fee can be given (CR14); Finance records the location on the order, and Sales sees it after PAID_VERIFIED for carrier handoff. Pickup place/time is confirmed by Sales once ready. |
 | CR07 | Confirming a cart triggers backend price/stock/market/shipping validation, atomic temporary warehouse reservation, immutable KWD order snapshot and unique public reference **before** leaving the website. Supplier-reported availability is not reserved inventory. |
 | CR08 | The saved order appears **immediately in the Finance dashboard**, even when the customer never sends a WhatsApp message. |
 | CR09 | Website displays a personalized greeting and opens a **prefilled chat with the Finance WhatsApp number** with order reference, products/quantities, KWD total and relevant pickup/delivery information. The **customer presses Send manually**. No official WhatsApp API integration or paid auto-messaging is required at launch. An open/click event is **not proof of sending or receipt**. Provide a retry-open button. |
@@ -23,7 +23,7 @@ This document supersedes contradictory release-one requirements in B01–B08, H0
 | CR11 | Admin manages available wallet choices; wallet options may appear on the website. Finance manually sends wallet payee details over WhatsApp. The customer reports transfer with receipt image and/or transaction reference. **Only Finance confirmation of actual credited funds** can set PAID_VERIFIED; screenshots, claims or chat links are never sufficient. Record verified KWD amount, wallet, reference, evidence pointer, Finance staff and timestamp. |
 | CR12 | After actual payment verification, order goes **automatically into the Sales dashboard** with internal notification. Finance can additionally open a **different Sales WhatsApp number** with prepared order text and press Send manually. Finance and Sales numbers are distinct. The internal dashboard is authoritative; WhatsApp handoff is supplementary. |
 | CR13 | Sales verifies all warehouse and external-supplier quantities before marking the complete order ready. Warehouse-only orders proceed after valid stock holds; mixed-source orders remain on hold while external supplier commitments are checked. Search eligible Kuwait alternatives first for failures; no silent price, quantity or material delivery-term change. |
-| CR14 | Sales contacts the customer to confirm pickup office/time or external-carrier delivery and tracks handoff/delivery evidence. Both fulfillment modes are supported. Delivery price uses carrier/origin/region/weight/source/split factors where known; **final approved KWD payment amount and customer consent must precede wallet transfer**. If final fee unknown, Finance cannot solicit payment until confirmed. |
+| CR14 | Sales contacts the customer to confirm pickup office/time or external-carrier delivery and tracks handoff/delivery evidence. Both fulfillment modes are supported. **The delivery fee is set by the external carrier and is outside store finances** (owner decision 2026-11-24): before the wallet transfer, Finance asks for the delivery location and informs the customer of the carrier-quoted KWD fee; the customer pays that fee to the carrier on receipt of the order. The store records the quoted fee as information only; it is excluded from the wallet transfer amount, the order financial snapshot, accounting/profit journals and store refunds. Pickup has no delivery fee. **Final approved KWD payment amount (products only; excludes the carrier delivery fee) and customer consent must precede wallet transfer.** |
 | CR15 | Temporary warehouse holds use **Admin-configurable expiration, bounded extension and Finance escalation**. When no uncertain incoming payment exists, release under transactional inventory checks at approved expiry; never erase order history. A reported/potential wallet transfer requires Finance reconciliation. Late payment after release cannot oversell: re-evaluate source allocation or process a lawful refund. No fabricated default duration. |
 | CR16 | If shortages remain after alternative sourcing, Sales offers lawful situation-dependent customer choices: wait where appropriate, available products plus partial refund, or full remedy when applicable. Record meaningful change consent. Finance executes and verifies **KWD wallet refunds** and documents the outgoing transaction. Refunds update immutable journal/reversals and derived revenue/profit, **not manually decrement a mutable profit field**. Maintain additional Store Owner approval for large refunds and statutory time limits. |
 | CR17 | Owner/Admin oversees each order with separate immutable/auditable **communication, order, payment, inventory reservation, supplier procurement, Sales fulfillment, and refund statuses**, employee actor/time and exception history. All dashboard/API access requires scoped backend roles. Public order reference is not authorization. |
@@ -37,7 +37,7 @@ This document supersedes contradictory release-one requirements in B01–B08, H0
 Browse and prepare cart
   -> Sign in (Google, Apple or phone) + mandatory verified phone OTP
   -> Pickup or delivery + delivery address when needed
-  -> Confirm product prices, KWD charges, shipping quote/consent
+  -> Confirm product prices and KWD product total (carrier delivery fee given later by Finance, paid to carrier)
   -> Atomic backend order creation + temporary warehouse holds
   -> Finance dashboard notified immediately; order saved
   -> Website personalized greeting + WhatsApp Finance prefilled link
@@ -67,7 +67,7 @@ State names are proposed model identifiers, not implemented behavior. Preserve p
 
 ## Atomicity, fraud and money safeguards
 
-Warehouse reservations must use PostgreSQL transactions, stable idempotency scope and locked stock quantities; supplier offers are availability evidence, not owned holds. Generate and snapshot the KWD price and shipping allocations server-side in integer fils; no USD conversions. If the WhatsApp browser handoff is blocked, the saved order and Finance alert persist. Provide an in-site retry button.
+Warehouse reservations must use PostgreSQL transactions, stable idempotency scope and locked stock quantities; supplier offers are availability evidence, not owned holds. Generate and snapshot the KWD product prices server-side in integer fils; the carrier-quoted delivery fee is stored as information only, outside the financial snapshot; no USD conversions. If the WhatsApp browser handoff is blocked, the saved order and Finance alert persist. Provide an in-site retry button.
 
 Finance must independently check actual credited wallet amount, recipient, time and transaction reference; record audit/evidence and prevent duplicate transaction-reference reuse across orders. Customer screenshots are untrusted. Handle under/overpayment, multiple transfers, possible late payment after reservation expiry and ambiguous wallet transactions before any dispatch. No automatic wallet debits, balances, chargebacks, refunds or message receipts are assumed without provider-specific proof. Owner/refund approval boundaries remain.
 
@@ -83,7 +83,7 @@ WhatsApp prefilled messages should include order identifier and necessary item t
 | 1 | Ubuntu/Docker Compose, learning checklist, synthetic data and isolated PostgreSQL/Redis; no paid/live provider connection |
 | 2 | KWD fils, immutable order/holds, supplier groups, wallet methods/claims/verifications, communications, refund and audit schemas |
 | 3 | Google/Apple and verified phone OTP, sessions, staff scoped RBAC and protected finance actions |
-| 4 | Kuwait-only storefront/cart, pickup/delivery/address, KWD shipping quote, greeting and prefilled WhatsApp link |
+| 4 | Kuwait-only storefront/cart, pickup/delivery/address, carrier delivery-fee information, greeting and prefilled WhatsApp link |
 | 5 | Warehouses, suppliers, reservations, source routing and stock invariants |
 | 6 | Durable checkout order/hold with immediate **minimal Finance dashboard queue** and basic Sales handoff plumbing |
 | 7 | **Manual KWD wallet verification**, payment exceptions and safe finance-to-sales routing; card gateway deferred |
@@ -108,7 +108,7 @@ Any safe minimum refund procedure must exist before **real** payment collection,
 7. Mixed supplier order rejected after verified funds: seek alternative, record customer consent, refund appropriate KWD amounts.
 8. Refund claimed but not transferred: do not mark VERIFIED_COMPLETE or directly alter profit.
 9. Pickup selection: no mandatory residence address and Sales later supplies office place/time.
-10. Delivery selection: address provided, final shipping charge agreed **before** payment.
+10. Delivery selection: address provided; carrier-quoted delivery fee communicated **before** payment and recorded as information only, excluded from the wallet amount.
 11. Sales WhatsApp number distinct from Finance, manual send; internal dashboard handoff independent.
 12. Invalid OTP, missing staff grant, duplicate checkout, forged receipt and overly broad delivery-data access rejected.
 

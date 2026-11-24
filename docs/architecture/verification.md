@@ -202,7 +202,7 @@ The owner approved the **change request** documented in [release-v1.5.md](releas
 | V88 | Finance sends wallet payment details manually, rejects screenshot-only confirmation | CR11 |
 | V89 | Verified paid order routes to Sales dashboard; separate Sales WhatsApp manual message | CR12 |
 | V90 | Supplier/warehouse validation, alternative source and customer decision for shortages | CR13, CR16 |
-| V91 | Final shipping amount accepted before payment, office pickup or carrier delivery | CR14 |
+| V91 | Carrier-quoted delivery fee communicated before payment and excluded from the wallet amount, office pickup or carrier delivery | CR14 |
 | V92 | Configurable hold timeout, uncertain and late wallet transfer recovery without oversell | CR15 |
 | V93 | KWD partial/full wallet refunds, independent transfer proof, correct revenue/profit journals | CR16, CR20 |
 | V94 | Owner sees independent immutable state and staff audit across Finance/Sales | CR17 |
@@ -278,3 +278,17 @@ Stage 0 gate remains **FAIL pending the explicit final owner acceptance statemen
 - **Q07:** Finance and Sales are added to the BD06 role families and do not replace them; Admin and Owner map to Store Owner / Super Admin. Sales may submit a shortage refund request (CR16) for a PAID_VERIFIED order, with the amount computed by the system from the order snapshot. Sales cannot enter amounts, change payment status, verify wallet funds, or approve or execute refunds.
 
 **Limit:** The commit that contains these clarifications must itself pass the four documentary checks before it is accepted. Stage 0 gate remains **FAIL pending the explicit final owner acceptance statement**; Stage 1 and merge remain unauthorized.
+
+## Owner delivery-fee decision — 2026-11-24
+
+**Decision:** The external carrier sets the delivery fee, and the fee is outside store finances. For delivery, Finance asks the customer for a map location on WhatsApp before the wallet transfer and informs the customer of the carrier-quoted KWD fee. The customer pays that fee to the carrier on receipt of the order. The store records the quoted fee as information only; it is excluded from the wallet transfer amount, the order financial snapshot, accounting/profit journals and store refunds. Pickup has no delivery fee. Sales sees the recorded location after PAID_VERIFIED for carrier handoff.
+
+**Effect:** The CR07 snapshot now contains only server-known product amounts, so an unknown carrier fee no longer blocks the financial snapshot at order confirmation.
+
+**Aligned active v1.5 text:** [release-v1.5.md](release-v1.5.md) CR06, CR14, lifecycle, consistency rules, Stage 4 row and acceptance item 10; [requirements.md](requirements.md) active v1.5 paragraph; [workflows.md](workflows.md) active v1.5 step (2); [domain-model.md](domain-model.md) active v1.5 schema paragraph; V91 above; [AGENTS.md](../../AGENTS.md). Historical superseded USD shipping-allocation text is unchanged.
+
+**Related commit:** `22cb419` completed the mandatory phone OTP wording in three active summaries missed by `82f35c8` (V84 above). Its checks were run on a working tree that also contained these delivery-fee edits, not on that commit in isolation.
+
+**Still open:** carrier selection and tariff source, how Finance obtains and records the quote, failed-delivery and return-fee handling, recipient data shared with the carrier (Q09), and any Kuwait consumer price-disclosure obligation.
+
+**Limit:** Bounded textual checks only. Stage 0 gate remains **FAIL pending the explicit final owner acceptance statement**; Stage 1 and merge remain unauthorized.
