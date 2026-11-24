@@ -165,7 +165,7 @@ These decisions do not constitute final Stage 0 acceptance or Stage 1 authorizat
 
 ## Q14 exception ownership — proposed 2026-11-24
 
-**Status: Proposed, pending explicit owner approval.** Each owner below is derived from already-approved v1.5 rules; no new staff, provider capability or escalation time is invented.
+**Status: Approved by the owner on 2026-11-24** (proposed and approved the same day). Each owner below is derived from already-approved v1.5 rules; no new staff, provider capability or escalation time is invented.
 
 | Exception area | Primary owner | Escalation / oversight | Basis |
 |---|---|---|---|

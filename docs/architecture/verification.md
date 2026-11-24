@@ -331,3 +331,9 @@ The settlement window starts at the recorded time Finance notifies the customer 
 **Status:** Proposed. Q14 remains open until the owner explicitly approves the matrix. Escalation times, named staff and backup coverage, wallet-provider dispute capabilities and carrier failure rules stay open.
 
 **Limit:** Bounded textual checks only. Stage 0 gate remains **FAIL pending the explicit final owner acceptance statement**; Stage 1 and merge remain unauthorized.
+
+## Q14 exception-ownership approval — 2026-11-24
+
+**Record:** After reviewing the proposed matrix, the owner approved it unchanged on 2026-11-24. The Q14 design direction (who owns each exception area and how it escalates) is now decided. Escalation times for each area other than the 24-hour underpayment settlement window, named staff and backup coverage, wallet-provider dispute capabilities and carrier failure and return-fee rules remain operational values for later gates.
+
+**Limit:** Bounded textual checks only. Stage 0 gate remains **FAIL pending the explicit final owner acceptance statement**; Stage 1 and merge remain unauthorized.
