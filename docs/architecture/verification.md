@@ -311,3 +311,15 @@ The settlement window starts at the recorded time Finance notifies the customer 
 **Still open:** the window's allowed minimum and maximum, the number of contact attempts, multiple partial transfers toward one order, transfers that arrive after cancellation, and refund approval thresholds.
 
 **Limit:** Bounded textual checks only. Stage 0 gate remains **FAIL pending the explicit final owner acceptance statement**; Stage 1 and merge remain unauthorized.
+
+## Owner order-reference and WhatsApp-message decision — 2026-11-24
+
+**Order reference (CR07):** The public order reference is short, random and server-generated with a CSPRNG, non-sequential, uses unambiguous characters (for example `KW-7F3K-9Q2M`), is protected by a uniqueness constraint and is separate from the internal ID. A rule-based "obfuscated" sequence was considered and rejected because a few samples reveal the pattern and sequential values expose order volume. The reference is still not authorization (CR17): customer access requires the signed-in, OTP-verified owner of the order, and staff access requires scoped roles.
+
+**Prefilled Finance message (CR09):** The message uses the customer's selected UI language and contains the reference, the first five items followed by "and N more", the products-only KWD total, the pickup/delivery choice and a note that the carrier sets the delivery fee and collects it on receipt. It excludes the customer name, address/location, wallet details, OTP, tokens and internal IDs. Because the text travels in the URL and the customer can edit it before sending, it is never authoritative: Finance opens the order by reference, checks the sender phone against the verified order phone and relies on the recorded server amount.
+
+**Aligned active v1.5 text:** [release-v1.5.md](release-v1.5.md) CR07, CR09 and the message-content rule; [requirements.md](requirements.md) owner decision table; [AGENTS.md](../../AGENTS.md).
+
+**Still open:** reference length and alphabet, and the exact Arabic/English template wording, before Stage 4.
+
+**Limit:** Bounded textual checks only. Stage 0 gate remains **FAIL pending the explicit final owner acceptance statement**; Stage 1 and merge remain unauthorized.
