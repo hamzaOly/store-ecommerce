@@ -323,3 +323,11 @@ The settlement window starts at the recorded time Finance notifies the customer 
 **Still open:** reference length and alphabet, and the exact Arabic/English template wording, before Stage 4.
 
 **Limit:** Bounded textual checks only. Stage 0 gate remains **FAIL pending the explicit final owner acceptance statement**; Stage 1 and merge remain unauthorized.
+
+## Q14 exception-ownership proposal — 2026-11-24
+
+**Record:** A Q14 exception-ownership matrix was drafted in [requirements.md](requirements.md) ("Q14 exception ownership — proposed 2026-11-24"). It assigns one primary owner and an escalation path to each payment, reconciliation, dispute, customer-communication, supplier, delivery and refund exception area. Every assignment is traced to an approved v1.5 rule (CR06–CR17, Q06, Q07, BD14); no staff names, provider capabilities or escalation times were invented.
+
+**Status:** Proposed. Q14 remains open until the owner explicitly approves the matrix. Escalation times, named staff and backup coverage, wallet-provider dispute capabilities and carrier failure rules stay open.
+
+**Limit:** Bounded textual checks only. Stage 0 gate remains **FAIL pending the explicit final owner acceptance statement**; Stage 1 and merge remain unauthorized.

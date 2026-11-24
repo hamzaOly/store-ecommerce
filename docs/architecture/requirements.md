@@ -162,3 +162,24 @@ The owner approved the following Stage 0 design directions on 2026-11-23. They r
 | Superseded questions | Q03 is superseded by CR02 (no FX in release one); Q08 is superseded by CR05 and the phone OTP decision above | None for release one |
 
 These decisions do not constitute final Stage 0 acceptance or Stage 1 authorization.
+
+## Q14 exception ownership — proposed 2026-11-24
+
+**Status: Proposed, pending explicit owner approval.** Each owner below is derived from already-approved v1.5 rules; no new staff, provider capability or escalation time is invented.
+
+| Exception area | Primary owner | Escalation / oversight | Basis |
+|---|---|---|---|
+| Unverified transfer claim, wrong or reused order reference, sender phone not matching the verified order phone, ambiguous wallet transaction | Finance | Owner/Admin through the exception record | CR11, CR17, v1.5 acceptance item 3 |
+| Payment amount mismatch (underpayment or overpayment) | Finance | Owner/Admin through the exception record; refunds follow BD14 approvals | CR11 (decision 2026-11-24) |
+| Late payment after hold release | Finance | Owner/Admin; any re-allocation reaches Sales only after PAID_VERIFIED | Q06, CR15 |
+| Wallet reconciliation of credits, refunds and order states | Finance | Store Owner review | CR11, CR16, CR17 |
+| Wallet reversal or dispute claims | Finance | Store Owner informed; provider capability unknown | v1.5 money safeguards (no chargeback behavior assumed) |
+| Customer communication before PAID_VERIFIED: wallet instructions, delivery location, carrier fee quote, amount mismatch | Finance | Owner/Admin | CR06, CR09, CR11, CR14 |
+| Customer communication after PAID_VERIFIED: sourcing, shortages, consent, pickup and delivery | Sales | Owner/Admin through the exception record | CR12, CR13, CR14, CR16 |
+| Supplier rejection, timeout or shortage | Sales (alternative sourcing and customer choice) | Finance executes any refund; Store Owner for large refunds | CR13, CR16, BD14 |
+| Carrier handoff or failed delivery | Sales | Owner/Admin | CR14 |
+| Refunds | Request: Sales (shortage remedy) or Finance; approval and execution: Finance | Additional Store Owner approval above the large-refund threshold | CR16, Q07, BD14 |
+
+**Rules:** Every exception has exactly one primary owner at a time and an auditable record (actor, time, reason, evidence and outcome) visible to Owner/Admin (CR17). A handoff between owners is recorded, never implicit. Internal ownership never delays a legally required refund.
+
+**Still open (operational values):** escalation times for each area (only the 24-hour underpayment settlement window is decided), named staff and backup coverage, wallet-provider dispute capabilities, and carrier failure and return-fee rules.
