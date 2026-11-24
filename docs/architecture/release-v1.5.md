@@ -14,7 +14,7 @@ This document supersedes contradictory release-one requirements in B01–B08, H0
 | CR02 | **KWD only:** prices, delivery, customer transfer, accounting allocation and refund expressed in Kuwaiti dinars (3 decimal places; integer fils for calculations); no USD capture, JOD conversion, or active checkout FX. |
 | CR03 | **Card payment deferred:** Visa/Mastercard, hosted card payment and 3D Secure not part of launch; historical gateway feasibility may be retained for reactivation later. |
 | CR04 | **Manual electronic wallets:** Store Admin configures active wallets and protected payee details; Finance communicates payment instructions manually through WhatsApp. Wallet transfer is not an API charge. |
-| CR05 | Customer browses/cart anonymously, then signs in via Google, Apple **or verified phone OTP** before confirming an order. Collect a suitable contact name and phone; social sign-in alone does not verify phone ownership. OTP provider, rates, cost and recovery remain undecided. |
+| CR05 | Customer browses/cart anonymously, then signs in via Google, Apple or phone number before confirming an order. **Every customer, including Google/Apple sign-ins, must complete verified phone OTP before order confirmation** (owner decision 2026-11-23); sign-in method and phone verification are separate steps, and social sign-in alone never verifies phone ownership. Collect a suitable contact name. OTP provider, rates, cost and recovery remain undecided. |
 | CR06 | Customer chooses **office pickup or delivery**. Residential address is collected in checkout only for delivery. The customer may separately share a map location with Sales later on WhatsApp. Pickup place/time is confirmed by Sales once ready. |
 | CR07 | Confirming a cart triggers backend price/stock/market/shipping validation, atomic temporary warehouse reservation, immutable KWD order snapshot and unique public reference **before** leaving the website. Supplier-reported availability is not reserved inventory. |
 | CR08 | The saved order appears **immediately in the Finance dashboard**, even when the customer never sends a WhatsApp message. |
@@ -35,7 +35,7 @@ This document supersedes contradictory release-one requirements in B01–B08, H0
 
 ```text
 Browse and prepare cart
-  -> Google/Apple OR verified phone OTP
+  -> Sign in (Google, Apple or phone) + mandatory verified phone OTP
   -> Pickup or delivery + delivery address when needed
   -> Confirm product prices, KWD charges, shipping quote/consent
   -> Atomic backend order creation + temporary warehouse holds

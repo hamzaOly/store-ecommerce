@@ -260,3 +260,21 @@ The owner reviewed the remaining Stage 0 checklist on 2026-11-23 and approved th
 | Stage 1 authorization and merge to main | Separate decisions; not given |
 
 Stage 0 gate remains **FAIL pending the explicit final owner acceptance statement**; Stage 1 and merge remain unauthorized.
+
+## Documentary re-run and owner clarifications — 2026-11-23
+
+**Re-run on `7c3058a`.** The developer re-ran the four documentary checks on a local checkout of `docs/stage-0-revision` at `7c3058a`, the commit that contains the owner decision record above. This closes that record's "To be re-run" item for `7c3058a` only.
+
+| Command | Result | Exit code |
+|---|---|---|
+| `python3 docs/architecture/verify_docs.py` | PASS (three PASS lines and the LIMIT line) | 0 |
+| `python3 docs/architecture/verify_docs.py --self-test` | `PASS: 1863 self-checks` | 0 |
+| `python3 docs/architecture/verify_docs.py --scan-arabic` | PASS | 0 |
+| `git diff --check fb25141acf56e8650dd61046292af2b6ae33195e HEAD` | No output | 0 |
+
+**Owner clarifications.** These refine the approved directions without adding operational values:
+
+- **CR05:** Sign-in method and phone verification are separate steps. A customer signs in with Google, Apple or phone, and every customer must then complete verified phone OTP before order confirmation. Wording aligned in [release-v1.5.md](release-v1.5.md) (CR05 and lifecycle), [requirements.md](requirements.md) and [AGENTS.md](../../AGENTS.md).
+- **Q07:** Finance and Sales are added to the BD06 role families and do not replace them; Admin and Owner map to Store Owner / Super Admin. Sales may submit a shortage refund request (CR16) for a PAID_VERIFIED order, with the amount computed by the system from the order snapshot. Sales cannot enter amounts, change payment status, verify wallet funds, or approve or execute refunds.
+
+**Limit:** The commit that contains these clarifications must itself pass the four documentary checks before it is accepted. Stage 0 gate remains **FAIL pending the explicit final owner acceptance statement**; Stage 1 and merge remain unauthorized.
