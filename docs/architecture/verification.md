@@ -292,3 +292,22 @@ Stage 0 gate remains **FAIL pending the explicit final owner acceptance statemen
 **Still open:** carrier selection and tariff source, how Finance obtains and records the quote, failed-delivery and return-fee handling, recipient data shared with the carrier (Q09), and any Kuwait consumer price-disclosure obligation.
 
 **Limit:** Bounded textual checks only. Stage 0 gate remains **FAIL pending the explicit final owner acceptance statement**; Stage 1 and merge remain unauthorized.
+
+## Owner payment amount-mismatch decision — 2026-11-24
+
+**Decision:** Finance checks the credited wallet amount immediately against the products-only order amount.
+
+| Case | Outcome |
+|---|---|
+| Exact match | PAID_VERIFIED and automatic Sales handoff |
+| OVERPAID | Order proceeds to PAID_VERIFIED; Finance refunds the excess through the KWD refund lifecycle with outbound-transfer proof |
+| UNDERPAID, remainder verified within the settlement window | PAID_VERIFIED and Sales handoff |
+| UNDERPAID, no verified remainder when the window ends | Order cancelled; Finance refunds the full received amount; warehouse reservation released; order snapshot retained |
+
+The settlement window starts at the recorded time Finance notifies the customer of the shortfall. Its default is 24 hours and it is Admin-configurable; the warehouse hold is extended to cover it. Every mismatch creates an auditable exception record with required, received and difference amounts, notification time, Finance actor, outcome and evidence, visible to Owner/Admin. Sales does not receive an order before PAID_VERIFIED. The CR15 rule against fabricated hold durations is unchanged; the 24-hour value is owner-provided and applies only to the underpayment settlement window.
+
+**Aligned active v1.5 text:** [release-v1.5.md](release-v1.5.md) CR11 and open operational values; [requirements.md](requirements.md) owner decision table; [workflows.md](workflows.md) active v1.5 step (6); [AGENTS.md](../../AGENTS.md). The existing UNDERPAID, OVERPAID and REFUND_DUE payment states are reused; no new state was added.
+
+**Still open:** the window's allowed minimum and maximum, the number of contact attempts, multiple partial transfers toward one order, transfers that arrive after cancellation, and refund approval thresholds.
+
+**Limit:** Bounded textual checks only. Stage 0 gate remains **FAIL pending the explicit final owner acceptance statement**; Stage 1 and merge remain unauthorized.
