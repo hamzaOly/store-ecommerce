@@ -195,7 +195,7 @@ The owner approved the **change request** documented in [release-v1.5.md](releas
 |---|---|---|
 | V82 | Kuwait customer/fulfillment only, KWD checkout/refunds in integer fils; no USD/JOD/card launch collection | Current release spec CR01–CR03 |
 | V83 | Manual wallet choices configurable by Admin; Finance verifies actual credited funds | CR04, CR11 |
-| V84 | Social sign-in or verified phone OTP, correct pickup/delivery address requirement | CR05–CR06 |
+| V84 | Sign-in plus mandatory verified phone OTP for every customer, correct pickup/delivery address requirement | CR05–CR06 |
 | V85 | Order/warehouse hold saved and Finance inbox visible before WhatsApp opens | CR07–CR08 |
 | V86 | Customer must press Send in prepared Finance chat; click never proves message received | CR09 |
 | V87 | Finance manually matches incoming order and prepares greeting | CR10 |
