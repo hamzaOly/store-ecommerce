@@ -194,18 +194,18 @@ The owner approved the **change request** documented in [release-v1.5.md](releas
 | Scenario | Current v1.5 documentary expectation | Evidence |
 |---|---|---|
 | V82 | Kuwait customer/fulfillment only, KWD checkout/refunds in integer fils; no USD/JOD/card launch collection | Current release spec CR01–CR03 |
-| V83 | Manual wallet choices configurable by Admin; Finance verifies actual credited funds | CR04, CR11 |
+| V83 | Manual wallet choices configurable by Admin; Finance verifies actual credited funds; a reused transfer reference never credits or sells twice (CR11) | CR04, CR11 |
 | V84 | Sign-in plus mandatory verified phone OTP for every customer, correct pickup/delivery address requirement | CR05–CR06 |
 | V85 | Order/warehouse hold saved and Finance inbox visible before WhatsApp opens | CR07–CR08 |
 | V86 | Customer must press Send in prepared Finance chat; click never proves message received | CR09 |
-| V87 | Finance manually matches incoming order and prepares greeting | CR10 |
+| V87 | Finance manually matches incoming order and prepares greeting; wrong or reused reference, or sender number not matching the verified phone, is escalated with no cross-customer access (CR10, CR17) | CR10 |
 | V88 | Finance sends wallet payment details manually, rejects screenshot-only confirmation | CR11 |
 | V89 | Verified paid order routes to Sales dashboard; separate Sales WhatsApp manual message | CR12 |
 | V90 | Supplier/warehouse validation, alternative source and customer decision for shortages | CR13, CR16 |
 | V91 | Symbolic carrier delivery fee (capped at 2 KWD per shipment by contract, no amount shown) disclosed as applying before payment and excluded from the wallet amount, office pickup or carrier delivery | CR14 |
 | V92 | Configurable hold timeout, uncertain and late wallet transfer recovery without oversell | CR15 |
 | V93 | KWD partial/full wallet refunds, independent transfer proof, correct revenue/profit journals | CR16, CR20 |
-| V94 | Owner sees independent immutable state and staff audit across Finance/Sales | CR17 |
+| V94 | Owner sees independent immutable state and staff audit across Finance/Sales; duplicate checkout is idempotent and delivery-data access is limited by backend roles (CR07, CR17) | CR17 |
 | V95 | No live WhatsApp API, wallet API or paid hosting assumed; Kuwait production readiness gates | CR18 |
 | V96 | Stages 0–14 retained; Stage 7 wallet verification and minimum Finance/Sales workflows early | CR19 |
 
@@ -417,5 +417,28 @@ The BD14 controls (separate grants, exact-payload approval binding, anti-splitti
 **Record:** The owner approved ten v1.5 Stage 0 acceptance criteria in [stage-plan.md](stage-plan.md) ("v1.5 Stage 0 acceptance criteria — 2026-11-25"). The owner also agreed that operational values and Kuwait legal reviews are not Stage 0 criteria; they remain gates before real payment collection or production activation.
 
 **Status against the criteria:** met — 1, 2, 3, 8 (as of this commit) and 9; pending — 4 (scenario traceability), 5 (historical cleanup), 6 (open questions), 7 (consolidated risk acceptances) and 10 (final owner statement).
+
+**Limit:** Bounded textual checks only. Stage 0 gate remains **FAIL pending the explicit final owner acceptance statement**; Stage 1 and merge remain unauthorized.
+
+## v1.5 scenario traceability — 2026-11-25
+
+**Record:** Each of the 12 documentary acceptance scenarios in [release-v1.5.md](release-v1.5.md) is traced to its CR and verification row. Rows V83, V87 and V94 were extended on 2026-11-25 to cover scenarios 3, 5 and 12 explicitly.
+
+| Scenario | CR | Verification row |
+|---|---|---|
+| 1. Customer never opens or sends WhatsApp | CR07, CR08 | V85 |
+| 2. Customer opens chat but abandons | CR09 | V86 |
+| 3. Wrong or reused reference, impersonation | CR10, CR17 | V87 |
+| 4. Screenshot with no wallet funds | CR11 | V88 |
+| 5. Same transfer reference used twice | CR11 | V83 |
+| 6. Payment after stock-hold release | CR15 | V92 |
+| 7. Mixed supplier order rejected after verified funds | CR13, CR16 | V90 |
+| 8. Refund claimed but not transferred | CR16 | V93 |
+| 9. Pickup without residence address | CR06 | V84 |
+| 10. Delivery selection and symbolic carrier fee | CR14 | V91 |
+| 11. Distinct Sales WhatsApp number, manual send | CR12 | V89 |
+| 12. Invalid OTP, missing staff grant, duplicate checkout, forged receipt, broad delivery-data access | CR05, CR07, CR11, CR17 | V84, V88, V94 |
+
+Stage 0 acceptance criterion 4 is met at the documentary level only; no scenario was executed.
 
 **Limit:** Bounded textual checks only. Stage 0 gate remains **FAIL pending the explicit final owner acceptance statement**; Stage 1 and merge remain unauthorized.
