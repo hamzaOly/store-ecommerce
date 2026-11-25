@@ -81,3 +81,23 @@ All future local fixtures are synthetic: no real customer or payment data. Actua
 ## v1.5 active stage-plan overlay — 2026-11-23
 
 The owner-approved [current Kuwait-only wallet order lifecycle](release-v1.5.md) supersedes Jordan/JOD/USD and release-one card acceptance tests in older stage rows. Preserve stages 0–14, reassign Stage 7 to **manual Finance verification of KWD wallet receipts** and exception control (not card capture); Stage 6 must deliver minimal durable Finance inbox and Sales handoff before checkout can be functionally accepted, despite richer admin features in Stage 9. Stage 2 includes KWD fils and wallet/WhatsApp evidence models, Stage 3 verified phone OTP alongside Google/Apple, Stage 4 Kuwait/pickup/delivery/WhatsApp-prefill, Stage 5 supplier-aware holds, Stage 8 payment/hold fraud controls, Stage 10 KWD refunds and profit reconciliation, Stage 13 synthetic E2E tests, Stage 14 Kuwait production/financial/legal readiness. No Stage 1 implementation now.
+
+## v1.5 Stage 0 acceptance criteria — 2026-11-25
+
+Approved by the owner on 2026-11-25. Stage 0 passes only when every criterion below is met and recorded. Meeting the criteria does not authorize Stage 1; that needs a separate explicit owner decision.
+
+| # | Criterion | Evidence |
+|---|---|---|
+| 1 | CR01–CR20 approved as the release-one design | [release-v1.5.md](release-v1.5.md); owner approval 2026-11-23 |
+| 2 | Core P0 design decisions recorded with owner approval: OTP, delivery fee, amount mismatch, order reference and Finance message, Q14 exception ownership, KWD refunds, mixed-source orders, supplier operations | [requirements.md](requirements.md) and [verification.md](verification.md) decision records |
+| 3 | v1.5 threat model reviewed | [security-privacy.md](security-privacy.md) "v1.5 threat review — 2026-11-25" |
+| 4 | Each of the 12 v1.5 documentary acceptance scenarios traced to a CR and a verification.md row | Traceability record in verification.md |
+| 5 | Historical text that conflicts with v1.5 is either marked superseded or cleaned up | Repository review record |
+| 6 | Every open follow-up question is either decided or deferred, with owner agreement, to a named later gate | Decision or deferral record |
+| 7 | Owner-accepted risks listed in one place | Consolidated risk-acceptance record |
+| 8 | Documentation checks (verify_docs.py, --self-test, --scan-arabic) exit 0 on the final Stage 0 commit | Recorded command output |
+| 9 | No application code, dependencies or infrastructure; branch pushed; `main` unchanged | Git status and log |
+| 10 | Explicit final owner acceptance statement recorded in verification.md, separate from any Stage 1 authorization | Owner statement |
+
+**Not Stage 0 criteria:** real Finance/Sales numbers, wallet accounts, OTP vendor, carrier contract evidence, supplier SLAs and thresholds, Kuwait legal reviews and other operational values. These remain gates before real payment collection or production activation (Stage 14) and must not be invented. They do not block later local work with synthetic data once Stage 1 is separately authorized.
+

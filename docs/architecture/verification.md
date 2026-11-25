@@ -411,3 +411,11 @@ The BD14 controls (separate grants, exact-payload approval binding, anti-splitti
 **Still open:** maximum open orders per account, Kuwait legal review of T18 and delivery-fee non-disclosure.
 
 **Limit:** Documentary review only; no security test, scan or penetration test was run. Stage 0 gate remains **FAIL pending the explicit final owner acceptance statement**; Stage 1 and merge remain unauthorized.
+
+## Stage 0 acceptance criteria approval — 2026-11-25
+
+**Record:** The owner approved ten v1.5 Stage 0 acceptance criteria in [stage-plan.md](stage-plan.md) ("v1.5 Stage 0 acceptance criteria — 2026-11-25"). The owner also agreed that operational values and Kuwait legal reviews are not Stage 0 criteria; they remain gates before real payment collection or production activation.
+
+**Status against the criteria:** met — 1, 2, 3, 8 (as of this commit) and 9; pending — 4 (scenario traceability), 5 (historical cleanup), 6 (open questions), 7 (consolidated risk acceptances) and 10 (final owner statement).
+
+**Limit:** Bounded textual checks only. Stage 0 gate remains **FAIL pending the explicit final owner acceptance statement**; Stage 1 and merge remain unauthorized.
