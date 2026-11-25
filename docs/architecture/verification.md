@@ -487,3 +487,9 @@ Stage 0 acceptance criterion 7 is met at the documentary level.
 **Commands and results:** `python3 docs/architecture/verify_docs.py` exit 0; `--self-test` exit 0 with 1927 self-checks (previously 1863; the new removal and unsafe-statement fixtures account for the difference); `--scan-arabic` exit 0.
 
 **Limit:** Bounded textual checks only. Stage 0 gate is **PASS as documentary design acceptance** (owner statement 2026-11-25); Stage 1 and merge remain unauthorized.
+
+## Owner Stage 0 acceptance confirmation — pinned commit (2026-11-25)
+
+**Statement (owner's words):** I, the owner, accept Stage 0 (v1.5) as of commit e86ce26. Open operational values remain deferred to their stated gates.
+
+**Context:** Confirms and pins the "Owner Stage 0 acceptance statement — 2026-11-25" to commit e86ce26 on docs/stage-0-revision (pushed). The commit that records this confirmation cannot contain its own SHA. Stage 1 and merge remain unauthorized.
