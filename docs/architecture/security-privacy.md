@@ -119,4 +119,3 @@ Documentary review of the owner decisions recorded on 2026-11-23 to 2026-11-25. 
 | Order-version replacement used to change the amount | Every order version is immutable; a new version requires recorded customer consent; after PAID_VERIFIED no new version is created, only alternatives with consent or refunds |
 | Inventory denial through many unpaid orders, prolonged by the 24-hour underpayment window | Bounded holds (CR15) and a configurable maximum of open orders per account; the value remains open |
 | T18 (payment before supplier confirmation) | Accepted by the owner on 2026-11-24 for release one; a Kuwait legal review is required before real payment collection |
-

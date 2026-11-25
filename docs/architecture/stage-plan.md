@@ -100,4 +100,3 @@ Approved by the owner on 2026-11-25. Stage 0 passes only when every criterion be
 | 10 | Explicit final owner acceptance statement recorded in verification.md, separate from any Stage 1 authorization | Owner statement |
 
 **Not Stage 0 criteria:** real Finance/Sales numbers, wallet accounts, OTP vendor, carrier contract evidence, supplier SLAs and thresholds, Kuwait legal reviews and other operational values. These remain gates before real payment collection or production activation (Stage 14) and must not be invented. They do not block later local work with synthetic data once Stage 1 is separately authorized.
-

@@ -262,4 +262,3 @@ These decisions do not constitute final Stage 0 acceptance or Stage 1 authorizat
 | Number of delivery attempts | Failed delivery |
 | Carrier contract evidence for the 2 KWD cap | Delivery-fee revision |
 | Kuwait legal reviews (T18, delivery-fee non-disclosure, tax, privacy) | Consolidated risk acceptances |
-
