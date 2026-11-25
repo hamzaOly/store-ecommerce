@@ -479,3 +479,11 @@ Stage 0 acceptance criterion 7 is met at the documentary level.
 **Not authorized by this statement:** Stage 1 or any later stage, application code, dependency installation, infrastructure, merge into `main`, real payment collection or deployment. Each needs a separate explicit owner decision.
 
 **Evidence limit:** Documentary acceptance only; no application, runtime, security or legal test was run.
+
+## Verifier update after Stage 0 acceptance — 2026-11-25
+
+**Record:** `verify_docs.py` v1.5 current-state checks were updated after the owner Stage 0 acceptance. `V15_OWNING` no longer requires "Stage 0 gate: FAIL" in release-v1.5.md; it now requires the acceptance statement, its PASS gate line and its "Not authorized by this statement" limits in verification.md, the superseded note in release-v1.5.md and "Stage 1 not started and not authorized" in every v1.5 banner. `V15_BAD` now also rejects four statements claiming that Stage 1 is authorized or started, that Stage 0 acceptance authorizes Stage 1, or that the branch was merged into main. Historical B/H/v1.3/v1.4 checks still require their dated FAIL wording, which protects those records and does not describe the current gate; a code comment says so.
+
+**Commands and results:** `python3 docs/architecture/verify_docs.py` exit 0; `--self-test` exit 0 with 1927 self-checks (previously 1863; the new removal and unsafe-statement fixtures account for the difference); `--scan-arabic` exit 0.
+
+**Limit:** Bounded textual checks only. Stage 0 gate is **PASS as documentary design acceptance** (owner statement 2026-11-25); Stage 1 and merge remain unauthorized.
