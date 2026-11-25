@@ -5,7 +5,7 @@
 
 **Version:** 1.5
 **Reference date:** 2026-11-22 (Asia/Amman)
-**Target markets:** Jordan and Kuwait
+**Target markets:** Jordan and Kuwait (historical baseline; release one is Kuwait only per v1.5)
 **Status:** Preliminary architecture and execution plan; no business application implemented or tested.
 **Purpose:** Authoritative reference for the owner and coding agents in VS Code, including OpenAI Codex.
 **Documentation language:** English. Customer interfaces retain Arabic RTL and English LTR.

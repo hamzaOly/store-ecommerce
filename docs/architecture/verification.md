@@ -457,3 +457,9 @@ Stage 0 acceptance criterion 4 is met at the documentary level only; no scenario
 Stage 0 acceptance criterion 7 is met at the documentary level.
 
 **Limit:** Bounded textual checks only. Stage 0 gate remains **FAIL pending the explicit final owner acceptance statement**; Stage 1 and merge remain unauthorized.
+
+## Historical-text review — 2026-11-25
+
+**Record:** Every document that contains historical Jordan/JOD/USD/Visa text carries a CURRENT v1.5 banner; release-v1.5.md is the authority itself and mentions those terms only to exclude them. Historical text is retained as the decision record, not deleted. Four lines that could read as current decisions were annotated as historical: the master reference target markets, the AGENTS.md project definition, D09 (15-minute reservation timeout, superseded by CR15) and the Stage 7 row in stage-plan.md (reassigned by the v1.5 overlay). Stage 0 acceptance criterion 5 is met at the documentary level.
+
+**Limit:** Bounded textual checks only. Stage 0 gate remains **FAIL pending the explicit final owner acceptance statement**; Stage 1 and merge remain unauthorized.

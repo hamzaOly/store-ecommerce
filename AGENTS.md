@@ -7,7 +7,7 @@
 
 ## Project definition
 
-An e-commerce store for Jordan and Kuwait with customer and administration interfaces, Arabic/English localization, physical products only, hosted Visa and Mastercard payments with 3D Secure, products, carts, inventory reservations, orders, payments, refunds, finance, promotions and audit logs. BD17-approved stack: React, TypeScript, NestJS, PostgreSQL, Prisma, Redis and Docker, with a modular monolith backend. CI/CD remains planned; unapproved ancillary choices and versions remain open.
+An e-commerce store for Jordan and Kuwait with customer and administration interfaces, Arabic/English localization, physical products only, hosted Visa and Mastercard payments with 3D Secure, products, carts, inventory reservations, orders, payments, refunds, finance, promotions and audit logs. BD17-approved stack: React, TypeScript, NestJS, PostgreSQL, Prisma, Redis and Docker, with a modular monolith backend. CI/CD remains planned; unapproved ancillary choices and versions remain open. Historical definition; release one is Kuwait-only KWD with manual wallets per v1.5 (see the current-release instruction below).
 
 ## Mandatory implementation rules
 

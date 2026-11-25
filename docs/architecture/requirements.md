@@ -38,7 +38,7 @@ Customer paths: browse physical products → anonymous cart → cart confirmatio
 | D06 | Safe at-least-once delivery with durable inbox/outbox, DB uniqueness and atomic effect guards | Requires retry/reconciliation operations; no distributed exactly-once claim; proposed |
 | D07 | Baseline server checkout/session audit begins with each sensitive feature; Stage 8 adds risk evaluation, Stage 12 reporting/governance | Preserves stage order and mandatory audit from first relevant feature; proposed dependency clarification |
 | D08 | Do not select a payment provider until technical AND merchant-specific evidence gates pass; design criteria can be approved before selection | Candidate only; selection/integration evidence is separate from local Stage 0 design acceptance, and production onboarding is required before activation |
-| D09 | Proposed reservation timeout 15 minutes triggers reconciliation, never unconditional stock release | Provider lifetime and escalation policy unresolved; proposed |
+| D09 | Proposed reservation timeout 15 minutes triggers reconciliation, never unconditional stock release (historical; release one uses Admin-configurable hold expiration per CR15) | Provider lifetime and escalation policy unresolved; proposed |
 | D10 | Keep finance, payment and fulfillment states separate; refund does not imply physical return | More explicit recovery states; avoids cancellation hiding money received; proposed |
 
 ## Proposed minimum permission matrix
