@@ -1,6 +1,6 @@
 # Stage 0 revision verification and report
 
-> **CURRENT v1.5 CHANGE-REQUEST REVIEW:** [Current Kuwait release authority](release-v1.5.md) supersedes conflicting old test-policy assumptions. Earlier test results are historical, not v1.5 proof.
+> **CURRENT v1.5 CHANGE-REQUEST REVIEW:** [Current Kuwait release authority](release-v1.5.md) supersedes conflicting old test-policy assumptions. Earlier test results are historical, not v1.5 proof. Stage 0 was accepted by the owner on 2026-11-25; see "Owner Stage 0 acceptance statement — 2026-11-25" at the end. Stage 1 not authorized.
 
 Date: 2026-11-22 (Asia/Amman). Branch: `docs/stage-0-revision`. This v1.4 report supersedes previous run results. Documentation-only revision; Stage 1 has not started.
 
@@ -469,3 +469,13 @@ Stage 0 acceptance criterion 7 is met at the documentary level.
 **Record:** The owner approved the follow-up rules in [requirements.md](requirements.md) ("v1.5 open follow-up questions — resolved 2026-11-25"): partial transfers within the settlement window are summed; a transfer after cancellation is fully refunded and never revives the order; after a failed repeat delivery the products amount is fully refunded and any carrier return fee is a store expense. The owner also agreed that the listed operational values and legal reviews are deferred to the Stage 14 gate as Admin-configurable settings without invented defaults. This supersedes the "still open" failed-delivery and return-fee notes in earlier sections. Stage 0 acceptance criterion 6 is met at the documentary level.
 
 **Limit:** Bounded textual checks only. Stage 0 gate remains **FAIL pending the explicit final owner acceptance statement**; Stage 1 and merge remain unauthorized.
+
+## Owner Stage 0 acceptance statement — 2026-11-25
+
+**Statement:** I, the Store Owner, have reviewed the v1.5 Stage 0 design for release one (CR01–CR20 and the owner decisions recorded from 2026-11-23 to 2026-11-25) and the ten v1.5 Stage 0 acceptance criteria in stage-plan.md. I accept Stage 0. I accept the four risks listed in "Consolidated owner risk acceptances — 2026-11-25" under their stated conditions. I agree that the deferred operational values and Kuwait legal reviews remain gates before real payment collection or production activation (Stage 14).
+
+**Gate:** Stage 0 acceptance criterion 10 is met. Stage 0 gate: **PASS** (documentary design acceptance).
+
+**Not authorized by this statement:** Stage 1 or any later stage, application code, dependency installation, infrastructure, merge into `main`, real payment collection or deployment. Each needs a separate explicit owner decision.
+
+**Evidence limit:** Documentary acceptance only; no application, runtime, security or legal test was run.

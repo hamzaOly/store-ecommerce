@@ -1,6 +1,6 @@
 # Threat model and privacy requirements
 
-> **CURRENT v1.5 RELEASE RULES:** [Kuwait-only KWD manual-wallet and WhatsApp click-to-chat source of truth](release-v1.5.md) supersedes conflicting historical text below. Stage 0 acceptance remains FAIL.
+> **CURRENT v1.5 RELEASE RULES:** [Kuwait-only KWD manual-wallet and WhatsApp click-to-chat source of truth](release-v1.5.md) supersedes conflicting historical text below. Stage 0 accepted by the owner on 2026-11-25 (see verification.md); earlier FAIL statements below are dated historical records. Stage 1 not started and not authorized.
 
 
 Status: Stage 0 design review only. No service has been scanned or security control implemented. Severity is design/business risk, not a discovered exploitable code vulnerability. Required framework mapping follows master Stage 13 (OWASP ASVS 5.0 / API Security Top 10); a control-by-control implementation assessment remains future work.

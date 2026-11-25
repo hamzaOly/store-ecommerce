@@ -1,6 +1,6 @@
 # Payment candidate and feasibility record
 
-> **CURRENT v1.5 RELEASE RULES:** [Kuwait-only KWD manual-wallet and WhatsApp click-to-chat source of truth](release-v1.5.md) supersedes conflicting historical text below. Stage 0 acceptance remains FAIL.
+> **CURRENT v1.5 RELEASE RULES:** [Kuwait-only KWD manual-wallet and WhatsApp click-to-chat source of truth](release-v1.5.md) supersedes conflicting historical text below. Stage 0 accepted by the owner on 2026-11-25 (see verification.md); earlier FAIL statements below are dated historical records. Stage 1 not started and not authorized.
 
 
 Review date: 2026-11-17. **No provider selected or commercially verified.** No account created, provider contacted, merchant/payment API request made, credential used or sandbox transaction run. Official public documentation only was reopened read-only on 2026-11-17. Public documentation review is read-only technical discovery, not merchant approval.

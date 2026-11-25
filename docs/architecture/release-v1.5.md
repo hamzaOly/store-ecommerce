@@ -112,7 +112,7 @@ Any safe minimum refund procedure must exist before **real** payment collection,
 11. Sales WhatsApp number distinct from Finance, manual send; internal dashboard handoff independent.
 12. Invalid OTP, missing staff grant, duplicate checkout, forged receipt and overly broad delivery-data access rejected.
 
-**Verification state:** Documentation-only. No actual Docker, application, WhatsApp, OTP, wallet, PostgreSQL, security E2E, refunds or shipment tests run. Superseded v1.4 verifier checks and claims cannot certify v1.5. Stage 0 remains FAIL pending final owner architecture acceptance and risk/operational policy review.
+**Verification state:** Documentation-only. No actual Docker, application, WhatsApp, OTP, wallet, PostgreSQL, security E2E, refunds or shipment tests run. Superseded v1.4 verifier checks and claims cannot certify v1.5. Stage 0 remains FAIL pending final owner architecture acceptance and risk/operational policy review. (Superseded on 2026-11-25: the owner accepted Stage 0; see verification.md. Stage 1 not authorized.)
 
 **Stage 0 acceptance criteria:** see [stage-plan.md](stage-plan.md) ("v1.5 Stage 0 acceptance criteria — 2026-11-25").
 
