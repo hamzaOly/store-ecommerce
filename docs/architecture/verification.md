@@ -403,3 +403,11 @@ The BD14 controls (separate grants, exact-payload approval binding, anti-splitti
 **Still open:** preliminary check time limit, supplier SLAs and global maximum, BD13 KWD loss threshold, store receiving location for supplier goods.
 
 **Limit:** Bounded textual checks only. Stage 0 gate remains **FAIL pending the explicit final owner acceptance statement**; Stage 1 and merge remain unauthorized.
+
+## Threat-model review — 2026-11-25
+
+**Record:** The v1.5 threat overlay in [security-privacy.md](security-privacy.md) was reviewed against the owner decisions of 2026-11-23 to 2026-11-25. Nine threats were added in "v1.5 threat review — 2026-11-25": edited prefilled text, another customer's reference, reference guessing, a fake Finance number, early Sales data visibility, supplier data leakage, order-version replacement, inventory denial through unpaid orders, and the owner-accepted T18. The owner approved two new mitigations: Finance stops when the sender number does not match the verified phone, and customers transfer only to the wallet sent from the official Finance number shown on the website.
+
+**Still open:** maximum open orders per account, Kuwait legal review of T18 and delivery-fee non-disclosure.
+
+**Limit:** Documentary review only; no security test, scan or penetration test was run. Stage 0 gate remains **FAIL pending the explicit final owner acceptance statement**; Stage 1 and merge remain unauthorized.

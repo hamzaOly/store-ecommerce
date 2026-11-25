@@ -103,3 +103,20 @@ Threat ratings are design risks, not findings from executed scans. Stage 1 later
 ## Active v1.5 Kuwait wallet/WhatsApp/OTP threat overlay
 
 [Current release security authority](release-v1.5.md) adds risks: payment screenshot forgery, wrong/reused wallet reference, impersonation by public order number, WhatsApp click mislabeled as message receipt, late funds after inventory release, malicious wallet payee edits, staff role bypass, duplicate refunds, unsafe residential address exposure and OTP brute force. Mitigations: actual wallet-credit Finance check and immutable audit, unique transfer reference and reconciliation, backend RBAC with order ownership, deny chat-link event as proof of message reception, Finance-to-Sales routing only after verified funds, KWD refund outgoing-transfer proof and Store Owner threshold grant, bounded/locked hold release and safe late transfer action, OTP rate limits/replay protection, minimum customer data in prepared WhatsApp text. No real payment, WhatsApp API subscription, OTP vendor or secrets during local development. Historical hosted-card-specific threat cases remain deferred, not current launch acceptance.
+
+### v1.5 threat review — 2026-11-25
+
+Documentary review of the owner decisions recorded on 2026-11-23 to 2026-11-25. It adds threats to the overlay above; the paragraph above is unchanged. No new T-number is assigned.
+
+| Threat | Required mitigation |
+|---|---|
+| Customer edits the prefilled WhatsApp text (amount, items or reference) | Finance relies only on the recorded order in the database (CR08, CR10); the prefilled text is never authoritative |
+| A sender quotes another customer's order reference to Finance | The sending WhatsApp number must match the order's verified phone; on mismatch Finance stops and sends no wallet instructions |
+| Order-reference guessing or enumeration | Short random CSPRNG reference, non-sequential and separate from the internal ID (CR07); a public reference is not authorization (CR17) |
+| A fake WhatsApp number impersonates Finance and sends a different wallet | The website shows the official Finance number; the customer transfers only to the wallet sent from that official number (owner decision 2026-11-25) |
+| Sales sees full customer data before payment (owner-selected trade-off, supplier operations 2026-11-25) | Limited to orders with supplier items; no wallet data; every view recorded in the audit log; backend RBAC |
+| Staff send customer data to a supplier during manual communication | Supplier request template carries only SKU, quantity and a store reference; suppliers receive no customer data (related to T17) |
+| Order-version replacement used to change the amount | Every order version is immutable; a new version requires recorded customer consent; after PAID_VERIFIED no new version is created, only alternatives with consent or refunds |
+| Inventory denial through many unpaid orders, prolonged by the 24-hour underpayment window | Bounded holds (CR15) and a configurable maximum of open orders per account; the value remains open |
+| T18 (payment before supplier confirmation) | Accepted by the owner on 2026-11-24 for release one; a Kuwait legal review is required before real payment collection |
+
