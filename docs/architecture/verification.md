@@ -529,3 +529,20 @@ Stage 0 acceptance criterion 7 is met at the documentary level.
 **Not yet done:** L01 (first image and container) and all later checklist steps. Image source and provenance need an owner decision first.
 
 **Limit:** Host verification by command output only; no application, container workload, security scan or penetration test was run.
+
+## Stage 1 L01 — image vs container (2026-11-25)
+
+**Purpose:** Learning step L01 of the Stage 1 checklist: show the difference between an image and a container, and why durable data must not live in a container's writable layer. Each command was approved by the owner. Rootless daemon, docker context `rootless`.
+
+| # | Command | Result |
+|---|---|---|
+| 1 | `docker pull hello-world` | Exit 0. Docker Official Image (`docker.io/library/hello-world:latest`), digest `sha256:1e4c05b897a751332ce85c7e9449da2d93514ea2dea6dbb0e2753c9e949b2bfa`, content size 9.49 kB |
+| 2 | `docker image inspect hello-world --format '{{.Id}} {{json .RepoDigests}}'` | Exit 0. Image ID equals the repository digest (containerd snapshotter). A first attempt with extra template fields not in the approved command failed with exit 1 (`map has no entry for key "User"`); the approved command was then run as approved |
+| 3 | `docker run --name l01-demo hello-world` | Exit 0. Printed "Hello from Docker!"; no `--rm`, so the stopped container remained |
+| 4 | `docker ps -a --filter name=l01-demo` | Exit 0. Container `b46e925fb09e`, status `Exited (0)`, no published ports |
+| 5 | `docker rm l01-demo`, then `docker ps -a` and `docker image ls` | Exit 0. Container and its writable layer removed; image kept |
+| 6 | `docker image rm hello-world` | Exit 0. Image removed; no images or containers remain |
+
+**Lessons for later steps:** A stopped container is not a removed one, and removing it discards its writable layer, so PostgreSQL data will use a reviewed persistent volume (L05) with a backup/restore plan (T24). Tags such as `latest` can move; service images will be pinned by version and digest (image provenance, T23). Docker Hub was used anonymously, without an account.
+
+**Limit:** Learning demonstration with a public test image only; no project image, Compose file, application code or data.
