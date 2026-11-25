@@ -546,3 +546,18 @@ Stage 0 acceptance criterion 7 is met at the documentary level.
 **Lessons for later steps:** A stopped container is not a removed one, and removing it discards its writable layer, so PostgreSQL data will use a reviewed persistent volume (L05) with a backup/restore plan (T24). Tags such as `latest` can move; service images will be pinned by version and digest (image provenance, T23). Docker Hub was used anonymously, without an account.
 
 **Limit:** Learning demonstration with a public test image only; no project image, Compose file, application code or data.
+
+## Stage 1 PostgreSQL version decision — 2026-11-25
+
+**Decision (owner, 2026-11-25):** PostgreSQL 18 with the Debian trixie variant of the Docker Official Image (`postgres:18.7-trixie` at the time of review). The exact image digest is recorded when the image is first pulled, and the Compose file pins version and digest; `latest` is never used.
+
+| Evidence | Source and result |
+|---|---|
+| Support policy | postgresql.org versioning page: 19 released 2026-11-19 (supported to 2031-11); 18 released 2025-09-25, current minor 18.7 (supported to 2030-11); 17 supported to 2029-11; 14 and older unsupported |
+| Prisma compatibility | Prisma ORM 7 supported-databases page lists PostgreSQL 9.6–18; 19 is not listed. Prisma ORM 8 is a release candidate (Prisma version is a later, separate decision) |
+| Image tags | Docker Hub `library/postgres`: `latest` and `19` shared one digest on 2026-11-24, so an unpinned `latest` would have moved the project to a six-day-old major version |
+| Variant | Debian chosen over Alpine (about 160 MB versus 114 MB compressed) because Alpine's musl libc has limited locale support, and the storefront needs predictable Arabic/English text handling |
+
+**Reason:** 18 balances maturity (14 months, seven minor releases) with support until 2030 and is supported by Prisma ORM 7; 19 is too new and not yet listed by Prisma.
+
+**Limit:** Documentation of the decision only; no PostgreSQL image pulled and no container run.
