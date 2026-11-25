@@ -463,3 +463,9 @@ Stage 0 acceptance criterion 7 is met at the documentary level.
 **Record:** Every document that contains historical Jordan/JOD/USD/Visa text carries a CURRENT v1.5 banner; release-v1.5.md is the authority itself and mentions those terms only to exclude them. Historical text is retained as the decision record, not deleted. Four lines that could read as current decisions were annotated as historical: the master reference target markets, the AGENTS.md project definition, D09 (15-minute reservation timeout, superseded by CR15) and the Stage 7 row in stage-plan.md (reassigned by the v1.5 overlay). Stage 0 acceptance criterion 5 is met at the documentary level.
 
 **Limit:** Bounded textual checks only. Stage 0 gate remains **FAIL pending the explicit final owner acceptance statement**; Stage 1 and merge remain unauthorized.
+
+## Owner follow-up decisions — 2026-11-25
+
+**Record:** The owner approved the follow-up rules in [requirements.md](requirements.md) ("v1.5 open follow-up questions — resolved 2026-11-25"): partial transfers within the settlement window are summed; a transfer after cancellation is fully refunded and never revives the order; after a failed repeat delivery the products amount is fully refunded and any carrier return fee is a store expense. The owner also agreed that the listed operational values and legal reviews are deferred to the Stage 14 gate as Admin-configurable settings without invented defaults. This supersedes the "still open" failed-delivery and return-fee notes in earlier sections. Stage 0 acceptance criterion 6 is met at the documentary level.
+
+**Limit:** Bounded textual checks only. Stage 0 gate remains **FAIL pending the explicit final owner acceptance statement**; Stage 1 and merge remain unauthorized.

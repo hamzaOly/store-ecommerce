@@ -238,3 +238,28 @@ These decisions do not constitute final Stage 0 acceptance or Stage 1 authorizat
 
 **Still open (operational values):** preliminary check time limit, per-supplier confirmation SLA and global maximum, BD13 loss threshold in KWD, and the store location that receives supplier goods.
 
+## v1.5 open follow-up questions — resolved 2026-11-25
+
+**Status: Approved by the owner on 2026-11-25** (Stage 0 acceptance criterion 6). Behavior rules are decided; operational values are deferred.
+
+| Question | Decision |
+|---|---|
+| Several partial transfers | Accepted within the CR11 settlement window. Finance verifies each transfer separately; the system sums them and sets PAID_VERIFIED when the total is reached |
+| Transfer received after cancellation | Never revives the order. The amount is fully refunded as a late payment under the v1.5 KWD refund design; the customer may place a new order |
+| Failed delivery | Sales coordinates another attempt. If it still fails, the goods return to the store and the full products amount is refunded. Any carrier return fee is a recorded store expense and is never deducted from the refund. Delivery revenue and normal delivery cost stay outside store finances |
+
+**Deferred values (gate: before real payment collection or production activation, Stage 14).** Each is an Admin-configurable setting with no invented default:
+
+| Value | Related rule |
+|---|---|
+| Shortage response window | Mixed-source orders |
+| Preliminary supplier check time limit | Supplier operations |
+| Per-supplier confirmation SLA and global maximum | BD12 |
+| Owner-approval refund threshold | v1.5 KWD refund design |
+| Supplier price-increase loss threshold in KWD | BD13 |
+| Maximum open orders per account | v1.5 threat review |
+| Store location that receives supplier goods | Supplier operations |
+| Number of delivery attempts | Failed delivery |
+| Carrier contract evidence for the 2 KWD cap | Delivery-fee revision |
+| Kuwait legal reviews (T18, delivery-fee non-disclosure, tax, privacy) | Consolidated risk acceptances |
+
