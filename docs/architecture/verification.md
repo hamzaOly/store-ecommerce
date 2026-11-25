@@ -1,6 +1,6 @@
 # Stage 0 revision verification and report
 
-> **CURRENT v1.5 CHANGE-REQUEST REVIEW:** [Current Kuwait release authority](release-v1.5.md) supersedes conflicting old test-policy assumptions. Earlier test results are historical, not v1.5 proof. Stage 0 was accepted by the owner on 2026-11-25; see "Owner Stage 0 acceptance statement — 2026-11-25" at the end. Stage 1 not authorized.
+> **CURRENT v1.5 CHANGE-REQUEST REVIEW:** [Current Kuwait release authority](release-v1.5.md) supersedes conflicting old test-policy assumptions. Earlier test results are historical, not v1.5 proof. Stage 0 was accepted by the owner on 2026-11-25; see "Owner Stage 0 acceptance statement — 2026-11-25" at the end. Stage 1 authorized, not started.
 
 Date: 2026-11-22 (Asia/Amman). Branch: `docs/stage-0-revision`. This v1.4 report supersedes previous run results. Documentation-only revision; Stage 1 has not started.
 
@@ -493,3 +493,15 @@ Stage 0 acceptance criterion 7 is met at the documentary level.
 **Statement (owner's words):** I, the owner, accept Stage 0 (v1.5) as of commit e86ce26. Open operational values remain deferred to their stated gates.
 
 **Context:** Confirms and pins the "Owner Stage 0 acceptance statement — 2026-11-25" to commit e86ce26 on docs/stage-0-revision (pushed). The commit that records this confirmation cannot contain its own SHA. Stage 1 and merge remain unauthorized.
+
+## Owner Stage 1 authorization — 2026-11-25
+
+**Statement (owner's words):** I authorize Stage 1: local Ubuntu + Docker Compose setup with synthetic data only. No live providers, no paid hosting, no merge to main.
+
+**Scope:** Local development environment on Ubuntu with Docker Engine and Docker Compose, following the [Stage 1 learning checklist](stage-plan.md#stage-1-learning-checklist--v14) and the v1.4 local-container controls (T22–T24). Synthetic data only.
+
+**Not authorized:** live WhatsApp, OTP, wallet, payment, carrier or supplier providers; paid hosting or services; real customer or payment data; production configuration; deployment; merge into `main`.
+
+**Status:** Stage 1 authorized, not started. No Stage 1 command, installation or container operation has run. Each Stage 1 step needs its own explicit owner approval.
+
+**Limit:** Documentation only.

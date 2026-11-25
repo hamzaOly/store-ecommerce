@@ -1,6 +1,6 @@
 # Stage 0 — Requirements analysis and architecture
 
-> **CURRENT v1.5 RELEASE (owner-approved change request):** [Kuwait-only KWD manual wallet/WhatsApp operational design](release-v1.5.md) supersedes conflicting historical Jordan/JOD/USD/Visa launch statements below. Stage 0 accepted by the owner on 2026-11-25 (see verification.md); earlier FAIL statements below are dated historical records. Stage 1 not started and not authorized.
+> **CURRENT v1.5 RELEASE (owner-approved change request):** [Kuwait-only KWD manual wallet/WhatsApp operational design](release-v1.5.md) supersedes conflicting historical Jordan/JOD/USD/Visa launch statements below. Stage 0 accepted by the owner on 2026-11-25 (see verification.md); earlier FAIL statements below are dated historical records. Stage 1 authorized, not started.
 
 
 Date: 2026-11-22 (Asia/Amman). Status: draft for owner review; **Stage 0 acceptance gate FAIL / pending decisions and approval**. Stage 1 has not started.

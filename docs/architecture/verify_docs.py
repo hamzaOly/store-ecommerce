@@ -714,22 +714,23 @@ def check_v14(base=BASE):
 # Older check_consistency/check_v13/check_v14 assertions are historical
 # traceability checks only, and must not be mistaken for launch policy.
 # Their "FAIL" tokens protect dated historical records; they do not describe
-# the current gate. Since the owner Stage 0 acceptance (2026-11-25) the
-# current-state checks below require that statement, its explicit limits and
-# "Stage 1 not started and not authorized" in each v1.5 banner.
+# the current gate. Since the owner Stage 0 acceptance and Stage 1
+# authorization (both 2026-11-25) the current-state checks below require the
+# acceptance statement and its limits, the Stage 1 authorization and its
+# scope limits, and "Stage 1 authorized, not started" in each v1.5 banner.
 V15_OWNING = {
-    "../../AGENTS.md": ("release-v1.5.md", "Kuwait", "manual", "Stage 1", "Stage 1 not started and not authorized"),
-    "../../ECOMMERCE_MASTER_REFERENCE.md": ("**Version:** 1.5", "release-v1.5.md", "historical", "Stage 1 not started and not authorized"),
-    "README.md": ("release-v1.5.md", "KWD", "manual", "Stage 1 not started and not authorized"),
-    "release-v1.5.md": ("CR01", "CR20", "KWD", "manually", "the owner accepted Stage 0", "Stage 1 not authorized"),
-    "requirements.md": ("release-v1.5.md", "verified phone OTP", "Finance", "Stage 1 not started and not authorized"),
-    "system-design.md": ("release-v1.5.md", "wallet", "Sales", "Stage 1 not started and not authorized"),
-    "domain-model.md": ("release-v1.5.md", "KWD", "Finance", "Stage 1 not started and not authorized"),
-    "workflows.md": ("release-v1.5.md", "customer", "KWD", "Stage 1 not started and not authorized"),
-    "payment-feasibility.md": ("release-v1.5.md", "KWD", "card", "Stage 1 not started and not authorized"),
-    "security-privacy.md": ("release-v1.5.md", "OTP", "wallet", "Stage 1 not started and not authorized"),
-    "stage-plan.md": ("release-v1.5.md", "Stage 7", "wallet", "Stage 1 not started and not authorized"),
-    "verification.md": ("release-v1.5.md", "V82", "V96", "Stage 0", "Owner Stage 0 acceptance statement — 2026-11-25", "Stage 0 gate: **PASS** (documentary design acceptance)", "Not authorized by this statement", "Stage 1 or any later stage", "Stage 1 not authorized"),
+    "../../AGENTS.md": ("release-v1.5.md", "Kuwait", "manual", "Stage 1", "Stage 1 authorized, not started"),
+    "../../ECOMMERCE_MASTER_REFERENCE.md": ("**Version:** 1.5", "release-v1.5.md", "historical", "Stage 1 authorized, not started"),
+    "README.md": ("release-v1.5.md", "KWD", "manual", "Stage 1 authorized, not started"),
+    "release-v1.5.md": ("CR01", "CR20", "KWD", "manually", "the owner accepted Stage 0", "Stage 1 authorized for local synthetic development, not started"),
+    "requirements.md": ("release-v1.5.md", "verified phone OTP", "Finance", "Stage 1 authorized, not started"),
+    "system-design.md": ("release-v1.5.md", "wallet", "Sales", "Stage 1 authorized, not started"),
+    "domain-model.md": ("release-v1.5.md", "KWD", "Finance", "Stage 1 authorized, not started"),
+    "workflows.md": ("release-v1.5.md", "customer", "KWD", "Stage 1 authorized, not started"),
+    "payment-feasibility.md": ("release-v1.5.md", "KWD", "card", "Stage 1 authorized, not started"),
+    "security-privacy.md": ("release-v1.5.md", "OTP", "wallet", "Stage 1 authorized, not started"),
+    "stage-plan.md": ("release-v1.5.md", "Stage 7", "wallet", "Stage 1 authorized, not started"),
+    "verification.md": ("release-v1.5.md", "V82", "V96", "Stage 0", "Owner Stage 0 acceptance statement — 2026-11-25", "Stage 0 gate: **PASS** (documentary design acceptance)", "Not authorized by this statement", "Stage 1 or any later stage", "Owner Stage 1 authorization — 2026-11-25", "synthetic data only", "No live providers, no paid hosting, no merge to main", "Stage 1 authorized, not started"),
 }
 V15_BAD = (
     "Release-one checkout collects USD.",
@@ -743,10 +744,12 @@ V15_BAD = (
     "Wallet refunds are recalculated using a new USD exchange rate.",
     "Refunding a customer directly overwrites the profit field.",
     "Stage 1 implementation is authorized by v1.5 documentation alone.",
-    "Stage 1 implementation is now authorized.",
     "Stage 1 has started.",
     "Stage 0 acceptance authorizes Stage 1.",
     "This branch was merged into main.",
+    "Live providers are enabled for Stage 1.",
+    "Stage 1 uses real customer data.",
+    "Paid hosting is approved for Stage 1.",
 )
 V15_ROW_TOKENS = {
     "CR01": ("Kuwait only", "no Jordanian", "release one",),
