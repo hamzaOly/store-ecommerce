@@ -442,3 +442,18 @@ The BD14 controls (separate grants, exact-payload approval binding, anti-splitti
 Stage 0 acceptance criterion 4 is met at the documentary level only; no scenario was executed.
 
 **Limit:** Bounded textual checks only. Stage 0 gate remains **FAIL pending the explicit final owner acceptance statement**; Stage 1 and merge remain unauthorized.
+
+## Consolidated owner risk acceptances — 2026-11-25
+
+**Record:** Single list of the risks the owner explicitly accepted for release one (Stage 0 acceptance criterion 7). Each entry links to its decision record above; none removes a mandatory legal right or a later readiness gate.
+
+| Accepted risk | Date | Decision record | Condition |
+|---|---|---|---|
+| T18: the customer pays before supplier confirmation and is not told that an item comes from an external supplier | 2026-11-24 | Owner mixed-source order decision | Kuwait legal review before real payment collection |
+| The delivery fee amount is not displayed to the customer; the 2 KWD per-shipment cap exists only in the store–carrier contract | 2026-11-25 | Owner delivery-fee revision | Kuwait consumer-protection legal review before real payment collection |
+| Sales sees full customer data before payment for orders with supplier items | 2026-11-25 | Owner supplier-operations decision | Limited to orders with supplier items; no wallet data; every view audited |
+| The preliminary supplier check runs in parallel with the wallet transfer, so a customer may pay before an item is found unavailable | 2026-11-25 | Owner supplier-operations decision | Amount differences follow CR11 and the v1.5 KWD refund design |
+
+Stage 0 acceptance criterion 7 is met at the documentary level.
+
+**Limit:** Bounded textual checks only. Stage 0 gate remains **FAIL pending the explicit final owner acceptance statement**; Stage 1 and merge remain unauthorized.
