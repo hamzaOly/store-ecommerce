@@ -202,7 +202,7 @@ The owner approved the **change request** documented in [release-v1.5.md](releas
 | V88 | Finance sends wallet payment details manually, rejects screenshot-only confirmation | CR11 |
 | V89 | Verified paid order routes to Sales dashboard; separate Sales WhatsApp manual message | CR12 |
 | V90 | Supplier/warehouse validation, alternative source and customer decision for shortages | CR13, CR16 |
-| V91 | Carrier-quoted delivery fee communicated before payment and excluded from the wallet amount, office pickup or carrier delivery | CR14 |
+| V91 | Symbolic carrier delivery fee (capped at 2 KWD per shipment by contract, no amount shown) disclosed as applying before payment and excluded from the wallet amount, office pickup or carrier delivery | CR14 |
 | V92 | Configurable hold timeout, uncertain and late wallet transfer recovery without oversell | CR15 |
 | V93 | KWD partial/full wallet refunds, independent transfer proof, correct revenue/profit journals | CR16, CR20 |
 | V94 | Owner sees independent immutable state and staff audit across Finance/Sales | CR17 |
@@ -367,5 +367,27 @@ The BD14 controls (separate grants, exact-payload approval binding, anti-splitti
 **Risk acceptance:** A softer option (a neutral availability note that hides the supplier) was presented and declined. The owner explicitly accepts threat T18 for release one. V54 and BD08 remain historical records. A Kuwait legal review of non-disclosure is required before real payment collection.
 
 **Still open:** shortage response window duration, supplier confirmation SLAs, Kuwait legal review.
+
+**Limit:** Bounded textual checks only. Stage 0 gate remains **FAIL pending the explicit final owner acceptance statement**; Stage 1 and merge remain unauthorized.
+
+## Owner delivery-fee revision — 2026-11-25
+
+**Record:** The owner revised the delivery-fee part of the 2026-11-24 decision. The customer-facing and store-finance rules are now:
+
+| Choice | Decision |
+|---|---|
+| Carrier and coverage | External carrier serving all Kuwait areas |
+| Fee | Symbolic and variable, capped at 2 KWD per shipment under the store–carrier contract; a split order may therefore carry one capped fee per shipment |
+| Disclosure | The customer is told only that delivery carries a symbolic fee; no amount is displayed and Finance no longer quotes a fee before the transfer |
+| Payment | The customer pays the carrier on receipt |
+| Store finances | No delivery revenue or expense; excluded from the wallet amount, order snapshot, journals and store refunds (CR14 payment-amount rule unchanged) |
+| Location | Finance still asks for the map location before the transfer, now so the order is dispatch-ready at Sales handoff |
+| Cap breach | A carrier charge above the cap is a Finance-owned exception, escalated to Owner/Admin (new Q14 row) |
+
+**Supersedes:** The 2026-11-24 rule that Finance communicates a carrier-quoted fee before the transfer. The 2026-11-24 section remains as the historical record.
+
+**Risk acceptance:** Showing the cap amount to the customer was presented and declined. The owner explicitly accepts the legal and dispute risk of not displaying a delivery amount before purchase, relying on the contract cap, which the customer does not see. A Kuwait consumer-protection legal review is required before real payment collection.
+
+**Still open:** Kuwait legal review of fee non-disclosure, carrier contract evidence for the cap, failed-delivery and return-fee rules.
 
 **Limit:** Bounded textual checks only. Stage 0 gate remains **FAIL pending the explicit final owner acceptance statement**; Stage 1 and merge remain unauthorized.
