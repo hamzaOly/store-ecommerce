@@ -391,3 +391,15 @@ The BD14 controls (separate grants, exact-payload approval binding, anti-splitti
 **Still open:** Kuwait legal review of fee non-disclosure, carrier contract evidence for the cap, failed-delivery and return-fee rules.
 
 **Limit:** Bounded textual checks only. Stage 0 gate remains **FAIL pending the explicit final owner acceptance statement**; Stage 1 and merge remain unauthorized.
+
+## Owner supplier-operations decision — 2026-11-25
+
+**Record:** The owner approved the release-one supplier operations documented in [requirements.md](requirements.md) ("v1.5 supplier operations — approved 2026-11-25"): a manual, non-binding preliminary supplier check by Sales before payment, in parallel with the transfer; final supplier confirmation after PAID_VERIFIED; suppliers deliver to the store, which ships under its own name; suppliers receive no customer data; manual supplier communication only; a generic "your order is being confirmed" customer status; and a new immutable order version under the same reference when a check fails before payment.
+
+**Trade-offs selected by the owner:** Two options with less exposure were presented and declined. (1) Sales sees the full order, including customer data, before payment, instead of only the supplier lines. (2) Finance does not wait for the check before sending wallet instructions, so a customer may transfer before an item is found unavailable; the resulting difference follows CR11 and the v1.5 KWD refund design.
+
+**Supersedes:** Supplier-to-customer dispatch for release one. The workflows.md supplier sections remain historical for card/USD flows.
+
+**Still open:** preliminary check time limit, supplier SLAs and global maximum, BD13 KWD loss threshold, store receiving location for supplier goods.
+
+**Limit:** Bounded textual checks only. Stage 0 gate remains **FAIL pending the explicit final owner acceptance statement**; Stage 1 and merge remain unauthorized.

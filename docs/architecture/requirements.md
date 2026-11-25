@@ -219,3 +219,22 @@ These decisions do not constitute final Stage 0 acceptance or Stage 1 authorizat
 | Shipments | Default is one combined shipment when all items are ready. A split shipment needs customer consent after being told that each shipment carries its own symbolic carrier delivery fee (capped at 2 KWD per shipment by the store–carrier contract; no amount shown), paid to the carrier. Pickup orders may be collected as items become ready |
 
 **Still open (operational values):** the shortage response window duration, supplier confirmation SLAs, and the Kuwait legal review of non-disclosure.
+
+## v1.5 supplier operations — approved 2026-11-25
+
+**Status: Approved by the owner on 2026-11-25.** Existing rules remain: BD01 (no selected suppliers; manual operations required), BD03 (configurable rule-based sourcing), BD12 (per-supplier confirmation SLA bounded by a global maximum; timeout is not cancellation), BD13 (merchant absorbs supplier increases within an approved loss threshold; never auto-charge the customer), CR07 (supplier-reported availability is not a reservation) and CR13.
+
+| Topic | Decision |
+|---|---|
+| Timing | Preliminary supplier availability check before payment, run in parallel with the wallet transfer; Finance does not wait for its result. Final supplier confirmation after PAID_VERIFIED. The preliminary check is non-binding and is not a reservation or supplier commitment |
+| Owner | Sales contacts suppliers (CR13) |
+| Sales visibility | For orders with supplier items, Sales sees the full order before payment to run the check (owner-selected trade-off: Sales sees customer data earlier than strictly needed). The payment handoff to Sales still occurs only after PAID_VERIFIED (CR12) |
+| Customer message while checking | A generic "your order is being confirmed" status with no mention of suppliers or availability; this is not the availability note excluded on 2026-11-24 |
+| Check fails, no transfer yet | Sales proposes an alternative or removal; with customer consent a new immutable order version under the same public reference supersedes the previous version, which is retained |
+| Check fails, transfer already sent | Same new order version; any amount difference follows CR11 (excess refunded). A failure found after PAID_VERIFIED follows alternatives with consent, then the v1.5 KWD refund design |
+| Fulfillment path | Suppliers deliver to the store's office or warehouse; the store ships under its own name through the carrier. Suppliers receive only SKU, quantity and a store reference, never customer data (refines T17 for release one). Supersedes supplier-to-customer dispatch for release one |
+| Channel | Manual only (WhatsApp, phone or email), recording staff, supplier reference, quantity, cost and evidence. Supplier APIs are deferred |
+| Warehouse holds | Warehouse holds of the same order must remain active while the check runs (CR15) |
+
+**Still open (operational values):** preliminary check time limit, per-supplier confirmation SLA and global maximum, BD13 loss threshold in KWD, and the store location that receives supplier goods.
+
