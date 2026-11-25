@@ -1,6 +1,6 @@
 # Stage 0 revision verification and report
 
-> **CURRENT v1.5 CHANGE-REQUEST REVIEW:** [Current Kuwait release authority](release-v1.5.md) supersedes conflicting old test-policy assumptions. Earlier test results are historical, not v1.5 proof. Stage 0 was accepted by the owner on 2026-11-25; see "Owner Stage 0 acceptance statement — 2026-11-25" at the end. Stage 1 authorized, not started.
+> **CURRENT v1.5 CHANGE-REQUEST REVIEW:** [Current Kuwait release authority](release-v1.5.md) supersedes conflicting old test-policy assumptions. Earlier test results are historical, not v1.5 proof. Stage 0 was accepted by the owner on 2026-11-25; see "Owner Stage 0 acceptance statement — 2026-11-25" at the end. Stage 1 authorized 2026-11-25 and started (local environment setup only).
 
 Date: 2026-11-22 (Asia/Amman). Branch: `docs/stage-0-revision`. This v1.4 report supersedes previous run results. Documentation-only revision; Stage 1 has not started.
 
@@ -505,3 +505,27 @@ Stage 0 acceptance criterion 7 is met at the documentary level.
 **Status:** Stage 1 authorized, not started. No Stage 1 command, installation or container operation has run. Each Stage 1 step needs its own explicit owner approval.
 
 **Limit:** Documentation only.
+
+## Stage 1 environment setup — 2026-11-25
+
+**Scope:** First Stage 1 work under the owner authorization of 2026-11-25 (L02 and L10 of the Stage 1 learning checklist). Host setup only: no application code, Compose file, image, container, volume or data yet. Each step was approved by the owner; commands needing `sudo` were run by the owner.
+
+**Host:** Ubuntu 26.04.1 LTS, kernel 7.0.0-44, 4 CPUs, 7.2 GiB RAM (about 3.5 GiB available after a fresh login; memory use must be measured once services run), 76 GB free disk.
+
+**Installation choice:** Ubuntu archive packages in rootless mode, following T22 ("evaluate compatible rootless operation where practical"). Alternatives considered: rootful Ubuntu packages (with `sudo` per command or docker-group membership), Docker's own repository (26.04 support not verified; adds a third-party repository) and Podman (not the approved Docker stack).
+
+| Item | Result |
+|---|---|
+| Packages (`--no-install-recommends`) | docker.io 29.1.3-0ubuntu4.1, docker-compose-v2 2.40.3, docker-buildx 0.30.1, rootlesskit 2.0.2, slirp4netns 1.3.3, uidmap, with containerd 2.2.2 and runc 1.4.0 |
+| Rootful services | docker.service, docker.socket and containerd.service stopped and disabled |
+| docker group | Created by the package; the owner's account is not a member |
+| AppArmor | `kernel.apparmor_restrict_unprivileged_userns = 1`; Ubuntu's shipped `rootlesskit` profile grants `userns` to /usr/bin/rootlesskit only, so the system-wide restriction stays on |
+| Rootless daemon | User systemd service active and enabled; socket under the user runtime directory; docker context `rootless` selected; `docker info` shows `Security Options: rootless`, cgroup v2 with the systemd driver (memory limits available); data root under the user's home |
+
+**Issues and fixes:** The Ubuntu package keeps `dockerd-rootless.sh` and `dockerd-rootless-setuptool.sh` in `/usr/share/docker.io/contrib/`, outside `PATH`. `check` was rerun with that directory added to `PATH` for the single command and passed. `install` started the daemon but stopped at line 377 because it expected the `docker` client in the same directory; the two remaining steps (enable the user service, create and select the context) were done manually.
+
+**Open security note:** The owner's account is a member of the `lxd` group, which also grants root-equivalent host access (same risk class as T22). It was not changed; a decision is open.
+
+**Not yet done:** L01 (first image and container) and all later checklist steps. Image source and provenance need an owner decision first.
+
+**Limit:** Host verification by command output only; no application, container workload, security scan or penetration test was run.

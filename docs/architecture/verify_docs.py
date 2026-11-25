@@ -717,20 +717,21 @@ def check_v14(base=BASE):
 # the current gate. Since the owner Stage 0 acceptance and Stage 1
 # authorization (both 2026-11-25) the current-state checks below require the
 # acceptance statement and its limits, the Stage 1 authorization and its
-# scope limits, and "Stage 1 authorized, not started" in each v1.5 banner.
+# scope limits, the rootless environment record, and the current Stage 1
+# status ("authorized 2026-11-25 and started") in each v1.5 banner.
 V15_OWNING = {
-    "../../AGENTS.md": ("release-v1.5.md", "Kuwait", "manual", "Stage 1", "Stage 1 authorized, not started"),
-    "../../ECOMMERCE_MASTER_REFERENCE.md": ("**Version:** 1.5", "release-v1.5.md", "historical", "Stage 1 authorized, not started"),
-    "README.md": ("release-v1.5.md", "KWD", "manual", "Stage 1 authorized, not started"),
-    "release-v1.5.md": ("CR01", "CR20", "KWD", "manually", "the owner accepted Stage 0", "Stage 1 authorized for local synthetic development, not started"),
-    "requirements.md": ("release-v1.5.md", "verified phone OTP", "Finance", "Stage 1 authorized, not started"),
-    "system-design.md": ("release-v1.5.md", "wallet", "Sales", "Stage 1 authorized, not started"),
-    "domain-model.md": ("release-v1.5.md", "KWD", "Finance", "Stage 1 authorized, not started"),
-    "workflows.md": ("release-v1.5.md", "customer", "KWD", "Stage 1 authorized, not started"),
-    "payment-feasibility.md": ("release-v1.5.md", "KWD", "card", "Stage 1 authorized, not started"),
-    "security-privacy.md": ("release-v1.5.md", "OTP", "wallet", "Stage 1 authorized, not started"),
-    "stage-plan.md": ("release-v1.5.md", "Stage 7", "wallet", "Stage 1 authorized, not started"),
-    "verification.md": ("release-v1.5.md", "V82", "V96", "Stage 0", "Owner Stage 0 acceptance statement — 2026-11-25", "Stage 0 gate: **PASS** (documentary design acceptance)", "Not authorized by this statement", "Stage 1 or any later stage", "Owner Stage 1 authorization — 2026-11-25", "synthetic data only", "No live providers, no paid hosting, no merge to main", "Stage 1 authorized, not started"),
+    "../../AGENTS.md": ("release-v1.5.md", "Kuwait", "manual", "Stage 1", "Stage 1 authorized 2026-11-25 and started (local environment setup only)"),
+    "../../ECOMMERCE_MASTER_REFERENCE.md": ("**Version:** 1.5", "release-v1.5.md", "historical", "Stage 1 authorized 2026-11-25 and started (local environment setup only)"),
+    "README.md": ("release-v1.5.md", "KWD", "manual", "Stage 1 authorized 2026-11-25 and started (local environment setup only)"),
+    "release-v1.5.md": ("CR01", "CR20", "KWD", "manually", "the owner accepted Stage 0", "Updated 2026-11-25: Stage 1 started, local environment setup only"),
+    "requirements.md": ("release-v1.5.md", "verified phone OTP", "Finance", "Stage 1 authorized 2026-11-25 and started (local environment setup only)"),
+    "system-design.md": ("release-v1.5.md", "wallet", "Sales", "Stage 1 authorized 2026-11-25 and started (local environment setup only)"),
+    "domain-model.md": ("release-v1.5.md", "KWD", "Finance", "Stage 1 authorized 2026-11-25 and started (local environment setup only)"),
+    "workflows.md": ("release-v1.5.md", "customer", "KWD", "Stage 1 authorized 2026-11-25 and started (local environment setup only)"),
+    "payment-feasibility.md": ("release-v1.5.md", "KWD", "card", "Stage 1 authorized 2026-11-25 and started (local environment setup only)"),
+    "security-privacy.md": ("release-v1.5.md", "OTP", "wallet", "Stage 1 authorized 2026-11-25 and started (local environment setup only)"),
+    "stage-plan.md": ("release-v1.5.md", "Stage 7", "wallet", "Stage 1 authorized 2026-11-25 and started (local environment setup only)"),
+    "verification.md": ("release-v1.5.md", "V82", "V96", "Stage 0", "Owner Stage 0 acceptance statement — 2026-11-25", "Stage 0 gate: **PASS** (documentary design acceptance)", "Not authorized by this statement", "Stage 1 or any later stage", "Owner Stage 1 authorization — 2026-11-25", "synthetic data only", "No live providers, no paid hosting, no merge to main", "Stage 1 authorized 2026-11-25 and started (local environment setup only)", "Stage 1 environment setup — 2026-11-25", "Security Options: rootless"),
 }
 V15_BAD = (
     "Release-one checkout collects USD.",
@@ -744,12 +745,13 @@ V15_BAD = (
     "Wallet refunds are recalculated using a new USD exchange rate.",
     "Refunding a customer directly overwrites the profit field.",
     "Stage 1 implementation is authorized by v1.5 documentation alone.",
-    "Stage 1 has started.",
     "Stage 0 acceptance authorizes Stage 1.",
     "This branch was merged into main.",
     "Live providers are enabled for Stage 1.",
     "Stage 1 uses real customer data.",
     "Paid hosting is approved for Stage 1.",
+    "Stage 1 is complete.",
+    "Docker runs as root in Stage 1.",
 )
 V15_ROW_TOKENS = {
     "CR01": ("Kuwait only", "no Jordanian", "release one",),

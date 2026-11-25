@@ -1,6 +1,6 @@
 # Logical domain and database model
 
-> **CURRENT v1.5 RELEASE RULES:** [Kuwait-only KWD manual-wallet and WhatsApp click-to-chat source of truth](release-v1.5.md) supersedes conflicting historical text below. Stage 0 accepted by the owner on 2026-11-25 (see verification.md); earlier FAIL statements below are dated historical records. Stage 1 authorized, not started.
+> **CURRENT v1.5 RELEASE RULES:** [Kuwait-only KWD manual-wallet and WhatsApp click-to-chat source of truth](release-v1.5.md) supersedes conflicting historical text below. Stage 0 accepted by the owner on 2026-11-25 (see verification.md); earlier FAIL statements below are dated historical records. Stage 1 authorized 2026-11-25 and started (local environment setup only).
 
 
 Status: proposed logical schema, not SQL/Prisma or migrations. All core master Stage 2 tables are represented; extra tables support invariants. UUID-style opaque IDs are proposed; every relationship below needs a real FK where possible. Timestamps use UTC (`timestamptz`); local display is separate. Multiple warehouse locations and supplier sources are required from release one; physical stock and supplier commitments are separate.

@@ -1,6 +1,6 @@
 # Stage 0 v1.5 — Kuwait-Only Manual Wallet & WhatsApp Order Workflow
 
-**Effective design change approval:** 2026-11-23. **Status:** owner approved the change request, not final Stage 0 acceptance. **Stage 0 gate: FAIL / awaiting final architecture approval. (Superseded 2026-11-25: Stage 0 accepted; see verification.md.) Stage 1 not authorized. (Superseded 2026-11-25: Stage 1 authorized for local synthetic development, not started; see verification.md.)**
+**Effective design change approval:** 2026-11-23. **Status:** owner approved the change request, not final Stage 0 acceptance. **Stage 0 gate: FAIL / awaiting final architecture approval. (Superseded 2026-11-25: Stage 0 accepted; see verification.md.) Stage 1 not authorized. (Superseded 2026-11-25: Stage 1 authorized for local synthetic development, not started; see verification.md.) (Updated 2026-11-25: Stage 1 started, local environment setup only; see verification.md.)**
 
 ## Current-release authority and history
 
