@@ -6,6 +6,7 @@ Checks explicit wording/known contradictions, not arbitrary semantic equivalence
 from pathlib import Path
 import re
 import sys
+from functools import lru_cache
 import subprocess
 from decimal import Decimal, ROUND_HALF_UP, localcontext
 from tempfile import TemporaryDirectory
@@ -114,21 +115,36 @@ HYBRID_CONTRADICTIONS = (
 )
 
 
+# Self-test mutates one document at a time and reruns every check over all
+# documents. Caching per distinct text avoids recomputing the same whitespace
+# normalization and casefolding thousands of times; results are unchanged.
+@lru_cache(maxsize=256)
+def _normalized(text):
+    """Collapse whitespace once per distinct document text."""
+    return re.sub(r"\s+", " ", text)
+
+
+@lru_cache(maxsize=256)
+def _folded(text):
+    """Casefold once per distinct normalized text."""
+    return text.casefold()
+
+
 def check_hybrid(base=BASE):
     errors = []
     for filename, tokens in HYBRID_CONTRACTS.items():
         path = base / filename
         if not path.is_file():
             continue
-        content = re.sub(r"\s+", " ", path.read_text(encoding="utf-8"))
+        content = _normalized(path.read_text(encoding="utf-8"))
         for token in tokens:
-            if token.casefold() not in content.casefold():
+            if token.casefold() not in _folded(content):
                 errors.append(f"missing hybrid contract {token}: {filename}")
     for filename in REQUIRED:
         path = base / filename
         if not path.is_file():
             continue
-        content = re.sub(r"\s+", " ", path.read_text(encoding="utf-8")).casefold()
+        content = _folded(_normalized(path.read_text(encoding="utf-8")))
         for statement in HYBRID_CONTRADICTIONS:
             if statement.casefold() in content:
                 errors.append(f"conflicting hybrid policy {statement}: {filename}")
@@ -196,17 +212,17 @@ def check_consistency(base=BASE):
         path = base / filename
         if not path.is_file():
             continue  # Structural check reports missing files.
-        content = re.sub(r"\s+", " ", path.read_text(encoding="utf-8"))
+        content = _normalized(path.read_text(encoding="utf-8"))
         if filename in FULL_BASELINE:
             for identifier, pattern in POLICIES.items():
                 if not re.search(pattern, content, re.IGNORECASE):
                     errors.append(f"missing policy {identifier}: {filename}")
         for token in SPECIFIC.get(filename, ()):
-            if token.casefold() not in content.casefold():
+            if token.casefold() not in _folded(content):
                 errors.append(f"missing contract {token}: {filename}")
+        # Do not flag the explicit prohibition 'Do not assume ...'.
+        cleaned = re.sub(r"(?:do not|never) (?:assume|use) a fixed exchange rate", "", content, flags=re.I)
         for pattern in CONTRADICTIONS:
-            # Do not flag the explicit prohibition 'Do not assume ...'.
-            cleaned = re.sub(r"(?:do not|never) (?:assume|use) a fixed exchange rate", "", content, flags=re.I)
             if re.search(pattern, cleaned, re.I):
                 errors.append(f"obsolete/conflicting policy {pattern}: {filename}")
     return errors
@@ -419,9 +435,9 @@ def check_v13(base=BASE):
     errors = []
     for filename, tokens in V13_CONTRACTS.items():
         path = base / filename
-        content = re.sub(r"\s+", " ", path.read_text(encoding="utf-8")) if path.is_file() else ""
+        content = _normalized(path.read_text(encoding="utf-8")) if path.is_file() else ""
         for token in tokens:
-            if token.casefold() not in content.casefold():
+            if token.casefold() not in _folded(content):
                 errors.append(f"missing v1.3 contract {token}: {filename}")
     for filename in (*REQUIRED, "verify_docs.py"):
         path = base / filename
@@ -433,7 +449,7 @@ def check_v13(base=BASE):
             errors.append(f"Arabic script in technical documentation: {filename}")
         if filename == "verify_docs.py":
             continue  # Negative fixture literals deliberately contain unsafe wording.
-        normalized = re.sub(r"\s+", " ", content).casefold()
+        normalized = _folded(_normalized(content))
         for statement in V13_UNSAFE:
             if statement.casefold() in normalized:
                 errors.append(f"conflicting v1.3 policy {statement}: {filename}")
@@ -692,7 +708,7 @@ def check_v14(base=BASE):
     for filename in REQUIRED:
         path = base / filename
         contents[filename] = path.read_text(encoding="utf-8") if path.is_file() else ""
-        normalized = re.sub(r"\s+", " ", contents[filename]).casefold()
+        normalized = _folded(_normalized(contents[filename]))
         for token in V14_CONTRACTS.get(filename, ()):
             if token.casefold() not in normalized:
                 errors.append(f"missing v1.4 contract {token}: {filename}")
@@ -783,7 +799,7 @@ def check_v15(base=BASE):
         path = base / filename
         value = path.read_text(encoding="utf-8") if path.is_file() else ""
         contents[filename] = value
-        normalized = re.sub(r"\s+", " ", value).casefold()
+        normalized = _folded(_normalized(value))
         for token in V15_OWNING.get(filename, ()):
             if token.casefold() not in normalized:
                 errors.append(f"missing current v1.5 contract {filename}: {token}")
