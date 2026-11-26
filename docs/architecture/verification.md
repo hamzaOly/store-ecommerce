@@ -996,3 +996,22 @@ Approval required before next stage: Yes — owner acceptance of L03, L07, L10, 
 **Carried forward:** Grype finding conditions (rescan on digest change, no untrusted XML to PostgreSQL, Redis base review, new assessment before any non-local environment); local `pg_hba.conf` `trust` accepted for local use only; PostgreSQL unhealthy-state test not run; `lxd` check after the next login; Redis `sys_resource` dropped; current-release banners in the architecture documents still describe Stage 1 as started and are updated, together with `verify_docs.py`, as a separate step.
 
 **Not authorized by this statement:** Stage 2 or any later stage, application code, dependency installation on the host, merge into `main`, live providers, paid hosting, real data or deployment. Each needs a separate explicit owner decision.
+
+### Stage 1 pass-condition check and explicit owner confirmation (2026-11-26)
+
+**Owner instruction:** merge properly into `main`, check the Stage 1 pass conditions, and treat Stage 1 as passed by the owner explicitly if they are met. The Stage 0 branch was merged first as PR #1 with a merge commit (`c2cc2ed`, parents `f426f8b` and `fe18d5e`; tree identical to the Stage 0 branch tip).
+
+| # | Condition (source) | Evidence | Result |
+|---|---|---|---|
+| 1 | Every learning step L01–L11 has recorded evidence (`stage-plan.md` checklist) | One section per step in this file, L01 to L11 | Met |
+| 2 | Owner acceptance of each step (`AGENTS.md` rule 1) | Acceptance lines for L02, L04, L05, L06, L08, L09 and the 2026-11-26 statement for L03, L07, L10, L11; L01 accepted before L02 | Met |
+| 3 | Relevant tests pass and results are reported (`AGENTS.md` rules 4 and 12) | `verify_docs.py` default exit 0, `--self-test` 2019 checks exit 0, `--scan-arabic` 0 lines exit 0; runtime regression Z0–Z5. No application code exists, so no lint, typecheck or application tests apply | Met |
+| 4 | Security review; Critical and High findings resolved (`AGENTS.md` rule 12, L10) | L10 inspection, hardening and Grype scans. The 3 Critical and 165 High OS-package findings have no fix available and are **accepted with conditions**, not fixed | Met by owner risk acceptance, limited to local Stage 1 |
+| 5 | Documentation updated (`AGENTS.md` rule 12) | v1.5 banners state the Stage 1 acceptance and that Stage 2 is not authorized; enforced by `verify_docs.py` | Met |
+| 6 | Scope limits of the Stage 1 authorization | `docker compose config`: only `postgres` and `redis`, both pinned by digest, 0 `ports:` entries, 0 privileged containers; synthetic data only; no live providers or paid services | Met |
+| 7 | No secrets in Git (L07) | 0 occurrences of each secret value in full history; 0 tracked `.env` or `.secrets/` files | Met |
+| 8 | Backup and restore strategy with a tested restore (L05) | Two backups, mode 600, directory 700; restore, single-transaction and fallback tests passed | Met |
+
+**Non-blocking items carried forward:** PostgreSQL unhealthy-state test not run; `lxd` check after the next login; the Grype finding conditions; local `pg_hba.conf` `trust`.
+
+**Owner confirmation:** the conditions are met, so under the owner's instruction Stage 1 gate is **PASS**, confirmed explicitly by the owner on 2026-11-26. Merging Stage 1 into `main` is authorized by the same instruction. Stage 2 remains not authorized.
