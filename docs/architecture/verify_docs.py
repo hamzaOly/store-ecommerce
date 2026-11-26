@@ -768,6 +768,10 @@ for _name in V15_OWNING:
     V15_OWNING[_name] += (V15_STAGE2_AUTHORIZED,)
 V15_OWNING["verification.md"] += ("Owner Stage 2 authorization — 2026-11-26",
                                   "Stage 3 or any later stage")
+V15_S21_ACCEPTED = "Updated 2026-11-26: Stage 2 in progress; S2.1 accepted by the owner; S2.2 not authorized"
+for _name in V15_OWNING:
+    V15_OWNING[_name] += (V15_S21_ACCEPTED,)
+V15_OWNING["verification.md"] += ("Owner S2.1 acceptance — 2026-11-26",)
 V15_BAD = (
     "Release-one checkout collects USD.",
     "Jordan is enabled for first-release customer checkout.",
@@ -788,7 +792,8 @@ V15_BAD = (
     "Stage 1 is complete.",
     "Docker runs as root in Stage 1.",
     "Stage 1 acceptance authorizes Stage 2.",
-    "Stage 2 has started.",
+    "S2.1 acceptance authorizes S2.2.",
+    "S2.2 has started.",
     "Stage 2 is complete.",
     "Stage 3 is authorized.",
     "Live providers are enabled for Stage 2.",
