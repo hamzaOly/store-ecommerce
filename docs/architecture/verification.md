@@ -1113,4 +1113,32 @@ Approval required before next stage: Yes — owner acceptance of L03, L07, L10, 
 
 **Limit:** Local synthetic environment; roles and grants only, no application tables yet.
 
+## Stage 2 S2.1 step 3 — Node.js image scan and toolchain container (2026-11-26)
+
+**Purpose:** Scan the chosen Node.js image before use (L10 condition) and add a development toolchain container (decision D2). Each step was approved by the owner.
+
+**N1 — scan of `node:24.22.3-trixie-slim`** (pinned Grype image, same isolation as L10; linux/amd64 manifest `sha256:6709bf854652...`): 0 Critical, 78 High, 72 Medium, 11 Low, 49 Negligible, 6 Unknown. 72 High are Debian packages without fixes, 24 of the 30 distinct Critical/High CVEs also appear in the PostgreSQL image, and the L10 conditional acceptance applies to them. Six High findings had fixes and were in the npm CLI bundled with the image (`/usr/local/lib/node_modules/npm/node_modules/`): undici 6.28.0 (GHSA-2m5v-pch6-74hx, GHSA-qrxm-fqhp-jwvm, GHSA-xjj6-f33q-929c, GHSA-rfgv-xxqx-mfg5; fixed in 6.28.1/6.29.1) and brace-expansion 5.0.9 (GHSA-6j4f-fj2g-mc7p, GHSA-qhr7-859c-m2p7; fixed in 5.0.10/5.0.11). Work stopped and the owner chose option A.
+
+**Research (read-only):** The undici TLS advisory (CVSS 7.4) affects applications that pass a function-valued `tls` option such as a custom `checkServerIdentity` to `Agent`; default usage is not described as affected, so the main risk for `npm install` was denial of service rather than interception. Not verified against npm source code. The npm changelog shows `undici@6.29.1` from npm 12.2.2 (2026-11-03) and `brace-expansion@5.0.12` from 12.2.1; the latest release is 12.2.3 (2026-11-11) with `engines.node` `^22.22.2 || ^24.15.0 || >=26.0.0`. No npm 11.x release with both fixes was found. No newer Node.js 24 image exists (`24-trixie-slim` and `24.22-trixie-slim` resolve to the same digest as `24.22.3-trixie-slim`); `lts-trixie-slim` now points to Node.js 26.
+
+**Files:** `infrastructure/api-tools/Dockerfile` (`FROM` the pinned Node.js image digest, then `npm install -g npm@12.2.3` and `npm cache clean --force`), `infrastructure/api-tools/.dockerignore` (`*`: the build needs no context files), `compose.yaml` (service `api` built from that Dockerfile as `store-local/api-tools:node24.22.3-npm12.2.3`, profile `tools`, `user: "0:0"`, `cap_drop: [ALL]`, `no-new-privileges`, read-only root, tmpfs `/tmp`, `apps/api` bind mount, named volume `npm-cache`, networks `db` and `cache` only, no ports; volume `npm-cache`), `compose.tooling.yaml` (adds a non-internal `egress` network to `api` for dependency installation only) and `.gitignore` (`node_modules/`, `dist/`, `coverage/`).
+
+**User decision (owner, option A):** in rootless Docker, root inside the container maps to the host user, and the `node` user (UID 1000 inside) maps to a subordinate UID that cannot write the owner's bind-mounted files. The toolchain container therefore runs as root with all capabilities dropped. This is an exception to "project containers set USER node" for the development toolchain only; the future runtime image uses `USER node` (L03).
+
+| # | Check | Result |
+|---|---|---|
+| A2 | `docker compose --profile tools build api` | Exit 0; image `store-local/api-tools:node24.22.3-npm12.2.3`, 361 MB |
+| A3a | Versions inside the image | Node.js `v24.22.3`, npm `12.2.3`, bundled undici `6.29.1`, bundled brace-expansion `5.0.12` |
+| A3b | Grype on `docker save` output mounted read-only, `--network none`, cached database (built 2026-11-26T06:22:34Z) | 0 Critical, 72 High (all Debian packages), 0 Critical or High with a fix available |
+| T1 | `docker compose config --quiet`, with and without `compose.tooling.yaml` | Exit 0 for both |
+| T2 | `run --rm api` versions | `v24.22.3`, `12.2.3` |
+| T3 | `id`; `/proc/self/status` | `uid=0`, `CapEff 0`, `CapBnd 0`, `NoNewPrivs 1` |
+| T4 | Write to the bind mount and to `/usr` | Bind mount writable, file owned by the host user on the host; `/usr`: `Read-only file system` |
+| T5 | `fetch('https://registry.npmjs.org/-/ping')` without the override | `unreachable EAI_AGAIN` (no egress) |
+| T6 | Same with `compose.tooling.yaml` | `reachable 200` |
+| T7 | TCP to `postgres:5432` and `redis:6379` from `api` | Both reachable |
+| — | `docker compose --profile tools -f compose.yaml -f compose.tooling.yaml down` | Exit 0; no containers or project networks remain; volumes `store-local_postgres-data`, `store-local_npm-cache` and the Grype cache kept |
+
+**Limit:** Toolchain only; no project scaffold, packages or application code yet (N3 needs a separate owner approval because it installs dependencies from the npm registry).
+
 **Limit:** Local synthetic data only. The production database never contained this schema.

@@ -1,0 +1,11 @@
+# Tooling override: adds internet egress to the api toolchain container for
+# dependency installation only. Use explicitly:
+#   docker compose -f compose.yaml -f compose.tooling.yaml run --rm api <command>
+services:
+  api:
+    networks:
+      - db
+      - cache
+      - egress
+networks:
+  egress: {}
