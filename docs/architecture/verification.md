@@ -665,3 +665,32 @@ Stage 0 acceptance criterion 7 is met at the documentary level.
 | Restore test | Restore into a separate disposable PostgreSQL container with its own temporary volume and network, then compare contents. The source volume is never touched. Also test a missing and a corrupt backup file | Required by L05: restore to separate disposable local storage and do not delete the source volume |
 
 **Limit:** Documentation of the strategy only; no backup taken, no directory created and no restore run.
+
+## Stage 1 L05 — persistence, backup and restore (2026-11-26)
+
+**Purpose:** Learning step L05 of the Stage 1 checklist: verify persistence across container recreation, take a backup under the local strategy, restore it into separate disposable storage, compare contents and test missing and corrupt backups. Each step was approved by the owner. Rootless daemon, docker context `rootless`. Only the `postgres` service was started.
+
+**Synthetic data:** Schema `stage1_check`, table `l05_rows (id integer primary key, label text not null)`, three rows: an English label, an Arabic label and a mixed Arabic/English label. Fingerprint query: `count(*)` and `md5(string_agg(id || ':' || label, ',' ORDER BY id))`. MD5 is used for comparison only, not for security. The schema is test data, not an application migration; whether to drop it is decided before Stage 2.
+
+| # | Command | Result |
+|---|---|---|
+| 1 | `docker compose up -d postgres`; `docker compose exec -T postgres psql -U store_dev -d store_dev -v ON_ERROR_STOP=1` with the schema, table, insert and fingerprint query | Exit 0. `INSERT 0 3`; rows 3, fingerprint `1f43db8f06cf45116ec6124515e10fd4` |
+| 2 | `docker compose up -d --force-recreate postgres`, then the fingerprint query | Exit 0. Container recreated; rows 3, same fingerprint |
+| 3 | `mkdir -p ~/store-backups/postgres`, `chmod 700` on both directories; in a subshell with `umask 077`: `docker compose exec -T postgres pg_dump -Fc -U store_dev store_dev > <file>.partial && mv <file>.partial <file>` | Exit 0. `store_dev-20261126T073023Z.dump`, mode 600, 1986 bytes, no `.partial` left; both directories mode 700 |
+| 4 | `docker compose exec -T postgres pg_restore --list < <file>`; `sha256sum <file>` | Exit 0. Lists `SCHEMA stage1_check`, `TABLE` and `TABLE DATA` for `l05_rows`. SHA-256 `fd0a30204044e88ce0d939be2df06f5a82d67defbd22b9ece91fd82077b98b07` |
+| R1–R3 | `docker volume create l05-restore-tmp`; `docker run -d --name l05-restore --network none -e POSTGRES_USER=store_dev -e POSTGRES_DB=restore_check -e POSTGRES_HOST_AUTH_METHOD=trust -v l05-restore-tmp:/var/lib/postgresql <pinned image>`; wait for "PostgreSQL init process complete" in the logs, then `pg_isready` (bounded to 60 s) | Exit 0. Ready after 3 s. `trust` is acceptable only because the container has no network; access is through `docker exec` only |
+| R4 | `sha256sum -c` against the recorded hash; timed `docker exec -i l05-restore pg_restore -U store_dev -d restore_check --no-owner --exit-on-error < <file>` | Checksum `OK`. Restore exit 0 in 0.10 s (measured RTO for three rows only; not a basis for real data) |
+| R5 | Fingerprint query on `restore_check` | Rows 3, fingerprint `1f43db8f06cf45116ec6124515e10fd4`, identical to the source |
+| R6a | `pg_restore --list` with stdin redirected from a missing path | Exit 1. The shell refused before Docker ran: `No such file or directory` |
+| R6b | First 1000 of 1986 bytes copied to a scratch file outside the repository; `createdb corrupt_check`; `pg_restore --exit-on-error -d corrupt_check` from that file | Exit 1. `pg_restore: error: could not read from input file: end of file` |
+| R7 | `docker rm -f l05-restore`; `docker volume rm l05-restore-tmp`; scratch file removed | Exit 0. Only the disposable resources were removed |
+| R8 | `docker volume ls`; fingerprint query on the source database | Exit 0. `store-local_postgres-data` present; rows 3, fingerprint unchanged |
+| 5 | `docker compose stop`, `docker compose down` (without `-v`) | Exit 0. Container and network removed; volume kept |
+
+**Findings:** `--exit-on-error` stops at the first error but does not undo objects created before it, so a failed restore can leave a partly restored database. The restore in R6b may have created the schema and table in `corrupt_check` before failing; this was not inspected before cleanup. Detection of a missing or corrupt backup is shown; recovery by falling back to an older good backup is not, because only one backup exists.
+
+**Strategy amendment (owner, 2026-11-26, after L05):** Backups are written to a `.partial` file and renamed only after `pg_dump` exits 0. Restores use `pg_restore --single-transaction --exit-on-error`, so a failed restore leaves no partial objects. The 2026-11-26 strategy table is otherwise unchanged.
+
+**Open items:** fallback restore from an older backup once a second backup exists; confirm the `--single-transaction` behavior with a corrupt file; decide before Stage 2 whether to drop `stage1_check`.
+
+**Limit:** Local learning step with synthetic data only; no application code, schema migration, real data or security scan.
