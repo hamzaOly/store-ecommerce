@@ -1079,4 +1079,38 @@ Approval required before next stage: Yes — owner acceptance of L03, L07, L10, 
 
 **Finding:** `docker volume ls` showed two anonymous volumes (`com.docker.volume.anonymous` label), created 2026-11-26 at 11:49:27 and 11:49:48 local time, 4.0 KB each and used by no container. The times match the L11 Z1 and Z1b stand-in containers, which were created with `docker create` from the Redis and PostgreSQL images (both declare a `VOLUME`) and removed with `docker rm -f` without `-v`, which keeps anonymous volumes. They contain no project data. Lesson: remove disposable containers with `docker rm -f -v`, or use `docker run --rm`, which removes anonymous volumes. Removing these two volumes needs a separate owner approval.
 
+**Follow-up (owner approval, 2026-11-26):** both anonymous volumes removed by full ID with `docker volume rm`; only `store-local_postgres-data` and `l10-grype-cache` remain.
+
+## Stage 2 S2.1 step 2 — database roles (2026-11-26)
+
+**Purpose:** Decision D4: separate a schema-owning migration role from the application runtime role. Each step was approved by the owner.
+
+**Files:** `infrastructure/postgres/10-roles.sql` (new) and `compose.yaml` (two new secrets for the `postgres` service and a read-only mount of the script into `/docker-entrypoint-initdb.d/`). Secrets `.secrets/pg_migrator_password.txt` and `.secrets/pg_app_password.txt`: random values from Python `secrets.token_urlsafe(32)`, mode 644, not printed, ignored by Git.
+
+**Design:** The script is idempotent and runs automatically only on a first initialization; on the existing volume it was applied manually with `psql` as `store_dev`. It reads the passwords inside `psql` with backtick `\set` from `/run/secrets`, stops if either is shorter than 32 characters, creates roles with `\gexec` when missing and always resets their attributes and passwords.
+- `store_migrator`: `LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS`, connection limit 5, owner of schema `app` and of database `store_shadow` (for `prisma migrate dev`, so no `CREATEDB` is needed).
+- `store_app`: `LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS`, `USAGE` on `app`, no `CREATE`. Default privileges for tables created by `store_migrator` in `app`: `SELECT` only. Each migration grants further privileges per table; financial tables get `INSERT` only; `DELETE` is never granted by default. `EXECUTE` on new functions is revoked from `PUBLIC`.
+- `REVOKE ALL ON DATABASE` from `PUBLIC`, then `CONNECT` for the two roles only; `REVOKE CREATE ON SCHEMA public FROM PUBLIC`; both roles use `search_path = app`.
+- `store_dev` stays the local bootstrap superuser for administration and backups through the container socket; the application never uses it.
+
+| # | Check | Result |
+|---|---|---|
+| 1 | `docker compose config --quiet`; `up -d --force-recreate postgres`; health; `/run/secrets` and init directory listing | Exit 0; healthy after 3 s; three secret files and the script mounted |
+| 2 | `psql -U store_dev -d store_dev -X -f /docker-entrypoint-initdb.d/10-roles.sql` | Exit 0: `CREATE ROLE` ×2, `ALTER ROLE` ×4, `REVOKE`/`GRANT`, `CREATE SCHEMA`, `ALTER DEFAULT PRIVILEGES` ×2, `CREATE DATABASE` |
+| R1 | `pg_roles`, `pg_namespace`, `pg_database` | Both new roles not superuser, no createdb, createrole, replication or bypassrls; migrator connection limit 5. `app` owned by `store_migrator` with ACL `store_app=U`. `store_dev` database ACL grants `c` (connect) only to the two roles. `store_shadow` owned by `store_migrator`, no `PUBLIC` connect |
+| R2 | Peer client as `store_migrator`: `CREATE TABLE app.r_test`, `INSERT` | `CREATE TABLE`, `INSERT 0 1` |
+| R3 | Peer client as `store_app`: `SELECT count(*) FROM app.r_test` | `store_app\|1` (default `SELECT` privilege applied) |
+| R4 | `store_app`: `INSERT`, `UPDATE`, `DELETE`, `TRUNCATE`, `CREATE TABLE app.*`, `DROP TABLE` | `permission denied for table r_test` ×4; `permission denied for schema app`; `must be owner of table r_test` |
+| R5 | `store_app`: `CREATE TABLE public.*`; connect to `store_shadow` | `permission denied for schema public`; `User does not have CONNECT privilege` |
+| R6 | Wrong random password for each new role | `password authentication failed` for both |
+| R7 | Script run a second time; both roles connect again | Exit 0 with only `NOTICE: schema "app" already exists, skipping`; `store_app` still reads the table; `store_migrator` connects |
+| R8 | `store_migrator`: `DROP TABLE app.r_test`; table count in `app` and `public` | `DROP TABLE`; 0 |
+| R9 | Three PostgreSQL secret values over the service logs | 0 matches each |
+| F1 | Fresh disposable volume with the L10 hardening, `--network none`, the three secrets and the script mounted | Init complete after 3 s; log `running /docker-entrypoint-initdb.d/10-roles.sql`; `store_app:false`, `store_migrator:false`, `app` owned by `store_migrator`, `store_shadow` present; 0 secret matches in logs; removed with `docker rm -f -v` and `docker volume rm` |
+| 3 | `docker compose down` (without `-v`) | Exit 0; no containers remain |
+
+**Open item:** when Prisma creates `app._prisma_migrations`, the default `SELECT` privilege also applies to it. The first migration must revoke all privileges on that table from `store_app`, with a test.
+
+**Limit:** Local synthetic environment; roles and grants only, no application tables yet.
+
 **Limit:** Local synthetic data only. The production database never contained this schema.

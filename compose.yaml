@@ -22,9 +22,14 @@ services:
       POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
     secrets:
       - postgres_password
+      - pg_migrator_password
+      - pg_app_password
     volumes:
       # PostgreSQL 18+ images keep data under /var/lib/postgresql/18/docker.
       - postgres-data:/var/lib/postgresql
+      # S2.1 roles (D4). Runs only when the data directory is first initialized;
+      # on an existing volume apply it manually with psql as the bootstrap superuser.
+      - ./infrastructure/postgres/10-roles.sql:/docker-entrypoint-initdb.d/10-roles.sql:ro
     networks:
       - db
     healthcheck:
@@ -93,6 +98,12 @@ secrets:
   postgres_password:
     # Untracked local file (see .gitignore); synthetic development value only.
     file: ./.secrets/postgres_password.txt
+  pg_migrator_password:
+    # Untracked local file; password of the store_migrator role (schema owner).
+    file: ./.secrets/pg_migrator_password.txt
+  pg_app_password:
+    # Untracked local file; password of the store_app runtime role.
+    file: ./.secrets/pg_app_password.txt
   redis_acl:
     # Untracked local ACL file with a SHA-256 password hash, not the password.
     file: ./.secrets/redis_users.acl
