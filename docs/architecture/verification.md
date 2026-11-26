@@ -619,3 +619,30 @@ Stage 0 acceptance criterion 7 is met at the documentary level.
 **Reason:** 8.2 is the only Extended release that node-redis lists, with support to 2030 and an OSI-approved license option. Debian matches the PostgreSQL base family; bookworm instead of trixie has no cross-container compatibility effect. The bookworm base support window and vulnerabilities are checked by the image scan in L10.
 
 **Limit:** Documentation of the decision only; no Redis image pulled and no container run.
+
+## Stage 1 L04 — services, networks and Redis ACL (2026-11-26)
+
+**Purpose:** Learning step L04 of the Stage 1 checklist: add Redis, confirm required access and deny unneeded peer and host access. Each step was approved by the owner. Rootless daemon, docker context `rootless`.
+
+**Configuration:** `compose.yaml` adds a `redis` service pinned to `redis:8.2.11-bookworm` by index digest, started with `--aclfile /run/secrets/redis_acl --save "" --appendonly no` and `/data` on tmpfs (cache only, no persistence, no anonymous volume). The network `backend` was renamed `db`; PostgreSQL is on `db` only and Redis on a separate internal network `cache` only, so the two cannot reach each other. The future API service will join both. Neither service has a `ports:` entry.
+
+**Synthetic secrets:** `.secrets/redis_app_password.txt` (mode 600, random value from Python `secrets.token_urlsafe(32)`, not mounted into Redis) and `.secrets/redis_users.acl` (mode 644). The ACL file contains `user default off` and `user store_app on #<SHA-256 of the password> ~* &* +@all -@dangerous -@admin`, so it holds a hash, not the password. Neither value was printed. Both files are ignored by Git.
+
+| # | Command | Result |
+|---|---|---|
+| 1 | `docker compose config` | Exit 0. Networks `store-local_db` and `store-local_cache`, both internal; secrets shown as file paths only |
+| 2 | `docker compose up -d`, `docker compose ps` | Exit 0. Redis image pulled; both containers `Up`; ports `5432/tcp` and `6379/tcp` only (not published) |
+| 3 | `docker compose logs` | Redis 8.2.11 "Configuration loaded" and "Ready to accept connections tcp", no ACL error. PostgreSQL "database system was shut down at 2026-11-26 06:02:52 UTC" with no `initdb` output: the cluster from L02 survived container removal and recreation in the named volume (not a backup) |
+| T1 | `ss -ltn` on the host for 5432 and 6379 | No listener |
+| T2 | `docker compose exec -T redis redis-cli --user store_app --askpass PING < .secrets/redis_app_password.txt` | `PONG` (password read from stdin, not from arguments) |
+| T3 | `docker compose exec -T redis redis-cli PING` | `NOAUTH Authentication required.` |
+| T4 | `... --user store_app --askpass CONFIG GET maxmemory` | `NOPERM User store_app has no permissions to run the 'config\|get' command` |
+| T5 | From `postgres`: `getent hosts redis` and a bash `/dev/tcp/redis/6379` probe with a 3 s timeout | `no-dns`, `unreachable` |
+| T6 | From `redis`: the same probe to `postgres:5432` | `no-dns`, `unreachable` |
+| 4 | `docker compose stop`, `ps -a`, `down` (without `-v`), `volume ls`, `network ls --filter name=store-local` | Exit 0. Both `Exited (0)`, then removed with both networks; only volume `store-local_postgres-data` remains (no anonymous Redis volume) |
+
+**Test notes:** `redis-cli` returned exit 0 for the `NOAUTH` and `NOPERM` replies, so these results rely on the printed reply, not the exit code. T5 and T6 have no positive control yet (a probe each container is allowed to make); L09 adds permitted-connection tests from a client service.
+
+**Open items:** Redis 8 loads the bundled RedisBloom, RediSearch, RedisTimeSeries and RedisJSON modules by default; whether to disable them is reviewed in L10. RediSearch logs `Could not create command: _FT.DROP` (and three similar lines) followed by `Registered command`; the cause was not confirmed. The Redis log reports `modified=1`; not investigated. Redis warns that `vm.overcommit_memory` is not enabled; the owner decided on 2026-11-26 to leave the host setting unchanged, which has low impact while persistence is disabled.
+
+**Limit:** Local learning step with synthetic configuration only; no application code, schema, real data or security scan.

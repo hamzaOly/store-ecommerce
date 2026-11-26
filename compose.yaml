@@ -19,19 +19,42 @@ services:
       # PostgreSQL 18+ images keep data under /var/lib/postgresql/18/docker.
       - postgres-data:/var/lib/postgresql
     networks:
-      - backend
+      - db
     # No "ports:" entry: PostgreSQL is not published on the host (L04).
+    restart: "no"
+
+  redis:
+    # Redis 8.2.11, Debian bookworm variant (owner decision 2026-11-26).
+    # Pinned by tag and multi-arch index digest. Never use `latest`.
+    image: docker.io/library/redis:8.2.11-bookworm@sha256:bb302517211721bf85ae3152b663c848a7cb36e79b02d69239ce20b5ddce95be
+    # Cache and rate-limit support only: no RDB/AOF persistence.
+    # Users come from an ACL file secret; the default user is disabled there.
+    command: ["redis-server", "--aclfile", "/run/secrets/redis_acl", "--save", "", "--appendonly", "no"]
+    secrets:
+      - redis_acl
+    tmpfs:
+      # Avoid an anonymous volume for the image's /data; cache data is disposable.
+      - /data
+    networks:
+      - cache
+    # No "ports:" entry: Redis is not published on the host (L04).
     restart: "no"
 
 secrets:
   postgres_password:
     # Untracked local file (see .gitignore); synthetic development value only.
     file: ./.secrets/postgres_password.txt
+  redis_acl:
+    # Untracked local ACL file with a SHA-256 password hash, not the password.
+    file: ./.secrets/redis_users.acl
 
 volumes:
   postgres-data:
 
 networks:
-  backend:
-    # Internal network: no route to the outside world.
+  # One internal network per data service: PostgreSQL and Redis cannot reach
+  # each other. The future API service will join both.
+  db:
+    internal: true
+  cache:
     internal: true
