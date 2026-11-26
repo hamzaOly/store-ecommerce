@@ -599,3 +599,23 @@ Stage 0 acceptance criterion 7 is met at the documentary level.
 **Not yet shown:** data surviving container recreation and backup/restore (L05), health checks (L08), connectivity and denied access tests (L09), container user, capabilities and image scans (L10).
 
 **Limit:** Local learning step with synthetic configuration only; no application code, schema, real data or security scan.
+
+**Owner acceptance (2026-11-26):** The owner accepted L02. This does not accept Stage 1 as a whole or authorize Stage 2.
+
+## Stage 1 Redis version decision — 2026-11-26
+
+**Decision (owner, 2026-11-26):** Redis 8.2 with the Debian bookworm variant of the Docker Official Image (`redis:8.2.11-bookworm`). Index digest `sha256:bb302517211721bf85ae3152b663c848a7cb36e79b02d69239ce20b5ddce95be`, resolved 2026-11-26 with `docker buildx imagetools inspect`. The Compose file will pin version and digest; `latest` is never used. Redis remains cache and rate-limit support and never owns financial or stock truth.
+
+| Evidence | Source and result |
+|---|---|
+| Support policy | redis.io "Redis Open Source version management": Extended releases (8.2, and the final minor of a series) get security and critical fixes for 5 years; Standard releases (8.0, 8.4, 8.6, ...) for 6 months after the next minor. EOL dates: 8.2 2030-09-01; 7.4 and 7.2 2029-12-01; 8.8 2027-01-29; 8.0 2026-12-01; 8.6 2026-11-25 and 8.4 2026-08-10 (both past); 8.10 and 8.12 TBD |
+| License | redis.io legal licenses page: 8.0 and later RSALv2 or SSPLv1 or AGPLv3 (user selects one); 7.4 RSALv2 or SSPLv1; 7.2 and earlier BSD-3-Clause. The page does not directly state obligations for running unmodified 8.x as an internal server; this is an open item for the Stage 14 legal review. Stage 1 is local only with no distribution |
+| Client compatibility | node-redis SUPPORTED_REDIS_VERSIONS.md lists 7.2.z, 7.4.z, 8.0.z and 8.2.z; 8.4 and later are not listed. The ioredis README states best-effort maintenance and recommends node-redis for new projects. The client choice is a later, separate decision |
+| Image tags | docker-library official-images `library/redis`: 8.2.11 is published only as `bookworm` and `alpine3.22`; trixie starts at 8.4. `latest` points to 8.12.0, a Standard release |
+| Image provenance | `imagetools inspect`: OCI image index with `linux/amd64` and attestation manifests; base `debian:bookworm-slim`, version 8.2.11, created 2026-11-24, source `redis/docker-library-redis` revision `ffe34ace97d06343e05e3f39eb8a43f829dded24`, matching the official-images GitCommit |
+
+**Alternatives:** `8.2.11-alpine3.22` (same version, smaller, but a second base family to scan); `7.2.17-bookworm` (BSD-3-Clause, older feature set, support to 2029); Valkey (BSD, but a change request against the approved BD17 stack).
+
+**Reason:** 8.2 is the only Extended release that node-redis lists, with support to 2030 and an OSI-approved license option. Debian matches the PostgreSQL base family; bookworm instead of trixie has no cross-container compatibility effect. The bookworm base support window and vulnerabilities are checked by the image scan in L10.
+
+**Limit:** Documentation of the decision only; no Redis image pulled and no container run.
