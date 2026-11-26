@@ -872,3 +872,24 @@ Stage 0 acceptance criterion 7 is met at the documentary level.
 2. **`lxd` group:** The owner accepted the recommendation to remove the account from the `lxd` group, since LXD is not installed. The owner runs the command (`sudo`); the result is checked with `id -nG` after a new login. Pending.
 3. **`pg_hba.conf` local `trust`:** Accepted by the owner as a local Stage 1 risk: `trust` for the Unix socket and loopback inside the PostgreSQL container stays; peers on the `db` network require `scram-sha-256` (L06 G4b, L09 P2). Must be revisited for any shared, staging or production environment.
 4. **Image scans:** The owner accepted the recommendation to scan with Trivy as a pinned container image. Before running it, a check of public sources found that `aquasec/trivy` images on Docker Hub were compromised in March 2026 (advisory GHSA-69fq-xp46-6x23, CVE-2026-33634): backdoored images were published under the `0.69.4`, `0.69.5`, `0.69.6` and `latest` tags and stole credentials. On 2026-11-26 `aquasec/trivy:latest` resolved to index digest `sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb` with no version annotation. No scanner image was pulled or run; the choice of scanner and its provenance checks return to the owner.
+
+### L10 follow-up: `lxd` removal and first image scans (2026-11-26)
+
+**`lxd` group:** The owner ran `sudo gpasswd -d <user> lxd`. `getent group lxd` now shows no members (`lxd:x:114:`). The current shell still lists `lxd` in `id -nG` until the next login; recheck after logging in again.
+
+**Scanner choice (owner option A):** Grype instead of Trivy, because no compromise of Grype was found and its image carries version, revision and source labels. Image `docker.io/anchore/grype:v0.122.1`, index digest `sha256:661583704a253c0448ed63998b5ea2cd9d5a76ee71eedc4aed439b8ce3e93a1c` (the version tag and `latest` resolved to the same digest), created 2026-11-18, source `github.com/anchore/grype` revision `8f3ddeddc4a4ed6314248aaf0a7c510f98db8882`.
+
+**Isolation:** `docker run --rm --platform linux/amd64 --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true`, a named cache volume `l10-grype-cache` for the vulnerability database and no other mounts: no secrets, no Docker socket, no `~/.docker`. Images were read from the registry by digest (`registry:` source), not from the local daemon. Network: default bridge only, for the registry and the database download.
+
+| Image (linux/amd64 manifest scanned) | Critical | High | Medium | Low | Negligible | Unknown | With a fix available |
+|---|---|---|---|---|---|---|---|
+| PostgreSQL `18.7-trixie` (`sha256:32f5fdbf4d27...`) | 1 | 110 | 99 | 31 | 112 | 11 | 4 (all Unknown) |
+| Redis `8.2.11-bookworm` (`sha256:0e125214188...`) | 2 | 55 | 99 | 19 | 65 | 4 | 0 |
+
+Vulnerability database built 2026-11-26T06:22:34Z. Every Critical and High finding is in a Debian base package, and Debian marks each as `wont-fix` or `not-fixed`, so no image update fixes them today. Critical findings: PostgreSQL image `CVE-2026-6653` in `libxml2` (`wont-fix`); Redis image `CVE-2026-5450` in `libc6`/`libc-bin` (`wont-fix`). High findings are concentrated in OpenSSL, libxml2, glibc, util-linux, perl, gnupg, ncurses, sqlite, krb5, gcc runtime libraries and acl.
+
+**Current mitigations (not a resolution):** no host ports; internal networks; main processes non-root with no effective capabilities, `no-new-privileges` and read-only root filesystems (L10 part 1); Redis modules disabled; synthetic data only.
+
+**Status:** L10 requires Critical and High findings to be resolved before Stage 1 closes. With no fixes available, each Critical finding needs an individual reachability assessment and an owner decision (accept with mitigations and rescan, change variant or base, or wait for fixes). High findings need at least a grouped assessment. Not yet done; the assistant has not assessed exploitability of any finding.
+
+**Limit:** One scan with one tool; scanner results can include false positives and false negatives. Raw JSON results are kept outside the repository.
