@@ -865,3 +865,10 @@ Stage 0 acceptance criterion 7 is met at the documentary level.
 **Not yet covered by L07:** build context, image layers and history leakage checks need a project Dockerfile (L03); frontend variables need a frontend (later stage).
 
 **Limit:** Repository and local file checks only; no image content scan.
+
+### L10 owner decisions (2026-11-26)
+
+1. **Adopted hardening:** The owner reviewed and confirmed the L10 part 1 changes in `compose.yaml` (capabilities, `no-new-privileges`, read-only root filesystems, Redis modules disabled).
+2. **`lxd` group:** The owner accepted the recommendation to remove the account from the `lxd` group, since LXD is not installed. The owner runs the command (`sudo`); the result is checked with `id -nG` after a new login. Pending.
+3. **`pg_hba.conf` local `trust`:** Accepted by the owner as a local Stage 1 risk: `trust` for the Unix socket and loopback inside the PostgreSQL container stays; peers on the `db` network require `scram-sha-256` (L06 G4b, L09 P2). Must be revisited for any shared, staging or production environment.
+4. **Image scans:** The owner accepted the recommendation to scan with Trivy as a pinned container image. Before running it, a check of public sources found that `aquasec/trivy` images on Docker Hub were compromised in March 2026 (advisory GHSA-69fq-xp46-6x23, CVE-2026-33634): backdoored images were published under the `0.69.4`, `0.69.5`, `0.69.6` and `latest` tags and stole credentials. On 2026-11-26 `aquasec/trivy:latest` resolved to index digest `sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb` with no version annotation. No scanner image was pulled or run; the choice of scanner and its provenance checks return to the owner.
