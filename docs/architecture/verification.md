@@ -770,3 +770,31 @@ Stage 0 acceptance criterion 7 is met at the documentary level.
 **Open items:** a correct-password connection from a peer (L09); the Redis ACL error output for a malformed hash (L10); the `pg_hba.conf` local `trust` decision (L10).
 
 **Limit:** Local learning step with synthetic configuration only; no application code, real data or security scan.
+
+**Owner acceptance (2026-11-26):** The owner accepted L06. This does not accept Stage 1 as a whole or authorize Stage 2.
+
+## Stage 1 L09 — PostgreSQL and Redis connectivity (2026-11-26)
+
+**Purpose:** Learning step L09 of the Stage 1 checklist: permitted connections succeed, wrong credentials and unassigned peers are denied, the database is available after a restart and cache loss is safe. No API service exists yet, so disposable client containers on the same networks stand in for it. Each step was approved by the owner. Rootless daemon, docker context `rootless`.
+
+**Clients:** `docker run --rm` with the pinned PostgreSQL or Redis image. The PostgreSQL password file is mounted read-only and read into `PGPASSWORD` inside the client shell, so it does not appear in the container configuration. Redis passwords are sent on stdin with `--askpass`. Wrong passwords are random synthetic values, never printed.
+
+| # | Command | Result |
+|---|---|---|
+| P0 | `docker compose up -d`; bounded health poll | Both healthy after 2 s |
+| P1 | Client on `store-local_db`, correct password: `psql -h postgres -U store_dev -d store_dev -Atc "SELECT current_user, count(*) FROM stage1_check.l05_rows"` | Exit 0. `store_dev\|4` |
+| P2 | Same client, wrong password | Exit 2. `FATAL: password authentication failed for user "store_dev"` |
+| P3 | Client on `store-local_cache`: `pg_isready -h postgres -t 3` | Exit 2. `postgres:5432 - no response` |
+| P4 | Client on `store-local_cache`, `store_app`: `SET l09:check ok EX 300`, then `GET l09:check` | `OK`, then `ok` |
+| P5 | Same client, wrong password on stdin | `AUTH failed: WRONGPASS invalid username-password pair or user is disabled.`, then `NOAUTH Authentication required.` (exit 0; the reply text is the result) |
+| P6 | Same client, `healthcheck` user: `GET l09:check` | `NOPERM User healthcheck has no permissions to run the 'get' command` |
+| P7 | Client on `store-local_db`: `redis-cli -h redis -t 3 PING` | Exit 1. `Could not connect to Redis at redis:6379: Temporary failure in name resolution` |
+| P8 | `docker compose restart postgres`; bounded health poll; P1 query with fingerprint | Healthy after 2 s; `store_dev\|4\|83f91325cdd1eeef8ef66be6e470378d` (same data as the L05 closing tests) |
+| P9 | `docker compose restart redis`; bounded health poll; `GET l09:check`; `SET` again; `GET` | Healthy after 1 s; the key is gone (empty reply); `OK`; `ok` |
+| P10 | `docker compose stop`, `down` (without `-v`) | Exit 0. Containers and networks removed; volume kept |
+
+**Findings:** P1 and P4 are the positive controls for the L04 isolation tests T5 and T6 and for P3 and P7: the same kind of client connects from the assigned network and fails from the other one. The PostgreSQL correct-password peer connection closes the L06 open item. Redis loses all data on restart (no persistence, `/data` on tmpfs), so the application must never keep the only copy of financial, stock or payment state in Redis, and must never treat a cached value as payment success.
+
+**Not covered:** one client on both networks, as the future API will be; application transactions and concurrency (later stages).
+
+**Limit:** Local learning step with synthetic data only; no application code, real data or security scan.
