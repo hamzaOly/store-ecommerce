@@ -694,3 +694,26 @@ Stage 0 acceptance criterion 7 is met at the documentary level.
 **Open items:** fallback restore from an older backup once a second backup exists; confirm the `--single-transaction` behavior with a corrupt file; decide before Stage 2 whether to drop `stage1_check`.
 
 **Limit:** Local learning step with synthetic data only; no application code, schema migration, real data or security scan.
+
+### L05 closing tests (2026-11-26)
+
+**Purpose:** Close the L05 open items: prove that `--single-transaction` prevents a partial restore, and restore from an older backup. Each step was approved by the owner.
+
+| # | Command | Result |
+|---|---|---|
+| C1–C2 | `docker compose up -d postgres`; bounded `pg_isready`; insert a fourth synthetic row; fingerprint query | Exit 0. Rows 4, fingerprint `83f91325cdd1eeef8ef66be6e470378d` |
+| C3 | Second backup with `umask 077`, `.partial` and rename; `pg_restore --list`; `sha256sum` | Exit 0. `store_dev-20261126T075003Z.dump`, mode 600, 1994 bytes; SHA-256 `772a869d269964fbe1fcede742a4887d21406c12d21791c3840bc9029a8b2c03`. The first backup hash is unchanged |
+| C4 | Disposable container `l05-restore2` with its own volume, `--network none` | Ready after 3 s |
+| C5 attempt 1 | First 997 bytes of the second backup; control restore without `--single-transaction` into `partial_check` | Exit 1, `could not read from input file: end of file`; schema count 0. The cut fell inside the table of contents, so nothing was created and the test could not distinguish the two modes. Stopped and reported |
+| C5 attempt 2 | All but the last 20 bytes (1974 bytes); `pg_restore --list` | Exit 0. Table of contents intact; data truncated |
+| C5b | Control without `--single-transaction` into `partial_check2` | Exit 1, same error; schema count 1 and table row count 0: a partly restored, empty but valid-looking database |
+| C5c | Same file with `--single-transaction --exit-on-error` into `atomic_check` | Exit 1, same error; schema count 0: nothing left behind |
+| C6a | `sha256sum -c` and restore of the older first backup with `--single-transaction` | Checksum `OK`, exit 0; rows 3, fingerprint `1f43db8f06cf45116ec6124515e10fd4`. The fourth row is lost, as expected for an older backup (RPO) |
+| C6b | `sha256sum -c` and restore of the second backup into `restore_check2` | Checksum `OK`, exit 0; rows 4, fingerprint `83f91325cdd1eeef8ef66be6e470378d` |
+| C7–C8 | Remove the disposable container, volume and scratch files; source fingerprint; `docker compose stop` and `down` (without `-v`) | Exit 0. Only disposable resources removed; source rows 4 with the same fingerprint; volume kept; two backups remain |
+
+**Findings:** Without `--single-transaction`, a restore that fails during the data phase leaves an empty but valid-looking schema, which is worse than a clear failure. With it, the same failure leaves nothing. The 2026-11-26 strategy amendment is therefore confirmed. Correction to R6b: its 1000-byte cut most likely fell inside the table of contents as in C5 attempt 1, so the "may have created" note is unlikely; R6b is left unchanged as the original record.
+
+**L05 status:** All L05 checklist tests now have recorded evidence. Owner acceptance is pending.
+
+**Limit:** Local learning step with synthetic data only; no application code, schema migration, real data or security scan.
