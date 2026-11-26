@@ -1,9 +1,7 @@
-# Local development secrets (Stage 1, L07). Never commit.
 .secrets/
 .env
 .env.*
 
-# Node.js build and dependency output (Stage 2).
 node_modules/
 dist/
 coverage/

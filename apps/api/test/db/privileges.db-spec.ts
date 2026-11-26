@@ -1,8 +1,6 @@
 import { readFileSync } from 'node:fs';
 import pg from 'pg';
 
-// Runtime role privileges (decision D4). Connects as store_app with the
-// password from the Compose secret file.
 const password = readFileSync('/run/secrets/pg_app_password', 'utf8').trim();
 
 const INSUFFICIENT_PRIVILEGE = '42501';
@@ -43,5 +41,15 @@ describe('store_app privileges (db)', () => {
     await expect(
       client.query('CREATE TABLE app.db_spec_probe (id int)'),
     ).rejects.toMatchObject({ code: INSUFFICIENT_PRIVILEGE });
+  });
+
+  it('gets no EXECUTE on new migrator functions', async () => {
+    const { rows } = await client.query<{ acl: string }>(
+      `SELECT defaclacl::text AS acl FROM pg_default_acl
+        WHERE defaclrole = 'store_migrator'::regrole
+          AND defaclnamespace = 0
+          AND defaclobjtype = 'f'`,
+    );
+    expect(rows).toEqual([{ acl: '{store_migrator=X/store_migrator}' }]);
   });
 });

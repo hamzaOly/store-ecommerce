@@ -1,8 +1,5 @@
-# Stage 1 local development only (learning step L02). Synthetic data only.
-# Not a production configuration.
 name: store-local
 
-# Shared local logging limits (L06): rotate at 10 MB, keep 3 files per container.
 x-logging: &default-logging
   driver: json-file
   options:
@@ -11,30 +8,21 @@ x-logging: &default-logging
 
 services:
   postgres:
-    # PostgreSQL 18.7, Debian trixie variant (owner decision 2026-11-25).
-    # Pinned by tag and multi-arch index digest, resolved 2026-11-26 with
-    # `docker buildx imagetools inspect`. Never use `latest`.
     image: docker.io/library/postgres:18.7-trixie@sha256:c699303802144847d238196173655dbbecf7a96aeca1565f2b02eb671a1f0b6b
     environment:
       POSTGRES_USER: store_dev
       POSTGRES_DB: store_dev
-      # The password is read from a Compose secret file, never written here.
       POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
     secrets:
       - postgres_password
       - pg_migrator_password
       - pg_app_password
     volumes:
-      # PostgreSQL 18+ images keep data under /var/lib/postgresql/18/docker.
       - postgres-data:/var/lib/postgresql
-      # S2.1 roles (D4). Runs only when the data directory is first initialized;
-      # on an existing volume apply it manually with psql as the bootstrap superuser.
       - ./infrastructure/postgres/10-roles.sql:/docker-entrypoint-initdb.d/10-roles.sql:ro
     networks:
       - db
     healthcheck:
-      # TCP to 127.0.0.1, not the Unix socket: during first-time init the image
-      # runs a temporary server that listens on the socket only.
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "store_dev", "-d", "store_dev"]
       interval: 10s
       timeout: 3s
@@ -42,9 +30,6 @@ services:
       start_period: 30s
       start_interval: 1s
     logging: *default-logging
-    # L10 hardening: drop all capabilities, then add back only what the image
-    # entrypoint needs as root before it switches to the postgres user (fix
-    # ownership and modes of the data directory, then setuid/setgid).
     cap_drop: [ALL]
     cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID]
     security_opt: ["no-new-privileges:true"]
@@ -52,22 +37,15 @@ services:
     tmpfs:
       - /run/postgresql
       - /tmp
-    # No "ports:" entry: PostgreSQL is not published on the host (L04).
     restart: "no"
 
   redis:
-    # Redis 8.2.11, Debian bookworm variant (owner decision 2026-11-26).
-    # Pinned by tag and multi-arch index digest. Never use `latest`.
     image: docker.io/library/redis:8.2.11-bookworm@sha256:bb302517211721bf85ae3152b663c848a7cb36e79b02d69239ce20b5ddce95be
-    # Cache and rate-limit support only: no RDB/AOF persistence.
-    # Users come from an ACL file secret; the default user is disabled there.
     command: ["redis-server", "--aclfile", "/run/secrets/redis_acl", "--save", "", "--appendonly", "no"]
     secrets:
       - redis_acl
       - redis_health_password
     healthcheck:
-      # redis-cli exits 0 even on NOAUTH/NOPERM, so compare the reply text.
-      # The healthcheck ACL user may run PING only.
       test: ["CMD-SHELL", "[ \"$$(redis-cli --user healthcheck --askpass PING < /run/secrets/redis_health_password 2>/dev/null)\" = PONG ]"]
       interval: 10s
       timeout: 3s
@@ -75,37 +53,25 @@ services:
       start_period: 10s
       start_interval: 1s
     tmpfs:
-      # Avoid an anonymous volume for the image's /data; cache data is disposable.
       - /data
       - /tmp
-      # L10: an empty directory here stops the entrypoint from loading the
-      # bundled RedisBloom, RediSearch, RedisTimeSeries and RedisJSON modules,
-      # which a cache and rate limiter does not need.
+      # Disables bundled modules
       - /usr/local/lib/redis/modules
     networks:
       - cache
     logging: *default-logging
-    # L10 hardening: the entrypoint only needs setuid/setgid to switch to the
-    # redis user; it then clears its own bounding set and sets no_new_privs.
     cap_drop: [ALL]
     cap_add: [SETUID, SETGID]
     security_opt: ["no-new-privileges:true"]
     read_only: true
-    # No "ports:" entry: Redis is not published on the host (L04).
     restart: "no"
 
   api:
-    # Stage 2 development toolchain (decision D2). Local image built from
-    # infrastructure/api-tools/Dockerfile: pinned Node.js 24.22.3 trixie-slim
-    # base plus npm 12.2.3. Used with `docker compose run --rm`; the "tools"
-    # profile keeps it out of a plain `docker compose up`.
     build:
       context: ./infrastructure/api-tools
     image: store-local/api-tools:node24.22.3-npm12.2.3
     profiles: ["tools"]
-    # Root inside a rootless container maps to the host user and is needed to
-    # write the bind-mounted project files; all capabilities are dropped. The
-    # future runtime image uses USER node instead (L03).
+    # Rootless bind mount
     user: "0:0"
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
@@ -117,8 +83,6 @@ services:
       NPM_CONFIG_UPDATE_NOTIFIER: "false"
       NPM_CONFIG_FUND: "false"
     secrets:
-      # Prisma CLI migrations run as store_migrator (prisma.config.ts);
-      # database tests connect as store_app. Tools container only.
       - pg_migrator_password
       - pg_app_password
     volumes:
@@ -130,24 +94,18 @@ services:
       - db
       - cache
     logging: *default-logging
-    # No "ports:" entry yet; the API port is decided with the first endpoint.
     restart: "no"
 
 secrets:
   postgres_password:
-    # Untracked local file (see .gitignore); synthetic development value only.
     file: ./.secrets/postgres_password.txt
   pg_migrator_password:
-    # Untracked local file; password of the store_migrator role (schema owner).
     file: ./.secrets/pg_migrator_password.txt
   pg_app_password:
-    # Untracked local file; password of the store_app runtime role.
     file: ./.secrets/pg_app_password.txt
   redis_acl:
-    # Untracked local ACL file with a SHA-256 password hash, not the password.
     file: ./.secrets/redis_users.acl
   redis_health_password:
-    # Untracked local file; password of the PING-only healthcheck ACL user.
     file: ./.secrets/redis_health_password.txt
 
 volumes:
@@ -155,8 +113,6 @@ volumes:
   npm-cache:
 
 networks:
-  # One internal network per data service: PostgreSQL and Redis cannot reach
-  # each other. The future API service will join both.
   db:
     internal: true
   cache:

@@ -9,3 +9,9 @@ docker compose --profile tools run --rm --no-deps api npm test
 ```
 
 Dependency installation needs the tooling override (`-f compose.yaml -f compose.tooling.yaml`). Versions are pinned exactly (`.npmrc` `save-exact=true`) and the lockfile is committed.
+
+## Database migrations
+
+- Apply: `npm run db:deploy`; drift check through the shadow database: `npm run db:check`; privilege tests as `store_app`: `npm run test:db`.
+- Applied migrations are never edited; every change is a new migration.
+- Do not use `prisma migrate reset` or `prisma migrate dev`: `store_migrator` has no `CREATE` on the database, so a reset drops schema `app` and cannot recreate it. Reset a local synthetic database with `infrastructure/postgres/reset-app-schema.sh <compose-project>` from the repository root.

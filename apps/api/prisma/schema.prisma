@@ -1,7 +1,3 @@
-// Stage 2 data model (local synthetic development only).
-// The connection URL is set in prisma.config.ts, not here (Prisma 7).
-// Every model lives in PostgreSQL schema "app", owned by store_migrator.
-
 generator client {
   provider     = "prisma-client"
   output       = "../src/generated/prisma"

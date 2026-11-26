@@ -1205,3 +1205,37 @@ Approval required before next stage: Yes — owner acceptance of L03, L07, L10, 
 **Not tested:** `prisma migrate reset` (destructive); to be tested on a disposable volume as a separate step.
 
 **Limit:** No application tables or runtime database connection yet. Local synthetic data only.
+
+## Stage 2 S2.1 step 6 — migration reset test, function privilege fix and reset procedure (2026-11-26)
+
+**Purpose:** Test that the privilege migration survives a reset of schema `app` (open item from step 5), on a disposable Compose project. Each step was approved by the owner.
+
+**First run (`-p store-reset-test`, fresh volume, `store-local` stopped):** R1 init ran `10-roles.sql`; R2 `migrate deploy` applied 1 migration; R3 `test:db` 3 passed; R4 `store_app` read a table created by `store_migrator`. R5 `prisma migrate reset --force` failed with exit 1. The CLI showed only `no schema has been selected to create in`; the PostgreSQL log showed the cause: `permission denied for database store_dev` for `CREATE SCHEMA "app"` after the drop, because `store_migrator` has `CONNECT` only. Work stopped before cleanup, as agreed.
+
+**Second finding (from the R4 state):** `pg_default_acl` had no function entry. Per-schema default privileges can only add to the global ones, so `ALTER DEFAULT PRIVILEGES … IN SCHEMA app REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC` had no effect, and new functions of `store_migrator` were executable by `PUBLIC`.
+
+**Owner decisions:**
+1. Option b: `prisma migrate reset` and `prisma migrate dev` are not used. A local reset runs `infrastructure/postgres/reset-app-schema.sh <compose-project>` (required argument, no default project): `DROP SCHEMA IF EXISTS app CASCADE` as the bootstrap superuser, then `10-roles.sql`, then `npm run db:deploy`. `store_migrator` keeps no `CREATE` on the database. Rules in `apps/api/README.md`.
+2. The function revoke becomes global for the role (`ALTER DEFAULT PRIVILEGES FOR ROLE store_migrator REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC`), in `10-roles.sql` and in the migration. `test:db` gains a fourth test that expects the global function default ACL `{store_migrator=X/store_migrator}`.
+3. New local rule (owner): code comments none by default, at most three words, no sentences. Applied to every code and configuration file written in this project except `verify_docs.py` and the NestJS scaffold files; their reasons remain recorded in this file.
+4. One-time exception: the applied migration `20261126000000_init_privileges` was edited (function fix, comments removed), because the branch is not merged and only local synthetic databases exist. From now on applied migrations are never edited.
+
+| # | Check | Result |
+|---|---|---|
+| C1 | `docker compose --profile tools config` before and after removing comments | Identical output |
+| C2 | Disposable project recreated on a fresh volume; deploy; `test:db` | Applied 1; 4 passed |
+| C3 | Probe as `store_migrator`: table and function in `app`; checks as `store_app` | Table readable; `has_function_privilege` false; calling the function: `permission denied for function reset_fn` |
+| C4 | Negative control: global `GRANT EXECUTE ON FUNCTIONS TO PUBLIC`, rerun, revoke, rerun | 1 failed (`gets no EXECUTE on new migrator functions`), exit 1; then 4 passed |
+| C5 | `reset-app-schema.sh store-reset-test` | Dropped `_prisma_migrations`, `reset_probe`, `reset_fn`; roles script and deploy succeeded |
+| C6 | After the reset: schema owner and ACL, `_prisma_migrations` ACL, default ACLs, `test:db`, `db:status`, `db:check`, probe | Same as before the reset: `{store_migrator=UC/store_migrator,store_app=U/store_migrator}`, `{store_migrator=arwdDxtm/store_migrator}`, tables `r={store_app=r/store_migrator}`, functions `{store_migrator=X/store_migrator}`; 4 passed; up to date; no difference; probe as C3 |
+| C7 | Script without an argument | `usage: reset-app-schema.sh <compose-project>`, exit 2 |
+| C8 | `down -v` of the disposable project; volume list | Only `store-reset-test_*` removed; `store-local_postgres-data`, `store-local_npm-cache`, `l10-grype-cache` unchanged from R0 |
+| C9 | `store_dev`: backup `store_dev-20261126T120821Z.dump` (6 entries); `db:deploy` and `db:status` with the edited migration | Backup verified. Stored checksum `e26f54b6…` differed from the file `8ccd96da…`, yet `deploy` reported no pending migrations and `status` reported up to date |
+| C10 | `reset-app-schema.sh store-local`; state; full regression | Exit 0; stored checksum now `8ccd96da…`; state as C6; `db:status`, `db:check`, `tsc`, lint (0 findings, 7 files), build, `npm test`, `test:e2e`, `test:db` (4) all pass |
+| C11 | Three PostgreSQL secret values over logs, script output and project files | 0 matches each |
+
+**Finding:** Prisma 7.10.1 `migrate deploy` and `migrate status` do not detect an edited applied migration (C9). The rule "applied migrations are never edited" therefore needs review discipline or a later automated checksum check.
+
+**Remaining note:** the `store-local_egress` network from the tooling override stays after a `down` without `-f compose.tooling.yaml`; harmless, removed with that file in the next full `down`.
+
+**Limit:** Local synthetic data only; no application tables yet.
