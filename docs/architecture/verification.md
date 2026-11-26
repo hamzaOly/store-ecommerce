@@ -1062,3 +1062,21 @@ Approval required before next stage: Yes — owner acceptance of L03, L07, L10, 
 **Open checks:** TypeScript 6 is required by NestJS schematics while Prisma lists only "5.4+"; confirm with the first real build and record the result. The Node.js image is scanned with the pinned Grype image before use, under the L10 conditions.
 
 **Limit:** Documentation of the decision only; no Node.js image pulled, no package installed and no project created.
+
+## Stage 2 S2.1 step 1 — backup and removal of `stage1_check` (2026-11-26)
+
+**Purpose:** Decision D8: start Stage 2 with no Stage 1 test data, after a fresh backup under the local strategy ("a backup is taken before any risky step"). Each step was approved by the owner.
+
+| # | Command | Result |
+|---|---|---|
+| B1 | `docker compose up -d postgres`; bounded health poll | Healthy after 3 s |
+| B2 | Backup with `umask 077`, `.partial` and rename; `pg_restore --list`; `sha256sum` | Exit 0. `store_dev-20261126T103154Z.dump`, mode 600, 1994 bytes; lists `SCHEMA stage1_check`, `TABLE` and `TABLE DATA` for `l05_rows`; SHA-256 `89cebed90b095b3f55452fb055de158cfb68f6e51f4dba9b5b26f5a0e0842e31`. Three backups now exist (limit 5). The hash differs from the earlier dump of the same data because a dump records its own creation time |
+| B3 | Fingerprint before the drop | `4\|83f91325cdd1eeef8ef66be6e470378d` |
+| B4 | `psql -v ON_ERROR_STOP=1 -c 'DROP SCHEMA stage1_check CASCADE;'` | Exit 0. `NOTICE: drop cascades to table stage1_check.l05_rows`, `DROP SCHEMA` |
+| B5 | `pg_namespace` check; list of non-system schemas | 0 rows for `stage1_check`; only `public` remains |
+| B6 | `sha256sum -c`; restore of the new backup into a disposable `--network none` container with `--single-transaction`; fingerprint; disposable container and volume removed | Checksum `OK`; ready after 3 s; restore exit 0; `4\|83f91325cdd1eeef8ef66be6e470378d`, identical to B3 |
+| B7 | `docker compose down` (without `-v`) | Exit 0; no containers remain |
+
+**Finding:** `docker volume ls` showed two anonymous volumes (`com.docker.volume.anonymous` label), created 2026-11-26 at 11:49:27 and 11:49:48 local time, 4.0 KB each and used by no container. The times match the L11 Z1 and Z1b stand-in containers, which were created with `docker create` from the Redis and PostgreSQL images (both declare a `VOLUME`) and removed with `docker rm -f` without `-v`, which keeps anonymous volumes. They contain no project data. Lesson: remove disposable containers with `docker rm -f -v`, or use `docker run --rm`, which removes anonymous volumes. Removing these two volumes needs a separate owner approval.
+
+**Limit:** Local synthetic data only. The production database never contained this schema.
