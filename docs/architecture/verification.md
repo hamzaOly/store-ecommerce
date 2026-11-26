@@ -584,6 +584,18 @@ Stage 0 acceptance criterion 7 is met at the documentary level.
 
 **Observations:** `initdb` warns that local Unix-socket connections inside the container use `trust` authentication; network connections from other services require the password. This is reviewed in L09/L10. PostgreSQL listens on all addresses inside the container only; it is reachable only from the internal `backend` network.
 
+**Negative test — missing secret file (2026-11-26):** A temporary Compose override file outside the repository pointed the `postgres_password` secret at a path that does not exist. `compose.yaml`, the real secret file and the volume were not changed.
+
+| # | Command | Result |
+|---|---|---|
+| N1 | `docker compose -f compose.yaml -f <override> config` | Exit 0. The effective secret `file:` shows the missing path. `config` checks syntax and merging only, not file existence |
+| N2 | `docker compose -f compose.yaml -f <override> up -d` | Exit 1. Network created; warning `secret file store-local_postgres_password does not exist`; daemon refused the container: `invalid mount config for type "bind": bind source path does not exist`. PostgreSQL did not start and no secret value was printed |
+| N3 | `docker compose -f compose.yaml -f <override> ps -a` | Exit 0. No container, not even in `Created` state |
+| N4 | `docker compose -f compose.yaml -f <override> down` (without `-v`) | Exit 0. Leftover network removed |
+| N5 | `docker compose config --quiet`, `docker volume ls`, `docker compose ps -a`, `docker network ls --filter name=store-local` | Exit 0. Normal configuration valid; volume `store-local_postgres-data` kept; no containers or project networks remain |
+
+**Lesson:** A passing `docker compose config` does not prove the service can start. A failed `up` can leave resources such as a network, so cleanup and a state check follow every failure. This also covers the L07 check that missing configuration fails safely for the database password.
+
 **Not yet shown:** data surviving container recreation and backup/restore (L05), health checks (L08), connectivity and denied access tests (L09), container user, capabilities and image scans (L10).
 
 **Limit:** Local learning step with synthetic configuration only; no application code, schema, real data or security scan.
