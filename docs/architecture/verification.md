@@ -741,3 +741,32 @@ Stage 0 acceptance criterion 7 is met at the documentary level.
 **Open items:** H2 has no positive control (a known value that the same search detects); the unhealthy path was tested for Redis only, not PostgreSQL.
 
 **Limit:** Local learning step with synthetic configuration only; no application code, real data or security scan.
+
+**Owner acceptance (2026-11-26):** The owner accepted L08. This does not accept Stage 1 as a whole or authorize Stage 2.
+
+## Stage 1 L06 — logs and debugging (2026-11-26)
+
+**Purpose:** Learning step L06 of the Stage 1 checklist: limit log retention, show that logs reveal no secrets (with a positive control), trigger a controlled configuration error, find its source in the logs and recover. Each step was approved by the owner. Rootless daemon, docker context `rootless`.
+
+**Configuration:** The default logging driver is `json-file` with no size limit. `compose.yaml` adds a shared `x-logging` anchor (`json-file`, `max-size: "10m"`, `max-file: "3"`, about 30 MB per container) used by both services. These are local operating values.
+
+| # | Command | Result |
+|---|---|---|
+| G0 | `docker info --format '{{.LoggingDriver}}'` | `json-file` |
+| G2 | `docker compose config --quiet`; `up -d`; bounded health poll; `docker inspect` `.HostConfig.LogConfig` | Exit 0. Both healthy after 3 s; both show `json-file` with `max-file 3`, `max-size 10m` |
+| G3 | Positive control: write a random canary to Redis PID 1 stdout through `/proc/1/fd/1` | Failed, exit 2: `Permission denied` (exec runs as root, PID 1 runs as the redis user, rootless). Not a valid control; stopped and reported |
+| G4 | Wrong password as a canary: `docker compose exec -e PGPASSWORD=<canary> postgres psql -h 127.0.0.1 ...` | Unexpected: exit 0, `SELECT 1` returned 1. Loopback TCP inside the container uses `trust` (see correction below); no authentication failure occurred. Stopped and reported |
+| G3b | Positive control: connect with a random canary as the role name | Exit 2, `FATAL: role "<canary>" does not exist`; the canary is found once in the PostgreSQL logs, so the search method detects a present value |
+| G4b | Wrong password as a canary from a disposable peer container: `docker run --rm --network store-local_db -e PGPASSWORD=<canary> <pinned postgres image> psql -h postgres ...` | Exit 2, `FATAL: password authentication failed for user "store_dev"`, `DETAIL: Connection matched ... pg_hba.conf line 128: "host all all all scram-sha-256"`. Canary found 0 times |
+| G5 | `grep -c -F` of each of the three real secret values over `docker compose logs`, without printing them | 0 matches each, now with the G3b positive control |
+| G6 | Override file outside the repository pointing `redis_acl` at an invalid ACL file (`+@notacategory`); `up -d --force-recreate redis` | `up` exit 0, then `Exited (1)`. Log: `Aborting Redis startup because of ACL errors: /run/secrets/redis_acl:2: Error in applying operation '+@notacategory': Unknown command or category name in ACL` |
+| G7 | `up -d --force-recreate redis` without the override | Healthy after 1 s |
+| G8 | `docker compose stop`, `down` (without `-v`); scratch files removed | Exit 0. Containers and networks removed; volume kept |
+
+**Findings:** Logs identify the file, line and token of a configuration error, which the empty health log (L08) does not. A `docker compose up` exit 0 does not prove the service stays running; check the state afterwards. Redis prints the failing ACL operation, so a malformed password hash operation could appear in the logs; not tested, reviewed in L10. PostgreSQL does not log wrong passwords but does log role names, so a password typed into a user name field would be logged; relevant to application design. G4b is a first partial positive control for L04: a peer on the `db` network reaches PostgreSQL and is rejected only at authentication.
+
+**Correction to L02 and L04:** The `initdb` warning about `trust` for local connections covers loopback TCP (`127.0.0.1`, `::1`) inside the container as well as the Unix socket, not the socket only. Connections from other containers match `host all all all scram-sha-256`. Changing the local authentication method is deferred to L10 by the owner (2026-11-26); it applies at initialization only, so the existing volume would need an edited `pg_hba.conf` or a re-initialization with restore.
+
+**Open items:** a correct-password connection from a peer (L09); the Redis ACL error output for a malformed hash (L10); the `pg_hba.conf` local `trust` decision (L10).
+
+**Limit:** Local learning step with synthetic configuration only; no application code, real data or security scan.

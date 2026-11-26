@@ -2,6 +2,13 @@
 # Not a production configuration.
 name: store-local
 
+# Shared local logging limits (L06): rotate at 10 MB, keep 3 files per container.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   postgres:
     # PostgreSQL 18.7, Debian trixie variant (owner decision 2026-11-25).
@@ -29,6 +36,7 @@ services:
       retries: 3
       start_period: 30s
       start_interval: 1s
+    logging: *default-logging
     # No "ports:" entry: PostgreSQL is not published on the host (L04).
     restart: "no"
 
@@ -56,6 +64,7 @@ services:
       - /data
     networks:
       - cache
+    logging: *default-logging
     # No "ports:" entry: Redis is not published on the host (L04).
     restart: "no"
 
