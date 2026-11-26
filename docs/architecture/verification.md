@@ -646,3 +646,22 @@ Stage 0 acceptance criterion 7 is met at the documentary level.
 **Open items:** Redis 8 loads the bundled RedisBloom, RediSearch, RedisTimeSeries and RedisJSON modules by default; whether to disable them is reviewed in L10. RediSearch logs `Could not create command: _FT.DROP` (and three similar lines) followed by `Registered command`; the cause was not confirmed. The Redis log reports `modified=1`; not investigated. Redis warns that `vm.overcommit_memory` is not enabled; the owner decided on 2026-11-26 to leave the host setting unchanged, which has low impact while persistence is disabled.
 
 **Limit:** Local learning step with synthetic configuration only; no application code, schema, real data or security scan.
+
+**Owner acceptance (2026-11-26):** The owner accepted L04. This does not accept Stage 1 as a whole or authorize Stage 2.
+
+## Stage 1 local backup and restore strategy — 2026-11-26
+
+**Decision (owner, 2026-11-26):** Strategy for the local PostgreSQL development database before L05. Synthetic data only. This is not a production backup policy; production backup, offsite copies, encryption and legal retention remain Stage 14 gates.
+
+| Item | Decision | Reason |
+|---|---|---|
+| Type | Logical backup with `pg_dump -Fc` (custom format) | Runs while the database is up, is compressed and allows selective `pg_restore`; suited to a small database. Physical backup and WAL archiving are not needed for Stage 1 |
+| Location | `~/store-backups/postgres/` on the same host, outside the repository, directory mode 700 | Never enters Git; only the owner's account can read it. Limit: a host disk failure also loses the backups, which is accepted for synthetic data only |
+| Encryption | None for Stage 1 | Synthetic data and a mode 700 directory. Encryption needs an additional tool and key management. Encryption becomes mandatory before any real data |
+| Retention | Keep the latest 5 backups; older ones are moved elsewhere manually after owner review, never deleted automatically | Follows the L05 rule to avoid destructive cleanup without evidence and approval |
+| RPO | The latest manual backup; a backup is taken before any risky step such as a migration or a volume change | No real data exists, so automated backups are not needed yet |
+| RTO | No target for Stage 1; restore duration is measured and recorded | No basis yet for a number; the measurement informs a later decision |
+| Backup command | `docker compose exec -T postgres pg_dump -Fc -U store_dev store_dev > ~/store-backups/postgres/<UTC timestamp>.dump` | No published port; the connection uses the Unix socket inside the container |
+| Restore test | Restore into a separate disposable PostgreSQL container with its own temporary volume and network, then compare contents. The source volume is never touched. Also test a missing and a corrupt backup file | Required by L05: restore to separate disposable local storage and do not delete the source volume |
+
+**Limit:** Documentation of the strategy only; no backup taken, no directory created and no restore run.
