@@ -577,7 +577,7 @@ Stage 0 acceptance criterion 7 is met at the documentary level.
 | 3 | `docker compose up -d` | Exit 0. Image pulled; network `store-local_backend`, volume `store-local_postgres-data` and container `store-local-postgres-1` created and started |
 | 4 | `docker compose ps` | Exit 0. `Up`, image reference with the pinned digest, ports `5432/tcp` only (not published on the host) |
 | 5 | `docker image inspect docker.io/library/postgres:18.7-trixie --format '{{json .RepoDigests}}'` | Exit 1, `No such image`. Likely cause: the image was pulled by digest, so no local tag exists. The service was not affected |
-| 6 | `docker image ls --digests docker.io/library/postgres` | Exit 0 but no rows; the local image record was not shown with this filter. Open: confirm the local image record with another read-only command |
+| 6 | `docker image ls --digests docker.io/library/postgres`, then `docker image ls --digests --all` | First exit 0 with no rows: the image is stored under the short name `postgres`, which this filter did not match. Second exit 0: `postgres`, tag `<none>`, digest `sha256:c699303802144847d238196173655dbbecf7a96aeca1565f2b02eb671a1f0b6b` (matches the pin), image ID `c69930380214`, 676MB unpacked |
 | 7 | `docker compose logs postgres` | Exit 0. Cluster initialized (UTF8, `en_US.utf8`, data page checksums enabled), `CREATE DATABASE`, PostgreSQL 18.7 started and "ready to accept connections"; no permission error reading the secret file |
 | 8 | `docker compose stop`, then `docker compose ps -a` | Exit 0. `Exited (0)` |
 | 9 | `docker compose down` (without `-v`), then `docker volume ls` and `docker compose ps -a` | Exit 0. Container and network removed; volume `store-local_postgres-data` kept; no containers remain |
