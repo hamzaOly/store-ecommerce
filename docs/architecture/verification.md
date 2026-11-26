@@ -980,3 +980,19 @@ Approval required before next stage: Yes — owner acceptance of L03, L07, L10, 
 5. Accept L03, L07, L10, L11 and Stage 1, or request more work.
 
 **Limit:** Local, synthetic, documentation and container checks only. Stage 1 is not accepted by this record, and nothing here authorizes Stage 2, merge into `main` or any live provider.
+
+## Owner Stage 1 acceptance — 2026-11-26
+
+**Statement:** On 2026-11-26 the owner approved the assistant's recommendations for the five open decisions listed in the L11 record. Item by item:
+
+1. **Items adopted under advance approval:** confirmed — the L10 hardening in `compose.yaml`, the conditional acceptance of Critical and High image findings with its four conditions, and the L03 demo built outside the repository.
+2. **`lxd` removal:** confirmed. `getent group lxd` shows no members; the current login session predates the change (`id -nG` still lists `lxd`), so a check after the next login remains open.
+3. **Test schema `stage1_check`:** kept for now; dropped at the start of Stage 2 after a backup under the local strategy, as its own approved step.
+4. **Application versions (Node.js, NestJS, Prisma, React):** decided at the start of the first stage that adds application code, with the compatibility review required by `stage-plan.md` before that implementation. Not a Stage 1 item.
+5. **Acceptance:** the owner accepts L03, L07, L10 and L11, and accepts Stage 1 as documented in this file.
+
+**Stage 1 gate:** **PASS** (owner acceptance 2026-11-26) for the local development environment with synthetic data only.
+
+**Carried forward:** Grype finding conditions (rescan on digest change, no untrusted XML to PostgreSQL, Redis base review, new assessment before any non-local environment); local `pg_hba.conf` `trust` accepted for local use only; PostgreSQL unhealthy-state test not run; `lxd` check after the next login; Redis `sys_resource` dropped; current-release banners in the architecture documents still describe Stage 1 as started and are updated, together with `verify_docs.py`, as a separate step.
+
+**Not authorized by this statement:** Stage 2 or any later stage, application code, dependency installation on the host, merge into `main`, live providers, paid hosting, real data or deployment. Each needs a separate explicit owner decision.
