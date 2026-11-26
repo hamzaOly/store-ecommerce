@@ -1172,3 +1172,36 @@ Approval required before next stage: Yes — owner acceptance of L03, L07, L10, 
 **Notes:** `Query Compiler: enabled` indicates that the Prisma 7 client does not need a native query engine at runtime; confirm when the runtime image is built. The `allowScripts` entries are version-pinned, so a Prisma upgrade needs a new review.
 
 **Limit:** Empty project only: no Prisma schema, migrations, database connection or application endpoints.
+
+## Stage 2 S2.1 step 5 — Prisma configuration and baseline privilege migration (2026-11-26)
+
+**Purpose:** Connect the Prisma CLI as `store_migrator` with the `store_shadow` shadow database, add a first migration without tables that fixes the runtime role's privileges, and close the open item on `app._prisma_migrations`. Design and steps P1–P10 were approved by the owner. Owner lint decision: keep oxlint instead of ESLint (D5 deviation from step 4 accepted).
+
+**Files:**
+- `compose.yaml`: the `api` tools service mounts `pg_migrator_password` and `pg_app_password`. Owner decision: both secrets in the tools container for now; the future runtime image gets `pg_app_password` only.
+- `apps/api/prisma.config.ts`: schema and migration paths; the datasource URL and shadow URL (`store_dev` and `store_shadow`, `?schema=app`) are built from `/run/secrets/pg_migrator_password` (URL-encoded, at least 32 characters) and added only when the secret is mounted, so `prisma generate` needs no database.
+- `apps/api/prisma/schema.prisma`: generator `prisma-client` (ESM, Node.js runtime, output `src/generated/prisma`, ignored by Git and oxlint), PostgreSQL datasource without a URL (Prisma 7), no models.
+- `apps/api/prisma/migrations/20261126000000_init_privileges/migration.sql` and `migration_lock.toml`: re-assert `REVOKE ALL ON SCHEMA app FROM PUBLIC`, `GRANT USAGE` to `store_app` and both default privileges, because `prisma migrate reset` drops schema `app` and with it these privileges; then `REVOKE ALL ON app._prisma_migrations FROM store_app`, guarded by `to_regclass`.
+- `apps/api/test/db/privileges.db-spec.ts` with `vitest.config.db.ts` and script `test:db`: connects as `store_app`, expects `USAGE` without `CREATE` on `app`, and SQLSTATE 42501 for reading `_prisma_migrations` and for `CREATE TABLE`. `npm test` stays database-free.
+- `apps/api/package.json` scripts `prisma:generate`, `db:deploy`, `db:status`, `db:check`, `test:db`; `.gitignore` `apps/api/src/generated/`; `.oxlintrc.json` ignore pattern.
+
+**Owner decision (workflow):** `prisma migrate dev` refuses non-interactive environments, so migrations are applied with `prisma migrate deploy`, and `prisma migrate diff --from-migrations prisma/migrations --to-schema prisma/schema.prisma --exit-code` replays them in the shadow database to detect drift.
+
+| # | Check | Result |
+|---|---|---|
+| P1 | Backup `store_dev-20261126T115559Z.dump` (`.partial` then rename, mode 600); `pg_restore --list` | 3 entries: schema `app`, its ACL, default ACL |
+| P2 | `docker compose config --quiet`, with and without `compose.tooling.yaml` | Exit 0 for both |
+| P3 | `prisma validate`; `prisma generate` without egress | Valid; client generated to `src/generated/prisma` |
+| P4 | `prisma migrate status` before applying | `20261126000000_init_privileges` not yet applied (exit 1, expected) |
+| P5 | `prisma migrate deploy` | Applied 1 migration; exit 0 |
+| P6 | `migrate diff --from-migrations … --exit-code` through `store_shadow` | `No difference detected`; exit 0 |
+| P7 | `npm run test:db` | 3 passed |
+| P8 | Negative control: as `store_migrator`, `GRANT SELECT ON app._prisma_migrations TO store_app`; rerun; `REVOKE ALL`; rerun | ACL before was `{store_migrator=arwdDxtm/store_migrator}`; with the grant 1 failed (`promise resolved … instead of rejecting`), exit 1; after the revoke 3 passed |
+| P9 | `prisma migrate status`; three PostgreSQL secret values over service logs, command output and project files | `Database schema is up to date!`; 0 matches each (positive control `store_migrator` found in 4 files). Log `ERROR` lines are only the expected test denials |
+| P10 | `tsc --noEmit`, lint, build, `npm test`, `test:e2e`, `test:db` | All exit 0; oxlint 0 warnings, 0 errors on 7 files; 1, 1 and 3 tests passed |
+
+**Open item closed:** `store_app` cannot read `app._prisma_migrations`, enforced by migration and by a repeatable test (P7, P8).
+
+**Not tested:** `prisma migrate reset` (destructive); to be tested on a disposable volume as a separate step.
+
+**Limit:** No application tables or runtime database connection yet. Local synthetic data only.
