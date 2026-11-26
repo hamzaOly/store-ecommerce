@@ -1,0 +1,37 @@
+# Stage 1 local development only (learning step L02). Synthetic data only.
+# Not a production configuration.
+name: store-local
+
+services:
+  postgres:
+    # PostgreSQL 18.7, Debian trixie variant (owner decision 2026-11-25).
+    # Pinned by tag and multi-arch index digest, resolved 2026-11-26 with
+    # `docker buildx imagetools inspect`. Never use `latest`.
+    image: docker.io/library/postgres:18.7-trixie@sha256:c699303802144847d238196173655dbbecf7a96aeca1565f2b02eb671a1f0b6b
+    environment:
+      POSTGRES_USER: store_dev
+      POSTGRES_DB: store_dev
+      # The password is read from a Compose secret file, never written here.
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets:
+      - postgres_password
+    volumes:
+      # PostgreSQL 18+ images keep data under /var/lib/postgresql/18/docker.
+      - postgres-data:/var/lib/postgresql
+    networks:
+      - backend
+    # No "ports:" entry: PostgreSQL is not published on the host (L04).
+    restart: "no"
+
+secrets:
+  postgres_password:
+    # Untracked local file (see .gitignore); synthetic development value only.
+    file: ./.secrets/postgres_password.txt
+
+volumes:
+  postgres-data:
+
+networks:
+  backend:
+    # Internal network: no route to the outside world.
+    internal: true

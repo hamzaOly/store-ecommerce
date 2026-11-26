@@ -1,0 +1,4 @@
+# Local development secrets (Stage 1, L07). Never commit.
+.secrets/
+.env
+.env.*

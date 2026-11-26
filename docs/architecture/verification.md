@@ -561,3 +561,29 @@ Stage 0 acceptance criterion 7 is met at the documentary level.
 **Reason:** 18 balances maturity (14 months, seven minor releases) with support until 2030 and is supported by Prisma ORM 7; 19 is too new and not yet listed by Prisma.
 
 **Limit:** Documentation of the decision only; no PostgreSQL image pulled and no container run.
+
+## Stage 1 L02 — minimal Compose with PostgreSQL (2026-11-26)
+
+**Purpose:** Learning step L02 of the Stage 1 checklist: validate a minimal Compose configuration, start and stop it safely and observe service states. PostgreSQL only; Redis, health checks (L08), container user and capabilities (L10) and backup/restore (L05) are later steps. Each step was approved by the owner. Rootless daemon, docker context `rootless`.
+
+**Files:** `compose.yaml` (project `store-local`, one `postgres` service) and `.gitignore` (`.secrets/`, `.env`, `.env.*`). The image is pinned by tag and multi-arch index digest. The password comes from a Compose secret file through `POSTGRES_PASSWORD_FILE`, not from an environment value. There is no `ports:` entry, the `backend` network is `internal: true`, data uses the named volume `postgres-data` mounted at `/var/lib/postgresql`, and `restart` is `"no"`.
+
+**Synthetic secret:** `.secrets/postgres_password.txt` holds a random local development value from Python `secrets.token_urlsafe(32)`. It was never printed, is ignored by Git (`git check-ignore` matched `.gitignore:2:.secrets/`) and is not used anywhere else. The directory is mode 700 and the file is mode 644: the image entrypoint reads the file again as the container `postgres` user, which in rootless mode is a subordinate UID, while the 700 directory keeps other host users out.
+
+| # | Command | Result |
+|---|---|---|
+| 1 | `docker buildx imagetools inspect docker.io/library/postgres:18.7-trixie` | Exit 0. Index digest `sha256:c699303802144847d238196173655dbbecf7a96aeca1565f2b02eb671a1f0b6b`; `linux/amd64` manifest present; base `debian:trixie-slim`, version 18.7, created 2026-11-24, source docker-library/postgres revision `31f4af9d429410ba4ad1f6e394daecd9ae7edfa7`; attestation manifests present |
+| 2 | `docker compose config` | Exit 0. Effective configuration matches the file; only the secret file path is shown, no secret value |
+| 3 | `docker compose up -d` | Exit 0. Image pulled; network `store-local_backend`, volume `store-local_postgres-data` and container `store-local-postgres-1` created and started |
+| 4 | `docker compose ps` | Exit 0. `Up`, image reference with the pinned digest, ports `5432/tcp` only (not published on the host) |
+| 5 | `docker image inspect docker.io/library/postgres:18.7-trixie --format '{{json .RepoDigests}}'` | Exit 1, `No such image`. Likely cause: the image was pulled by digest, so no local tag exists. The service was not affected |
+| 6 | `docker image ls --digests docker.io/library/postgres` | Exit 0 but no rows; the local image record was not shown with this filter. Open: confirm the local image record with another read-only command |
+| 7 | `docker compose logs postgres` | Exit 0. Cluster initialized (UTF8, `en_US.utf8`, data page checksums enabled), `CREATE DATABASE`, PostgreSQL 18.7 started and "ready to accept connections"; no permission error reading the secret file |
+| 8 | `docker compose stop`, then `docker compose ps -a` | Exit 0. `Exited (0)` |
+| 9 | `docker compose down` (without `-v`), then `docker volume ls` and `docker compose ps -a` | Exit 0. Container and network removed; volume `store-local_postgres-data` kept; no containers remain |
+
+**Observations:** `initdb` warns that local Unix-socket connections inside the container use `trust` authentication; network connections from other services require the password. This is reviewed in L09/L10. PostgreSQL listens on all addresses inside the container only; it is reachable only from the internal `backend` network.
+
+**Not yet shown:** data surviving container recreation and backup/restore (L05), health checks (L08), connectivity and denied access tests (L09), container user, capabilities and image scans (L10).
+
+**Limit:** Local learning step with synthetic configuration only; no application code, schema, real data or security scan.
