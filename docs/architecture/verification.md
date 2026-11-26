@@ -1142,3 +1142,33 @@ Approval required before next stage: Yes — owner acceptance of L03, L07, L10, 
 **Limit:** Toolchain only; no project scaffold, packages or application code yet (N3 needs a separate owner approval because it installs dependencies from the npm registry).
 
 **Limit:** Local synthetic data only. The production database never contained this schema.
+
+## Stage 2 S2.1 step 4 — empty NestJS and Prisma project in `apps/api` (2026-11-26)
+
+**Purpose:** Decision D3: create the empty `apps/api` project with the versions from the application version decision, installed inside the toolchain container (D2). Each step was approved by the owner. Every registry command used `compose.tooling.yaml` for egress; every check and build ran without it.
+
+**Scaffold:** `npx --yes @nestjs/cli@12.0.15 new api --directory . --package-manager npm --skip-git --skip-install --strict --type esm --no-observe --skip-skills --no-interactive`. Changes after generation: `.npmrc` with `save-exact=true`; every version in `package.json` pinned exactly; the generated `AGENTS.md` (vendor telemetry promotion) and the generated Nest README removed, with a short project `README.md` instead; the `@nestjs/mau` dependency and its `deploy` script removed. `.oxlintrc.json` sets `typescript/no-explicit-any` to `error`.
+
+**Packages:** `npm install --ignore-scripts`, then `prisma@7.10.1`, `@prisma/client@7.10.1`, `@prisma/adapter-pg@7.10.1` and `pg@8.23.1` with `--ignore-scripts`; owner decision (option A): `prisma` is a devDependency. Runtime dependencies: `@nestjs/common`, `@nestjs/core`, `@nestjs/platform-express` 12.6.2, `@prisma/adapter-pg` and `@prisma/client` 7.10.1, `pg` 8.23.1, `reflect-metadata` 0.2.2, `rxjs` 7.8.2. Development tools include `typescript` 6.0.3, `vitest` 4.1.12, `supertest` 7.3.2, `oxlint` 1.95.0 and `prettier` 3.10.1. 429 packages; every lockfile `resolved` URL is on `registry.npmjs.org` (482 entries).
+
+**Deviation from D5 (needs owner review):** the NestJS 12 ESM scaffold generates oxlint, not ESLint. It was kept because it is the scaffold default and runs without findings; switching to ESLint stays open.
+
+**Findings and decisions:**
+- `npm audit` reported 3 High, one advisory: GHSA-7589-6fvf-x4pw (ReDoS in `effect` up to 3.22.0, pulled in by `prisma` through `@prisma/config`, which pins 3.20.0). Fixed with `"overrides": {"effect": "3.22.5"}`; `npm audit` then reported 0 vulnerabilities.
+- Install scripts (stop condition): only `prisma@7.10.1` (`preinstall`) and `@prisma/engines@7.10.1` (`postinstall`, downloads `schema-engine` from `binaries.prisma.sh`). Without them the Prisma CLI failed offline with `EAI_AGAIN` for `schema-engine.gz.sha256`. Owner decision (option A): npm 12 `npm install-scripts approve prisma @prisma/engines` wrote version-pinned entries `prisma@7.10.1` and `@prisma/engines@7.10.1` to `allowScripts` in `package.json`; every other package stays blocked by default. `npm rebuild prisma @prisma/engines --foreground-scripts` ran only those two scripts.
+- Licenses (stop condition): MIT 346, ISC 34, Apache-2.0 26, BSD-3-Clause 10, BlueOak-1.0.0 3, BSD-2-Clause 2, MPL-2.0 2, Unlicense 2, EPL-2.0 1, "MIT and ISC" 1, 0BSD 1. The packages that are not permissive-only are development dependencies: `elkjs` (EPL-2.0), `@visx/vendor` and `robust-predicates` through Prisma Studio, `postgres` (Unlicense) inside the Prisma CLI, and `lightningcss` (MPL-2.0) through Vite. Owner decision: accepted for development tooling only, since they are not distributed. Before Stage 14, a license check runs on the runtime image. This assessment is not legal advice.
+
+| # | Check | Result |
+|---|---|---|
+| E1 | Downloaded engine | `node_modules/@prisma/engines/schema-engine-debian-openssl-3.0.x`, 23,516,472 bytes, sha256 `7116e00278a793ee13db6f0a732c1aaec10f795a37bc02e3a7df3b06b2f1311f` |
+| E2 | Prisma's published `schema-engine.sha256` for commit `d1b3f377ca835d73fd50954a5e22128b9ebdd6b8`, `debian-openssl-3.0.x`, fetched separately | Same value |
+| E3 | `npx --no-install prisma --version` without egress | Exit 0: prisma and @prisma/client 7.10.1, Node.js v24.22.3, TypeScript 6.0.3, `Query Compiler: enabled`, schema engine found locally |
+| E4 | Pinned Grype `dir:` scan of `apps/api`, mounted read-only, cached database | `No vulnerabilities found` (with and without `--only-fixed`) |
+| E5 | Without egress: `tsc --noEmit`, `npm run lint`, `npm run build`, `npm test`, `npm run test:e2e` | All exit 0; oxlint 0 warnings, 0 errors on 6 files; 1 unit test and 1 e2e test passed |
+| E6 | Untracked files reviewed; secret patterns and the five local secret values searched in the files to commit | No secrets; `node_modules/` and `dist/` ignored; `*.tsbuildinfo` added to `.gitignore` |
+
+**Open check closed:** TypeScript 6.0.3 type-checks and builds with Prisma 7.10.1 installed (E3, E5). No Prisma schema exists yet, so client generation is not yet tested.
+
+**Notes:** `Query Compiler: enabled` indicates that the Prisma 7 client does not need a native query engine at runtime; confirm when the runtime image is built. The `allowScripts` entries are version-pinned, so a Prisma upgrade needs a new review.
+
+**Limit:** Empty project only: no Prisma schema, migrations, database connection or application endpoints.
