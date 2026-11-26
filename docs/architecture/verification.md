@@ -1,6 +1,6 @@
 # Stage 0 revision verification and report
 
-> **CURRENT v1.5 CHANGE-REQUEST REVIEW:** [Current Kuwait release authority](release-v1.5.md) supersedes conflicting old test-policy assumptions. Earlier test results are historical, not v1.5 proof. Stage 0 was accepted by the owner on 2026-11-25; see "Owner Stage 0 acceptance statement — 2026-11-25" at the end. Stage 1 authorized 2026-11-25 and started (local environment setup only). Stage 1 accepted by the owner on 2026-11-26 (local, synthetic data only; see verification.md); Stage 2 not authorized.
+> **CURRENT v1.5 CHANGE-REQUEST REVIEW:** [Current Kuwait release authority](release-v1.5.md) supersedes conflicting old test-policy assumptions. Earlier test results are historical, not v1.5 proof. Stage 0 was accepted by the owner on 2026-11-25; see "Owner Stage 0 acceptance statement — 2026-11-25" at the end. Stage 1 authorized 2026-11-25 and started (local environment setup only). Stage 1 accepted by the owner on 2026-11-26 (local, synthetic data only; see verification.md); Stage 2 not authorized. (Superseded 2026-11-26: Stage 2 authorized for local synthetic development, not started; see verification.md.)
 
 Date: 2026-11-22 (Asia/Amman). Branch: `docs/stage-0-revision`. This v1.4 report supersedes previous run results. Documentation-only revision; Stage 1 has not started.
 
@@ -1015,3 +1015,15 @@ Approval required before next stage: Yes — owner acceptance of L03, L07, L10, 
 **Non-blocking items carried forward:** PostgreSQL unhealthy-state test not run; `lxd` check after the next login; the Grype finding conditions; local `pg_hba.conf` `trust`.
 
 **Owner confirmation:** the conditions are met, so under the owner's instruction Stage 1 gate is **PASS**, confirmed explicitly by the owner on 2026-11-26. Merging Stage 1 into `main` is authorized by the same instruction. Stage 2 remains not authorized.
+
+## Owner Stage 2 authorization — 2026-11-26
+
+**Statement:** After the Stage 1 PASS and the merge of Stage 0 and Stage 1 into `main` (PR #1 and PR #2), the owner authorized Stage 2 on 2026-11-26 and asked to start with its first step.
+
+**Scope:** Stage 2 of the v1.5 overlay in `release-v1.5.md` ("Stages and testing overlay"): KWD fils, immutable order and holds, supplier groups, wallet methods, claims and verifications, communications, refund and audit schemas. Local development on branch `stage-2/data-model` with the Stage 1 environment. Synthetic data only.
+
+**Not authorized:** live WhatsApp, OTP, wallet, payment, carrier or supplier providers; paid hosting or services; real customer or payment data; production configuration; deployment; merge into `main` without a separate owner decision; Stage 3 or any later stage.
+
+**Status:** Stage 2 authorized, not started. Step 1 done: local `main` fast-forwarded to `ba4f50d` and branch `stage-2/data-model` created from it. Each Stage 2 step needs its own explicit owner approval. Planned next steps: read the Stage 2 section of the master reference; application version and compatibility review (Node.js, NestJS, Prisma); a backup, then dropping `stage1_check`.
+
+**Limit:** Documentation only.

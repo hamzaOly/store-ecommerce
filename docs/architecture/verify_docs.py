@@ -761,6 +761,13 @@ V15_OWNING["release-v1.5.md"] += ("Updated 2026-11-26: Stage 1 accepted by the o
 V15_OWNING["verification.md"] += ("Owner Stage 1 acceptance — 2026-11-26",
                                   "for the local development environment with synthetic data only",
                                   "Stage 2 or any later stage")
+# Since the owner Stage 2 authorization (2026-11-26) each banner must also
+# carry the dated superseding note, and verification.md the authorization record.
+V15_STAGE2_AUTHORIZED = "Superseded 2026-11-26: Stage 2 authorized for local synthetic development, not started"
+for _name in V15_OWNING:
+    V15_OWNING[_name] += (V15_STAGE2_AUTHORIZED,)
+V15_OWNING["verification.md"] += ("Owner Stage 2 authorization — 2026-11-26",
+                                  "Stage 3 or any later stage")
 V15_BAD = (
     "Release-one checkout collects USD.",
     "Jordan is enabled for first-release customer checkout.",
@@ -781,8 +788,11 @@ V15_BAD = (
     "Stage 1 is complete.",
     "Docker runs as root in Stage 1.",
     "Stage 1 acceptance authorizes Stage 2.",
-    "Stage 2 is authorized.",
     "Stage 2 has started.",
+    "Stage 2 is complete.",
+    "Stage 3 is authorized.",
+    "Live providers are enabled for Stage 2.",
+    "Stage 2 uses real customer data.",
 )
 V15_ROW_TOKENS = {
     "CR01": ("Kuwait only", "no Jordanian", "release one",),

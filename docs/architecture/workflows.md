@@ -1,6 +1,6 @@
 # Reservation, payment and recovery design
 
-> **CURRENT v1.5 RELEASE RULES:** [Kuwait-only KWD manual-wallet and WhatsApp click-to-chat source of truth](release-v1.5.md) supersedes conflicting historical text below. Stage 0 accepted by the owner on 2026-11-25 (see verification.md); earlier FAIL statements below are dated historical records. Stage 1 authorized 2026-11-25 and started (local environment setup only). Stage 1 accepted by the owner on 2026-11-26 (local, synthetic data only; see verification.md); Stage 2 not authorized.
+> **CURRENT v1.5 RELEASE RULES:** [Kuwait-only KWD manual-wallet and WhatsApp click-to-chat source of truth](release-v1.5.md) supersedes conflicting historical text below. Stage 0 accepted by the owner on 2026-11-25 (see verification.md); earlier FAIL statements below are dated historical records. Stage 1 authorized 2026-11-25 and started (local environment setup only). Stage 1 accepted by the owner on 2026-11-26 (local, synthetic data only; see verification.md); Stage 2 not authorized. (Superseded 2026-11-26: Stage 2 authorized for local synthetic development, not started; see verification.md.)
 
 
 Status: proposed Stage 0 behavior. Physical products only. Provider semantics, timeout and commercial policies remain approval blockers. PostgreSQL row locks protect competing writers until transaction completion; consistent lock ordering reduces deadlocks. These are documented mechanisms, not tested project behavior ([PostgreSQL locking](https://www.postgresql.org/docs/current/explicit-locking.html), reviewed 2026-11-16).
