@@ -918,3 +918,26 @@ These are assessments from descriptions, not exploit tests.
 4. This acceptance does not cover any non-local environment; Stage 14 requires a new scan and assessment.
 
 **L10 status:** Inspection, hardening, regression, image scans and finding assessment recorded. Owner review of the adopted items is pending.
+
+## Stage 1 L03 — Dockerfile and .dockerignore, learning demo (2026-11-26)
+
+**Purpose:** Learning step L03 and the image part of L07: show what a Dockerfile and `.dockerignore` do, and check image filesystem and history for leakage with synthetic canaries. No application exists yet, so a throwaway demo was built in a scratch directory outside the repository and removed afterwards. Done under the owner's advance approval of the assistant's recommendations; nothing was added to the repository except this record.
+
+**Demo:** Base `docker.io/library/busybox:1.37.0` pinned by index digest `sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec`. Dockerfile: `ARG BUILD_NOTE`, a `RUN` that writes only the length of `BUILD_NOTE` to a file, `COPY . /app`, `USER 65534:65534`. Context: `hello.txt`, a file canary in `secret-canary.txt` and in `.env`. `.dockerignore`: `secret-canary.txt`, `.env`, `.env.*`, `Dockerfile`, `.dockerignore`. A separate random canary was passed with `--build-arg BUILD_NOTE=<canary>`. Builder: rootless BuildKit v0.26.2.
+
+| # | Check | With `.dockerignore` | Without (positive control) |
+|---|---|---|---|
+| B1/B2 | `docker build -q` | Exit 0 | Exit 0 |
+| D1 | `ls -A /app` in the image | `hello.txt` only | `.env`, `Dockerfile`, `dockerignore.off`, `hello.txt`, `secret-canary.txt` |
+| D2 | File canary in the exported image filesystem | 0 | 2 |
+| D3 | Build-arg canary in the exported filesystem | 0 | 0 |
+| D4 | Build-arg canary in `docker history --no-trunc` | **2** | **2** |
+| D5 | Build-arg canary in `docker image inspect`; image user | 0; `65534:65534` | 0; `65534:65534` |
+
+History lines (canary masked): `ARG BUILD_NOTE=<canary>` and `RUN |1 BUILD_NOTE=<canary> /bin/sh -c ...`.
+
+**Findings:** `.dockerignore` keeps files that Git ignores out of the build context; without it, `COPY . /app` copied both secret files into the image. A build argument is recorded in the image history even when no file contains it, so `ARG` and `--build-arg` must never carry secrets; use BuildKit secret mounts (`RUN --mount=type=secret`) for build-time secrets in later stages. Project Dockerfiles must pin base images by digest, set a non-root `USER` and use an allowlist-style `.dockerignore`.
+
+**Cleanup:** Both demo images and all scratch files were removed; no `l03-demo` image remains.
+
+**Limit:** Learning demo only; no project Dockerfile, application image or production build. The project Dockerfiles arrive with application code and must repeat D1–D5.
