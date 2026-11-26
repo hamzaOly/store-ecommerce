@@ -717,3 +717,27 @@ Stage 0 acceptance criterion 7 is met at the documentary level.
 **L05 status:** All L05 checklist tests now have recorded evidence. Owner acceptance is pending.
 
 **Limit:** Local learning step with synthetic data only; no application code, schema migration, real data or security scan.
+
+**Owner acceptance (2026-11-26):** The owner accepted L05. This does not accept Stage 1 as a whole or authorize Stage 2.
+
+## Stage 1 L08 — health checks (2026-11-26)
+
+**Purpose:** Learning step L08 of the Stage 1 checklist: make readiness observable, observe starting, healthy and unhealthy states and recovery, and confirm that probe output reveals no secrets. Each step was approved by the owner. Rootless daemon, docker context `rootless`.
+
+**Configuration:** PostgreSQL healthcheck `pg_isready -h 127.0.0.1 -U store_dev -d store_dev`: TCP to loopback instead of the Unix socket, because during first-time initialization the image runs a temporary server that listens on the socket only. Redis healthcheck: `redis-cli --user healthcheck --askpass PING` with the password read from a new secret file, and the reply compared with `PONG`, because `redis-cli` exits 0 even on `NOAUTH` and `NOPERM` (L04). Both use `interval: 10s`, `timeout: 3s`, `retries: 3`, `start_interval: 1s`; `start_period` is 30s for PostgreSQL and 10s for Redis. These are local operating values, not business values.
+
+**Synthetic secret:** `.secrets/redis_health_password.txt` (mode 644, read inside the container by the Redis user; the directory is mode 700). A third ACL line `user healthcheck on #<SHA-256> resetkeys resetchannels -@all +ping` was appended: this user can run `PING` only and has no key or channel access. The value was not printed and is ignored by Git.
+
+| # | Command | Result |
+|---|---|---|
+| H1 | `docker compose config --quiet`; `docker compose up -d`; bounded 60 s poll of `.State.Health.Status` | Exit 0. Both `starting` at 0 s and `healthy` at 1 s; `docker compose ps` shows `(healthy)` |
+| H2 | `docker inspect` health state of both containers; `grep -c -F` for each of the three secret values without printing them | 0 matches for every secret in both containers |
+| H3 | Override file outside the repository pointing `redis_health_password` at a wrong random value; `docker compose up -d --force-recreate redis`; bounded poll | `starting`, then `unhealthy` at 32 s (10 s start period, then three failures at 10 s intervals). The container stayed `Up`. Health log: five entries with exit 1 and empty output |
+| H4 | `docker compose up -d --force-recreate redis` without the override; bounded poll | `healthy` at 1 s |
+| H5 | `docker compose stop`, `down` (without `-v`); scratch files removed | Exit 0. Containers and networks removed; volume kept |
+
+**Findings:** A healthcheck is information only: Docker did not restart or stop the unhealthy container, which has `restart: "no"`. Dependants will use `depends_on: condition: service_healthy` once an API service exists. Suppressing the probe's stderr keeps secrets out of the health log but also removes the failure reason; service logs (L06) are the diagnostic source. A healthcheck is not proof of data integrity or security.
+
+**Open items:** H2 has no positive control (a known value that the same search detects); the unhealthy path was tested for Redis only, not PostgreSQL.
+
+**Limit:** Local learning step with synthetic configuration only; no application code, real data or security scan.
