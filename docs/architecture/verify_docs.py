@@ -6,6 +6,7 @@ Checks explicit wording/known contradictions, not arbitrary semantic equivalence
 from pathlib import Path
 import re
 import sys
+from functools import lru_cache
 import subprocess
 from decimal import Decimal, ROUND_HALF_UP, localcontext
 from tempfile import TemporaryDirectory
@@ -114,21 +115,36 @@ HYBRID_CONTRADICTIONS = (
 )
 
 
+# Self-test mutates one document at a time and reruns every check over all
+# documents. Caching per distinct text avoids recomputing the same whitespace
+# normalization and casefolding thousands of times; results are unchanged.
+@lru_cache(maxsize=256)
+def _normalized(text):
+    """Collapse whitespace once per distinct document text."""
+    return re.sub(r"\s+", " ", text)
+
+
+@lru_cache(maxsize=256)
+def _folded(text):
+    """Casefold once per distinct normalized text."""
+    return text.casefold()
+
+
 def check_hybrid(base=BASE):
     errors = []
     for filename, tokens in HYBRID_CONTRACTS.items():
         path = base / filename
         if not path.is_file():
             continue
-        content = re.sub(r"\s+", " ", path.read_text(encoding="utf-8"))
+        content = _normalized(path.read_text(encoding="utf-8"))
         for token in tokens:
-            if token.casefold() not in content.casefold():
+            if token.casefold() not in _folded(content):
                 errors.append(f"missing hybrid contract {token}: {filename}")
     for filename in REQUIRED:
         path = base / filename
         if not path.is_file():
             continue
-        content = re.sub(r"\s+", " ", path.read_text(encoding="utf-8")).casefold()
+        content = _folded(_normalized(path.read_text(encoding="utf-8")))
         for statement in HYBRID_CONTRADICTIONS:
             if statement.casefold() in content:
                 errors.append(f"conflicting hybrid policy {statement}: {filename}")
@@ -196,17 +212,17 @@ def check_consistency(base=BASE):
         path = base / filename
         if not path.is_file():
             continue  # Structural check reports missing files.
-        content = re.sub(r"\s+", " ", path.read_text(encoding="utf-8"))
+        content = _normalized(path.read_text(encoding="utf-8"))
         if filename in FULL_BASELINE:
             for identifier, pattern in POLICIES.items():
                 if not re.search(pattern, content, re.IGNORECASE):
                     errors.append(f"missing policy {identifier}: {filename}")
         for token in SPECIFIC.get(filename, ()):
-            if token.casefold() not in content.casefold():
+            if token.casefold() not in _folded(content):
                 errors.append(f"missing contract {token}: {filename}")
+        # Do not flag the explicit prohibition 'Do not assume ...'.
+        cleaned = re.sub(r"(?:do not|never) (?:assume|use) a fixed exchange rate", "", content, flags=re.I)
         for pattern in CONTRADICTIONS:
-            # Do not flag the explicit prohibition 'Do not assume ...'.
-            cleaned = re.sub(r"(?:do not|never) (?:assume|use) a fixed exchange rate", "", content, flags=re.I)
             if re.search(pattern, cleaned, re.I):
                 errors.append(f"obsolete/conflicting policy {pattern}: {filename}")
     return errors
@@ -419,9 +435,9 @@ def check_v13(base=BASE):
     errors = []
     for filename, tokens in V13_CONTRACTS.items():
         path = base / filename
-        content = re.sub(r"\s+", " ", path.read_text(encoding="utf-8")) if path.is_file() else ""
+        content = _normalized(path.read_text(encoding="utf-8")) if path.is_file() else ""
         for token in tokens:
-            if token.casefold() not in content.casefold():
+            if token.casefold() not in _folded(content):
                 errors.append(f"missing v1.3 contract {token}: {filename}")
     for filename in (*REQUIRED, "verify_docs.py"):
         path = base / filename
@@ -433,7 +449,7 @@ def check_v13(base=BASE):
             errors.append(f"Arabic script in technical documentation: {filename}")
         if filename == "verify_docs.py":
             continue  # Negative fixture literals deliberately contain unsafe wording.
-        normalized = re.sub(r"\s+", " ", content).casefold()
+        normalized = _folded(_normalized(content))
         for statement in V13_UNSAFE:
             if statement.casefold() in normalized:
                 errors.append(f"conflicting v1.3 policy {statement}: {filename}")
@@ -692,7 +708,7 @@ def check_v14(base=BASE):
     for filename in REQUIRED:
         path = base / filename
         contents[filename] = path.read_text(encoding="utf-8") if path.is_file() else ""
-        normalized = re.sub(r"\s+", " ", contents[filename]).casefold()
+        normalized = _folded(_normalized(contents[filename]))
         for token in V14_CONTRACTS.get(filename, ()):
             if token.casefold() not in normalized:
                 errors.append(f"missing v1.4 contract {token}: {filename}")
@@ -717,21 +733,34 @@ def check_v14(base=BASE):
 # the current gate. Since the owner Stage 0 acceptance and Stage 1
 # authorization (both 2026-11-25) the current-state checks below require the
 # acceptance statement and its limits, the Stage 1 authorization and its
-# scope limits, and "Stage 1 authorized, not started" in each v1.5 banner.
+# scope limits, the rootless environment record, and the current Stage 1
+# status ("authorized 2026-11-25 and started") in each v1.5 banner.
+# Since the owner Stage 1 acceptance (2026-11-26) each banner must also state
+# that acceptance and that Stage 2 is not authorized, and verification.md must
+# keep the acceptance record and its limits.
 V15_OWNING = {
-    "../../AGENTS.md": ("release-v1.5.md", "Kuwait", "manual", "Stage 1", "Stage 1 authorized, not started"),
-    "../../ECOMMERCE_MASTER_REFERENCE.md": ("**Version:** 1.5", "release-v1.5.md", "historical", "Stage 1 authorized, not started"),
-    "README.md": ("release-v1.5.md", "KWD", "manual", "Stage 1 authorized, not started"),
-    "release-v1.5.md": ("CR01", "CR20", "KWD", "manually", "the owner accepted Stage 0", "Stage 1 authorized for local synthetic development, not started"),
-    "requirements.md": ("release-v1.5.md", "verified phone OTP", "Finance", "Stage 1 authorized, not started"),
-    "system-design.md": ("release-v1.5.md", "wallet", "Sales", "Stage 1 authorized, not started"),
-    "domain-model.md": ("release-v1.5.md", "KWD", "Finance", "Stage 1 authorized, not started"),
-    "workflows.md": ("release-v1.5.md", "customer", "KWD", "Stage 1 authorized, not started"),
-    "payment-feasibility.md": ("release-v1.5.md", "KWD", "card", "Stage 1 authorized, not started"),
-    "security-privacy.md": ("release-v1.5.md", "OTP", "wallet", "Stage 1 authorized, not started"),
-    "stage-plan.md": ("release-v1.5.md", "Stage 7", "wallet", "Stage 1 authorized, not started"),
-    "verification.md": ("release-v1.5.md", "V82", "V96", "Stage 0", "Owner Stage 0 acceptance statement — 2026-11-25", "Stage 0 gate: **PASS** (documentary design acceptance)", "Not authorized by this statement", "Stage 1 or any later stage", "Owner Stage 1 authorization — 2026-11-25", "synthetic data only", "No live providers, no paid hosting, no merge to main", "Stage 1 authorized, not started"),
+    "../../AGENTS.md": ("release-v1.5.md", "Kuwait", "manual", "Stage 1", "Stage 1 authorized 2026-11-25 and started (local environment setup only)"),
+    "../../ECOMMERCE_MASTER_REFERENCE.md": ("**Version:** 1.5", "release-v1.5.md", "historical", "Stage 1 authorized 2026-11-25 and started (local environment setup only)"),
+    "README.md": ("release-v1.5.md", "KWD", "manual", "Stage 1 authorized 2026-11-25 and started (local environment setup only)"),
+    "release-v1.5.md": ("CR01", "CR20", "KWD", "manually", "the owner accepted Stage 0", "Updated 2026-11-25: Stage 1 started, local environment setup only"),
+    "requirements.md": ("release-v1.5.md", "verified phone OTP", "Finance", "Stage 1 authorized 2026-11-25 and started (local environment setup only)"),
+    "system-design.md": ("release-v1.5.md", "wallet", "Sales", "Stage 1 authorized 2026-11-25 and started (local environment setup only)"),
+    "domain-model.md": ("release-v1.5.md", "KWD", "Finance", "Stage 1 authorized 2026-11-25 and started (local environment setup only)"),
+    "workflows.md": ("release-v1.5.md", "customer", "KWD", "Stage 1 authorized 2026-11-25 and started (local environment setup only)"),
+    "payment-feasibility.md": ("release-v1.5.md", "KWD", "card", "Stage 1 authorized 2026-11-25 and started (local environment setup only)"),
+    "security-privacy.md": ("release-v1.5.md", "OTP", "wallet", "Stage 1 authorized 2026-11-25 and started (local environment setup only)"),
+    "stage-plan.md": ("release-v1.5.md", "Stage 7", "wallet", "Stage 1 authorized 2026-11-25 and started (local environment setup only)"),
+    "verification.md": ("release-v1.5.md", "V82", "V96", "Stage 0", "Owner Stage 0 acceptance statement — 2026-11-25", "Stage 0 gate: **PASS** (documentary design acceptance)", "Not authorized by this statement", "Stage 1 or any later stage", "Owner Stage 1 authorization — 2026-11-25", "synthetic data only", "No live providers, no paid hosting, no merge to main", "Stage 1 authorized 2026-11-25 and started (local environment setup only)", "Stage 1 environment setup — 2026-11-25", "Security Options: rootless"),
 }
+V15_STAGE1_ACCEPTED = ("Stage 1 accepted by the owner on 2026-11-26 "
+                       "(local, synthetic data only; see verification.md); Stage 2 not authorized")
+for _name in V15_OWNING:
+    if _name != "release-v1.5.md":
+        V15_OWNING[_name] += (V15_STAGE1_ACCEPTED,)
+V15_OWNING["release-v1.5.md"] += ("Updated 2026-11-26: Stage 1 accepted by the owner; Stage 2 not authorized",)
+V15_OWNING["verification.md"] += ("Owner Stage 1 acceptance — 2026-11-26",
+                                  "for the local development environment with synthetic data only",
+                                  "Stage 2 or any later stage")
 V15_BAD = (
     "Release-one checkout collects USD.",
     "Jordan is enabled for first-release customer checkout.",
@@ -744,12 +773,16 @@ V15_BAD = (
     "Wallet refunds are recalculated using a new USD exchange rate.",
     "Refunding a customer directly overwrites the profit field.",
     "Stage 1 implementation is authorized by v1.5 documentation alone.",
-    "Stage 1 has started.",
     "Stage 0 acceptance authorizes Stage 1.",
     "This branch was merged into main.",
     "Live providers are enabled for Stage 1.",
     "Stage 1 uses real customer data.",
     "Paid hosting is approved for Stage 1.",
+    "Stage 1 is complete.",
+    "Docker runs as root in Stage 1.",
+    "Stage 1 acceptance authorizes Stage 2.",
+    "Stage 2 is authorized.",
+    "Stage 2 has started.",
 )
 V15_ROW_TOKENS = {
     "CR01": ("Kuwait only", "no Jordanian", "release one",),
@@ -781,7 +814,7 @@ def check_v15(base=BASE):
         path = base / filename
         value = path.read_text(encoding="utf-8") if path.is_file() else ""
         contents[filename] = value
-        normalized = re.sub(r"\s+", " ", value).casefold()
+        normalized = _folded(_normalized(value))
         for token in V15_OWNING.get(filename, ()):
             if token.casefold() not in normalized:
                 errors.append(f"missing current v1.5 contract {filename}: {token}")

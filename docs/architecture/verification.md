@@ -1,6 +1,6 @@
 # Stage 0 revision verification and report
 
-> **CURRENT v1.5 CHANGE-REQUEST REVIEW:** [Current Kuwait release authority](release-v1.5.md) supersedes conflicting old test-policy assumptions. Earlier test results are historical, not v1.5 proof. Stage 0 was accepted by the owner on 2026-11-25; see "Owner Stage 0 acceptance statement — 2026-11-25" at the end. Stage 1 authorized, not started.
+> **CURRENT v1.5 CHANGE-REQUEST REVIEW:** [Current Kuwait release authority](release-v1.5.md) supersedes conflicting old test-policy assumptions. Earlier test results are historical, not v1.5 proof. Stage 0 was accepted by the owner on 2026-11-25; see "Owner Stage 0 acceptance statement — 2026-11-25" at the end. Stage 1 authorized 2026-11-25 and started (local environment setup only). Stage 1 accepted by the owner on 2026-11-26 (local, synthetic data only; see verification.md); Stage 2 not authorized.
 
 Date: 2026-11-22 (Asia/Amman). Branch: `docs/stage-0-revision`. This v1.4 report supersedes previous run results. Documentation-only revision; Stage 1 has not started.
 
@@ -505,3 +505,513 @@ Stage 0 acceptance criterion 7 is met at the documentary level.
 **Status:** Stage 1 authorized, not started. No Stage 1 command, installation or container operation has run. Each Stage 1 step needs its own explicit owner approval.
 
 **Limit:** Documentation only.
+
+## Stage 1 environment setup — 2026-11-25
+
+**Scope:** First Stage 1 work under the owner authorization of 2026-11-25 (L02 and L10 of the Stage 1 learning checklist). Host setup only: no application code, Compose file, image, container, volume or data yet. Each step was approved by the owner; commands needing `sudo` were run by the owner.
+
+**Host:** Ubuntu 26.04.1 LTS, kernel 7.0.0-44, 4 CPUs, 7.2 GiB RAM (about 3.5 GiB available after a fresh login; memory use must be measured once services run), 76 GB free disk.
+
+**Installation choice:** Ubuntu archive packages in rootless mode, following T22 ("evaluate compatible rootless operation where practical"). Alternatives considered: rootful Ubuntu packages (with `sudo` per command or docker-group membership), Docker's own repository (26.04 support not verified; adds a third-party repository) and Podman (not the approved Docker stack).
+
+| Item | Result |
+|---|---|
+| Packages (`--no-install-recommends`) | docker.io 29.1.3-0ubuntu4.1, docker-compose-v2 2.40.3, docker-buildx 0.30.1, rootlesskit 2.0.2, slirp4netns 1.3.3, uidmap, with containerd 2.2.2 and runc 1.4.0 |
+| Rootful services | docker.service, docker.socket and containerd.service stopped and disabled |
+| docker group | Created by the package; the owner's account is not a member |
+| AppArmor | `kernel.apparmor_restrict_unprivileged_userns = 1`; Ubuntu's shipped `rootlesskit` profile grants `userns` to /usr/bin/rootlesskit only, so the system-wide restriction stays on |
+| Rootless daemon | User systemd service active and enabled; socket under the user runtime directory; docker context `rootless` selected; `docker info` shows `Security Options: rootless`, cgroup v2 with the systemd driver (memory limits available); data root under the user's home |
+
+**Issues and fixes:** The Ubuntu package keeps `dockerd-rootless.sh` and `dockerd-rootless-setuptool.sh` in `/usr/share/docker.io/contrib/`, outside `PATH`. `check` was rerun with that directory added to `PATH` for the single command and passed. `install` started the daemon but stopped at line 377 because it expected the `docker` client in the same directory; the two remaining steps (enable the user service, create and select the context) were done manually.
+
+**Open security note:** The owner's account is a member of the `lxd` group, which also grants root-equivalent host access (same risk class as T22). It was not changed; a decision is open.
+
+**Not yet done:** L01 (first image and container) and all later checklist steps. Image source and provenance need an owner decision first.
+
+**Limit:** Host verification by command output only; no application, container workload, security scan or penetration test was run.
+
+## Stage 1 L01 — image vs container (2026-11-25)
+
+**Purpose:** Learning step L01 of the Stage 1 checklist: show the difference between an image and a container, and why durable data must not live in a container's writable layer. Each command was approved by the owner. Rootless daemon, docker context `rootless`.
+
+| # | Command | Result |
+|---|---|---|
+| 1 | `docker pull hello-world` | Exit 0. Docker Official Image (`docker.io/library/hello-world:latest`), digest `sha256:1e4c05b897a751332ce85c7e9449da2d93514ea2dea6dbb0e2753c9e949b2bfa`, content size 9.49 kB |
+| 2 | `docker image inspect hello-world --format '{{.Id}} {{json .RepoDigests}}'` | Exit 0. Image ID equals the repository digest (containerd snapshotter). A first attempt with extra template fields not in the approved command failed with exit 1 (`map has no entry for key "User"`); the approved command was then run as approved |
+| 3 | `docker run --name l01-demo hello-world` | Exit 0. Printed "Hello from Docker!"; no `--rm`, so the stopped container remained |
+| 4 | `docker ps -a --filter name=l01-demo` | Exit 0. Container `b46e925fb09e`, status `Exited (0)`, no published ports |
+| 5 | `docker rm l01-demo`, then `docker ps -a` and `docker image ls` | Exit 0. Container and its writable layer removed; image kept |
+| 6 | `docker image rm hello-world` | Exit 0. Image removed; no images or containers remain |
+
+**Lessons for later steps:** A stopped container is not a removed one, and removing it discards its writable layer, so PostgreSQL data will use a reviewed persistent volume (L05) with a backup/restore plan (T24). Tags such as `latest` can move; service images will be pinned by version and digest (image provenance, T23). Docker Hub was used anonymously, without an account.
+
+**Limit:** Learning demonstration with a public test image only; no project image, Compose file, application code or data.
+
+## Stage 1 PostgreSQL version decision — 2026-11-25
+
+**Decision (owner, 2026-11-25):** PostgreSQL 18 with the Debian trixie variant of the Docker Official Image (`postgres:18.7-trixie` at the time of review). The exact image digest is recorded when the image is first pulled, and the Compose file pins version and digest; `latest` is never used.
+
+| Evidence | Source and result |
+|---|---|
+| Support policy | postgresql.org versioning page: 19 released 2026-11-19 (supported to 2031-11); 18 released 2025-09-25, current minor 18.7 (supported to 2030-11); 17 supported to 2029-11; 14 and older unsupported |
+| Prisma compatibility | Prisma ORM 7 supported-databases page lists PostgreSQL 9.6–18; 19 is not listed. Prisma ORM 8 is a release candidate (Prisma version is a later, separate decision) |
+| Image tags | Docker Hub `library/postgres`: `latest` and `19` shared one digest on 2026-11-24, so an unpinned `latest` would have moved the project to a six-day-old major version |
+| Variant | Debian chosen over Alpine (about 160 MB versus 114 MB compressed) because Alpine's musl libc has limited locale support, and the storefront needs predictable Arabic/English text handling |
+
+**Reason:** 18 balances maturity (14 months, seven minor releases) with support until 2030 and is supported by Prisma ORM 7; 19 is too new and not yet listed by Prisma.
+
+**Limit:** Documentation of the decision only; no PostgreSQL image pulled and no container run.
+
+## Stage 1 L02 — minimal Compose with PostgreSQL (2026-11-26)
+
+**Purpose:** Learning step L02 of the Stage 1 checklist: validate a minimal Compose configuration, start and stop it safely and observe service states. PostgreSQL only; Redis, health checks (L08), container user and capabilities (L10) and backup/restore (L05) are later steps. Each step was approved by the owner. Rootless daemon, docker context `rootless`.
+
+**Files:** `compose.yaml` (project `store-local`, one `postgres` service) and `.gitignore` (`.secrets/`, `.env`, `.env.*`). The image is pinned by tag and multi-arch index digest. The password comes from a Compose secret file through `POSTGRES_PASSWORD_FILE`, not from an environment value. There is no `ports:` entry, the `backend` network is `internal: true`, data uses the named volume `postgres-data` mounted at `/var/lib/postgresql`, and `restart` is `"no"`.
+
+**Synthetic secret:** `.secrets/postgres_password.txt` holds a random local development value from Python `secrets.token_urlsafe(32)`. It was never printed, is ignored by Git (`git check-ignore` matched `.gitignore:2:.secrets/`) and is not used anywhere else. The directory is mode 700 and the file is mode 644: the image entrypoint reads the file again as the container `postgres` user, which in rootless mode is a subordinate UID, while the 700 directory keeps other host users out.
+
+| # | Command | Result |
+|---|---|---|
+| 1 | `docker buildx imagetools inspect docker.io/library/postgres:18.7-trixie` | Exit 0. Index digest `sha256:c699303802144847d238196173655dbbecf7a96aeca1565f2b02eb671a1f0b6b`; `linux/amd64` manifest present; base `debian:trixie-slim`, version 18.7, created 2026-11-24, source docker-library/postgres revision `31f4af9d429410ba4ad1f6e394daecd9ae7edfa7`; attestation manifests present |
+| 2 | `docker compose config` | Exit 0. Effective configuration matches the file; only the secret file path is shown, no secret value |
+| 3 | `docker compose up -d` | Exit 0. Image pulled; network `store-local_backend`, volume `store-local_postgres-data` and container `store-local-postgres-1` created and started |
+| 4 | `docker compose ps` | Exit 0. `Up`, image reference with the pinned digest, ports `5432/tcp` only (not published on the host) |
+| 5 | `docker image inspect docker.io/library/postgres:18.7-trixie --format '{{json .RepoDigests}}'` | Exit 1, `No such image`. Likely cause: the image was pulled by digest, so no local tag exists. The service was not affected |
+| 6 | `docker image ls --digests docker.io/library/postgres`, then `docker image ls --digests --all` | First exit 0 with no rows: the image is stored under the short name `postgres`, which this filter did not match. Second exit 0: `postgres`, tag `<none>`, digest `sha256:c699303802144847d238196173655dbbecf7a96aeca1565f2b02eb671a1f0b6b` (matches the pin), image ID `c69930380214`, 676MB unpacked |
+| 7 | `docker compose logs postgres` | Exit 0. Cluster initialized (UTF8, `en_US.utf8`, data page checksums enabled), `CREATE DATABASE`, PostgreSQL 18.7 started and "ready to accept connections"; no permission error reading the secret file |
+| 8 | `docker compose stop`, then `docker compose ps -a` | Exit 0. `Exited (0)` |
+| 9 | `docker compose down` (without `-v`), then `docker volume ls` and `docker compose ps -a` | Exit 0. Container and network removed; volume `store-local_postgres-data` kept; no containers remain |
+
+**Observations:** `initdb` warns that local Unix-socket connections inside the container use `trust` authentication; network connections from other services require the password. This is reviewed in L09/L10. PostgreSQL listens on all addresses inside the container only; it is reachable only from the internal `backend` network.
+
+**Negative test — missing secret file (2026-11-26):** A temporary Compose override file outside the repository pointed the `postgres_password` secret at a path that does not exist. `compose.yaml`, the real secret file and the volume were not changed.
+
+| # | Command | Result |
+|---|---|---|
+| N1 | `docker compose -f compose.yaml -f <override> config` | Exit 0. The effective secret `file:` shows the missing path. `config` checks syntax and merging only, not file existence |
+| N2 | `docker compose -f compose.yaml -f <override> up -d` | Exit 1. Network created; warning `secret file store-local_postgres_password does not exist`; daemon refused the container: `invalid mount config for type "bind": bind source path does not exist`. PostgreSQL did not start and no secret value was printed |
+| N3 | `docker compose -f compose.yaml -f <override> ps -a` | Exit 0. No container, not even in `Created` state |
+| N4 | `docker compose -f compose.yaml -f <override> down` (without `-v`) | Exit 0. Leftover network removed |
+| N5 | `docker compose config --quiet`, `docker volume ls`, `docker compose ps -a`, `docker network ls --filter name=store-local` | Exit 0. Normal configuration valid; volume `store-local_postgres-data` kept; no containers or project networks remain |
+
+**Lesson:** A passing `docker compose config` does not prove the service can start. A failed `up` can leave resources such as a network, so cleanup and a state check follow every failure. This also covers the L07 check that missing configuration fails safely for the database password.
+
+**Not yet shown:** data surviving container recreation and backup/restore (L05), health checks (L08), connectivity and denied access tests (L09), container user, capabilities and image scans (L10).
+
+**Limit:** Local learning step with synthetic configuration only; no application code, schema, real data or security scan.
+
+**Owner acceptance (2026-11-26):** The owner accepted L02. This does not accept Stage 1 as a whole or authorize Stage 2.
+
+## Stage 1 Redis version decision — 2026-11-26
+
+**Decision (owner, 2026-11-26):** Redis 8.2 with the Debian bookworm variant of the Docker Official Image (`redis:8.2.11-bookworm`). Index digest `sha256:bb302517211721bf85ae3152b663c848a7cb36e79b02d69239ce20b5ddce95be`, resolved 2026-11-26 with `docker buildx imagetools inspect`. The Compose file will pin version and digest; `latest` is never used. Redis remains cache and rate-limit support and never owns financial or stock truth.
+
+| Evidence | Source and result |
+|---|---|
+| Support policy | redis.io "Redis Open Source version management": Extended releases (8.2, and the final minor of a series) get security and critical fixes for 5 years; Standard releases (8.0, 8.4, 8.6, ...) for 6 months after the next minor. EOL dates: 8.2 2030-09-01; 7.4 and 7.2 2029-12-01; 8.8 2027-01-29; 8.0 2026-12-01; 8.6 2026-11-25 and 8.4 2026-08-10 (both past); 8.10 and 8.12 TBD |
+| License | redis.io legal licenses page: 8.0 and later RSALv2 or SSPLv1 or AGPLv3 (user selects one); 7.4 RSALv2 or SSPLv1; 7.2 and earlier BSD-3-Clause. The page does not directly state obligations for running unmodified 8.x as an internal server; this is an open item for the Stage 14 legal review. Stage 1 is local only with no distribution |
+| Client compatibility | node-redis SUPPORTED_REDIS_VERSIONS.md lists 7.2.z, 7.4.z, 8.0.z and 8.2.z; 8.4 and later are not listed. The ioredis README states best-effort maintenance and recommends node-redis for new projects. The client choice is a later, separate decision |
+| Image tags | docker-library official-images `library/redis`: 8.2.11 is published only as `bookworm` and `alpine3.22`; trixie starts at 8.4. `latest` points to 8.12.0, a Standard release |
+| Image provenance | `imagetools inspect`: OCI image index with `linux/amd64` and attestation manifests; base `debian:bookworm-slim`, version 8.2.11, created 2026-11-24, source `redis/docker-library-redis` revision `ffe34ace97d06343e05e3f39eb8a43f829dded24`, matching the official-images GitCommit |
+
+**Alternatives:** `8.2.11-alpine3.22` (same version, smaller, but a second base family to scan); `7.2.17-bookworm` (BSD-3-Clause, older feature set, support to 2029); Valkey (BSD, but a change request against the approved BD17 stack).
+
+**Reason:** 8.2 is the only Extended release that node-redis lists, with support to 2030 and an OSI-approved license option. Debian matches the PostgreSQL base family; bookworm instead of trixie has no cross-container compatibility effect. The bookworm base support window and vulnerabilities are checked by the image scan in L10.
+
+**Limit:** Documentation of the decision only; no Redis image pulled and no container run.
+
+## Stage 1 L04 — services, networks and Redis ACL (2026-11-26)
+
+**Purpose:** Learning step L04 of the Stage 1 checklist: add Redis, confirm required access and deny unneeded peer and host access. Each step was approved by the owner. Rootless daemon, docker context `rootless`.
+
+**Configuration:** `compose.yaml` adds a `redis` service pinned to `redis:8.2.11-bookworm` by index digest, started with `--aclfile /run/secrets/redis_acl --save "" --appendonly no` and `/data` on tmpfs (cache only, no persistence, no anonymous volume). The network `backend` was renamed `db`; PostgreSQL is on `db` only and Redis on a separate internal network `cache` only, so the two cannot reach each other. The future API service will join both. Neither service has a `ports:` entry.
+
+**Synthetic secrets:** `.secrets/redis_app_password.txt` (mode 600, random value from Python `secrets.token_urlsafe(32)`, not mounted into Redis) and `.secrets/redis_users.acl` (mode 644). The ACL file contains `user default off` and `user store_app on #<SHA-256 of the password> ~* &* +@all -@dangerous -@admin`, so it holds a hash, not the password. Neither value was printed. Both files are ignored by Git.
+
+| # | Command | Result |
+|---|---|---|
+| 1 | `docker compose config` | Exit 0. Networks `store-local_db` and `store-local_cache`, both internal; secrets shown as file paths only |
+| 2 | `docker compose up -d`, `docker compose ps` | Exit 0. Redis image pulled; both containers `Up`; ports `5432/tcp` and `6379/tcp` only (not published) |
+| 3 | `docker compose logs` | Redis 8.2.11 "Configuration loaded" and "Ready to accept connections tcp", no ACL error. PostgreSQL "database system was shut down at 2026-11-26 06:02:52 UTC" with no `initdb` output: the cluster from L02 survived container removal and recreation in the named volume (not a backup) |
+| T1 | `ss -ltn` on the host for 5432 and 6379 | No listener |
+| T2 | `docker compose exec -T redis redis-cli --user store_app --askpass PING < .secrets/redis_app_password.txt` | `PONG` (password read from stdin, not from arguments) |
+| T3 | `docker compose exec -T redis redis-cli PING` | `NOAUTH Authentication required.` |
+| T4 | `... --user store_app --askpass CONFIG GET maxmemory` | `NOPERM User store_app has no permissions to run the 'config\|get' command` |
+| T5 | From `postgres`: `getent hosts redis` and a bash `/dev/tcp/redis/6379` probe with a 3 s timeout | `no-dns`, `unreachable` |
+| T6 | From `redis`: the same probe to `postgres:5432` | `no-dns`, `unreachable` |
+| 4 | `docker compose stop`, `ps -a`, `down` (without `-v`), `volume ls`, `network ls --filter name=store-local` | Exit 0. Both `Exited (0)`, then removed with both networks; only volume `store-local_postgres-data` remains (no anonymous Redis volume) |
+
+**Test notes:** `redis-cli` returned exit 0 for the `NOAUTH` and `NOPERM` replies, so these results rely on the printed reply, not the exit code. T5 and T6 have no positive control yet (a probe each container is allowed to make); L09 adds permitted-connection tests from a client service.
+
+**Open items:** Redis 8 loads the bundled RedisBloom, RediSearch, RedisTimeSeries and RedisJSON modules by default; whether to disable them is reviewed in L10. RediSearch logs `Could not create command: _FT.DROP` (and three similar lines) followed by `Registered command`; the cause was not confirmed. The Redis log reports `modified=1`; not investigated. Redis warns that `vm.overcommit_memory` is not enabled; the owner decided on 2026-11-26 to leave the host setting unchanged, which has low impact while persistence is disabled.
+
+**Limit:** Local learning step with synthetic configuration only; no application code, schema, real data or security scan.
+
+**Owner acceptance (2026-11-26):** The owner accepted L04. This does not accept Stage 1 as a whole or authorize Stage 2.
+
+## Stage 1 local backup and restore strategy — 2026-11-26
+
+**Decision (owner, 2026-11-26):** Strategy for the local PostgreSQL development database before L05. Synthetic data only. This is not a production backup policy; production backup, offsite copies, encryption and legal retention remain Stage 14 gates.
+
+| Item | Decision | Reason |
+|---|---|---|
+| Type | Logical backup with `pg_dump -Fc` (custom format) | Runs while the database is up, is compressed and allows selective `pg_restore`; suited to a small database. Physical backup and WAL archiving are not needed for Stage 1 |
+| Location | `~/store-backups/postgres/` on the same host, outside the repository, directory mode 700 | Never enters Git; only the owner's account can read it. Limit: a host disk failure also loses the backups, which is accepted for synthetic data only |
+| Encryption | None for Stage 1 | Synthetic data and a mode 700 directory. Encryption needs an additional tool and key management. Encryption becomes mandatory before any real data |
+| Retention | Keep the latest 5 backups; older ones are moved elsewhere manually after owner review, never deleted automatically | Follows the L05 rule to avoid destructive cleanup without evidence and approval |
+| RPO | The latest manual backup; a backup is taken before any risky step such as a migration or a volume change | No real data exists, so automated backups are not needed yet |
+| RTO | No target for Stage 1; restore duration is measured and recorded | No basis yet for a number; the measurement informs a later decision |
+| Backup command | `docker compose exec -T postgres pg_dump -Fc -U store_dev store_dev > ~/store-backups/postgres/<UTC timestamp>.dump` | No published port; the connection uses the Unix socket inside the container |
+| Restore test | Restore into a separate disposable PostgreSQL container with its own temporary volume and network, then compare contents. The source volume is never touched. Also test a missing and a corrupt backup file | Required by L05: restore to separate disposable local storage and do not delete the source volume |
+
+**Limit:** Documentation of the strategy only; no backup taken, no directory created and no restore run.
+
+## Stage 1 L05 — persistence, backup and restore (2026-11-26)
+
+**Purpose:** Learning step L05 of the Stage 1 checklist: verify persistence across container recreation, take a backup under the local strategy, restore it into separate disposable storage, compare contents and test missing and corrupt backups. Each step was approved by the owner. Rootless daemon, docker context `rootless`. Only the `postgres` service was started.
+
+**Synthetic data:** Schema `stage1_check`, table `l05_rows (id integer primary key, label text not null)`, three rows: an English label, an Arabic label and a mixed Arabic/English label. Fingerprint query: `count(*)` and `md5(string_agg(id || ':' || label, ',' ORDER BY id))`. MD5 is used for comparison only, not for security. The schema is test data, not an application migration; whether to drop it is decided before Stage 2.
+
+| # | Command | Result |
+|---|---|---|
+| 1 | `docker compose up -d postgres`; `docker compose exec -T postgres psql -U store_dev -d store_dev -v ON_ERROR_STOP=1` with the schema, table, insert and fingerprint query | Exit 0. `INSERT 0 3`; rows 3, fingerprint `1f43db8f06cf45116ec6124515e10fd4` |
+| 2 | `docker compose up -d --force-recreate postgres`, then the fingerprint query | Exit 0. Container recreated; rows 3, same fingerprint |
+| 3 | `mkdir -p ~/store-backups/postgres`, `chmod 700` on both directories; in a subshell with `umask 077`: `docker compose exec -T postgres pg_dump -Fc -U store_dev store_dev > <file>.partial && mv <file>.partial <file>` | Exit 0. `store_dev-20261126T073023Z.dump`, mode 600, 1986 bytes, no `.partial` left; both directories mode 700 |
+| 4 | `docker compose exec -T postgres pg_restore --list < <file>`; `sha256sum <file>` | Exit 0. Lists `SCHEMA stage1_check`, `TABLE` and `TABLE DATA` for `l05_rows`. SHA-256 `fd0a30204044e88ce0d939be2df06f5a82d67defbd22b9ece91fd82077b98b07` |
+| R1–R3 | `docker volume create l05-restore-tmp`; `docker run -d --name l05-restore --network none -e POSTGRES_USER=store_dev -e POSTGRES_DB=restore_check -e POSTGRES_HOST_AUTH_METHOD=trust -v l05-restore-tmp:/var/lib/postgresql <pinned image>`; wait for "PostgreSQL init process complete" in the logs, then `pg_isready` (bounded to 60 s) | Exit 0. Ready after 3 s. `trust` is acceptable only because the container has no network; access is through `docker exec` only |
+| R4 | `sha256sum -c` against the recorded hash; timed `docker exec -i l05-restore pg_restore -U store_dev -d restore_check --no-owner --exit-on-error < <file>` | Checksum `OK`. Restore exit 0 in 0.10 s (measured RTO for three rows only; not a basis for real data) |
+| R5 | Fingerprint query on `restore_check` | Rows 3, fingerprint `1f43db8f06cf45116ec6124515e10fd4`, identical to the source |
+| R6a | `pg_restore --list` with stdin redirected from a missing path | Exit 1. The shell refused before Docker ran: `No such file or directory` |
+| R6b | First 1000 of 1986 bytes copied to a scratch file outside the repository; `createdb corrupt_check`; `pg_restore --exit-on-error -d corrupt_check` from that file | Exit 1. `pg_restore: error: could not read from input file: end of file` |
+| R7 | `docker rm -f l05-restore`; `docker volume rm l05-restore-tmp`; scratch file removed | Exit 0. Only the disposable resources were removed |
+| R8 | `docker volume ls`; fingerprint query on the source database | Exit 0. `store-local_postgres-data` present; rows 3, fingerprint unchanged |
+| 5 | `docker compose stop`, `docker compose down` (without `-v`) | Exit 0. Container and network removed; volume kept |
+
+**Findings:** `--exit-on-error` stops at the first error but does not undo objects created before it, so a failed restore can leave a partly restored database. The restore in R6b may have created the schema and table in `corrupt_check` before failing; this was not inspected before cleanup. Detection of a missing or corrupt backup is shown; recovery by falling back to an older good backup is not, because only one backup exists.
+
+**Strategy amendment (owner, 2026-11-26, after L05):** Backups are written to a `.partial` file and renamed only after `pg_dump` exits 0. Restores use `pg_restore --single-transaction --exit-on-error`, so a failed restore leaves no partial objects. The 2026-11-26 strategy table is otherwise unchanged.
+
+**Open items:** fallback restore from an older backup once a second backup exists; confirm the `--single-transaction` behavior with a corrupt file; decide before Stage 2 whether to drop `stage1_check`.
+
+**Limit:** Local learning step with synthetic data only; no application code, schema migration, real data or security scan.
+
+### L05 closing tests (2026-11-26)
+
+**Purpose:** Close the L05 open items: prove that `--single-transaction` prevents a partial restore, and restore from an older backup. Each step was approved by the owner.
+
+| # | Command | Result |
+|---|---|---|
+| C1–C2 | `docker compose up -d postgres`; bounded `pg_isready`; insert a fourth synthetic row; fingerprint query | Exit 0. Rows 4, fingerprint `83f91325cdd1eeef8ef66be6e470378d` |
+| C3 | Second backup with `umask 077`, `.partial` and rename; `pg_restore --list`; `sha256sum` | Exit 0. `store_dev-20261126T075003Z.dump`, mode 600, 1994 bytes; SHA-256 `772a869d269964fbe1fcede742a4887d21406c12d21791c3840bc9029a8b2c03`. The first backup hash is unchanged |
+| C4 | Disposable container `l05-restore2` with its own volume, `--network none` | Ready after 3 s |
+| C5 attempt 1 | First 997 bytes of the second backup; control restore without `--single-transaction` into `partial_check` | Exit 1, `could not read from input file: end of file`; schema count 0. The cut fell inside the table of contents, so nothing was created and the test could not distinguish the two modes. Stopped and reported |
+| C5 attempt 2 | All but the last 20 bytes (1974 bytes); `pg_restore --list` | Exit 0. Table of contents intact; data truncated |
+| C5b | Control without `--single-transaction` into `partial_check2` | Exit 1, same error; schema count 1 and table row count 0: a partly restored, empty but valid-looking database |
+| C5c | Same file with `--single-transaction --exit-on-error` into `atomic_check` | Exit 1, same error; schema count 0: nothing left behind |
+| C6a | `sha256sum -c` and restore of the older first backup with `--single-transaction` | Checksum `OK`, exit 0; rows 3, fingerprint `1f43db8f06cf45116ec6124515e10fd4`. The fourth row is lost, as expected for an older backup (RPO) |
+| C6b | `sha256sum -c` and restore of the second backup into `restore_check2` | Checksum `OK`, exit 0; rows 4, fingerprint `83f91325cdd1eeef8ef66be6e470378d` |
+| C7–C8 | Remove the disposable container, volume and scratch files; source fingerprint; `docker compose stop` and `down` (without `-v`) | Exit 0. Only disposable resources removed; source rows 4 with the same fingerprint; volume kept; two backups remain |
+
+**Findings:** Without `--single-transaction`, a restore that fails during the data phase leaves an empty but valid-looking schema, which is worse than a clear failure. With it, the same failure leaves nothing. The 2026-11-26 strategy amendment is therefore confirmed. Correction to R6b: its 1000-byte cut most likely fell inside the table of contents as in C5 attempt 1, so the "may have created" note is unlikely; R6b is left unchanged as the original record.
+
+**L05 status:** All L05 checklist tests now have recorded evidence. Owner acceptance is pending.
+
+**Limit:** Local learning step with synthetic data only; no application code, schema migration, real data or security scan.
+
+**Owner acceptance (2026-11-26):** The owner accepted L05. This does not accept Stage 1 as a whole or authorize Stage 2.
+
+## Stage 1 L08 — health checks (2026-11-26)
+
+**Purpose:** Learning step L08 of the Stage 1 checklist: make readiness observable, observe starting, healthy and unhealthy states and recovery, and confirm that probe output reveals no secrets. Each step was approved by the owner. Rootless daemon, docker context `rootless`.
+
+**Configuration:** PostgreSQL healthcheck `pg_isready -h 127.0.0.1 -U store_dev -d store_dev`: TCP to loopback instead of the Unix socket, because during first-time initialization the image runs a temporary server that listens on the socket only. Redis healthcheck: `redis-cli --user healthcheck --askpass PING` with the password read from a new secret file, and the reply compared with `PONG`, because `redis-cli` exits 0 even on `NOAUTH` and `NOPERM` (L04). Both use `interval: 10s`, `timeout: 3s`, `retries: 3`, `start_interval: 1s`; `start_period` is 30s for PostgreSQL and 10s for Redis. These are local operating values, not business values.
+
+**Synthetic secret:** `.secrets/redis_health_password.txt` (mode 644, read inside the container by the Redis user; the directory is mode 700). A third ACL line `user healthcheck on #<SHA-256> resetkeys resetchannels -@all +ping` was appended: this user can run `PING` only and has no key or channel access. The value was not printed and is ignored by Git.
+
+| # | Command | Result |
+|---|---|---|
+| H1 | `docker compose config --quiet`; `docker compose up -d`; bounded 60 s poll of `.State.Health.Status` | Exit 0. Both `starting` at 0 s and `healthy` at 1 s; `docker compose ps` shows `(healthy)` |
+| H2 | `docker inspect` health state of both containers; `grep -c -F` for each of the three secret values without printing them | 0 matches for every secret in both containers |
+| H3 | Override file outside the repository pointing `redis_health_password` at a wrong random value; `docker compose up -d --force-recreate redis`; bounded poll | `starting`, then `unhealthy` at 32 s (10 s start period, then three failures at 10 s intervals). The container stayed `Up`. Health log: five entries with exit 1 and empty output |
+| H4 | `docker compose up -d --force-recreate redis` without the override; bounded poll | `healthy` at 1 s |
+| H5 | `docker compose stop`, `down` (without `-v`); scratch files removed | Exit 0. Containers and networks removed; volume kept |
+
+**Findings:** A healthcheck is information only: Docker did not restart or stop the unhealthy container, which has `restart: "no"`. Dependants will use `depends_on: condition: service_healthy` once an API service exists. Suppressing the probe's stderr keeps secrets out of the health log but also removes the failure reason; service logs (L06) are the diagnostic source. A healthcheck is not proof of data integrity or security.
+
+**Open items:** H2 has no positive control (a known value that the same search detects); the unhealthy path was tested for Redis only, not PostgreSQL.
+
+**Limit:** Local learning step with synthetic configuration only; no application code, real data or security scan.
+
+**Owner acceptance (2026-11-26):** The owner accepted L08. This does not accept Stage 1 as a whole or authorize Stage 2.
+
+## Stage 1 L06 — logs and debugging (2026-11-26)
+
+**Purpose:** Learning step L06 of the Stage 1 checklist: limit log retention, show that logs reveal no secrets (with a positive control), trigger a controlled configuration error, find its source in the logs and recover. Each step was approved by the owner. Rootless daemon, docker context `rootless`.
+
+**Configuration:** The default logging driver is `json-file` with no size limit. `compose.yaml` adds a shared `x-logging` anchor (`json-file`, `max-size: "10m"`, `max-file: "3"`, about 30 MB per container) used by both services. These are local operating values.
+
+| # | Command | Result |
+|---|---|---|
+| G0 | `docker info --format '{{.LoggingDriver}}'` | `json-file` |
+| G2 | `docker compose config --quiet`; `up -d`; bounded health poll; `docker inspect` `.HostConfig.LogConfig` | Exit 0. Both healthy after 3 s; both show `json-file` with `max-file 3`, `max-size 10m` |
+| G3 | Positive control: write a random canary to Redis PID 1 stdout through `/proc/1/fd/1` | Failed, exit 2: `Permission denied` (exec runs as root, PID 1 runs as the redis user, rootless). Not a valid control; stopped and reported |
+| G4 | Wrong password as a canary: `docker compose exec -e PGPASSWORD=<canary> postgres psql -h 127.0.0.1 ...` | Unexpected: exit 0, `SELECT 1` returned 1. Loopback TCP inside the container uses `trust` (see correction below); no authentication failure occurred. Stopped and reported |
+| G3b | Positive control: connect with a random canary as the role name | Exit 2, `FATAL: role "<canary>" does not exist`; the canary is found once in the PostgreSQL logs, so the search method detects a present value |
+| G4b | Wrong password as a canary from a disposable peer container: `docker run --rm --network store-local_db -e PGPASSWORD=<canary> <pinned postgres image> psql -h postgres ...` | Exit 2, `FATAL: password authentication failed for user "store_dev"`, `DETAIL: Connection matched ... pg_hba.conf line 128: "host all all all scram-sha-256"`. Canary found 0 times |
+| G5 | `grep -c -F` of each of the three real secret values over `docker compose logs`, without printing them | 0 matches each, now with the G3b positive control |
+| G6 | Override file outside the repository pointing `redis_acl` at an invalid ACL file (`+@notacategory`); `up -d --force-recreate redis` | `up` exit 0, then `Exited (1)`. Log: `Aborting Redis startup because of ACL errors: /run/secrets/redis_acl:2: Error in applying operation '+@notacategory': Unknown command or category name in ACL` |
+| G7 | `up -d --force-recreate redis` without the override | Healthy after 1 s |
+| G8 | `docker compose stop`, `down` (without `-v`); scratch files removed | Exit 0. Containers and networks removed; volume kept |
+
+**Findings:** Logs identify the file, line and token of a configuration error, which the empty health log (L08) does not. A `docker compose up` exit 0 does not prove the service stays running; check the state afterwards. Redis prints the failing ACL operation, so a malformed password hash operation could appear in the logs; not tested, reviewed in L10. PostgreSQL does not log wrong passwords but does log role names, so a password typed into a user name field would be logged; relevant to application design. G4b is a first partial positive control for L04: a peer on the `db` network reaches PostgreSQL and is rejected only at authentication.
+
+**Correction to L02 and L04:** The `initdb` warning about `trust` for local connections covers loopback TCP (`127.0.0.1`, `::1`) inside the container as well as the Unix socket, not the socket only. Connections from other containers match `host all all all scram-sha-256`. Changing the local authentication method is deferred to L10 by the owner (2026-11-26); it applies at initialization only, so the existing volume would need an edited `pg_hba.conf` or a re-initialization with restore.
+
+**Open items:** a correct-password connection from a peer (L09); the Redis ACL error output for a malformed hash (L10); the `pg_hba.conf` local `trust` decision (L10).
+
+**Limit:** Local learning step with synthetic configuration only; no application code, real data or security scan.
+
+**Owner acceptance (2026-11-26):** The owner accepted L06. This does not accept Stage 1 as a whole or authorize Stage 2.
+
+## Stage 1 L09 — PostgreSQL and Redis connectivity (2026-11-26)
+
+**Purpose:** Learning step L09 of the Stage 1 checklist: permitted connections succeed, wrong credentials and unassigned peers are denied, the database is available after a restart and cache loss is safe. No API service exists yet, so disposable client containers on the same networks stand in for it. Each step was approved by the owner. Rootless daemon, docker context `rootless`.
+
+**Clients:** `docker run --rm` with the pinned PostgreSQL or Redis image. The PostgreSQL password file is mounted read-only and read into `PGPASSWORD` inside the client shell, so it does not appear in the container configuration. Redis passwords are sent on stdin with `--askpass`. Wrong passwords are random synthetic values, never printed.
+
+| # | Command | Result |
+|---|---|---|
+| P0 | `docker compose up -d`; bounded health poll | Both healthy after 2 s |
+| P1 | Client on `store-local_db`, correct password: `psql -h postgres -U store_dev -d store_dev -Atc "SELECT current_user, count(*) FROM stage1_check.l05_rows"` | Exit 0. `store_dev\|4` |
+| P2 | Same client, wrong password | Exit 2. `FATAL: password authentication failed for user "store_dev"` |
+| P3 | Client on `store-local_cache`: `pg_isready -h postgres -t 3` | Exit 2. `postgres:5432 - no response` |
+| P4 | Client on `store-local_cache`, `store_app`: `SET l09:check ok EX 300`, then `GET l09:check` | `OK`, then `ok` |
+| P5 | Same client, wrong password on stdin | `AUTH failed: WRONGPASS invalid username-password pair or user is disabled.`, then `NOAUTH Authentication required.` (exit 0; the reply text is the result) |
+| P6 | Same client, `healthcheck` user: `GET l09:check` | `NOPERM User healthcheck has no permissions to run the 'get' command` |
+| P7 | Client on `store-local_db`: `redis-cli -h redis -t 3 PING` | Exit 1. `Could not connect to Redis at redis:6379: Temporary failure in name resolution` |
+| P8 | `docker compose restart postgres`; bounded health poll; P1 query with fingerprint | Healthy after 2 s; `store_dev\|4\|83f91325cdd1eeef8ef66be6e470378d` (same data as the L05 closing tests) |
+| P9 | `docker compose restart redis`; bounded health poll; `GET l09:check`; `SET` again; `GET` | Healthy after 1 s; the key is gone (empty reply); `OK`; `ok` |
+| P10 | `docker compose stop`, `down` (without `-v`) | Exit 0. Containers and networks removed; volume kept |
+
+**Findings:** P1 and P4 are the positive controls for the L04 isolation tests T5 and T6 and for P3 and P7: the same kind of client connects from the assigned network and fails from the other one. The PostgreSQL correct-password peer connection closes the L06 open item. Redis loses all data on restart (no persistence, `/data` on tmpfs), so the application must never keep the only copy of financial, stock or payment state in Redis, and must never treat a cached value as payment success.
+
+**Not covered:** one client on both networks, as the future API will be; application transactions and concurrency (later stages).
+
+**Limit:** Local learning step with synthetic data only; no application code, real data or security scan.
+
+**Owner acceptance (2026-11-26):** The owner accepted L09. This does not accept Stage 1 as a whole or authorize Stage 2.
+
+## Stage 1 L10 — container privileges and security, part 1 (2026-11-26)
+
+**Purpose:** Learning step L10 of the Stage 1 checklist: inspect effective users, capabilities, mounts, network and socket absence, narrow privileges without breaking persistence, and review open security items from earlier steps. Rootless daemon, docker context `rootless`.
+
+**Authorization note:** The owner approved up to 50 steps including Git while away and, during this work, agreed in advance to the assistant's recommendations. Changes below marked **adopted** were made under that advance approval after tests passed and are reversible by reverting `compose.yaml`. They are flagged for owner review. Items needing `sudo`, a new tool or a data volume change were not done.
+
+**Inspection before changes:**
+
+| # | Check | Result |
+|---|---|---|
+| I1 | `docker inspect` both containers | Not privileged; no `cap_add`/`cap_drop`; no `security_opt`; writable root filesystem; own network only; private IPC; secrets bind-mounted read-only; PostgreSQL data on the named volume; Redis `/data` on tmpfs |
+| I2 | `/proc/1/status` in each container | Both main processes run as UID/GID 999 with no effective capabilities. PostgreSQL: bounding set `a80425fb` (Docker default: chown, dac_override, fowner, fsetid, kill, setgid, setuid, setpcap, net_bind_service, net_raw, sys_chroot, mknod, audit_write, setfcap), `NoNewPrivs 0`. Redis: bounding set empty and `NoNewPrivs 1`, because its entrypoint runs `setpriv --nnp --bounding-set=-all` |
+| I4 | Docker socket paths in each container | Absent in both |
+| I5 | Active `pg_hba.conf` lines | `trust` for `local` and for `127.0.0.1/32` and `::1/128` (including replication); `host all all all scram-sha-256` for all other addresses |
+| I6 | Host groups; LXD presence | The owner's account is in `sudo` and `lxd`. LXD is not installed (`snap list lxd`: no matching snaps; no `lxc`/`lxd` command; services inactive) |
+| — | Scanner tools on the host | `capsh` present; no `trivy`, `grype` or `docker scout` |
+
+**Experiments (override files outside the repository):**
+
+| # | Change | Result |
+|---|---|---|
+| E1 | Both services: `cap_drop: [ALL]`, `cap_add: [SETUID, SETGID]`, `no-new-privileges:true`, `read_only: true` with tmpfs for `/tmp` (and `/run/postgresql`, Redis `/data`); empty tmpfs over `/usr/local/lib/redis/modules` | Redis healthy with no modules loaded. PostgreSQL exited: `chmod: changing permissions of '/var/lib/postgresql/18/docker': Operation not permitted` and `find: ... Permission denied` (root in the container needs file capabilities before switching user). No data was changed |
+| E2 | PostgreSQL `cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID]` | Healthy; main process UID 999, `CapEff 0`, bounding set `cb`, `NoNewPrivs 1` |
+| F1–F3 | Under E2: peer `psql` query; Redis `SET`/`GET`; `pg_dump` with `.partial` and rename to a scratch file | `4\|83f91325cdd1eeef8ef66be6e470378d`; `OK`, `ok`; exit 0, 1994 bytes (scratch file removed) |
+| F4 | Fresh initialization under the same PostgreSQL hardening in a disposable container and volume, `--network none` | Init complete and ready after 3 s; no permission errors; removed |
+| A1 | ACL file with a malformed 63-character hash (random, not a real hash) | Redis exited 1 with `The password hash must be exactly 64 characters and contain only lowercase hexadecimal characters`; the value appeared 0 times in the logs. Closes the L06 open item |
+
+**Adopted in `compose.yaml`:** PostgreSQL `cap_drop: [ALL]`, `cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID]`, `no-new-privileges:true`, `read_only: true`, tmpfs `/run/postgresql` and `/tmp`. Redis `cap_drop: [ALL]`, `cap_add: [SETUID, SETGID]`, `no-new-privileges:true`, `read_only: true`, tmpfs `/tmp` and an empty tmpfs over `/usr/local/lib/redis/modules` so the bundled modules are not loaded (a cache and rate limiter does not need them; this also removes the RediSearch `_FT.DROP` messages from L04).
+
+**Regression with the committed file:**
+
+| # | Check | Result |
+|---|---|---|
+| V1–V2 | `docker compose config --quiet`; `up -d --force-recreate`; health; `docker inspect`; `/proc/1/status` | Both healthy after 2 s; settings applied as above; both main processes UID 999, `CapEff 0`, `NoNewPrivs 1`; 0 Redis modules loaded |
+| V3 | Peer `psql` query; Redis `PING` as `store_app` | `4\|83f91325cdd1eeef8ef66be6e470378d`; `PONG` |
+| V4 | Write to the root filesystem and to the granted storage | `/etc` and `/usr`: `Read-only file system`; PostgreSQL data directory and Redis `/data`: writable |
+| V5 | Three real secret values over all service logs (method validated in L06 G3b) | 0 matches each |
+| V6 | `docker compose down` (without `-v`) | Exit 0; only the volume remains |
+
+**Recommendations pending the owner (not done):**
+- **`lxd` group:** LXD is not installed, so membership only adds root-equivalent risk. Recommended: the owner runs `sudo gpasswd -d <user> lxd` and logs in again. Needs `sudo`.
+- **`pg_hba.conf` local `trust`:** Recommended to keep for Stage 1 and record as an accepted local risk, because anyone who can run `docker exec` already controls the container, and peers already require `scram-sha-256`. Changing it needs an edited `pg_hba.conf` in the volume or a re-initialization with restore, and would require passwords for the documented backup command. Revisit for any shared or production environment.
+- **Image scans:** No scanner is installed. Recommended: Trivy run as a pinned container image (no host installation), scanning both pinned images. This downloads a new image and a vulnerability database, so it needs a separate owner decision. Critical and High findings must be resolved or explicitly assessed before Stage 1 closes.
+- **`sys_resource` for Redis:** dropped by `cap_drop: [ALL]`; Redis may not raise its open-files limit. No effect observed locally.
+
+**L10 status:** In progress. Remaining: owner review of the adopted changes, the `lxd` and `pg_hba` decisions, and image scans.
+
+**Limit:** Local learning step with synthetic configuration only; no application code, real data or vulnerability scan.
+
+## Stage 1 L07 — environment and secrets, repository scan (2026-11-26)
+
+**Purpose:** Part of learning step L07: confirm that no secret value or Redis ACL hash is in a tracked file or in Git history, and that ignore rules cover local secret files. Read-only; done under the owner's advance approval of 50 steps. Earlier L07 evidence: missing secret file fails safely (L02 negative test), invalid ACL configuration fails with a clear log line (L06 G6), no secret values in service or health logs (L06 G5, L08 H2, L10 V5).
+
+| # | Check | Result |
+|---|---|---|
+| K0 | Positive control: the pinned PostgreSQL index digest with `git grep -c -F` on `HEAD` and `git log -p --all \| grep -c -F` | Found in 2 tracked files and 3 history lines, so the search method detects a present value |
+| K1 | Each of the three secret values and both ACL password hashes, on `HEAD`, full history and the working tree outside `.git` and `.secrets` (values not printed) | 0 in every case |
+| K2 | `git check-ignore` for `.secrets/postgres_password.txt`, `.secrets/redis_users.acl`, `.env`, `.env.local` | All ignored |
+| K3 | `git ls-files` | 15 files: documentation, `verify_docs.py`, `compose.yaml` and `.gitignore`; no secret or environment files |
+| K4 | Modes | `.secrets` 700; `redis_app_password.txt` 600; files read inside containers (`postgres_password.txt`, `redis_health_password.txt`, `redis_users.acl`) 644 |
+
+**Not yet covered by L07:** build context, image layers and history leakage checks need a project Dockerfile (L03); frontend variables need a frontend (later stage).
+
+**Limit:** Repository and local file checks only; no image content scan.
+
+### L10 owner decisions (2026-11-26)
+
+1. **Adopted hardening:** The owner reviewed and confirmed the L10 part 1 changes in `compose.yaml` (capabilities, `no-new-privileges`, read-only root filesystems, Redis modules disabled).
+2. **`lxd` group:** The owner accepted the recommendation to remove the account from the `lxd` group, since LXD is not installed. The owner runs the command (`sudo`); the result is checked with `id -nG` after a new login. Pending.
+3. **`pg_hba.conf` local `trust`:** Accepted by the owner as a local Stage 1 risk: `trust` for the Unix socket and loopback inside the PostgreSQL container stays; peers on the `db` network require `scram-sha-256` (L06 G4b, L09 P2). Must be revisited for any shared, staging or production environment.
+4. **Image scans:** The owner accepted the recommendation to scan with Trivy as a pinned container image. Before running it, a check of public sources found that `aquasec/trivy` images on Docker Hub were compromised in March 2026 (advisory GHSA-69fq-xp46-6x23, CVE-2026-33634): backdoored images were published under the `0.69.4`, `0.69.5`, `0.69.6` and `latest` tags and stole credentials. On 2026-11-26 `aquasec/trivy:latest` resolved to index digest `sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb` with no version annotation. No scanner image was pulled or run; the choice of scanner and its provenance checks return to the owner.
+
+### L10 follow-up: `lxd` removal and first image scans (2026-11-26)
+
+**`lxd` group:** The owner ran `sudo gpasswd -d <user> lxd`. `getent group lxd` now shows no members (`lxd:x:114:`). The current shell still lists `lxd` in `id -nG` until the next login; recheck after logging in again.
+
+**Scanner choice (owner option A):** Grype instead of Trivy, because no compromise of Grype was found and its image carries version, revision and source labels. Image `docker.io/anchore/grype:v0.122.1`, index digest `sha256:661583704a253c0448ed63998b5ea2cd9d5a76ee71eedc4aed439b8ce3e93a1c` (the version tag and `latest` resolved to the same digest), created 2026-11-18, source `github.com/anchore/grype` revision `8f3ddeddc4a4ed6314248aaf0a7c510f98db8882`.
+
+**Isolation:** `docker run --rm --platform linux/amd64 --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true`, a named cache volume `l10-grype-cache` for the vulnerability database and no other mounts: no secrets, no Docker socket, no `~/.docker`. Images were read from the registry by digest (`registry:` source), not from the local daemon. Network: default bridge only, for the registry and the database download.
+
+| Image (linux/amd64 manifest scanned) | Critical | High | Medium | Low | Negligible | Unknown | With a fix available |
+|---|---|---|---|---|---|---|---|
+| PostgreSQL `18.7-trixie` (`sha256:32f5fdbf4d27...`) | 1 | 110 | 99 | 31 | 112 | 11 | 4 (all Unknown) |
+| Redis `8.2.11-bookworm` (`sha256:0e125214188...`) | 2 | 55 | 99 | 19 | 65 | 4 | 0 |
+
+Vulnerability database built 2026-11-26T06:22:34Z. Every Critical and High finding is in a Debian base package, and Debian marks each as `wont-fix` or `not-fixed`, so no image update fixes them today. Critical findings: PostgreSQL image `CVE-2026-6653` in `libxml2` (`wont-fix`); Redis image `CVE-2026-5450` in `libc6`/`libc-bin` (`wont-fix`). High findings are concentrated in OpenSSL, libxml2, glibc, util-linux, perl, gnupg, ncurses, sqlite, krb5, gcc runtime libraries and acl.
+
+**Current mitigations (not a resolution):** no host ports; internal networks; main processes non-root with no effective capabilities, `no-new-privileges` and read-only root filesystems (L10 part 1); Redis modules disabled; synthetic data only.
+
+**Status:** L10 requires Critical and High findings to be resolved before Stage 1 closes. With no fixes available, each Critical finding needs an individual reachability assessment and an owner decision (accept with mitigations and rescan, change variant or base, or wait for fixes). High findings need at least a grouped assessment. Not yet done; the assistant has not assessed exploitability of any finding.
+
+**Limit:** One scan with one tool; scanner results can include false positives and false negatives. Raw JSON results are kept outside the repository.
+
+### L10 finding assessment (2026-11-26)
+
+**Sources:** Debian security tracker pages for each Critical CVE (read 2026-11-26) and the descriptions embedded in the Grype results. NVD pages returned no readable content to the fetch tool, so NVD scores are as reported by Grype only.
+
+| CVE (image) | What is affected | Debian status | Reachability in this project |
+|---|---|---|---|
+| `CVE-2026-6653` (PostgreSQL, `libxml2`) | Use after free in `xmlParseInternalSubset` (DTD internal subset); crafted XML causes denial of service. Grype CVSS 9.8 | trixie `vulnerable`, NOTES `[trixie] - libxml2 <no-dsa> (Minor issue)`; fixed in forky/sid `2.15.4+dfsg-1` | PostgreSQL uses libxml2 for its `xml` type and XML functions. Reachable only by an authenticated database role that submits crafted XML; impact is a crashed backend (DoS). No unauthenticated path: no host port, internal network, `scram-sha-256` for peers |
+| `CVE-2026-5450` (Redis, `glibc`) | One-byte heap overflow when a program calls the `scanf` family with `%mc` and an explicit width greater than 1024 | bookworm `vulnerable`, NOTES `[bookworm] - glibc <no-dsa> (Minor issue)`; fixed in trixie `2.41-12+deb13u5` | Requires the program itself to use that format; not verified for `redis-server`. The PostgreSQL trixie image already has the fixed glibc |
+
+**High findings, grouped:**
+- Local privilege escalation through setuid tools or privileged helpers (util-linux mount and nsenter, acl, PAM, ncurses `infocmp`): mitigated because no interactive users exist in the containers, all capabilities are dropped, `no-new-privileges` is set and the root filesystem is read-only.
+- OpenSSL issues in QUIC, CMS/PKCS#7, DANE and AES-GCM-SIV: neither service has TLS or these features enabled locally.
+- libxml2 issues in XPointer, XInclude, Python bindings, URI escaping and dictionary handling: same authenticated-only path as `CVE-2026-6653`.
+- Tools and libraries not used by the running services in this setup (perl, gnupg, sqlite, gzip, Kerberos with no GSS authentication configured, Cyrus SASL, libtasn1): not reachable from the service ports.
+- libstdc++ and zlib: possible indirect use; no attacker-controlled input path identified locally.
+These are assessments from descriptions, not exploit tests.
+
+**Decision (owner advance approval of recommendations, 2026-11-26; flagged for review):** Accept all Critical and High findings for local Stage 1 with synthetic data under these conditions:
+1. Rescan both images with the pinned Grype image whenever an image digest changes, and before any shared, staging or production environment.
+2. The application must not pass untrusted XML to PostgreSQL XML functions; record this as a Stage 2 and Stage 8 design constraint.
+3. Prefer a Redis 8.2 image on a Debian base with the fixed glibc when one is published, or re-evaluate the variant at the next image review.
+4. This acceptance does not cover any non-local environment; Stage 14 requires a new scan and assessment.
+
+**L10 status:** Inspection, hardening, regression, image scans and finding assessment recorded. Owner review of the adopted items is pending.
+
+## Stage 1 L03 — Dockerfile and .dockerignore, learning demo (2026-11-26)
+
+**Purpose:** Learning step L03 and the image part of L07: show what a Dockerfile and `.dockerignore` do, and check image filesystem and history for leakage with synthetic canaries. No application exists yet, so a throwaway demo was built in a scratch directory outside the repository and removed afterwards. Done under the owner's advance approval of the assistant's recommendations; nothing was added to the repository except this record.
+
+**Demo:** Base `docker.io/library/busybox:1.37.0` pinned by index digest `sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec`. Dockerfile: `ARG BUILD_NOTE`, a `RUN` that writes only the length of `BUILD_NOTE` to a file, `COPY . /app`, `USER 65534:65534`. Context: `hello.txt`, a file canary in `secret-canary.txt` and in `.env`. `.dockerignore`: `secret-canary.txt`, `.env`, `.env.*`, `Dockerfile`, `.dockerignore`. A separate random canary was passed with `--build-arg BUILD_NOTE=<canary>`. Builder: rootless BuildKit v0.26.2.
+
+| # | Check | With `.dockerignore` | Without (positive control) |
+|---|---|---|---|
+| B1/B2 | `docker build -q` | Exit 0 | Exit 0 |
+| D1 | `ls -A /app` in the image | `hello.txt` only | `.env`, `Dockerfile`, `dockerignore.off`, `hello.txt`, `secret-canary.txt` |
+| D2 | File canary in the exported image filesystem | 0 | 2 |
+| D3 | Build-arg canary in the exported filesystem | 0 | 0 |
+| D4 | Build-arg canary in `docker history --no-trunc` | **2** | **2** |
+| D5 | Build-arg canary in `docker image inspect`; image user | 0; `65534:65534` | 0; `65534:65534` |
+
+History lines (canary masked): `ARG BUILD_NOTE=<canary>` and `RUN |1 BUILD_NOTE=<canary> /bin/sh -c ...`.
+
+**Findings:** `.dockerignore` keeps files that Git ignores out of the build context; without it, `COPY . /app` copied both secret files into the image. A build argument is recorded in the image history even when no file contains it, so `ARG` and `--build-arg` must never carry secrets; use BuildKit secret mounts (`RUN --mount=type=secret`) for build-time secrets in later stages. Project Dockerfiles must pin base images by digest, set a non-root `USER` and use an allowlist-style `.dockerignore`.
+
+**Cleanup:** Both demo images and all scratch files were removed; no `l03-demo` image remains.
+
+**Limit:** Learning demo only; no project Dockerfile, application image or production build. The project Dockerfiles arrive with application code and must repeat D1–D5.
+
+## Stage 1 L11 — final regression and draft Stage 1 report (2026-11-26)
+
+**Final regression with the committed `compose.yaml`:**
+
+| # | Check | Result |
+|---|---|---|
+| Z0 | `docker compose config --quiet`; `up -d`; health | Exit 0; both healthy after 2 s |
+| Z1 | One hardened client container on both `db` and `cache` (stand-in for the future API), Redis image, `sh` probes | Redis `PING` as `store_app`: `PONG`. PostgreSQL probe reported unreachable, but the probe was invalid: `sh` in that image is `dash`, which has no `/dev/tcp`. Test error, not a configuration result |
+| Z1b | Same setup with the PostgreSQL image and `bash` | `psql` as `store_dev` with the real password: `store_dev`; `bash` `/dev/tcp/redis/6379`: reachable. `/bin/sh` confirmed as `/usr/bin/dash`. Closes the L09 "one client on both networks" item |
+| Z2 | Client on `cache` to PostgreSQL; client on `db` to Redis; wrong PostgreSQL password; host listeners | `no response`; `Temporary failure in name resolution`; `password authentication failed`; no host listener on 5432 or 6379 |
+| Z3 | Peer `psql` fingerprint query | `4\|83f91325cdd1eeef8ef66be6e470378d` |
+| Z4 | Three real secret values over all service logs | 0 matches each |
+| Z5 | `docker compose down` (without `-v`) | Exit 0; no containers remain |
+
+**Draft end-of-stage report (owner acceptance pending):**
+
+```text
+Stage: 1 — local development environment (Ubuntu, rootless Docker Engine, Docker Compose, synthetic data only)
+Work completed: L01–L11 learning steps with recorded evidence; compose.yaml with pinned PostgreSQL 18.7-trixie and Redis 8.2.11-bookworm, Compose secrets, internal per-service networks, no host ports, healthchecks, log rotation, dropped capabilities, no-new-privileges, read-only root filesystems, Redis ACL users and disabled Redis modules; local backup/restore strategy with tested restore and fallback.
+Files changed: compose.yaml, .gitignore, docs/architecture/verification.md, docs/architecture/release-v1.5.md (status line).
+Tests added: none in code (no application yet); documentary checks via verify_docs.py; runtime checks recorded in this file (L02–L11).
+Commands executed: as recorded per step above, each with exit status.
+Results (Passed/Failed/Not run): Passed — all recorded runtime checks after the corrections noted in each step. Failed then corrected — L02 image filter, L05 corruption attempt 1, L06 G3/G4, L11 Z1 probe. Not run — application lint/typecheck/unit/integration/API/E2E/concurrency tests (no application code); PostgreSQL unhealthy-state test.
+Security review and risks: rootless daemon, no Docker socket in containers, dropped capabilities, read-only roots, no host ports, scram-sha-256 for peers; Grype scans with 3 Critical and 165 High OS-package findings, none fixable today, accepted for local Stage 1 under conditions (rescan on digest change, no untrusted XML to PostgreSQL, Redis base review, new assessment before any non-local environment); local pg_hba trust accepted for Stage 1; lxd membership removed.
+Database/migrations checked: no application migrations (Stage 2). Test schema stage1_check with four synthetic rows exists in the local volume.
+Known issues: Grype findings above; Redis sys_resource dropped; PostgreSQL unhealthy path untested; items adopted under advance approval await owner review.
+Acceptance gate: Pending owner decision.
+Approval required before next stage: Yes — owner acceptance of L03, L07, L10, L11 and Stage 1 as a whole, and a separate Stage 2 authorization.
+```
+
+**Open owner decisions before Stage 1 can close:**
+1. Review the items adopted under advance approval: L10 hardening, the conditional acceptance of Critical and High findings, and the L03 demo approach.
+2. Confirm the `lxd` removal after a new login (`id -nG`).
+3. Decide whether `stage1_check` is dropped before Stage 2.
+4. Decide whether application version choices (Node.js, NestJS, Prisma, React) belong to Stage 1 or to the first stage that adds application code (`stage-plan.md` requires a compatibility review "before relevant implementation").
+5. Accept L03, L07, L10, L11 and Stage 1, or request more work.
+
+**Limit:** Local, synthetic, documentation and container checks only. Stage 1 is not accepted by this record, and nothing here authorizes Stage 2, merge into `main` or any live provider.
+
+## Owner Stage 1 acceptance — 2026-11-26
+
+**Statement:** On 2026-11-26 the owner approved the assistant's recommendations for the five open decisions listed in the L11 record. Item by item:
+
+1. **Items adopted under advance approval:** confirmed — the L10 hardening in `compose.yaml`, the conditional acceptance of Critical and High image findings with its four conditions, and the L03 demo built outside the repository.
+2. **`lxd` removal:** confirmed. `getent group lxd` shows no members; the current login session predates the change (`id -nG` still lists `lxd`), so a check after the next login remains open.
+3. **Test schema `stage1_check`:** kept for now; dropped at the start of Stage 2 after a backup under the local strategy, as its own approved step.
+4. **Application versions (Node.js, NestJS, Prisma, React):** decided at the start of the first stage that adds application code, with the compatibility review required by `stage-plan.md` before that implementation. Not a Stage 1 item.
+5. **Acceptance:** the owner accepts L03, L07, L10 and L11, and accepts Stage 1 as documented in this file.
+
+**Stage 1 gate:** **PASS** (owner acceptance 2026-11-26) for the local development environment with synthetic data only.
+
+**Carried forward:** Grype finding conditions (rescan on digest change, no untrusted XML to PostgreSQL, Redis base review, new assessment before any non-local environment); local `pg_hba.conf` `trust` accepted for local use only; PostgreSQL unhealthy-state test not run; `lxd` check after the next login; Redis `sys_resource` dropped; current-release banners in the architecture documents still describe Stage 1 as started and are updated, together with `verify_docs.py`, as a separate step.
+
+**Not authorized by this statement:** Stage 2 or any later stage, application code, dependency installation on the host, merge into `main`, live providers, paid hosting, real data or deployment. Each needs a separate explicit owner decision.
+
+### Stage 1 pass-condition check and explicit owner confirmation (2026-11-26)
+
+**Owner instruction:** merge properly into `main`, check the Stage 1 pass conditions, and treat Stage 1 as passed by the owner explicitly if they are met. The Stage 0 branch was merged first as PR #1 with a merge commit (`c2cc2ed`, parents `f426f8b` and `fe18d5e`; tree identical to the Stage 0 branch tip).
+
+| # | Condition (source) | Evidence | Result |
+|---|---|---|---|
+| 1 | Every learning step L01–L11 has recorded evidence (`stage-plan.md` checklist) | One section per step in this file, L01 to L11 | Met |
+| 2 | Owner acceptance of each step (`AGENTS.md` rule 1) | Acceptance lines for L02, L04, L05, L06, L08, L09 and the 2026-11-26 statement for L03, L07, L10, L11; L01 accepted before L02 | Met |
+| 3 | Relevant tests pass and results are reported (`AGENTS.md` rules 4 and 12) | `verify_docs.py` default exit 0, `--self-test` 2019 checks exit 0, `--scan-arabic` 0 lines exit 0; runtime regression Z0–Z5. No application code exists, so no lint, typecheck or application tests apply | Met |
+| 4 | Security review; Critical and High findings resolved (`AGENTS.md` rule 12, L10) | L10 inspection, hardening and Grype scans. The 3 Critical and 165 High OS-package findings have no fix available and are **accepted with conditions**, not fixed | Met by owner risk acceptance, limited to local Stage 1 |
+| 5 | Documentation updated (`AGENTS.md` rule 12) | v1.5 banners state the Stage 1 acceptance and that Stage 2 is not authorized; enforced by `verify_docs.py` | Met |
+| 6 | Scope limits of the Stage 1 authorization | `docker compose config`: only `postgres` and `redis`, both pinned by digest, 0 `ports:` entries, 0 privileged containers; synthetic data only; no live providers or paid services | Met |
+| 7 | No secrets in Git (L07) | 0 occurrences of each secret value in full history; 0 tracked `.env` or `.secrets/` files | Met |
+| 8 | Backup and restore strategy with a tested restore (L05) | Two backups, mode 600, directory 700; restore, single-transaction and fallback tests passed | Met |
+
+**Non-blocking items carried forward:** PostgreSQL unhealthy-state test not run; `lxd` check after the next login; the Grype finding conditions; local `pg_hba.conf` `trust`.
+
+**Owner confirmation:** the conditions are met, so under the owner's instruction Stage 1 gate is **PASS**, confirmed explicitly by the owner on 2026-11-26. Merging Stage 1 into `main` is authorized by the same instruction. Stage 2 remains not authorized.
