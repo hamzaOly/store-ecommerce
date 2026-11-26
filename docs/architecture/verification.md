@@ -1027,3 +1027,38 @@ Approval required before next stage: Yes — owner acceptance of L03, L07, L10, 
 **Status:** Stage 2 authorized, not started. Step 1 done: local `main` fast-forwarded to `ba4f50d` and branch `stage-2/data-model` created from it. Each Stage 2 step needs its own explicit owner approval. Planned next steps: read the Stage 2 section of the master reference; application version and compatibility review (Node.js, NestJS, Prisma); a backup, then dropping `stage1_check`.
 
 **Limit:** Documentation only.
+
+## Stage 2 planning decisions — 2026-11-26
+
+**Inputs read (read-only):** master reference sections A, C, D (Stage 2), E, G and the v1.5 supersession; the Stage 2 row and v1.5 overlay of `stage-plan.md`; `domain-model.md`. Stage 2 maps the approved domain model, with the v1.5 changes (KWD in integer fils; wallet, WhatsApp, OTP, Sales handoff and KWD refund records; independent state machines; no stored carrier fee), to reviewed Prisma/PostgreSQL migrations with FK, UNIQUE and CHECK constraints, field encryption where warranted and protected history, tested on a real PostgreSQL. The USD and FX tables in the master Stage 2 list are superseded for release one.
+
+**Owner decisions in principle (2026-11-26):**
+
+| ID | Decision |
+|---|---|
+| D2 | Node.js tooling runs in a container from a pinned image, not installed on the host |
+| D3 | Start with `apps/api` only, following the proposed repository structure |
+| D4 | Separate database roles: a migration role that owns the schema and an application runtime role without DDL. **Owner addition:** the runtime role gets INSERT only on financial tables (no UPDATE or DELETE); corrections are compensating entries |
+| D5 | Vitest, Supertest, ESLint and Prettier as the test, lint and format tools |
+| D6 | Stage 2 in units: S2.1 toolchain, empty NestJS/Prisma project and database roles; S2.2 identity and RBAC; S2.3 catalog and inventory; S2.4 orders and holds; S2.5 wallet, payment evidence and communications; S2.6 suppliers and fulfillment; S2.7 refunds and ledger; S2.8 audit, outbox and idempotency. Each unit has its own migrations, tests and owner acceptance |
+| D7 | Field encryption (AES-256-GCM) at least for phone numbers and addresses, key as a local secret file. **Owner addition:** discuss a blind index for phone lookup and uniqueness in S2.2 |
+| D8 | Back up, then drop the `stage1_check` test schema as the first step of S2.1 |
+
+## Stage 2 application version decision — 2026-11-26
+
+**Decision (owner, 2026-11-26, option A):** Node.js 24.22.3 LTS (Krypton) on the Debian trixie-slim Docker Official Image, NestJS 12, Prisma ORM 7.10.x and TypeScript 6. Exact package versions are pinned in `package.json` with a committed lockfile; `latest` is never used.
+
+| Evidence | Source and result |
+|---|---|
+| Node.js schedule | nodejs.org previous releases and the nodejs/Release schedule: 26 Active LTS since 2026-10-28, EOL 2029-04-30, latest 26.13.1; 24 Maintenance LTS since 2026-10-20, EOL 2028-04-30, latest 24.22.3; 22 Maintenance LTS, EOL 2027-04-30; 27 Alpha |
+| NestJS | GitHub releases: v12.6.2 (2026-11-25) latest. Migration guide: applications need Node.js 20.19+ or 22.12+; the CLI and schematics need 22.22.3+, 24.15+ or 26+; schematics require TypeScript 6; core packages are ESM-only; new ESM projects default to Vitest; Jest needs Node.js 24.9+. The npm page was not readable (HTTP 403) |
+| Prisma ORM | GitHub releases: 7.10.1 latest stable; 8.0.0 is a release candidate (rc.25, 23 Nov). v7 system requirements (page modified 2026-08-25): Node.js ^20.19.0, ^22.12.0 or ^24.0.0; TypeScript 5.4+. Node.js 26 is not listed although the page says all Active and Maintenance LTS releases are tested; the page predates 26 becoming LTS. PostgreSQL 18 support for Prisma 7 is taken from the 2026-11-25 PostgreSQL decision record, not re-read |
+| Image | `docker.io/library/node:24.22.3-trixie-slim`, index digest `sha256:4d00acb4bcc42c454c4eb801526f7ad7f772ea3bd4fd168c5cc2e384abcbb9d4` (same as `24-trixie-slim` on 2026-11-26), created 2026-11-24, `NODE_VERSION=24.22.3`. The default image user is root, so project containers set `USER node` |
+
+**Reason:** Node.js 24 is the only line that satisfies the stated requirements of NestJS 12 (application and CLI) and Prisma ORM 7 together, with support to 2028-04. The trixie base matches PostgreSQL, keeping one Debian release to scan. Move to Node.js 26 once Prisma lists it.
+
+**Alternatives:** Node.js 26.13.1 (longer support, not listed by Prisma 7); Prisma ORM 8 (release candidate, rejected).
+
+**Open checks:** TypeScript 6 is required by NestJS schematics while Prisma lists only "5.4+"; confirm with the first real build and record the result. The Node.js image is scanned with the pinned Grype image before use, under the L10 conditions.
+
+**Limit:** Documentation of the decision only; no Node.js image pulled, no package installed and no project created.
