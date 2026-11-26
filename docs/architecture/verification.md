@@ -941,3 +941,42 @@ History lines (canary masked): `ARG BUILD_NOTE=<canary>` and `RUN |1 BUILD_NOTE=
 **Cleanup:** Both demo images and all scratch files were removed; no `l03-demo` image remains.
 
 **Limit:** Learning demo only; no project Dockerfile, application image or production build. The project Dockerfiles arrive with application code and must repeat D1–D5.
+
+## Stage 1 L11 — final regression and draft Stage 1 report (2026-11-26)
+
+**Final regression with the committed `compose.yaml`:**
+
+| # | Check | Result |
+|---|---|---|
+| Z0 | `docker compose config --quiet`; `up -d`; health | Exit 0; both healthy after 2 s |
+| Z1 | One hardened client container on both `db` and `cache` (stand-in for the future API), Redis image, `sh` probes | Redis `PING` as `store_app`: `PONG`. PostgreSQL probe reported unreachable, but the probe was invalid: `sh` in that image is `dash`, which has no `/dev/tcp`. Test error, not a configuration result |
+| Z1b | Same setup with the PostgreSQL image and `bash` | `psql` as `store_dev` with the real password: `store_dev`; `bash` `/dev/tcp/redis/6379`: reachable. `/bin/sh` confirmed as `/usr/bin/dash`. Closes the L09 "one client on both networks" item |
+| Z2 | Client on `cache` to PostgreSQL; client on `db` to Redis; wrong PostgreSQL password; host listeners | `no response`; `Temporary failure in name resolution`; `password authentication failed`; no host listener on 5432 or 6379 |
+| Z3 | Peer `psql` fingerprint query | `4\|83f91325cdd1eeef8ef66be6e470378d` |
+| Z4 | Three real secret values over all service logs | 0 matches each |
+| Z5 | `docker compose down` (without `-v`) | Exit 0; no containers remain |
+
+**Draft end-of-stage report (owner acceptance pending):**
+
+```text
+Stage: 1 — local development environment (Ubuntu, rootless Docker Engine, Docker Compose, synthetic data only)
+Work completed: L01–L11 learning steps with recorded evidence; compose.yaml with pinned PostgreSQL 18.7-trixie and Redis 8.2.11-bookworm, Compose secrets, internal per-service networks, no host ports, healthchecks, log rotation, dropped capabilities, no-new-privileges, read-only root filesystems, Redis ACL users and disabled Redis modules; local backup/restore strategy with tested restore and fallback.
+Files changed: compose.yaml, .gitignore, docs/architecture/verification.md, docs/architecture/release-v1.5.md (status line).
+Tests added: none in code (no application yet); documentary checks via verify_docs.py; runtime checks recorded in this file (L02–L11).
+Commands executed: as recorded per step above, each with exit status.
+Results (Passed/Failed/Not run): Passed — all recorded runtime checks after the corrections noted in each step. Failed then corrected — L02 image filter, L05 corruption attempt 1, L06 G3/G4, L11 Z1 probe. Not run — application lint/typecheck/unit/integration/API/E2E/concurrency tests (no application code); PostgreSQL unhealthy-state test.
+Security review and risks: rootless daemon, no Docker socket in containers, dropped capabilities, read-only roots, no host ports, scram-sha-256 for peers; Grype scans with 3 Critical and 165 High OS-package findings, none fixable today, accepted for local Stage 1 under conditions (rescan on digest change, no untrusted XML to PostgreSQL, Redis base review, new assessment before any non-local environment); local pg_hba trust accepted for Stage 1; lxd membership removed.
+Database/migrations checked: no application migrations (Stage 2). Test schema stage1_check with four synthetic rows exists in the local volume.
+Known issues: Grype findings above; Redis sys_resource dropped; PostgreSQL unhealthy path untested; items adopted under advance approval await owner review.
+Acceptance gate: Pending owner decision.
+Approval required before next stage: Yes — owner acceptance of L03, L07, L10, L11 and Stage 1 as a whole, and a separate Stage 2 authorization.
+```
+
+**Open owner decisions before Stage 1 can close:**
+1. Review the items adopted under advance approval: L10 hardening, the conditional acceptance of Critical and High findings, and the L03 demo approach.
+2. Confirm the `lxd` removal after a new login (`id -nG`).
+3. Decide whether `stage1_check` is dropped before Stage 2.
+4. Decide whether application version choices (Node.js, NestJS, Prisma, React) belong to Stage 1 or to the first stage that adds application code (`stage-plan.md` requires a compatibility review "before relevant implementation").
+5. Accept L03, L07, L10, L11 and Stage 1, or request more work.
+
+**Limit:** Local, synthetic, documentation and container checks only. Stage 1 is not accepted by this record, and nothing here authorizes Stage 2, merge into `main` or any live provider.
