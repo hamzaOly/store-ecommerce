@@ -893,3 +893,28 @@ Vulnerability database built 2026-11-26T06:22:34Z. Every Critical and High findi
 **Status:** L10 requires Critical and High findings to be resolved before Stage 1 closes. With no fixes available, each Critical finding needs an individual reachability assessment and an owner decision (accept with mitigations and rescan, change variant or base, or wait for fixes). High findings need at least a grouped assessment. Not yet done; the assistant has not assessed exploitability of any finding.
 
 **Limit:** One scan with one tool; scanner results can include false positives and false negatives. Raw JSON results are kept outside the repository.
+
+### L10 finding assessment (2026-11-26)
+
+**Sources:** Debian security tracker pages for each Critical CVE (read 2026-11-26) and the descriptions embedded in the Grype results. NVD pages returned no readable content to the fetch tool, so NVD scores are as reported by Grype only.
+
+| CVE (image) | What is affected | Debian status | Reachability in this project |
+|---|---|---|---|
+| `CVE-2026-6653` (PostgreSQL, `libxml2`) | Use after free in `xmlParseInternalSubset` (DTD internal subset); crafted XML causes denial of service. Grype CVSS 9.8 | trixie `vulnerable`, NOTES `[trixie] - libxml2 <no-dsa> (Minor issue)`; fixed in forky/sid `2.15.4+dfsg-1` | PostgreSQL uses libxml2 for its `xml` type and XML functions. Reachable only by an authenticated database role that submits crafted XML; impact is a crashed backend (DoS). No unauthenticated path: no host port, internal network, `scram-sha-256` for peers |
+| `CVE-2026-5450` (Redis, `glibc`) | One-byte heap overflow when a program calls the `scanf` family with `%mc` and an explicit width greater than 1024 | bookworm `vulnerable`, NOTES `[bookworm] - glibc <no-dsa> (Minor issue)`; fixed in trixie `2.41-12+deb13u5` | Requires the program itself to use that format; not verified for `redis-server`. The PostgreSQL trixie image already has the fixed glibc |
+
+**High findings, grouped:**
+- Local privilege escalation through setuid tools or privileged helpers (util-linux mount and nsenter, acl, PAM, ncurses `infocmp`): mitigated because no interactive users exist in the containers, all capabilities are dropped, `no-new-privileges` is set and the root filesystem is read-only.
+- OpenSSL issues in QUIC, CMS/PKCS#7, DANE and AES-GCM-SIV: neither service has TLS or these features enabled locally.
+- libxml2 issues in XPointer, XInclude, Python bindings, URI escaping and dictionary handling: same authenticated-only path as `CVE-2026-6653`.
+- Tools and libraries not used by the running services in this setup (perl, gnupg, sqlite, gzip, Kerberos with no GSS authentication configured, Cyrus SASL, libtasn1): not reachable from the service ports.
+- libstdc++ and zlib: possible indirect use; no attacker-controlled input path identified locally.
+These are assessments from descriptions, not exploit tests.
+
+**Decision (owner advance approval of recommendations, 2026-11-26; flagged for review):** Accept all Critical and High findings for local Stage 1 with synthetic data under these conditions:
+1. Rescan both images with the pinned Grype image whenever an image digest changes, and before any shared, staging or production environment.
+2. The application must not pass untrusted XML to PostgreSQL XML functions; record this as a Stage 2 and Stage 8 design constraint.
+3. Prefer a Redis 8.2 image on a Debian base with the fixed glibc when one is published, or re-evaluate the variant at the next image review.
+4. This acceptance does not cover any non-local environment; Stage 14 requires a new scan and assessment.
+
+**L10 status:** Inspection, hardening, regression, image scans and finding assessment recorded. Owner review of the adopted items is pending.
