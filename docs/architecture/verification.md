@@ -849,3 +849,19 @@ Stage 0 acceptance criterion 7 is met at the documentary level.
 **L10 status:** In progress. Remaining: owner review of the adopted changes, the `lxd` and `pg_hba` decisions, and image scans.
 
 **Limit:** Local learning step with synthetic configuration only; no application code, real data or vulnerability scan.
+
+## Stage 1 L07 — environment and secrets, repository scan (2026-11-26)
+
+**Purpose:** Part of learning step L07: confirm that no secret value or Redis ACL hash is in a tracked file or in Git history, and that ignore rules cover local secret files. Read-only; done under the owner's advance approval of 50 steps. Earlier L07 evidence: missing secret file fails safely (L02 negative test), invalid ACL configuration fails with a clear log line (L06 G6), no secret values in service or health logs (L06 G5, L08 H2, L10 V5).
+
+| # | Check | Result |
+|---|---|---|
+| K0 | Positive control: the pinned PostgreSQL index digest with `git grep -c -F` on `HEAD` and `git log -p --all \| grep -c -F` | Found in 2 tracked files and 3 history lines, so the search method detects a present value |
+| K1 | Each of the three secret values and both ACL password hashes, on `HEAD`, full history and the working tree outside `.git` and `.secrets` (values not printed) | 0 in every case |
+| K2 | `git check-ignore` for `.secrets/postgres_password.txt`, `.secrets/redis_users.acl`, `.env`, `.env.local` | All ignored |
+| K3 | `git ls-files` | 15 files: documentation, `verify_docs.py`, `compose.yaml` and `.gitignore`; no secret or environment files |
+| K4 | Modes | `.secrets` 700; `redis_app_password.txt` 600; files read inside containers (`postgres_password.txt`, `redis_health_password.txt`, `redis_users.acl`) 644 |
+
+**Not yet covered by L07:** build context, image layers and history leakage checks need a project Dockerfile (L03); frontend variables need a frontend (later stage).
+
+**Limit:** Repository and local file checks only; no image content scan.
