@@ -37,6 +37,16 @@ services:
       start_period: 30s
       start_interval: 1s
     logging: *default-logging
+    # L10 hardening: drop all capabilities, then add back only what the image
+    # entrypoint needs as root before it switches to the postgres user (fix
+    # ownership and modes of the data directory, then setuid/setgid).
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    tmpfs:
+      - /run/postgresql
+      - /tmp
     # No "ports:" entry: PostgreSQL is not published on the host (L04).
     restart: "no"
 
@@ -62,9 +72,20 @@ services:
     tmpfs:
       # Avoid an anonymous volume for the image's /data; cache data is disposable.
       - /data
+      - /tmp
+      # L10: an empty directory here stops the entrypoint from loading the
+      # bundled RedisBloom, RediSearch, RedisTimeSeries and RedisJSON modules,
+      # which a cache and rate limiter does not need.
+      - /usr/local/lib/redis/modules
     networks:
       - cache
     logging: *default-logging
+    # L10 hardening: the entrypoint only needs setuid/setgid to switch to the
+    # redis user; it then clears its own bounding set and sets no_new_privs.
+    cap_drop: [ALL]
+    cap_add: [SETUID, SETGID]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
     # No "ports:" entry: Redis is not published on the host (L04).
     restart: "no"
 

@@ -798,3 +798,54 @@ Stage 0 acceptance criterion 7 is met at the documentary level.
 **Not covered:** one client on both networks, as the future API will be; application transactions and concurrency (later stages).
 
 **Limit:** Local learning step with synthetic data only; no application code, real data or security scan.
+
+**Owner acceptance (2026-11-26):** The owner accepted L09. This does not accept Stage 1 as a whole or authorize Stage 2.
+
+## Stage 1 L10 — container privileges and security, part 1 (2026-11-26)
+
+**Purpose:** Learning step L10 of the Stage 1 checklist: inspect effective users, capabilities, mounts, network and socket absence, narrow privileges without breaking persistence, and review open security items from earlier steps. Rootless daemon, docker context `rootless`.
+
+**Authorization note:** The owner approved up to 50 steps including Git while away and, during this work, agreed in advance to the assistant's recommendations. Changes below marked **adopted** were made under that advance approval after tests passed and are reversible by reverting `compose.yaml`. They are flagged for owner review. Items needing `sudo`, a new tool or a data volume change were not done.
+
+**Inspection before changes:**
+
+| # | Check | Result |
+|---|---|---|
+| I1 | `docker inspect` both containers | Not privileged; no `cap_add`/`cap_drop`; no `security_opt`; writable root filesystem; own network only; private IPC; secrets bind-mounted read-only; PostgreSQL data on the named volume; Redis `/data` on tmpfs |
+| I2 | `/proc/1/status` in each container | Both main processes run as UID/GID 999 with no effective capabilities. PostgreSQL: bounding set `a80425fb` (Docker default: chown, dac_override, fowner, fsetid, kill, setgid, setuid, setpcap, net_bind_service, net_raw, sys_chroot, mknod, audit_write, setfcap), `NoNewPrivs 0`. Redis: bounding set empty and `NoNewPrivs 1`, because its entrypoint runs `setpriv --nnp --bounding-set=-all` |
+| I4 | Docker socket paths in each container | Absent in both |
+| I5 | Active `pg_hba.conf` lines | `trust` for `local` and for `127.0.0.1/32` and `::1/128` (including replication); `host all all all scram-sha-256` for all other addresses |
+| I6 | Host groups; LXD presence | The owner's account is in `sudo` and `lxd`. LXD is not installed (`snap list lxd`: no matching snaps; no `lxc`/`lxd` command; services inactive) |
+| — | Scanner tools on the host | `capsh` present; no `trivy`, `grype` or `docker scout` |
+
+**Experiments (override files outside the repository):**
+
+| # | Change | Result |
+|---|---|---|
+| E1 | Both services: `cap_drop: [ALL]`, `cap_add: [SETUID, SETGID]`, `no-new-privileges:true`, `read_only: true` with tmpfs for `/tmp` (and `/run/postgresql`, Redis `/data`); empty tmpfs over `/usr/local/lib/redis/modules` | Redis healthy with no modules loaded. PostgreSQL exited: `chmod: changing permissions of '/var/lib/postgresql/18/docker': Operation not permitted` and `find: ... Permission denied` (root in the container needs file capabilities before switching user). No data was changed |
+| E2 | PostgreSQL `cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID]` | Healthy; main process UID 999, `CapEff 0`, bounding set `cb`, `NoNewPrivs 1` |
+| F1–F3 | Under E2: peer `psql` query; Redis `SET`/`GET`; `pg_dump` with `.partial` and rename to a scratch file | `4\|83f91325cdd1eeef8ef66be6e470378d`; `OK`, `ok`; exit 0, 1994 bytes (scratch file removed) |
+| F4 | Fresh initialization under the same PostgreSQL hardening in a disposable container and volume, `--network none` | Init complete and ready after 3 s; no permission errors; removed |
+| A1 | ACL file with a malformed 63-character hash (random, not a real hash) | Redis exited 1 with `The password hash must be exactly 64 characters and contain only lowercase hexadecimal characters`; the value appeared 0 times in the logs. Closes the L06 open item |
+
+**Adopted in `compose.yaml`:** PostgreSQL `cap_drop: [ALL]`, `cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID]`, `no-new-privileges:true`, `read_only: true`, tmpfs `/run/postgresql` and `/tmp`. Redis `cap_drop: [ALL]`, `cap_add: [SETUID, SETGID]`, `no-new-privileges:true`, `read_only: true`, tmpfs `/tmp` and an empty tmpfs over `/usr/local/lib/redis/modules` so the bundled modules are not loaded (a cache and rate limiter does not need them; this also removes the RediSearch `_FT.DROP` messages from L04).
+
+**Regression with the committed file:**
+
+| # | Check | Result |
+|---|---|---|
+| V1–V2 | `docker compose config --quiet`; `up -d --force-recreate`; health; `docker inspect`; `/proc/1/status` | Both healthy after 2 s; settings applied as above; both main processes UID 999, `CapEff 0`, `NoNewPrivs 1`; 0 Redis modules loaded |
+| V3 | Peer `psql` query; Redis `PING` as `store_app` | `4\|83f91325cdd1eeef8ef66be6e470378d`; `PONG` |
+| V4 | Write to the root filesystem and to the granted storage | `/etc` and `/usr`: `Read-only file system`; PostgreSQL data directory and Redis `/data`: writable |
+| V5 | Three real secret values over all service logs (method validated in L06 G3b) | 0 matches each |
+| V6 | `docker compose down` (without `-v`) | Exit 0; only the volume remains |
+
+**Recommendations pending the owner (not done):**
+- **`lxd` group:** LXD is not installed, so membership only adds root-equivalent risk. Recommended: the owner runs `sudo gpasswd -d <user> lxd` and logs in again. Needs `sudo`.
+- **`pg_hba.conf` local `trust`:** Recommended to keep for Stage 1 and record as an accepted local risk, because anyone who can run `docker exec` already controls the container, and peers already require `scram-sha-256`. Changing it needs an edited `pg_hba.conf` in the volume or a re-initialization with restore, and would require passwords for the documented backup command. Revisit for any shared or production environment.
+- **Image scans:** No scanner is installed. Recommended: Trivy run as a pinned container image (no host installation), scanning both pinned images. This downloads a new image and a vulnerability database, so it needs a separate owner decision. Critical and High findings must be resolved or explicitly assessed before Stage 1 closes.
+- **`sys_resource` for Redis:** dropped by `cap_drop: [ALL]`; Redis may not raise its open-files limit. No effect observed locally.
+
+**L10 status:** In progress. Remaining: owner review of the adopted changes, the `lxd` and `pg_hba` decisions, and image scans.
+
+**Limit:** Local learning step with synthetic configuration only; no application code, real data or vulnerability scan.
