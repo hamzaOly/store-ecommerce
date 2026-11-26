@@ -1239,3 +1239,26 @@ Approval required before next stage: Yes — owner acceptance of L03, L07, L10, 
 **Remaining note:** the `store-local_egress` network from the tooling override stays after a `down` without `-f compose.tooling.yaml`; harmless, removed with that file in the next full `down`.
 
 **Limit:** Local synthetic data only; no application tables yet.
+
+## Owner S2.1 acceptance — 2026-11-26
+
+**Decision (owner, 2026-11-26):** S2.1 (toolchain, empty NestJS and Prisma project, database roles; decision D6) is accepted, on the condition that `prettier --check` passes. The condition was met before this record: `apps/api/.prettierignore` (`src/generated/`) was added because Prettier inside the container does not see the repository root `.gitignore`; then `prettier --check prisma.config.ts vitest.config.ts vitest.config.e2e.ts vitest.config.db.ts "src/**/*.ts" "test/**/*.ts"` reported `All matched files use Prettier code style!`, exit 0. Without the ignore file, only the 8 generated Prisma client files were reported.
+
+**Evidence:** S2.1 steps 1–6 above (commits `671d2a0`, `d7b301c`, `a31a431`, `9549ad7`, `0457bbd`, `6adadf4`). Final regression on `store_dev` (step 6, C10): `db:status`, `db:check`, `tsc`, oxlint, build, unit, e2e and `test:db` (4) all exit 0.
+
+**Accepted exceptions:** toolchain container runs as root with all capabilities dropped; both PostgreSQL role passwords mounted in the tools container; Debian High findings without fixes under the L10 conditional acceptance; development-only EPL-2.0, MPL-2.0 and Unlicense packages; one-time edit of the unmerged applied migration; `allowScripts` for `prisma@7.10.1` and `@prisma/engines@7.10.1` only; oxlint instead of ESLint.
+
+**Open items carried forward:**
+
+| # | Item | When |
+|---|---|---|
+| O1 | Automated checksum check for applied migrations (Prisma does not detect edits) | Before the first migration with tables (S2.2) |
+| O2 | Confirm that the Prisma client needs no native engine at runtime | When the runtime image is built |
+| O3 | License check on the runtime image | Before Stage 14 |
+| O4 | `lxd` group check after re-login (`id -nG`) | Owner, any time |
+| O5 | PostgreSQL unhealthy-state test | Before the runtime API |
+| O6 | Redis base image review; rescan on any digest change | Ongoing |
+| O7 | Phone blind index (D7); INSERT-only financial tables (D4) | S2.2; S2.5 and S2.7 |
+| O8 | Move to Node.js 26 when Prisma lists it | Later |
+
+**Limit:** This acceptance covers S2.1 only. It does not authorize S2.2, a pull request, a merge to `main` or any deployment; each needs a separate owner decision. Local synthetic data only.
