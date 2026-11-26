@@ -1,100 +1,507 @@
-# Stage 0 verification and delivery report
+# Stage 0 revision verification and report
 
-Date: 2026-11-16. Documentary verification only. Review outcomes below mean the proposed design describes the required behavior; they do not mean a running system passed those scenarios.
+> **CURRENT v1.5 CHANGE-REQUEST REVIEW:** [Current Kuwait release authority](release-v1.5.md) supersedes conflicting old test-policy assumptions. Earlier test results are historical, not v1.5 proof. Stage 0 was accepted by the owner on 2026-11-25; see "Owner Stage 0 acceptance statement — 2026-11-25" at the end. Stage 1 authorized, not started.
 
-## Scenario and conflict review
+Date: 2026-11-22 (Asia/Amman). Branch: `docs/stage-0-revision`. This v1.4 report supersedes previous run results. Documentation-only revision; Stage 1 has not started.
+
+## Approved requirement alignment
+
+B01–B08, BD01–BD13 and BD14–BD18 in the master are owner-approved; BD08 supersedes the earlier confirm-first default. Product type, external delivery/reporting, card brands, display/charge currency direction, authentication sequence, no voluntary returns/exchanges, deferred automated tax and optional local hosting are resolved business decisions. Remaining implementation choices do not reopen these decisions. Warehouse configuration is required independently of hosting: actual address/location, phone and email are due before active warehouse dispatch, while supplier dispatch uses its own valid origin/contact data; no merchant-owned warehouse is required locally or for supplier-only operation.
+
+## Scenario review
+
+Review results are design coverage, never claims of running application behavior.
 
 | ID | Requirements / threats | Design review scenario and expected result | Review result |
 |---|---|---|---|
-| V01 | R03, T02 | Add item to cart; stock unchanged. Begin checkout; only reserved rises. | Covered by workflow steps 1/2; runtime not run |
+| V01 | R03, T02 | Add item to cart; stock unchanged. Begin checkout; only warehouse reserved rises; supplier intents do not reserve warehouse stock. | Covered by workflow steps 1/2; runtime not run |
 | V02 | R03, R04, T03/T05 | Fake variant, mismatching product, negative quantity, changed client price or inactive item rejected/repriced server-side. | Covered by API/domain/checkout validation; runtime not run |
 | V03 | R06, T02 | Available 5, first reservation 3 succeeds; second reservation 4 fails. Last-piece race has one winner. | Sorted locks and atomic check specified; real DB concurrency not run |
 | V04 | R04, R06, T02/T10 | Multi-item failure or crash during checkout/settlement rolls back all related rows; retry finds one result. | Transaction boundaries and business unique guards specified; runtime not run |
-| V05 | R05, R06, T01 | Valid provider success settles exact order once: on_hand and reserved both fall by sold quantity. | Verification and settlement specified; sandbox not run |
+| V05 | R05, R06, T01 | Valid provider capture settles exact order once: warehouse on_hand and reserved both fall by eligible sold quantity; supplier allocations have no warehouse movement. | Verification and settlement specified; sandbox not run |
 | V06 | R05, T01 | Decline/3DS failure leaves no paid order; browser closes or connection drops; reconciliation recovers independently. | Covered; provider terminal invoice semantics unresolved |
 | V07 | R05, R06, T01 | Forged, duplicate, unordered or concurrent callbacks cannot create extra stock sale or downgrade capture. | Inbox plus settlement guards specified; runtime not run |
 | V08 | R05, T01/T03 | Wrong amount/currency/order/account/environment or forged success URL cannot mark paid. | Quarantine, owner checks and server inquiry specified; runtime not run |
 | V09 | R06, T01/T02 | Expiry with pending bank outcome retains hold; release races success safely; late capture uses compensation. | Covered; Q06/PG06 timeout policy still blocks acceptance |
 | V10 | R06, T01/T10 | Provider creation response lost, crash after commit, or inquiry unavailable: unknown retained, no blind second charge. | Durable attempt/outbox/reconciliation specified; provider retry evidence open |
-| V11 | R08, T07 | Concurrent partial refunds include pending/unknown holds, total never exceeds capture; restock only after physical approval. | Covered by refund/domain locks; commercial allocation policy open |
+| V11 | R08, T07 | Concurrent partial refunds include pending/unknown holds, total never exceeds capture; restock only after exceptional legal remedy inspection/approval. | Covered by refund/domain locks; commercial allocation policy open |
 | V12 | R07, R12, T03/T04 | Another user's order/session/invoice denied; staff without finance grant cannot refund; privilege tampering denied. | API and role matrix specified; runtime not run |
 | V13 | R09, T12 | Preserve 1.001; catalog cost/price edit does not mutate historical sale. 20.000−10.000−2.000−1.000−0.500 = 6.500 JOD. | Exact arithmetic reference checked; report implementation not run |
 | V14 | R10, T02/T12 | Expired/ineligible coupon fails; simultaneous redemption cannot exceed quota; payable amount stays nonnegative. | Quota transaction/eligibility requirements specified for Stage 11; runtime not run |
 | V15 | R11, R12, T06/T11 | Password/token/card fields never logged; checkout audit uses nonsecret ID; no default screen recording; data retention approved. | Design controls specified; retention/legal basis still open, no log scan target |
 | V16 | R01, T05 | Arabic RTL/English LTR, mobile/keyboard accessibility and safe image handling. | Acceptance targets specified; no UI/render/accessibility tests run |
 | V17 | R13, R14, T08/T10 | DB/Redis private; no frontend secrets; restore backup and enforce CI/approval. | Stage 1/13/14 evidence gates specified; no infrastructure checks run |
-| V18 | R02, R05, R14, T01/T12 | Provider supports merchant/legal entity, two currencies and 3DS; selected stack/scope/policies explicitly approved. | **OPEN / blocks Stage 0 gate**: public technical discovery only, commercial evidence and owner decisions absent |
+| V18 | R02, R05, R14, T01/T12 | Provider supports merchant/legal entity, USD charging, JOD/KWD display, Visa/Mastercard only and 3DS; selected stack/scope/policies explicitly approved. | **OPEN**: design/owner acceptance blocks Stage 0; actual provider evidence blocks selection/integration, production merchant approvals block activation; local fixtures require neither registration nor production account |
 
-The review identified sequencing ambiguities (early audit/financial snapshots vs later reporting stages) and resolved them as proposals in D07/stage-plan.md without starting later-stage work. No previous approval or agreement is inferred. Locking/uniqueness is a design assertion until exercised on PostgreSQL. Retrying external calls cannot be declared safe without provider-specific evidence.
+| V19 | B01–B03, R01/R05/R07 | Physical products only; hosted Visa/Mastercard only; external delivery company with structured delivery reports. Reject other methods and duplicate/ineligible dispatch. | Documented; runtime and merchant activation not run |
+| V20 | B04, R02/R05, T01/T12 | Display JOD/KWD and charge USD; preserve FX source/timestamp/direction/policies. Wrong USD cents/currency/account/order rejected even if display amount matches. | Documented; synthetic decimal checks only |
+| V21 | B04, R04/R06, T01/T12 | Expired/stale/invalid/future rate blocks submission; expiry during PENDING/UNKNOWN retains original amount/hold; never silently requote or create second charge. | Documented; runtime concurrency/provider semantics not run |
+| V22 | B04/B06, R08/R09 | Full/partial refund uses original USD capture; allocated cents sum exactly; refund/chargeback overlap held; reconcile payout FX/fees separately. | Documented; provider/finance runtime not run |
+| V23 | B05, R03/R04/R12, T03/T04 | Anonymous browse/cart succeeds; Google or Apple after cart confirmation required before checkout/payment. Forged/replayed tokens, bad issuer/audience/nonce and cross-user cart merge denied. | Documented; identity E2E not run |
+| V24 | B06, R08 | No voluntary returns or exchanges; legally required remedies, payment error refunds and chargeback handling remain. Refund alone cannot restock. | Documented; legal/process approval and runtime not run |
+| V25 | B07, R09 | Automated tax module deferred; legal tax obligations remain. Preserve approved manually determined tax/invoice fields; no live payment without lawful operational process. | Documented; qualified tax/legal review not performed |
+| V26 | B08, R07/R13 | Hosting provider optional during local development; warehouse address/location, contact phone and contact email required independently of hosting before active warehouse fulfillment. Missing active-source origin/contact fields block its dispatch export, not anonymous browsing or local fixtures. | Documented; export/warehouse runtime not run |
 
-## Documentation check scope
+## Hybrid scenario review
 
-`verify_docs.py` uses Python's standard library to check nine Markdown documents for titles, existing local file links, balanced fenced blocks, NUL characters, expected requirement/decision/question/threat/provider/scenario rows, and stages 0–14. It does not validate Markdown/Mermaid rendering, external link availability, the correctness of financial or concurrency logic, or semantic completeness. Negative fixtures check that missing files, broken links and unclosed fences are rejected. These checks add no application or dependencies.
+V27–V42 retain previous coverage with BD08 timing expectations updated.
 
-## Commands and results
+H01–H10 are release-scope requirements; R15–R20, D11–D14, Q15–Q20, T13–T17 and PG11 trace their proposed controls and unresolved decisions. Each scenario below is documentary design coverage only: runtime Not run. No supplier/provider API, real database or application test was executed.
 
-| Command / action actually performed | Result |
+| ID | Scenario | Expected design outcome / evidence | Review result |
+|---|---|---|---|
+| V27 | Warehouse fulfillment | Warehouse-to-customer group uses PostgreSQL atomic reservation and once-only capture sale; source-aware external delivery report and tracking | Domain + hybrid workflow covered; runtime Not run |
+| V28 | Dropshipping fulfillment | Supplier-to-customer group requires supplier confirmation/PO; supplier availability never becomes warehouse reserved stock | Domain + hybrid workflow covered; runtime Not run |
+| V29 | Multi-supplier orders | One shared variant/line can allocate across suppliers; each PO/group scoped; partial confirmation cannot open all-order readiness | Domain + saga covered; runtime Not run |
+| V30 | Multi-warehouse inventory | Same variant has independent location balances; aggregate ordered locks prevent cross-location oversell and misallocation | Domain + saga covered; runtime Not run |
+| V31 | Mixed-source orders | Warehouse and supplier allocations commit locally together; warehouse holds gate collection, supplier commitments gate dispatch and multiple shipments aggregate by group | Domain + saga covered; runtime Not run |
+| V32 | Supplier stock rejection | After capture try alternative sourcing first; partial/full original-USD refund if unavailable; no second charge | Failure table covered; runtime Not run |
+| V33 | Supplier timeout | UNKNOWN submission retains stable reference, blocks blind resubmit/new charge; deadline triggers inquiry/manual escalation, not assumed cancellation | Failure table + PG11 covered; runtime Not run |
+| V34 | Supplier price changes | Preserve original display/USD and supplier cost snapshots; authorized loss absorption or safe consented replacement, no silent price increase | Failure table + Q19 covered; runtime Not run |
+| V35 | Partial fulfillment | Multiple shipments and group quantities remain independent; one delivered group cannot mark order fully fulfilled; cancellations close explicitly | Aggregation + quantity invariants covered; runtime Not run |
+| V36 | Supplier fulfillment failure after payment | Preserve capture, stop affected group, approved reroute or original-USD refund; no second charge or automatic restock | Compensation + finance covered; runtime Not run |
+| V37 | Refund/reconciliation scenarios | Partial/whole customer USD refunds, supplier credits/payables, payout FX/fees and chargeback overlap reconcile separately; unknown refund holds capacity | Payment + failure table covered; runtime Not run |
+| V38 | Duplicate supplier order prevention | Crash after submit/manual duplicate keeps same operation key/reference; unknown remote effect reconciles before another PO | Domain + saga covered; runtime Not run |
+| V39 | Warehouse reservation concurrency | Last-piece/multi-location race has bounded winners, no negative balance, all-local rollback; capture/expiry cannot duplicate movements | Domain + atomic boundaries covered; real PostgreSQL Not run |
+| V40 | Authorization/capture capability gate | Unsupported capability disabled; authorization not PAID; expiry/void/capture UNKNOWN reconciles, no second charge; BD08 immediate capture before confirmation requires real evidence | PG11 timing comparison covered; sandbox Not run |
+| V41 | Supplier and warehouse permissions | Cross-source PO/location/shipment/export access denied; forged callbacks/client costs cannot authorize money; secret and recipient PII minimized | T13–T17 + API grants covered; security runtime Not run |
+| V42 | Local versus production readiness | Synthetic hybrid sources require no warehouse ownership/registration/production merchant account; production payments need legal/provider approvals and dispatch needs active source readiness | H10 + readiness contracts covered; external approval Not run |
+
+## v1.3 scenario review
+
+V43–V55 retain their v1.3 design requirements; v1.4 adds V56–V62.
+
+BD01–BD13 tests below are documentary contracts with negative mutation fixtures, not executed application behavior. Runtime Not run for every scenario.
+
+| ID | Decisions | Scenario | Required design result | Review result |
+|---|---|---|---|---|
+| V43 | BD01 BD07 | Unselected suppliers and warehouses | Manual multi-supplier adapters and multiple warehouse/location fixtures work without real source ownership or production registration; no supplier-specific dependency | Documented; runtime Not run |
+| V44 | BD02 | Cross-market routing restrictions | Jordan→Kuwait or Kuwait→Jordan source and unknown origin rejected before scoring; domestic eligible local source required; no international fallback | Documented; runtime Not run |
+| V45 | BD03 BD04 | Rule-based sourcing and alternative sourcing | Availability, total fulfillment cost, delivery time, supplier reliability and source eligibility/service region evaluated under versioned rules; rejected supplier searches eligible alternative first, no silent price/quantity/material-term change | Documented; runtime Not run |
+| V46 | BD05 BD08 | Immediate capture before supplier confirmation | Conditional verified hosted USD capture while supplier pending preserves PAID and PAID_AWAITING_CONFIRMATION separately; no supplier dispatch until commitment; absent provider/refund/legal validation or activation authorization blocks collection | Documented; runtime Not run |
+| V47 | BD06 | Permission enforcement | Supplier/warehouse/order staff cannot approve or execute refund without finance action/resource grant; cross-source and wrong-owner IDs denied; Super Admin has no automatic bypass | Documented; runtime Not run |
+| V48 | BD08 BD11 | Supplier rejection after capture | Preserve capture, freeze affected group, alternative sourcing first, notify and obtain required consent; healthy confirmed groups continue only with legal/consent gates; no second charge | Documented; runtime Not run |
+| V49 | BD09 | No voluntary customer cancellation | Voluntary request denied; mandatory legal rights, payment-error remedies, chargebacks and merchant unavailable-item resolution retained | Documented; runtime Not run |
+| V50 | BD10 BD11 | Dynamic shipping allocation and partial refunds | Carrier/origin/destination region/weight/source/shipment count quoted before payment; original USD payment allocation includes approved associated charges; partial/unknown/dispute capacity locked; no new FX or surcharge on split/reroute | Documented; runtime Not run |
+| V51 | BD11 | Complete fulfillment failure | Alternatives exhausted and no item can fulfill triggers full original-USD refund with remaining-capacity checks; legal full-refund rights apply even if partial fulfillment proposed; supplier credit cannot delay refund | Documented; runtime Not run |
+| V52 | BD12 | Supplier timeout and unknown acknowledgment | Supplier-specific SLA bounded by configurable global maximum; inquiry/escalation/manual reconciliation keep stable PO identity; timeout never proves cancellation; late acceptance cannot revive refunded quantities | Documented; runtime Not run |
+| V53 | BD13 | Supplier price changes | Within approved configurable loss threshold merchant absorbs; above threshold alternative sourcing then appropriate approval, partial/full refund if unable; concurrent changes cannot bypass budget; never auto-charge extra | Documented; runtime Not run |
+| V54 | BD08 BD11 | Customer communication and consent | Pre-payment pending-supplier disclosure and shipping/FX consent recorded; material changes require appropriate consent; notification delivery alone never authorizes partial shipment; unknown/failed refunds trigger escalation | Documented; runtime Not run |
+| V55 | BD01–BD13 | English-only technical documentation | Tracked technical files reject Arabic script; customer Arabic/English RTL/LTR support remains required; documentary scan is not localization runtime evidence | Documented; runtime Not run |
+
+## Documentation checks and limits
+
+Verifier checks document structure/local file existence, original B/H traceability, BD01–BD18 decision-row and V01–V62 scenario contracts, owning-file v1.3/v1.4 controls, L01–L11 learning explanations/tests, known contradictory statements and English-only technical text. Self-tests remove each required assertion/row and inject known unsafe alternatives; they are bounded textual regression checks, not general semantic proof. No external-link, anchor or Mermaid-rendering validation or fresh public-source review.
+
+## Historical v1.3 commands and results (retained evidence)
+
+| Command / action | Actual v1.3 result |
 |---|---|
-| `pwd && rg --files -g 'AGENTS.md' -g 'ECOMMERCE_MASTER_REFERENCE.md' -g 'docs/**' -g '!node_modules' -g '!vendor'` | Passed; project root and two input files located |
-| `cat AGENTS.md`; `cat ECOMMERCE_MASTER_REFERENCE.md` | Executed; combined output was truncated, so full reference re-read in bounded chunks |
-| `sed -n '1,180p' ECOMMERCE_MASTER_REFERENCE.md`; `sed -n '181,360p' ECOMMERCE_MASTER_REFERENCE.md`; `sed -n '361,520p' ECOMMERCE_MASTER_REFERENCE.md` | Passed; entire reference including all 15 stages reviewed |
-| `git status --short && rg --files -g '!node_modules' -g '!vendor' -g '!package-lock.json'` | **Failed, exit 127**: Git not installed; the chained file listing did not run; subsequent standalone `rg --files` succeeded |
-| `command -v python3; command -v node; command -v git; ls -la` | Python available; Node and Git absent; initial repository contained references and metadata only |
-| Read-only official provider/DB documentation via web tool | Completed; links/evidence in payment-feasibility.md and workflows.md; no accounts, transactions or third-party tests |
-| Documentation patches | Two patch attempts failed context matching and made no changes; corrected after reading the target files |
-| `python3 docs/architecture/verify_docs.py` | **Passed, exit 0**: nine Markdown documents; local links/titles/fences; expected coverage IDs; all stages 0–14 |
-| `python3 docs/architecture/verify_docs.py --self-test` | **Passed, exit 0**: five checks — valid fixture, missing file, broken link, unclosed fence, exact decimal reference profit |
-| `rg --files docs/architecture` | Passed; 10 files (nine Markdown documents and one Python verifier), no application files |
+| `git status --short --branch`; `git remote -v`; reference/stage reads and focused `git diff` review | Started clean on docs/stage-0-revision tracking origin; origin is hamzaOly/store-ecommerce; all affected files and stages 0–14 reviewed |
+| `python3 docs/architecture/verify_docs.py` | PASS, exit 0: 11 Markdown documents; B/H/BD/R/D/Q/T/PG/V traceability, stages 0–14, owning-file baseline/hybrid/v1.3 contracts and English-script checks |
+| `python3 docs/architecture/verify_docs.py --self-test` | PASS, exit 0: 1014 checks covering structure, policy/contract removal, traceability, hybrid/v1.3 scenarios, negative consistency, Arabic-script injections and synthetic Decimal examples |
+| `python3 docs/architecture/verify_docs.py --scan-arabic` | PASS, exit 0: all 12 tracked technical files (11 Markdown + verifier Python), 0 matching lines. Uses git ls-files and Arabic Unicode ranges including supplements, presentation forms and mathematical symbols |
+| `git diff --check` | PASS, exit 0 |
+| Intermediate development checks | Initial verifier runs FAILED on missing contract assertions and a remaining Arabic README reference; corrected. Initial self-test FAILED on a case-sensitive BD11 mutation that did not remove differently cased text; fixed with case-insensitive mutation. A broader contradiction-matcher experiment produced false positives on explicit prohibitions and was reverted; checks remain bounded known-statement checks. Final runs above passed |
+| Architecture/security/database design review | Capture truth separated from supplier/fulfillment status; domestic eligibility and scoped permissions enforced by proposed contracts; original-USD allocation/refund, stock/PO deduplication, funding/exposure/approval and consent controls documented; logical models only |
 
-The `command -v`/`ls` probe ends with the successful listing; its final exit code alone does not assert that Node/Git exist. They returned no executable paths.
+Application lint/typecheck/unit/integration/API/E2E/security/concurrency tests, provider/supplier sandbox, dependency scans, database/migrations: **Not run**. No application, dependencies, services, migrations or production configuration were created. Documentation self-tests do not prove application behavior, legal compliance, provider support, real PostgreSQL concurrency or runtime security. No new external-source/legal/tax/PCI assessment was performed.
 
-Recorded verifier output:
+## Remaining blockers
+
+Stage 0 design acceptance: owner approval of revised diagrams, conditional flow, threat/privacy model, remaining technical details (BD17 core stack and BD18 local platform approved), detailed grants and remaining design policies (Q01–Q10/Q14–Q20). BD01–BD13 directions are resolved; payment timing, domestic scope and role families are not reopened. Stage 0 remains FAIL; Stage 1 has not started.
+
+Operational values before affected activation: supplier confirmation SLA durations, global supplier timeout maximum, price-loss thresholds/authorities, refund approval thresholds, shipping allocation rules, refund processing deadlines and customer notification/consent procedures. FX source/TTL/rounding/accounting, legal manual tax/invoice/remedy handling, privacy/retention and incident/reconciliation ownership also remain open. Actual suppliers/warehouse counts, contacts and domestic service coverage are due before source dispatch, independently of hosting. No values are invented.
+
+Provider integration requires actual PG01 eligibility assessment, PG02–PG11 capability/refund/idempotency evidence and authorized sandbox access. Production requires applicable merchant registration/legal/provider approvals, consumer protection and tax compliance, source readiness, funded refund/exposure controls and explicit activation authorization. No selected provider or fixed FX. These production values are not local-fixture prerequisites. Owed customer refunds cannot depend on supplier reimbursement.
+
+## v1.4 scenario review
+
+BD14–BD18 extend previous decisions; documentary design coverage only, runtime Not run.
+
+| ID | Decisions | Scenario | Required design result | Review result |
+|---|---|---|---|---|
+| V56 | BD14 | Large refund approval | Finance handles authorized refunds; large refunds require additional Store Owner approval, separate request/approval/execution grants, exact payload/version evidence and cumulative anti-splitting checks; missing owner approval denies discretionary execution | Documented; runtime Not run |
+| V57 | BD14 | Refund deadline and duplicate/excess controls | Internal approval cannot prevent legally required refunds within applicable deadlines; approved coverage/escalation preserves legal rights; pending/UNKNOWN/dispute capacity and idempotency prevent duplicate or excessive refunds, original USD allocation unchanged | Documented; runtime Not run |
+| V58 | BD15 | Minimum-cost local development | Ubuntu/free local tools wherever practical; no paid hosting, production environment, commercial provider subscription or production merchant account as a Stage 1 prerequisite; production operating costs remain undecided | Documented; runtime Not run |
+| V59 | BD16 | Small extensible product catalog | Fewer than 100 products initially, no schema cap at 99, relational variants and hybrid sources preserved; no unnecessary distributed infrastructure or specialized search; no traffic/concurrency/uptime/capacity target inferred | Documented; runtime Not run |
+| V60 | BD17 | Approved stack and modular monolith | React, TypeScript, NestJS, PostgreSQL, Prisma, Redis and Docker approved; modular monolith and logically separate storefront/admin use backend permissions; dependency versions await Stage 1 compatibility review | Documented; runtime Not run |
+| V61 | BD18 | Local isolation persistence and secret safety | Ubuntu with Docker Engine and Docker Compose; isolated DB/Redis networks, no unnecessary published ports, persistent PostgreSQL plus approved backup/restore strategy; socket/privileges/mounts/image provenance/configuration reviewed, secrets excluded from Git/images, synthetic fixtures only | Documented; runtime Not run |
+| V62 | BD15 BD17 BD18 | Stage 1 learning without execution | L01–L11 explain every future decision, image/container, Engine/Compose, Dockerfile/.dockerignore, services/networks, volumes, logs, environment/secrets, health, DB/Redis connectivity, privileges/security and testing; tests follow each future step, Stage 1 not executed | Documented; runtime Not run |
+
+<a id="commands-executed-and-results"></a>
+
+## Current v1.4 commands and results
+
+| Command / review | Actual v1.4 result |
+|---|---|
+| `python3 docs/architecture/verify_docs.py` | PASS, exit 0: 11 Markdown documents, baseline/hybrid/BD01–BD18 owning-file and row contracts, T01–T24, V01–V62, L01–L11, English-script checks and all stages 0–14 |
+| `python3 docs/architecture/verify_docs.py --self-test` | PASS, exit 0: 1526 standard-library documentary self-checks. Includes removal of each new contract/decision/scenario/learning-row assertion, missing-row traceability, 29 unsafe-policy injections across all 11 Markdown files, and all previous negative/English-script/Decimal checks |
+| `python3 docs/architecture/verify_docs.py --scan-arabic` | PASS, exit 0: 12 tracked technical files, 0 matching lines |
+| `git diff --check` | PASS, exit 0 |
+| Focused `git diff` review of all 11 changed files | Core stack/local budget/platform/catalog/owner approval directions resolved; operational values kept open. Refund controls retain legal deadlines, original USD, idempotency and held capacity. Existing payment, hybrid, localization and 15-stage requirements preserved |
+| Read-only Python comparison using `git show HEAD:<file>` | PASS: all 31 master B01–B08 / H01–H10 / BD01–BD13 rows unchanged; all 34 per-document existing Markdown link targets retained. Legacy anchors retained for renamed headings |
+| Intermediate documentation check | Initial verifier FAILED on missing V43–V55 range label after report editing; label restored and checks rerun successfully. No failed check ignored |
+
+Application/runtime lint/typecheck/unit/integration/API/E2E/security/concurrency, Docker/Compose execution or installation, real database/persistence/backup restore, dependency/image scans, provider/supplier sandbox and legal compliance verification: **Not run**. Only documentation and its standard-library verifier changed. Learning checklist tests describe future obligations, not executed evidence. No dependencies, application code, infrastructure, migrations or production configuration created; no Stage 1 work performed. Historical v1.3 results above remain historical evidence only.
+
+## Remaining Stage 0 acceptance decisions after v1.4
+
+Resolved: Finance refund handling/additional Store Owner approval for large refunds, minimum-cost Ubuntu/free local tools, fewer than 100 products, approved core stack/modular monolith and Ubuntu Docker Engine/Compose direction. These do not remain open choices. Dependency versions are not locked; no traffic/concurrency/uptime/capacity promise follows from product count.
+
+Still requires explicit owner acceptance: revised design/diagrams, remaining D03–D14 details, detailed backend grants and refund separation/coverage policy, FX precision/rounding and source/TTL design, reservation/late-payment recovery, identity/session/privacy/retention rules, domestic shipping/refund allocation and consent, supplier SLA/loss and reconciliation escalation design. See Q01–Q20; actual suppliers/warehouse data, thresholds/durations, notification/refund deadlines and legal/tax/provider evidence remain due at their stated integration/operational/production gates. Actual refund monetary threshold is unselected; internal approval must not delay legally required refunds beyond applicable deadlines.
+
+Stage 1 compatibility/host-resource review and local backup/restore strategy are due before their implementation after authorization; Stage 0 does not select versions or fabricate recovery objectives. Traffic/load/RTO/RPO and production operating costs remain undecided. No paid hosting, production environment/subscription or production merchant account is required for local development. Explicit Stage 0 acceptance and separate Stage 1 authorization remain mandatory; no merge.
+
+## Revised Stage 0 report
 
 ```text
-PASS: 9 documents; titles, local file links, balanced fences and NUL checks
-PASS: R01–R14, D01–D10, Q01–Q14, T01–T12, PG01–PG10, V01–V18
-PASS: all 15 stage rows (0–14) present
-LIMIT: no runtime, semantic, external-link or Mermaid rendering verification
-PASS: 5 checks (valid fixture, missing file, broken link, unclosed fence, reference decimal profit)
+Stage: 0 — v1.4 owner decisions and learning plan
+Work completed: BD14–BD18 recorded; approval matrix/refund evidence,
+  approved core technology/local environment, extensible small catalog,
+  container security and Stage 1 learning checklist L01–L11 documented.
+  B01–B08, H01–H10, BD01–BD13, all stages and localization preserved.
+Files changed: AGENTS.md, ECOMMERCE_MASTER_REFERENCE.md; architecture README,
+  requirements, system-design, security-privacy, stage-plan, verification,
+  verify_docs.py; workflows and domain-model for refund consistency (11 files).
+Tests added: BD14–BD18/V56–V62/L01–L11 contract, removal and negative
+  consistency fixtures, retaining baseline and English-only checks.
+Commands executed: See current v1.4 command/result table above.
+Results (Passed/Failed/Not run): Documentation verifier PASS; self-test PASS
+  (1526 checks); tracked Arabic scan PASS (12 files, 0 hits); diff check PASS.
+  Earlier missing-range failure corrected as reported above. Application,
+  Docker/database/restore/provider/security runtime Not run.
+Security review and risks: Refund privilege/threshold splitting, stale
+  approval, duplicate/excess refund and deadline delays; Docker host access,
+  mounts, port/secret/image leakage and persistence/restore risks documented.
+  Controls proposed only; no runtime safety claim.
+Database/migrations checked: Logical refund evidence/locks reviewed;
+  no database, schema migration or restore executed.
+Known issues: Remaining acceptance, thresholds, operational policies,
+  compatibility/backup and production evidence/cost gates above.
+Acceptance gate: FAIL — pending explicit owner approval.
+Approval required before next stage: Yes; no Stage 1 execution or merge.
 ```
 
-Lint/typecheck, unit/integration/API/E2E/security/concurrency tests of application code: **Not run / not applicable to this documentation-only stage**; there is no app, package manifest, installed Node, database, provider adapter or deployed environment. No dependency/container scan target exists. No pass is claimed for these checks. Git history/status diff inspection is unavailable because Git is missing. Mermaid diagrams were reviewed as text but not rendered.
+Git workflow: review and commit/push docs/stage-0-revision after successful checks.
+Exact commit SHA/push result belong in the final handoff; embedding the commit's
+own SHA is self-referential. No merge or Stage 1 is authorized.
 
-## Stage report
+## Current Stage 0 v1.5 release change review — 2026-11-23
 
-```text
-Stage: 0 — Requirements Analysis and Architectural Design (draft)
-Work completed: Requirements/use cases, proposed decisions and permissions,
-  logical ERD/constraints, API and trust boundaries, reservation/payment/refund
-  states, failure recovery, threats/privacy, provider feasibility and stage map.
-Files changed: Only the 10 new files under docs/architecture/ listed in README.
-Tests added: Executable documentary structure/link/traceability checks;
-  documented future success/failure/boundary scenarios V01–V18.
-Commands executed: See command/result table above and recorded outputs below.
-Results (Passed/Failed/Not run): Documentary checks and five verifier/reference
-  checks passed; Git command failed (missing tool); app checks not run.
-Security review and risks: Design review T01–T12; no implementation audited.
-  Critical money/event integrity risks and High inventory/access/recovery risks
-  require future executable proof. Provider, policies and privacy remain open.
-Database/migrations checked: Logical FKs, uniqueness, money and transaction
-  invariants reviewed; no schema/migration/DB created, applied or tested.
-Known issues: Q01–Q14 open; P0 answers, provider commercial evidence and owner
-  acceptance absent. Runtime behavior and infrastructure remain unverified.
-Acceptance gate: FAIL — documentation can pass its checks while Stage 0
-  acceptance remains blocked. No waiver or owner approval inferred.
-Approval required before next stage: Yes. Close P0 decisions, approve scope,
-  diagrams, risk/privacy and technology/payment selection, then explicitly
-  authorize Stage 1. Stage 1 has not begun.
-```
+The owner approved the **change request** documented in [release-v1.5.md](release-v1.5.md), not final Stage 0 acceptance. All earlier V01–V62 card/USD/Jordan tests remain dated historical evidence and do not validate the new Kuwait/manual-wallet design. The current source of truth has been added to the master, requirements, workflows, domain, security, payment feasibility and stage plan. This is documentation only, not application implementation.
 
-## Acceptance checklist
+| Scenario | Current v1.5 documentary expectation | Evidence |
+|---|---|---|
+| V82 | Kuwait customer/fulfillment only, KWD checkout/refunds in integer fils; no USD/JOD/card launch collection | Current release spec CR01–CR03 |
+| V83 | Manual wallet choices configurable by Admin; Finance verifies actual credited funds; a reused transfer reference never credits or sells twice (CR11) | CR04, CR11 |
+| V84 | Sign-in plus mandatory verified phone OTP for every customer, correct pickup/delivery address requirement | CR05–CR06 |
+| V85 | Order/warehouse hold saved and Finance inbox visible before WhatsApp opens | CR07–CR08 |
+| V86 | Customer must press Send in prepared Finance chat; click never proves message received | CR09 |
+| V87 | Finance manually matches incoming order and prepares greeting; wrong or reused reference, or sender number not matching the verified phone, is escalated with no cross-customer access (CR10, CR17) | CR10 |
+| V88 | Finance sends wallet payment details manually, rejects screenshot-only confirmation | CR11 |
+| V89 | Verified paid order routes to Sales dashboard; separate Sales WhatsApp manual message | CR12 |
+| V90 | Supplier/warehouse validation, alternative source and customer decision for shortages | CR13, CR16 |
+| V91 | Symbolic carrier delivery fee (capped at 2 KWD per shipment by contract, no amount shown) disclosed as applying before payment and excluded from the wallet amount, office pickup or carrier delivery | CR14 |
+| V92 | Configurable hold timeout, uncertain and late wallet transfer recovery without oversell | CR15 |
+| V93 | KWD partial/full wallet refunds, independent transfer proof, correct revenue/profit journals | CR16, CR20 |
+| V94 | Owner sees independent immutable state and staff audit across Finance/Sales; duplicate checkout is idempotent and delivery-data access is limited by backend roles (CR07, CR17) | CR17 |
+| V95 | No live WhatsApp API, wallet API or paid hosting assumed; Kuwait production readiness gates | CR18 |
+| V96 | Stages 0–14 retained; Stage 7 wallet verification and minimum Finance/Sales workflows early | CR19 |
 
-| Criterion | Status |
+**Manual review only:** This v1.5 documentary mapping does not establish runtime behavior. GitHub writes were made through the connected repository API; no application tests, Docker/Compose, schema migrations, wallet transactions, WhatsApp delivery, OTP verification or real refund tests were run. Historical v1.4 verifier self-test numbers must not be presented as v1.5 test results. Stage 0 gate remains **FAIL pending final design review and explicit owner approval**; Stage 1 and merge remain unauthorized.
+
+## Independent read-only v1.5 review — 2026-11-23
+
+Reviewer inspected the private GitHub branch via the connected repository interface; this is **source/documentary inspection, not execution of the repository's Python verifier or a runtime system**.
+
+| Check performed | Observed outcome | Evidence limit |
+|---|---|---|
+| Read current technical Markdown and verification script | 12 Markdown files and verifier were read through GitHub | No GitHub Actions test run was present |
+| Relative Markdown local links | 75 checked; 0 missing targets in current tree | Targets validated, external URLs, Markdown anchors and rendering not executed |
+| Current decisions | CR01–CR20 present as table rows | Presence is documentary evidence only |
+| New review scenarios | V82–V96 present | Scenario rows do not prove application behavior |
+| English-only technical docs | No Arabic script found in reviewed Markdown or Python source | Current version only |
+| Unsafe v1.5 policy strings | 0 exact matches for known unsafe statements | Known-string checks, not semantic proof |
+| Historical v1.4 policies | Preserved for audit; release-v1.5.md expressly supersedes incompatible launch directions | Historic policy checkers cannot substitute for current-requirements review |
+| Stronger document regression check | Added per-decision CR01–CR20 token assertions and removal fixtures for 58 required clauses | Updated source checked; Python entrypoint and self-tests **Not run** independently |
+| Application, Docker, database, wallet, OTP, WhatsApp and payment tests | Not run | No application implementation exists |
+
+**Next required evidence:** A developer with the checked-out repository must execute `python3 docs/architecture/verify_docs.py`, `python3 docs/architecture/verify_docs.py --self-test`, `python3 docs/architecture/verify_docs.py --scan-arabic`, and `git diff --check` on the current branch. Preserve exact stdout, exit codes, tool versions and commit SHA; repair and retest any failures before Stage 0 approval. Do not report a Python PASS or self-test count without that execution.
+
+**Current acceptance:** FAIL — approval of the v1.5 change request is not full Stage 0 architectural acceptance or authorization to implement Stage 1. Owner still needs to review the remaining policy/risk decisions; real Kuwait-wallet, OTP, refund/legal, shipping and supplier operating values retain the applicable later gates.
+
+## Local verifier execution — 2026-11-23
+
+Executed by the developer on a local checkout of `docs/stage-0-revision` at HEAD `386827c08c00c7d837363eced13e8ee6e63624cd` with a clean working tree, using Python 3.14.4. This closes the "Not run" item for the verifier entrypoint and self-tests recorded in the independent read-only review above. It is documentary-check evidence only.
+
+| Command | Actual output | Exit code |
+|---|---|---|
+| `python3 docs/architecture/verify_docs.py` | `PASS: 12 documents; titles, local file links, balanced fences and NUL checks` / `PASS: B01–B08, H01–H10, R01–R20, D01–D14, Q01–Q20, T01–T24, PG01–PG11, V01–V96; BD01–BD18; CR01–CR20; L01–L11; stages 0–14` / `PASS: approved policy wording, domain/provider contracts and hybrid contracts/scenarios and v1.3/v1.4 historical and v1.5 current decision/negative-consistency/English-script checks` / `LIMIT: bounded textual checks only; no runtime, legal, external-link, anchor or Mermaid rendering proof` | 0 |
+| `python3 docs/architecture/verify_docs.py --self-test` | `PASS: 1863 self-checks (structure, policy/contract removal, contradictions, traceability, hybrid contracts/scenarios, v1.3/v1.4 historical and v1.5 current release decision/removal/negative/learning/English fixtures, synthetic decimal examples)` | 0 |
+| `python3 docs/architecture/verify_docs.py --scan-arabic` | `PASS: tracked-file Arabic-character scan: 13 technical files, 0 matching lines` | 0 |
+| `git diff --check fb25141acf56e8650dd61046292af2b6ae33195e HEAD` | No output | 0 |
+
+**Message correction:** The verifier summary printed `V01–V96`, but this branch contains only V01–V62 and V82–V96; V63–V81 are an intentional numbering gap, not verified rows. The success message was changed to `V01–V62, V82–V96` with no change to check logic.
+
+**Limit:** Bounded textual checks only. No application, Docker/Compose, database, wallet, OTP, WhatsApp, payment, refund or shipment tests were run. Stage 0 gate remains **FAIL pending final design review and explicit owner approval**; Stage 1 and merge remain unauthorized.
+
+## Stage 0 owner decision record — 2026-11-23
+
+The owner reviewed the remaining Stage 0 checklist on 2026-11-23 and approved the recommended design directions recorded in [requirements.md](requirements.md#v15-owner-design-decisions--2026-11-23): late payment after hold release, phone OTP for every customer, staff role families, privacy minimization, and Q03/Q08 marked superseded for release one.
+
+| Item | State |
 |---|---|
-| Planning artifacts and traceability prepared | Prepared for review |
-| Product/market/currency/shipping/cancellation/refund/role scope approved | Not approved; Q01–Q10/Q14 open |
-| Technology, ERD, workflows, API and threat/privacy model approved | Not approved |
-| Merchant-specific provider technical/commercial selection | Not verified; PG01–PG10 open |
-| Appropriate documentation checks | Passed; scope and limits recorded above |
-| Discovered implementation Critical/High defects resolved | No implementation assessed; cannot claim absence of defects |
-| Explicit Stage 1 approval | Not received; do not begin |
+| Design decisions above | Owner approved 2026-11-23 |
+| Operational values (WhatsApp numbers, wallets, OTP provider, pickup office, tariffs, deadlines, refund thresholds, Kuwait legal/tax/privacy evidence) | Deferred to their stated later gates; no values invented |
+| Documentary checks | To be re-run on the commit that contains this record before it is accepted |
+| Application, Docker, database, wallet, OTP, WhatsApp, payment, refund or shipment tests | Not run |
+| Final Stage 0 architectural acceptance | Not yet given; requires a separate explicit owner statement |
+| Stage 1 authorization and merge to main | Separate decisions; not given |
+
+Stage 0 gate remains **FAIL pending the explicit final owner acceptance statement**; Stage 1 and merge remain unauthorized.
+
+## Documentary re-run and owner clarifications — 2026-11-23
+
+**Re-run on `7c3058a`.** The developer re-ran the four documentary checks on a local checkout of `docs/stage-0-revision` at `7c3058a`, the commit that contains the owner decision record above. This closes that record's "To be re-run" item for `7c3058a` only.
+
+| Command | Result | Exit code |
+|---|---|---|
+| `python3 docs/architecture/verify_docs.py` | PASS (three PASS lines and the LIMIT line) | 0 |
+| `python3 docs/architecture/verify_docs.py --self-test` | `PASS: 1863 self-checks` | 0 |
+| `python3 docs/architecture/verify_docs.py --scan-arabic` | PASS | 0 |
+| `git diff --check fb25141acf56e8650dd61046292af2b6ae33195e HEAD` | No output | 0 |
+
+**Owner clarifications.** These refine the approved directions without adding operational values:
+
+- **CR05:** Sign-in method and phone verification are separate steps. A customer signs in with Google, Apple or phone, and every customer must then complete verified phone OTP before order confirmation. Wording aligned in [release-v1.5.md](release-v1.5.md) (CR05 and lifecycle), [requirements.md](requirements.md) and [AGENTS.md](../../AGENTS.md).
+- **Q07:** Finance and Sales are added to the BD06 role families and do not replace them; Admin and Owner map to Store Owner / Super Admin. Sales may submit a shortage refund request (CR16) for a PAID_VERIFIED order, with the amount computed by the system from the order snapshot. Sales cannot enter amounts, change payment status, verify wallet funds, or approve or execute refunds.
+
+**Limit:** The commit that contains these clarifications must itself pass the four documentary checks before it is accepted. Stage 0 gate remains **FAIL pending the explicit final owner acceptance statement**; Stage 1 and merge remain unauthorized.
+
+## Owner delivery-fee decision — 2026-11-24
+
+**Decision:** The external carrier sets the delivery fee, and the fee is outside store finances. For delivery, Finance asks the customer for a map location on WhatsApp before the wallet transfer and informs the customer of the carrier-quoted KWD fee. The customer pays that fee to the carrier on receipt of the order. The store records the quoted fee as information only; it is excluded from the wallet transfer amount, the order financial snapshot, accounting/profit journals and store refunds. Pickup has no delivery fee. Sales sees the recorded location after PAID_VERIFIED for carrier handoff.
+
+**Effect:** The CR07 snapshot now contains only server-known product amounts, so an unknown carrier fee no longer blocks the financial snapshot at order confirmation.
+
+**Aligned active v1.5 text:** [release-v1.5.md](release-v1.5.md) CR06, CR14, lifecycle, consistency rules, Stage 4 row and acceptance item 10; [requirements.md](requirements.md) active v1.5 paragraph; [workflows.md](workflows.md) active v1.5 step (2); [domain-model.md](domain-model.md) active v1.5 schema paragraph; V91 above; [AGENTS.md](../../AGENTS.md). Historical superseded USD shipping-allocation text is unchanged.
+
+**Related commit:** `22cb419` completed the mandatory phone OTP wording in three active summaries missed by `82f35c8` (V84 above). Its checks were run on a working tree that also contained these delivery-fee edits, not on that commit in isolation.
+
+**Still open:** carrier selection and tariff source, how Finance obtains and records the quote, failed-delivery and return-fee handling, recipient data shared with the carrier (Q09), and any Kuwait consumer price-disclosure obligation.
+
+**Limit:** Bounded textual checks only. Stage 0 gate remains **FAIL pending the explicit final owner acceptance statement**; Stage 1 and merge remain unauthorized.
+
+## Owner payment amount-mismatch decision — 2026-11-24
+
+**Decision:** Finance checks the credited wallet amount immediately against the products-only order amount.
+
+| Case | Outcome |
+|---|---|
+| Exact match | PAID_VERIFIED and automatic Sales handoff |
+| OVERPAID | Order proceeds to PAID_VERIFIED; Finance refunds the excess through the KWD refund lifecycle with outbound-transfer proof |
+| UNDERPAID, remainder verified within the settlement window | PAID_VERIFIED and Sales handoff |
+| UNDERPAID, no verified remainder when the window ends | Order cancelled; Finance refunds the full received amount; warehouse reservation released; order snapshot retained |
+
+The settlement window starts at the recorded time Finance notifies the customer of the shortfall. Its default is 24 hours and it is Admin-configurable; the warehouse hold is extended to cover it. Every mismatch creates an auditable exception record with required, received and difference amounts, notification time, Finance actor, outcome and evidence, visible to Owner/Admin. Sales does not receive an order before PAID_VERIFIED. The CR15 rule against fabricated hold durations is unchanged; the 24-hour value is owner-provided and applies only to the underpayment settlement window.
+
+**Aligned active v1.5 text:** [release-v1.5.md](release-v1.5.md) CR11 and open operational values; [requirements.md](requirements.md) owner decision table; [workflows.md](workflows.md) active v1.5 step (6); [AGENTS.md](../../AGENTS.md). The existing UNDERPAID, OVERPAID and REFUND_DUE payment states are reused; no new state was added.
+
+**Still open:** the window's allowed minimum and maximum, the number of contact attempts, multiple partial transfers toward one order, transfers that arrive after cancellation, and refund approval thresholds.
+
+**Limit:** Bounded textual checks only. Stage 0 gate remains **FAIL pending the explicit final owner acceptance statement**; Stage 1 and merge remain unauthorized.
+
+## Owner order-reference and WhatsApp-message decision — 2026-11-24
+
+**Order reference (CR07):** The public order reference is short, random and server-generated with a CSPRNG, non-sequential, uses unambiguous characters (for example `KW-7F3K-9Q2M`), is protected by a uniqueness constraint and is separate from the internal ID. A rule-based "obfuscated" sequence was considered and rejected because a few samples reveal the pattern and sequential values expose order volume. The reference is still not authorization (CR17): customer access requires the signed-in, OTP-verified owner of the order, and staff access requires scoped roles.
+
+**Prefilled Finance message (CR09):** The message uses the customer's selected UI language and contains the reference, the first five items followed by "and N more", the products-only KWD total, the pickup/delivery choice and a note that the carrier sets the delivery fee and collects it on receipt. It excludes the customer name, address/location, wallet details, OTP, tokens and internal IDs. Because the text travels in the URL and the customer can edit it before sending, it is never authoritative: Finance opens the order by reference, checks the sender phone against the verified order phone and relies on the recorded server amount.
+
+**Aligned active v1.5 text:** [release-v1.5.md](release-v1.5.md) CR07, CR09 and the message-content rule; [requirements.md](requirements.md) owner decision table; [AGENTS.md](../../AGENTS.md).
+
+**Still open:** reference length and alphabet, and the exact Arabic/English template wording, before Stage 4.
+
+**Limit:** Bounded textual checks only. Stage 0 gate remains **FAIL pending the explicit final owner acceptance statement**; Stage 1 and merge remain unauthorized.
+
+## Q14 exception-ownership proposal — 2026-11-24
+
+**Record:** A Q14 exception-ownership matrix was drafted in [requirements.md](requirements.md) ("Q14 exception ownership — proposed 2026-11-24"). It assigns one primary owner and an escalation path to each payment, reconciliation, dispute, customer-communication, supplier, delivery and refund exception area. Every assignment is traced to an approved v1.5 rule (CR06–CR17, Q06, Q07, BD14); no staff names, provider capabilities or escalation times were invented.
+
+**Status:** Proposed. Q14 remains open until the owner explicitly approves the matrix. Escalation times, named staff and backup coverage, wallet-provider dispute capabilities and carrier failure rules stay open.
+
+**Limit:** Bounded textual checks only. Stage 0 gate remains **FAIL pending the explicit final owner acceptance statement**; Stage 1 and merge remain unauthorized.
+
+## Q14 exception-ownership approval — 2026-11-24
+
+**Record:** After reviewing the proposed matrix, the owner approved it unchanged on 2026-11-24. The Q14 design direction (who owns each exception area and how it escalates) is now decided. Escalation times for each area other than the 24-hour underpayment settlement window, named staff and backup coverage, wallet-provider dispute capabilities and carrier failure and return-fee rules remain operational values for later gates.
+
+**Limit:** Bounded textual checks only. Stage 0 gate remains **FAIL pending the explicit final owner acceptance statement**; Stage 1 and merge remain unauthorized.
+
+## Owner KWD refund-design decision — 2026-11-24
+
+**Record:** The owner approved a consolidated release-one KWD wallet refund design, documented in [requirements.md](requirements.md) ("v1.5 KWD refund design — approved 2026-11-24"). It combines existing approved rules (CR11, CR15, CR16, CR20, BD14 and the Q14 matrix) and adds three owner choices:
+
+| Choice | Decision |
+|---|---|
+| Refund destination | The same wallet that sent the payment; a different destination needs Store Owner approval and confirmation from the verified order phone |
+| Separation of duties | A requester never approves their own request; the same Finance staff member may approve and execute, with every step audited; Store Owner approval above the threshold |
+| Large-refund threshold | Left as an Admin-configured operational value before real collection; until set, every refund requires Store Owner approval |
+
+The BD14 controls (separate grants, exact-payload approval binding, anti-splitting, capacity locks and legal-deadline protection) are retained; the older USD capture/allocation wording is superseded for release one. Documentary acceptance scenario 8 (refund claimed but not transferred) is unchanged.
+
+**Still open:** threshold value, refund processing and legal deadlines, owner backup coverage, wallet-provider transfer and dispute capabilities.
+
+**Limit:** Bounded textual checks only. Stage 0 gate remains **FAIL pending the explicit final owner acceptance statement**; Stage 1 and merge remain unauthorized.
+
+## Owner mixed-source order decision — 2026-11-24
+
+**Record:** The owner approved the release-one mixed-source order rules documented in [requirements.md](requirements.md) ("v1.5 mixed-source orders — approved 2026-11-24"):
+
+| Choice | Decision |
+|---|---|
+| Source disclosure | No disclosure of external suppliers and no pre-payment availability note; supersedes the BD08 pre-payment pending-supplier disclosure for release one |
+| Shortage | Customer chooses a CR16 remedy when the shortage occurs; with no answer inside the response window, available items ship and unavailable items are refunded |
+| Shipments | One combined shipment by default; split shipments only with customer consent to per-shipment carrier fees |
+
+**Risk acceptance:** A softer option (a neutral availability note that hides the supplier) was presented and declined. The owner explicitly accepts threat T18 for release one. V54 and BD08 remain historical records. A Kuwait legal review of non-disclosure is required before real payment collection.
+
+**Still open:** shortage response window duration, supplier confirmation SLAs, Kuwait legal review.
+
+**Limit:** Bounded textual checks only. Stage 0 gate remains **FAIL pending the explicit final owner acceptance statement**; Stage 1 and merge remain unauthorized.
+
+## Owner delivery-fee revision — 2026-11-25
+
+**Record:** The owner revised the delivery-fee part of the 2026-11-24 decision. The customer-facing and store-finance rules are now:
+
+| Choice | Decision |
+|---|---|
+| Carrier and coverage | External carrier serving all Kuwait areas |
+| Fee | Symbolic and variable, capped at 2 KWD per shipment under the store–carrier contract; a split order may therefore carry one capped fee per shipment |
+| Disclosure | The customer is told only that delivery carries a symbolic fee; no amount is displayed and Finance no longer quotes a fee before the transfer |
+| Payment | The customer pays the carrier on receipt |
+| Store finances | No delivery revenue or expense; excluded from the wallet amount, order snapshot, journals and store refunds (CR14 payment-amount rule unchanged) |
+| Location | Finance still asks for the map location before the transfer, now so the order is dispatch-ready at Sales handoff |
+| Cap breach | A carrier charge above the cap is a Finance-owned exception, escalated to Owner/Admin (new Q14 row) |
+
+**Supersedes:** The 2026-11-24 rule that Finance communicates a carrier-quoted fee before the transfer. The 2026-11-24 section remains as the historical record.
+
+**Risk acceptance:** Showing the cap amount to the customer was presented and declined. The owner explicitly accepts the legal and dispute risk of not displaying a delivery amount before purchase, relying on the contract cap, which the customer does not see. A Kuwait consumer-protection legal review is required before real payment collection.
+
+**Still open:** Kuwait legal review of fee non-disclosure, carrier contract evidence for the cap, failed-delivery and return-fee rules.
+
+**Limit:** Bounded textual checks only. Stage 0 gate remains **FAIL pending the explicit final owner acceptance statement**; Stage 1 and merge remain unauthorized.
+
+## Owner supplier-operations decision — 2026-11-25
+
+**Record:** The owner approved the release-one supplier operations documented in [requirements.md](requirements.md) ("v1.5 supplier operations — approved 2026-11-25"): a manual, non-binding preliminary supplier check by Sales before payment, in parallel with the transfer; final supplier confirmation after PAID_VERIFIED; suppliers deliver to the store, which ships under its own name; suppliers receive no customer data; manual supplier communication only; a generic "your order is being confirmed" customer status; and a new immutable order version under the same reference when a check fails before payment.
+
+**Trade-offs selected by the owner:** Two options with less exposure were presented and declined. (1) Sales sees the full order, including customer data, before payment, instead of only the supplier lines. (2) Finance does not wait for the check before sending wallet instructions, so a customer may transfer before an item is found unavailable; the resulting difference follows CR11 and the v1.5 KWD refund design.
+
+**Supersedes:** Supplier-to-customer dispatch for release one. The workflows.md supplier sections remain historical for card/USD flows.
+
+**Still open:** preliminary check time limit, supplier SLAs and global maximum, BD13 KWD loss threshold, store receiving location for supplier goods.
+
+**Limit:** Bounded textual checks only. Stage 0 gate remains **FAIL pending the explicit final owner acceptance statement**; Stage 1 and merge remain unauthorized.
+
+## Threat-model review — 2026-11-25
+
+**Record:** The v1.5 threat overlay in [security-privacy.md](security-privacy.md) was reviewed against the owner decisions of 2026-11-23 to 2026-11-25. Nine threats were added in "v1.5 threat review — 2026-11-25": edited prefilled text, another customer's reference, reference guessing, a fake Finance number, early Sales data visibility, supplier data leakage, order-version replacement, inventory denial through unpaid orders, and the owner-accepted T18. The owner approved two new mitigations: Finance stops when the sender number does not match the verified phone, and customers transfer only to the wallet sent from the official Finance number shown on the website.
+
+**Still open:** maximum open orders per account, Kuwait legal review of T18 and delivery-fee non-disclosure.
+
+**Limit:** Documentary review only; no security test, scan or penetration test was run. Stage 0 gate remains **FAIL pending the explicit final owner acceptance statement**; Stage 1 and merge remain unauthorized.
+
+## Stage 0 acceptance criteria approval — 2026-11-25
+
+**Record:** The owner approved ten v1.5 Stage 0 acceptance criteria in [stage-plan.md](stage-plan.md) ("v1.5 Stage 0 acceptance criteria — 2026-11-25"). The owner also agreed that operational values and Kuwait legal reviews are not Stage 0 criteria; they remain gates before real payment collection or production activation.
+
+**Status against the criteria:** met — 1, 2, 3, 8 (as of this commit) and 9; pending — 4 (scenario traceability), 5 (historical cleanup), 6 (open questions), 7 (consolidated risk acceptances) and 10 (final owner statement).
+
+**Limit:** Bounded textual checks only. Stage 0 gate remains **FAIL pending the explicit final owner acceptance statement**; Stage 1 and merge remain unauthorized.
+
+## v1.5 scenario traceability — 2026-11-25
+
+**Record:** Each of the 12 documentary acceptance scenarios in [release-v1.5.md](release-v1.5.md) is traced to its CR and verification row. Rows V83, V87 and V94 were extended on 2026-11-25 to cover scenarios 3, 5 and 12 explicitly.
+
+| Scenario | CR | Verification row |
+|---|---|---|
+| 1. Customer never opens or sends WhatsApp | CR07, CR08 | V85 |
+| 2. Customer opens chat but abandons | CR09 | V86 |
+| 3. Wrong or reused reference, impersonation | CR10, CR17 | V87 |
+| 4. Screenshot with no wallet funds | CR11 | V88 |
+| 5. Same transfer reference used twice | CR11 | V83 |
+| 6. Payment after stock-hold release | CR15 | V92 |
+| 7. Mixed supplier order rejected after verified funds | CR13, CR16 | V90 |
+| 8. Refund claimed but not transferred | CR16 | V93 |
+| 9. Pickup without residence address | CR06 | V84 |
+| 10. Delivery selection and symbolic carrier fee | CR14 | V91 |
+| 11. Distinct Sales WhatsApp number, manual send | CR12 | V89 |
+| 12. Invalid OTP, missing staff grant, duplicate checkout, forged receipt, broad delivery-data access | CR05, CR07, CR11, CR17 | V84, V88, V94 |
+
+Stage 0 acceptance criterion 4 is met at the documentary level only; no scenario was executed.
+
+**Limit:** Bounded textual checks only. Stage 0 gate remains **FAIL pending the explicit final owner acceptance statement**; Stage 1 and merge remain unauthorized.
+
+## Consolidated owner risk acceptances — 2026-11-25
+
+**Record:** Single list of the risks the owner explicitly accepted for release one (Stage 0 acceptance criterion 7). Each entry links to its decision record above; none removes a mandatory legal right or a later readiness gate.
+
+| Accepted risk | Date | Decision record | Condition |
+|---|---|---|---|
+| T18: the customer pays before supplier confirmation and is not told that an item comes from an external supplier | 2026-11-24 | Owner mixed-source order decision | Kuwait legal review before real payment collection |
+| The delivery fee amount is not displayed to the customer; the 2 KWD per-shipment cap exists only in the store–carrier contract | 2026-11-25 | Owner delivery-fee revision | Kuwait consumer-protection legal review before real payment collection |
+| Sales sees full customer data before payment for orders with supplier items | 2026-11-25 | Owner supplier-operations decision | Limited to orders with supplier items; no wallet data; every view audited |
+| The preliminary supplier check runs in parallel with the wallet transfer, so a customer may pay before an item is found unavailable | 2026-11-25 | Owner supplier-operations decision | Amount differences follow CR11 and the v1.5 KWD refund design |
+
+Stage 0 acceptance criterion 7 is met at the documentary level.
+
+**Limit:** Bounded textual checks only. Stage 0 gate remains **FAIL pending the explicit final owner acceptance statement**; Stage 1 and merge remain unauthorized.
+
+## Historical-text review — 2026-11-25
+
+**Record:** Every document that contains historical Jordan/JOD/USD/Visa text carries a CURRENT v1.5 banner; release-v1.5.md is the authority itself and mentions those terms only to exclude them. Historical text is retained as the decision record, not deleted. Four lines that could read as current decisions were annotated as historical: the master reference target markets, the AGENTS.md project definition, D09 (15-minute reservation timeout, superseded by CR15) and the Stage 7 row in stage-plan.md (reassigned by the v1.5 overlay). Stage 0 acceptance criterion 5 is met at the documentary level.
+
+**Limit:** Bounded textual checks only. Stage 0 gate remains **FAIL pending the explicit final owner acceptance statement**; Stage 1 and merge remain unauthorized.
+
+## Owner follow-up decisions — 2026-11-25
+
+**Record:** The owner approved the follow-up rules in [requirements.md](requirements.md) ("v1.5 open follow-up questions — resolved 2026-11-25"): partial transfers within the settlement window are summed; a transfer after cancellation is fully refunded and never revives the order; after a failed repeat delivery the products amount is fully refunded and any carrier return fee is a store expense. The owner also agreed that the listed operational values and legal reviews are deferred to the Stage 14 gate as Admin-configurable settings without invented defaults. This supersedes the "still open" failed-delivery and return-fee notes in earlier sections. Stage 0 acceptance criterion 6 is met at the documentary level.
+
+**Limit:** Bounded textual checks only. Stage 0 gate remains **FAIL pending the explicit final owner acceptance statement**; Stage 1 and merge remain unauthorized.
+
+## Owner Stage 0 acceptance statement — 2026-11-25
+
+**Statement:** I, the Store Owner, have reviewed the v1.5 Stage 0 design for release one (CR01–CR20 and the owner decisions recorded from 2026-11-23 to 2026-11-25) and the ten v1.5 Stage 0 acceptance criteria in stage-plan.md. I accept Stage 0. I accept the four risks listed in "Consolidated owner risk acceptances — 2026-11-25" under their stated conditions. I agree that the deferred operational values and Kuwait legal reviews remain gates before real payment collection or production activation (Stage 14).
+
+**Gate:** Stage 0 acceptance criterion 10 is met. Stage 0 gate: **PASS** (documentary design acceptance).
+
+**Not authorized by this statement:** Stage 1 or any later stage, application code, dependency installation, infrastructure, merge into `main`, real payment collection or deployment. Each needs a separate explicit owner decision.
+
+**Evidence limit:** Documentary acceptance only; no application, runtime, security or legal test was run.
+
+## Verifier update after Stage 0 acceptance — 2026-11-25
+
+**Record:** `verify_docs.py` v1.5 current-state checks were updated after the owner Stage 0 acceptance. `V15_OWNING` no longer requires "Stage 0 gate: FAIL" in release-v1.5.md; it now requires the acceptance statement, its PASS gate line and its "Not authorized by this statement" limits in verification.md, the superseded note in release-v1.5.md and "Stage 1 not started and not authorized" in every v1.5 banner. `V15_BAD` now also rejects four statements claiming that Stage 1 is authorized or started, that Stage 0 acceptance authorizes Stage 1, or that the branch was merged into main. Historical B/H/v1.3/v1.4 checks still require their dated FAIL wording, which protects those records and does not describe the current gate; a code comment says so.
+
+**Commands and results:** `python3 docs/architecture/verify_docs.py` exit 0; `--self-test` exit 0 with 1927 self-checks (previously 1863; the new removal and unsafe-statement fixtures account for the difference); `--scan-arabic` exit 0.
+
+**Limit:** Bounded textual checks only. Stage 0 gate is **PASS as documentary design acceptance** (owner statement 2026-11-25); Stage 1 and merge remain unauthorized.
+
+## Owner Stage 0 acceptance confirmation — pinned commit (2026-11-25)
+
+**Statement (owner's words):** I, the owner, accept Stage 0 (v1.5) as of commit e86ce26. Open operational values remain deferred to their stated gates.
+
+**Context:** Confirms and pins the "Owner Stage 0 acceptance statement — 2026-11-25" to commit e86ce26 on docs/stage-0-revision (pushed). The commit that records this confirmation cannot contain its own SHA. Stage 1 and merge remain unauthorized.
+
+## Owner Stage 1 authorization — 2026-11-25
+
+**Statement (owner's words):** I authorize Stage 1: local Ubuntu + Docker Compose setup with synthetic data only. No live providers, no paid hosting, no merge to main.
+
+**Scope:** Local development environment on Ubuntu with Docker Engine and Docker Compose, following the [Stage 1 learning checklist](stage-plan.md#stage-1-learning-checklist--v14) and the v1.4 local-container controls (T22–T24). Synthetic data only.
+
+**Not authorized:** live WhatsApp, OTP, wallet, payment, carrier or supplier providers; paid hosting or services; real customer or payment data; production configuration; deployment; merge into `main`.
+
+**Status:** Stage 1 authorized, not started. No Stage 1 command, installation or container operation has run. Each Stage 1 step needs its own explicit owner approval.
+
+**Limit:** Documentation only.

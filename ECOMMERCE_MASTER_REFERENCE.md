@@ -1,344 +1,275 @@
-# مرجع مشروع المتجر الإلكتروني — AGENTS.md
+# E-commerce project master reference
 
-**الإصدار:** 1.0  
-**تاريخ المرجع:** 2026-11-16  
-**الأسواق المستهدفة:** الأردن والكويت  
-**الحالة:** خطة معمارية وتنفيذية أولية، لا يوجد كود منفّذ أو مختبَر بعد.  
-**الغرض:** مرجع أساسي لصاحب المشروع ووكلاء البرمجة داخل VS Code، بمن فيهم OpenAI Codex.  
-**اللغة الأساسية:** العربية، مع دعم الإنجليزية في المتجر.
+> **CURRENT v1.5 RELEASE (owner-approved change request):** [Kuwait-only KWD manual wallet/WhatsApp operational design](docs/architecture/release-v1.5.md) supersedes conflicting historical Jordan/JOD/USD/Visa launch statements below. Stage 0 accepted by the owner on 2026-11-25 (see verification.md); earlier FAIL statements below are dated historical records. Stage 1 authorized, not started.
 
-> هذا الملف يجمع المتطلبات الأصلية للمشروع والخطة المتفق عليها من 15 مرحلة (0–14)، ويضيف قواعد واضحة لسلوك وكيل البرمجة والاختبارات وبوابات الموافقة. لا يجوز لوكيل أن يدّعي نجاح اختبار لم يُشغِّله، أو أن يصف النظام بأنه آمن 100%.
 
----
+**Version:** 1.5
+**Reference date:** 2026-11-22 (Asia/Amman)
+**Target markets:** Jordan and Kuwait (historical baseline; release one is Kuwait only per v1.5)
+**Status:** Preliminary architecture and execution plan; no business application implemented or tested.
+**Purpose:** Authoritative reference for the owner and coding agents in VS Code, including OpenAI Codex.
+**Documentation language:** English. Customer interfaces retain Arabic RTL and English LTR.
 
-## أ. تعليمات إلزامية لوكيل البرمجة (Agent Contract)
+This reference preserves original requirements and the 15-stage plan (0–14), agent conduct, tests and approval gates. Never claim an unexecuted test passed or promise 100% security. Later explicit owner decisions supersede conflicting earlier proposals; BD01–BD13 retain their v1.3 authority and BD14–BD18 extend them in v1.4.
 
-1. **اقرأ هذا الملف قبل بدء العمل**؛ اعتبره مرجع المتطلبات الأساسي، مع احترام تعليمات المستخدم الأحدث إذا عدّلت قرارًا قائمًا.
-2. **التنفيذ مرحلي:** نفّذ المرحلة الحالية فقط. قبل الانتقال إلى التالية، سلّم نتائج الاختبارات والأدلة والمخاطر المتبقية، وانتظر موافقة صاحب المشروع. لا تتجاوز مرحلة دون اعتماد.
-3. **لا تكتب ميزة دون اختبارات ملائمة:** أضف Unit وIntegration وAPI وE2E وSecurity وConcurrency بحسب المخاطر؛ اختبر مسارات النجاح والفشل وإعادة المحاولة.
-4. **لا تتجاوز الاختبارات الفاشلة أو تُخْفِها:** اعرض الأمر الذي شُغِّل والنتيجة الحقيقية؛ إذا تعذر التشغيل فاذكر السبب والاختبارات التي لم تُشغَّل.
-5. **أمان افتراضي:** لا تضع أسرارًا في الواجهة أو المستودع؛ لا تستخدم بيانات بطاقات حقيقية أو بيانات عملاء حقيقية في التطوير؛ اتبع مبدأ الصلاحيات الدنيا.
-6. **المعاملات المالية والمخزون أولويات حرجة:** منع تكرار الدفع والخصم من المخزون ومنع البيع الزائد؛ اعتمد عمليات idempotent ومعاملات قاعدة بيانات آمنة.
-7. **التحقق على الخادم:** لا تثق بسعر أو خصم أو دور أو معرف أو حالة دفع مرسلة من المتصفح؛ التحقق من المصدر الصحيح على الخادم لكل عملية.
-8. **الأمان ليس ضمانًا مطلقًا:** اشرح حدود الحماية الواقعية بدل تقديم وعود مستحيلة. لا يمكن ضمان عدم الاختراق 100% أو منع حفظ الصور العامة أو كشف جميع برامج العميل أو كل VPN.
-9. **غييرات قاعدة البيانات:** استخدم Migrations واضحة ومراجعات؛ احتفظ بالسجلات التاريخية للطلبات والمدفوعات والتكاليف؛ تجنّب الحذف المدمر غير المطلوب.
-10. **قبل أي تغيير كبير:** لخّص الغرض، الملفات المتأثرة، المخاطر، الاختبارات ومعايير القبول. لا تغيّر البنية أو التقنية المتفق عليها دون بيان السبب والحصول على اعتماد عند تعارض القرارات.
-11. **عند إنهاء المرحلة:** سلّم: `Summary / Files Changed / Commands Executed / Test Results / Security Review / Known Issues / Next Stage / Approval Required`.
-12. **لا تفعّل عمليات مالية حقيقية** أثناء الاختبار. اختبارات الدفع عبر Sandbox وبصلاحية من مزود الخدمة؛ اختبارات الاختراق محصورة بالبيئات المملوكة والمصرّح بها.
-13. **اجعل السجل المالي قابلًا للتدقيق:** لا تسجل أسرارًا أو أرقام بطاقات أو رموز جلسات، ولا تسمح بتعديل سجلات التدقيق الحساسة دون حوكمة.
-14. **المرحلة 0 أولًا:** لا تبدأ إنشاء التطبيق التجاري أو ربط الإنتاج قبل حسم المتطلبات والمخططات وقرارات الدفع.
+## A. Mandatory agent contract
 
-### بوابة قبول موحدة لكل مرحلة
+1. Read this reference before work; respect newer explicit user decisions.
+2. Implement only the authorized stage. Deliver test evidence and remaining risks, then wait for owner approval before the next stage.
+3. Add appropriate Unit, Integration, API, E2E, Security and Concurrency tests; cover success, failure and retries.
+4. Report actual commands and results. Never skip or hide failures; explain unrun tests.
+5. No secrets in frontend/repository, real cards or real customer fixtures. Apply least privilege.
+6. Prioritize idempotent financial and stock operations, safe transactions, no duplicate charges/deductions or overselling.
+7. Verify every price, discount, role, identifier and payment assertion server-side against its authoritative source.
+8. Explain realistic security limits. No guarantee against all breaches, copying public images, every VPN or client program.
+9. Use reviewed explicit migrations; preserve historical orders/payments/costs and avoid unsolicited destructive deletion.
+10. Before major changes describe scope, affected files, risks, tests and acceptance. Explain architectural changes and obtain approval when they conflict with agreements.
+11. End-stage report: Summary / Files Changed / Commands Executed / Test Results / Security Review / Known Issues / Next Stage / Approval Required.
+12. No real financial operations in testing. Use authorized provider sandbox access; penetration tests only against owned/authorized environments.
+13. Keep financial evidence auditable; no secrets, card numbers or session tokens in logs; govern changes to sensitive audit records.
+14. Stage 0 first: approve requirements, diagrams and payment design before commercial implementation or production integration.
 
-| التحقق | شرط القبول |
+### Common stage acceptance gate
+
+| Check | Acceptance condition |
 |---|---|
-| المتطلبات | واضحة ومطابقة لنطاق المرحلة |
-| مراجعة الكود | ناجحة |
-| Format / Lint / Typecheck | ناجحة |
-| Unit / Integration / API | المناسبة للمرحلة ناجحة |
-| E2E / Concurrency / Security | المناسبة للمخاطر ناجحة |
-| قواعد البيانات | الهجرات والقيود والمعاملات مختبرة عند تعديلها |
-| الأدلة | أوامر التشغيل والنتائج موثقة |
-| العيوب الحرجة والعالية | صفر عيوب مكتشفة غير معالجة قبل اعتماد المرحلة |
-| التوثيق | محدّث |
-| موافقة المستخدم | صريحة قبل الانتقال |
+| Requirements | Clear and within stage scope |
+| Code review | Passed |
+| Format / Lint / Typecheck | Passed |
+| Unit / Integration / API | Appropriate tests passed |
+| E2E / Concurrency / Security | Risk-appropriate tests passed |
+| Database | Changed migrations, constraints and transactions tested |
+| Evidence | Actual commands and results documented |
+| Critical / High issues | No discovered unresolved Critical/High findings |
+| Documentation | Updated |
+| Owner approval | Explicit before transition |
 
-**سير إصلاح الخطأ:** Failed Test → Document Issue → Root Cause → Fix → Regression Test → Rerun Relevant Tests → Review → Approve.
+Failure repair: Failed Test → Document Issue → Root Cause → Fix → Regression Test → Rerun Relevant Tests → Review → Approve.
 
----
+## Approved business baseline — 2026-11-17
 
-## ب. المهمة والمتطلبات الأصلية
+These owner-approved decisions supersede the earlier draft. Technical proposals and remaining operational details still require review. Stage 0 acceptance remains **FAIL**; Stage 1 is not authorized.
 
-### الهدف
-إنشاء متجر إلكتروني بواجهتين: **واجهة العميل** و**واجهة الإدارة**، يدعم دفع Visa، ويخدم السوقين الأردني والكويتي بتصميم بسيط وألوان ملائمة ودعم العربية والإنجليزية.
+| ID | Approved requirement |
+|---|---|
+| B01 | Physical products only; no digital goods or services. |
+| B02 | External delivery company; generate structured delivery reports with controlled staff access. Carrier API integration is not required by this decision. |
+| B03 | Visa and Mastercard only through a hosted payment page with 3D Secure. Other card brands and wallet payment methods are outside scope. |
+| B04 | Display JOD for Jordan and KWD for Kuwait; charge USD. Preserve display currency and amount, exchange rate and source, exchange rate timestamp, USD payment amount, and currency conversion and rounding rules. Do not assume a fixed exchange rate. |
+| B05 | Browse and prepare an anonymous cart before authentication. After cart confirmation require Google or Apple authentication before checkout/payment; no anonymous checkout payment. |
+| B06 | No voluntary returns or exchanges. Preserve legally required remedies, payment error refunds and chargeback handling; do not present this policy as a waiver of legal rights. |
+| B07 | Automated tax module deferred. Legal tax obligations remain; resolve applicable invoicing, tax treatment and approved manual handling before taking payments. |
+| B08 | Hosting provider selection is optional during local development. Warehouse configuration includes warehouse address/location, contact phone and contact email independently of hosting. Actual operational values are required before active warehouse fulfillment readiness; synthetic values suffice locally. The 2026-11-21 hybrid revision below clarifies that owning a warehouse is optional. |
 
-### الوحدات المطلوبة
-- الكتالوج والمنتجات والتصنيفات والبحث والفلاتر وصور المنتجات ومتغيراتها.
-- السلة وتدقيق `product_id` و`variant_id` والكمية والسعر من الخادم.
-- حجز مخزون مؤقت عند بدء Checkout قبل الدفع، وتحويل الحجز إلى بيع عند تأكيد الدفع النهائي.
-- تحقق من الجلسة ومكافحة الاحتيال في رحلة الشراء دون إجراءات تجسس أو ادعاء إمكانية فحص كل برامج جهاز العميل.
-- Visa عبر بوابة دفع خارجية مع 3D Secure، وعدم اعتماد رجوع المتصفح دليلًا على الدفع.
-- إدارة المنتجات والطلبات والمخزون والموظفين والصلاحيات.
-- سجل حركة لكل عملية حساسة: إضافة/تعديل/أرشفة منتج، حجز/تحرير مخزون، بيع/إلغاء/استرداد، تعديل صلاحيات، ومحاولات دخول.
-- مالية: تكلفة المنتج، سعر العرض، الخصم، رسوم الدفع والشحن، الربح المتوقع والفعلي والتقارير.
-- عروض: خصومات وكوبونات وعروض محددة المدة والفئة والبلد.
-- فحص تقني وأمني واختبارات ملائمة لكل تغيير.
-
-### متطلبات أمنية أصلية تحتاج تفسيرًا عمليًا
-- **"عزل الموقع تمامًا من أي env":** افصل Development/Staging/Production، واستخدم Secrets Manager، ولا تضع أسرارًا في React أو Git. ملف `.env` محلي ليس خطرًا بذاته؛ الخطر في كشفه.
-- **"SQL مشفر":** استخدم Parameterized Queries/ORM وTLS وتشفير البيانات الحساسة أثناء التخزين عند الحاجة؛ تشفير استعلام SQL نفسه ليس بديلًا لمنع SQL Injection.
-- **"المصادقة ثلاثية":** استخدم EMV 3-D Secure عبر البنك/المزود، وقد لا يتطلب كل دفع OTP.
-- **"تشفير كل محتويات المتجر لمنع تنزيل الصور والروابط والجلسات":** يمكن حماية الملفات الخاصة بروابط مؤقتة والتخزين الخاص، لكن لا يمكن منع المستخدم نهائيًا من حفظ صورة عرضها المتصفح؛ احمِ جلسات المستخدمين ولا تكشف رموزها.
-- **"تسجيل الجلسة إجباريًا":** سجّل جلسة Checkout على الخادم وأحداث الدفع ذات الصلة. التسجيل الكامل للشاشة أو النقرات يتطلب تقييم خصوصية وموافقة ولا يُفرض افتراضيًا.
-- **"إغلاق البرامج الخارجية ومنع VPN":** لا يستطيع موقع ويب عادي معرفة جميع البرامج أو إغلاقها أو اكتشاف كل VPN. استخدم مؤشرات مخاطر واحتيال وتحقيقًا إضافيًا متناسبًا بدل ادعاء الكشف المطلق.
-- **"أمان 100/100":** هدف التصميم حماية عالية والتحقق المستمر وفق معايير معروفة، وليس ضمان انعدام الثغرات.
+Warehouse information describes the physical dispatch operation, not the server location. Multiple warehouses and supplier sources are required from release one; actual source count/capacity and routing weights remain open; BD03 selects configurable rules. The former single stock pool proposal is superseded. No production hosting selection is needed to record warehouse requirements.
 
 ---
 
-## ج. البنية والتقنيات المقترحة
+## B. Mission and approved requirements
 
-| المجال | التقنية المقترحة | الهدف |
+### Objective
+
+Build customer and administration interfaces for physical products only in Jordan/Kuwait, with Visa and Mastercard only, a simple suitable visual design and Arabic/English support.
+
+### Required modules
+
+- Catalog, products, categories, search, filters, images and variants.
+- Cart with backend validation of product_id, variant_id, quantity and authoritative price.
+- Temporary warehouse reservation at checkout and once-only sale on verified capture. Supplier availability, confirmation and purchase orders use a separate path without warehouse deductions.
+- Session verification and proportionate fraud controls without surveillance or claims to inspect all client programs.
+- External hosted Visa/Mastercard with 3D Secure; browser return is never proof of payment.
+- Product, order, inventory, staff and permission management.
+- Audit sensitive product creation/edit/archive, stock hold/release, sale/cancellation/refund, permissions and login attempts.
+- Finance: cost, display/selling price, discount, payment/shipping fees, expected/actual profit and reports.
+- Promotions, coupons and time/category/country eligibility.
+- Technical/security review and appropriate tests for every change.
+
+### Practical interpretation of original security requests
+
+- Environment isolation: separate Development/Staging/Production and use Secrets Manager; no React/Git secrets. A local .env is not inherently unsafe; disclosure is the risk.
+- Encrypted SQL: parameterized queries/ORM, TLS and risk-based encryption at rest; encrypting query text does not prevent injection.
+- Three-domain authentication: EMV 3-D Secure through bank/provider; OTP is not required for every transaction.
+- Protect content, links and sessions: private storage and expiring links protect private files; a displayed public image can still be saved. Protect session secrets.
+- Mandatory session recording: server checkout records and relevant payment events; screen/click recording requires privacy assessment and consent and is not default.
+- External programs/VPN: a normal website cannot enumerate/close all programs or detect every VPN; use proportionate risk signals and step-up verification.
+- Security 100/100: target strong controls and continuous verification against established standards without promising zero vulnerabilities.
+
+<a id="c-proposed-architecture-and-technologies"></a>
+
+## C. Approved core stack and remaining technology proposals
+
+| Area | Technology / decision status | Purpose |
 |---|---|---|
-| Customer Frontend | React + TypeScript | واجهة العميل |
-| Admin Frontend | React + TypeScript | واجهة الإدارة |
-| UI | Tailwind CSS | تصميم متجاوب |
-| Backend | NestJS + TypeScript | API وقواعد الأعمال |
-| Database | PostgreSQL | معاملات ACID وقيود البيانات |
-| ORM | Prisma | وصول منظّم وآمن نسبيًا للبيانات مع تجنب SQL الخام الخطير |
-| Cache/Rate Limits | Redis | ذاكرة مؤقتة وتحديد معدل الطلبات حسب التصميم |
-| Auth | Secure server-side sessions | جلسات آمنة وصلاحيات |
-| Payments | مزود خارجي مناسب للأردن/الكويت، MyFatoorah مرشح للفحص | دفع Visa وصفحة مستضافة |
-| Card Verification | EMV 3-D Secure | تحقق البنك من حامل البطاقة |
-| Files | Private Object Storage | ملفات خاصة وصور |
-| Tests | Vitest + Supertest + Playwright | وحدات وتكامل وAPI وE2E |
-| Security | OWASP ZAP + Semgrep + فحص التبعيات | فحوص أمنية |
-| Infrastructure | Docker + Managed Cloud | تشغيل معزول وتحديثات |
-| CI/CD | GitHub Actions | تطبيق بوابات الاختبارات والنشر |
+| Customer Frontend | React + TypeScript | Customer interface |
+| Admin Frontend | React + TypeScript | Staff interface |
+| UI | Tailwind CSS | Responsive design |
+| Backend | NestJS + TypeScript | API and domain rules |
+| Database | PostgreSQL | ACID transactions and constraints |
+| ORM | Prisma | Structured access; avoid unsafe raw SQL |
+| Cache / Rate Limits | Redis | Cache and designed request limits |
+| Auth | Google / Apple + secure server-side sessions | Anonymous cart first; authenticate after confirmation and before checkout/payment; separate staff grants |
+| Payments | External provider eligible for Jordan/Kuwait; MyFatoorah is a candidate for investigation only | Hosted USD Visa/Mastercard; no provider selected |
+| Card Verification | EMV 3-D Secure | Bank/cardholder verification |
+| Files | Private Object Storage | Private documents and images |
+| Tests | Vitest + Supertest + Playwright | Unit, integration, API and E2E |
+| Security | OWASP ZAP + Semgrep + dependency scans | Security checks |
+| Infrastructure | Approved Ubuntu + Docker Engine + Docker Compose locally; managed cloud unselected for later deployment | Minimum-cost local isolation; no paid hosting prerequisite |
+| CI/CD | GitHub Actions | Test/deployment gates |
 
-**ملاحظة:** هذه اختيارات مبدئية تخضع لاعتماد المرحلة 0، ويجب التحقق من دعم مزود الدفع قانونيًا وتجاريًا لحساب التاجر والدول والعملات و3DS ورسومه قبل اعتماده.
-
-### مخطط مكونات النظام
+BD17 approves React, TypeScript, NestJS, PostgreSQL, Prisma, Redis and Docker with the modular monolith; BD18 approves Ubuntu with Docker Engine and Docker Compose locally. Other listed tools remain proposals; dependency versions await Stage 1 compatibility review. Overall Stage 0 acceptance is still pending. Before provider selection validate merchant-specific legal/commercial country, currency, 3DS and fee support. Historical candidate references are not current capability evidence.
 
 ```text
 Internet → CDN/WAF → Customer Frontend + Admin Frontend
-                          ↓
-                     Protected API
-                          ↓
-                     Backend Services
-                    /      |      \
-       Private PostgreSQL  Redis  Private File Storage
-                          ↓
-                    Payment Service
-                          ↓
-                  Hosted Payment Gateway
-                          ↓
-                      Visa / Bank
-                          ↓
+                         ↓
+                    Protected API
+                         ↓
+                   Backend Services
+                  /      |      \
+     Private PostgreSQL Redis Private File Storage
+                         ↓
+                   Payment Service
+                         ↓
+                 Hosted Payment Gateway
+                         ↓
+                 Visa / Mastercard / Bank
+                         ↓
                     EMV 3-D Secure
 ```
 
-### تقسيم الواجهتين
+Customer pages: home, categories, products, search, product detail, cart, account, checkout, payment, orders, invoices and offers.
+Admin pages: dashboard, products, inventory, orders, customers, staff/permissions, finance, promotions, reports, audit, security and settings. Hiding the admin URL is insufficient; backend authorization applies to every endpoint.
 
-**واجهة العميل:** الرئيسية، الفئات، المنتجات، البحث، تفاصيل المنتج، السلة، الحساب، Checkout، الدفع، الطلبات، الفواتير، العروض.  
-**واجهة الإدارة:** Dashboard، منتجات، مخزون، طلبات، عملاء، موظفون وصلاحيات، مالية، عروض، تقارير، Audit Logs، Security Events، إعدادات.
+### Language, currency and design
 
-لا تعتمد حماية لوحة الإدارة على إخفاء رابطها؛ تُفرض الصلاحيات في Backend لكل Endpoint.
+- Arabic RTL and English LTR; mobile-first responsive design, WCAG 2.2 AA target.
+- Proposed colors: warm white #FAFAF7, dark green #176B55, muted gold #C6A66B, dark text #242424, light gray #ECEDE9.
+- Display JOD for Jordan / KWD for Kuwait (3 decimals); charge USD (2 decimals). Preserve display currency and amount, exchange rate and source, exchange rate timestamp, USD payment amount, conversion and rounding rules. Do not assume a fixed exchange rate.
+- Never use float for money. Use NUMERIC/DECIMAL or reviewed integer minor units and validate provider currency rules.
 
-### معايير اللغة والعملات والتصميم
-- واجهة عربية RTL وإنجليزية LTR.
-- تصميم Mobile First متجاوب، مع الوصول المستهدف WCAG 2.2 AA.
-- الألوان المقترحة: خلفية أبيض دافئ `#FAFAF7`، أخضر داكن `#176B55`، ذهبي هادئ `#C6A66B`، نص داكن `#242424`، رمادي فاتح `#ECEDE9`.
-- العملات: `JOD` و`KWD`، لكل منهما **ثلاث منازل عشرية**، مع قواعد عملة الطلب وأسعار الصرف والتقارير.
-- لا تستخدم `float` للمبالغ؛ استخدم `NUMERIC/DECIMAL` أو تمثيل وحدات صغرى صحيح مدروس وتحقق من قواعد عملة المزود.
+## D. Execution plan: 15 independent stages (0–14)
 
----
+### Stage 0 — Requirements analysis and architectural design
 
-## د. خطة التنفيذ: 15 مرحلة مستقلة (0–14)
+Goal: approve product, market, currency, shipping, cancellation/remedy and staff scope. Version 1.4 records BD14–BD18 and a Stage 1 learning plan without executing it. Deliver use cases, multi-source domain model/ERD, supplier/reservation/payment and failure flows, API boundaries, threat/privacy model and payment selection/evidence gates. Version 1.3 adds BD01–BD13 including conditional payment before supplier confirmation; no implemented/provider-approved capability is implied. Commercial registration/production activation are not local-development gates. Tests: documentary contradictions, states/failures/network loss, privacy and provider feasibility review. Acceptance: explicit approval of requirements, diagrams, risks, technology and conditional design; operational values close at stated later gates.
 
-### المرحلة 0 — تحليل المتطلبات والتصميم المعماري
-**الهدف:** اعتماد نطاق المنتجات والأسواق والعملات والشحن والإلغاء والاسترجاع وصلاحيات الموظفين.  
-**العمل:** Use Cases، Domain Model، مخطط قاعدة البيانات، مخطط تدفق الحجز/الدفع، API boundaries، Threat Model، متطلبات الأمن والخصوصية، اختيار مزود الدفع والتحقق التجاري منه.  
-**الاختبارات:** مراجعة تعارضات المتطلبات، حالات النظام والفشل، انقطاع الاتصال أثناء الدفع، متطلبات الخصوصية، جدوى البوابة.  
-**القبول:** اعتماد المتطلبات والمخططات ونموذج المخاطر وخيارات التقنية.
+### Stage 1 — Secure environment and isolation
 
-### المرحلة 1 — بيئة التشغيل الآمنة والعزل
-**العمل:** Development/Staging/Production منفصلة؛ قاعدة إنتاج خاصة؛ أسرار إنتاج داخل Secrets Manager؛ WAF وHTTPS وHSTS؛ Docker بدون Root؛ مبدأ Least Privilege؛ قواعد شبكة خاصة لـ PostgreSQL/Redis؛ النسخ الاحتياطي المشفر؛ المراقبة وفحص تبعيات وصور الحاويات.  
-**الاختبارات:** قاعدة البيانات وRedis غير قابلتين للوصول العام؛ لا أسرار في Frontend/Git؛ المنافذ محصورة؛ HTTPS سليم؛ خدمة بدون صلاحيات زائدة؛ نجاح استعادة نسخة احتياطية تجريبية.  
-**القبول:** معالجة جميع العيوب الأمنية الحرجة والعالية المكتشفة.
+BD15/BD18 select minimum-cost Ubuntu local development with Docker Engine and Docker Compose, free tools where practical and no paid hosting, production environment, subscription or production merchant account prerequisite. Follow the Stage 1 learning checklist in stage-plan.md only after explicit authorization. Plan isolated DB/Redis networks, persistent PostgreSQL storage, approved backup/restore, no unnecessary DB/Redis publication, secret exclusion from Git/images and socket/privilege/mount/image/configuration review. Production controls below apply when those environments are separately authorized. Local development first without mandatory hosting selection. Isolate approved Development/Staging/Production; private production DB, Secrets Manager, WAF/HTTPS/HSTS, non-root Docker, least privilege, private PostgreSQL/Redis networks, encrypted backup, monitoring and dependency/container scans. Test public reachability denial, frontend/Git secret absence, port restrictions, TLS, privilege limits and backup restoration. Acceptance: resolve discovered Critical/High findings.
 
-### المرحلة 2 — قاعدة البيانات وتأمين SQL
-**الجداول الأساسية:**
+### Stage 2 — Database and SQL security
+
+Core logical tables:
 
 ```text
-users, roles, permissions, user_sessions
+users, external_identities, roles, permissions, user_sessions
 categories, products, product_variants, product_images
-inventory, stock_reservations, stock_movements
-carts, cart_items, orders, order_items
-payments, refunds, promotions, coupons
-product_costs, financial_transactions
-audit_logs, security_events
+suppliers, warehouses, inventory_locations, inventory
+supplier_product_offers, supplier_availability, supplier_purchase_orders
+supplier_purchase_order_items, supplier_confirmations, supplier_costs
+fulfillment_allocations, order_fulfillment_groups, stock_reservations, stock_movements
+shipments, shipment_items, tracking_events, supplier_failures, supplier_cancellations
+carts, cart_items, checkout_sessions, orders, order_items, fx_quotes
+payments, payment_operations (only for verified capabilities), refunds, promotions, coupons
+product_costs, financial_transactions, delivery_reports, audit_logs, security_events
 ```
 
-**العمل:** Prisma وParameterized Queries، TLS للاتصال، AES-256-GCM للحقل الحساس عند الحاجة، Argon2id لكلمات المرور، Migrations، مفاتيح `FK/UNIQUE/CHECK`، قيود وصول، إخفاء تفاصيل خطأ SQL. سجلات الأموال غير قابلة للتعديل غير الموثق.  
-**الاختبارات:** حقن SQL، معرفات غير موجودة، العلاقات، `COMMIT/ROLLBACK`، التزامن، منع تكرار السجلات، التشفير والصلاحيات.  
-**القبول:** سلامة المعاملات والمفاتيح والقيود مع مراجعة أمنية.
+Use Prisma/parameterized queries, TLS, AES-256-GCM for sensitive fields when warranted, Google/Apple customer identities, Argon2id for any approved staff passwords, reviewed migrations, FK/UNIQUE/CHECK constraints, access controls and redacted SQL errors. No undocumented financial edits. Test injection, invalid IDs, relations, COMMIT/ROLLBACK, concurrency, deduplication, encryption and authorization. Acceptance: transactional/constraint integrity and security review.
 
-### المرحلة 3 — الهوية والجلسات والصلاحيات
-**الأدوار:** Customer، Product Manager، Inventory Manager، Finance Manager، Admin، Super Admin.  
-**العمل:** Secure Sessions، Cookies `HttpOnly/Secure/SameSite`، CSRF protections عند اللزوم، MFA للإدارة ويفضّل Passkey/TOTP، حدود محاولات الدخول، إبطال جلسة، إعادة تحقق للعمليات الحساسة، رفض IDOR/BOLA.  
-**الاختبارات:** الوصول دون إذن، الاطلاع على طلب آخر، الجلسة المنتهية، تجديد الجلسة، MFA، محاولات التخمين، إعادة تعيين كلمة المرور، تعديل الدور عبر API.  
-**القبول:** جميع اختبارات المصادقة والصلاحيات الحرجة ناجحة.
+### Stage 3 — Identity, sessions and permissions
 
-### المرحلة 4 — واجهة العميل
-**العمل:** عربية/إنجليزية، RTL/LTR، المنتجات والفلاتر والبحث، بطاقات وصور محسنة، سلة واضحة، إتمام شراء متدرج، العرض بالعملة المناسبة، Responsive، Accessible.  
-**الاختبارات:** أجهزة مختلفة، RTL/LTR، بحث، تصفية، وصول بلوحة المفاتيح، WCAG، Performance، مكونات الواجهة.  
-**القبول:** رحلة التصفح والإضافة للسلة ناجحة على الأجهزة المستهدفة.
+Customer plus Store Owner / Super Admin, Product Management, Warehouse Operations, Supplier Operations, Order Management, Finance, Security and Audit (BD06). Google or Apple after cart confirmation and before checkout/payment. Secure HttpOnly/Secure/SameSite cookies, CSRF where applicable, staff MFA (prefer passkey/TOTP), login limits, revocation, sensitive-action reauthentication, IDOR/BOLA prevention. Test unauthenticated access, other-user orders, expiry/rotation, MFA, brute force, staff password recovery and API role tampering. Acceptance: all critical identity/permission tests pass.
 
-### المرحلة 5 — المنتجات والمخزون
-**العمل:** CRUD مع الأرشفة بدل الحذف عند ارتباط المنتج بمعاملات؛ رفع ملفات آمن؛ إدارة Variants؛ تحديد Cost/Selling Price؛ تتبع Movements.  
-**المعادلة:** `Available Stock = Stock On Hand - Reserved Stock`. مثال: 10 بالمخزون، 3 محجوز، 7 متاحة.  
-**الاختبارات:** رفض بيانات وأسعار/كميات سالبة؛ صورة غير صالحة؛ صلاحيات التعديل؛ تحديثات متزامنة؛ لكل تغيير سجل حركة.  
-**القبول:** التطابق التام بين أرصدة المخزون والحركات.
+### Stage 4 — Customer interface
 
-### المرحلة 6 — السلة والحجز المؤقت
-**عند إضافة منتج:** الخادم يراجع `product_id` و`variant_id` والكمية وحالة المنتج والسعر الصحيح من DB؛ الإضافة إلى السلة ليست حجزًا.  
-**عند بدء Checkout:** تحقق من توافر المخزون → Database Transaction/Row Locks (`SELECT ... FOR UPDATE` عند الملاءمة) → حجز مؤقت → إنشاء Pending Order.  
-**الحالات:** `ACTIVE → CONFIRMED | RELEASED | EXPIRED`. مدة مبدئية 15 دقيقة قابلة للتكوين ومتوافقة مع دورة الدفع. انتهاء الوقت وحده لا يجيز تحرير الحجز لو هناك دفع معلّق يجب تسويته مع المزود.  
-**بعد الدفع المؤكد:** معاملة آمنة تتحقق من Idempotency وتخصم `Stock On Hand` و`Reserved Stock` مرة واحدة وتثبت Order `PAID` وسجل حركة ومحاسبة. مثال التزامن: متاح 5؛ عميل يحجز 3 وينجح؛ طلب عميل آخر 4 يفشل.  
-**الاختبارات:** معرف وهمي، تعديل سعر من DevTools، تجاوز مخزون، سباق آخر قطعة، Rollback، طلب مكرر، حجز منتهي، Webhook مكرر، تأكيد متأخر، خصم مرة واحدة.  
-**القبول:** لا بيع زائد، ولا خصم مخزون مزدوج، ولا حجز أو طلب يتيم غير مُعالج.
+Arabic/English, RTL/LTR, catalog/search/filter, optimized cards/images, clear cart, staged checkout and appropriate display currency, responsive/accessibility design. Test target devices, directions, search/filter, keyboard/WCAG, performance and components. Acceptance: browse-to-cart works on target devices. Use clearly marked fixtures before live checkout gates.
 
-### المرحلة 7 — الدفع و3D Secure
-**العمل:** بوابة **Hosted Payment Page** خارجية؛ لا استقبال ولا تخزين `PAN/CVV`، والتحقق من أهلية المزود لدى التاجر للأردن والكويت ودعم JOD/KWD وVisa و3DS.  
-**التدفق:** Pending Order → Payment Intent/Attempt → External Gateway → Bank/3D Secure → Signed Webhook → Verify Signature + Amount + Currency + Order + Provider Status → Idempotent Settlement → Order Paid + Inventory + Invoice.  
-**تنبيه:** صفحة نجاح العميل ليست دليلًا على نجاح الدفع؛ OTP ليس إلزاميًا في كل تدفق 3DS. التأكد من PCI DSS scope مع مزود الدفع والجهة المختصة.  
-**الاختبارات:** ناجح، مرفوض، فشل 3DS، انقطاع اتصال، إغلاق متصفح، Webhook مكرر أو متأخر أو مزور، مبلغ/عملة خطأ، إعادة دفع، انهيار DB، Refund، reconciliation.  
-**القبول:** اختبارات Sandbox والتكامل والتسوية ناجحة، وموافقة مزود الدفع والاشتراطات التجارية.
+### Stage 5 — Products and inventory
 
-### المرحلة 8 — تسجيل جلسة الشراء ومكافحة الاحتيال
-**العمل:** تخزين معرف جلسة Checkout وUser/Order ID والتوقيت وأحداث المخاطر ومعلومات IP/المتصفح وفق سياسة خصوصية؛ ممنوع تسجيل السر نفسه. يمكن تقييم Proxy/VPN/Datacenter IP والتغير الجغرافي وسلوك الأتمتة. لا منع تلقائي لكل VPN دون تقييم ومراجعة.  
-**حدود المتصفح:** لا يمكن فحص كل برامج الجهاز ولا إجبار المستخدم على إغلاقها؛ لا تسجّل الشاشة افتراضيًا؛ أي تسجيل موسع يتطلب تقييم خصوصية وموافقة.  
-**الاختبارات:** تغير IP، جلسة مسروقة، جلسة مستخدم آخر، Checkout كثيف، automation abuse، انتهاء جلسة، دخول متزامن، تحقق إضافي.  
-**القبول:** جلسة موثقة وآمنة وتقييم مخاطر متناسب.
+CRUD with archive instead of deletion of referenced products; secure uploads, variants, cost/selling price and movement history. Warehouse-only Available Stock = Stock On Hand - Reserved Stock (10 on hand, 3 reserved, 7 available). Supplier offers/availability remain separate. Test invalid/negative data, invalid images, edit authorization, concurrent updates and movement evidence. Acceptance: balances match movements.
 
-### المرحلة 9 — لوحة الإدارة
-**العمل:** Dashboard: Total Sales, Orders, Pending Orders, Available/Reserved Inventory, Expected/Actual Gross Profit, Refunds, Security Alerts؛ إدارة منتجات/طلبات/موظفين، فصل صلاحيات Finance وProducts وInventory، وإلغاء/استرجاع وفق أدوار.  
-**الاختبارات:** Role Matrix، تغيير المنتج والطلب، صلاحيات Refund، فصل المهام، API checks مستقلة عن الواجهة.  
-**القبول:** عدم تسرب صلاحيات بين الأدوار.
+### Stage 6 — Cart and temporary reservation
 
-### المرحلة 10 — النظام المالي
-**العمل:** Cost، Selling Price، Discount، Payment Fees، Shipping Cost، Estimated/Actual Profit؛ حفظ Cost/Selling Price snapshot في Order Items؛ تقارير يومية وشهرية ومقارنة البلدان، إيراد، COGS، ربح إجمالي، تكاليف، رد مدفوعات. افصل العملات مع قواعد Exchange Rates والضرائب والرسوم حسب البلد.  
-**مثال:** تكلفة 10.000 JOD، سعر 20.000، خصم 2.000، شحن على المتجر 1.000، رسوم مفترضة 0.500 → ربح تقديري 6.500 JOD قبل أية تكاليف/ضرائب إضافية.  
-**الاختبارات:** الربح، خصم، رسوم، استرجاع جزئي، عملات، تحديث التكلفة، مطابقة حسابات مع بوابة الدفع.  
-**القبول:** مطابقة السيناريوهات المالية المرجعية.
+Backend validates IDs, relationships, positive quantity, active status and DB price; cart is not reserved. Authenticated checkout confirms valid USD quote, then availability and PostgreSQL row locks/transaction create reservation and pending order. States ACTIVE → CONFIRMED / RELEASED / EXPIRED. Proposed configurable 15-minute deadline must fit provider lifecycle; time alone never releases a pending payment hold. Verified capture alone converts eligible warehouse allocations once, decrementing on_hand and reserved with finance/audit. With 5 available, reservation 3 succeeds and competing request 4 fails. Add source routing and durable manual supplier backend; BD08 submits supplier confirmation after payment. Test fake IDs, DevTools prices, shortage, last-unit race, rollback, retries, expired holds, duplicate/late events and once-only sale. Acceptance: no oversell/double deduction/unresolved orphan.
 
-### المرحلة 11 — العروض والكوبونات
-**العمل:** عروض منتج وقسم ووقت وكمية ودولة وفئة عميل؛ حقول Promotion ID/Type/Discount/Start/End/Usage Limit/Eligible Products & Customers/Countries/Status؛ حساب السعر/الخصم في Backend؛ سياسة جمع العروض.  
-**الاختبارات:** كوبون منتهٍ/وهمي/مكرر، منتج غير مؤهل، تعديل خصم من المتصفح، تجاوز الاستخدام مع تزامن، أسعار سالبة.  
-**القبول:** المبالغ متطابقة في السلة والطلب والدفع.
+### Stage 7 — Payment and 3D Secure
 
-### المرحلة 12 — سجلات التدقيق والتقارير
-**الأحداث المهمة:**
+External Hosted Payment Page; never receive/store PAN/CVV. Verify merchant eligibility, USD, Visa and Mastercard only, 3DS, signed notifications and server inquiry. Flow: pending order/attempt → hosted bank/3DS → signature + exact amount/currency/order/account/status verification → idempotent capture settlement → paid/warehouse sale/finance/invoice → supplier confirmation under BD08. Customer success page is not evidence; OTP is not universal. Validate PCI scope with qualified parties. Test success/decline/3DS/network/browser closure, forged/duplicate/late events, money mismatch, second charge, DB crash, full/partial refunds and reconciliation. Acceptance: actual authorized sandbox evidence and applicable provider/commercial approvals; activation needs explicit authorization.
+
+### Stage 8 — Checkout records and fraud controls
+
+Record nonsecret checkout ID, user/order, UTC timestamps, risk events and proportionate IP/browser data under privacy policy. Never record session secrets. Proxy/VPN/datacenter/geographic/automation signals need review, not universal VPN blocking. No client-program inspection/closure or default screen recording; broader recording needs privacy assessment/consent. Test changed IP, stolen/other-user/expired sessions, checkout floods, automation, parallel login and step-up. Acceptance: secure traceable session and proportionate risk decisions.
+
+### Stage 9 — Administration
+
+Source settings (warehouse address/location, phone/email independently of hosting; supplier origin/contact), structured external delivery reports; no voluntary cancellation/returns/exchanges, preserving legal/payment/dispute remedies and merchant resolution. Dashboard: total sales/orders/pending, available/reserved stock, expected/actual gross profit, refunds, alerts. Manage catalog/orders/staff with separate finance/product/warehouse/supplier/order/security grants. Test role matrix, product/order changes, refunds, separation of duties and backend enforcement independently from UI. Acceptance: no permission leakage.
+
+### Stage 10 — Finance
+
+Automated tax module deferred; legal tax obligations remain with approved manual treatment. Separate display JOD/KWD, USD capture and provider settlement, preserving FX. Costs, selling price, discounts, payment/shipping fees, estimated/actual profit and immutable order-item snapshots. Daily/monthly/country revenue/COGS/gross profit/cost/refund reports with approved FX/tax/fees. Example: 20.000 - 10.000 - 2.000 - 1.000 - 0.500 = 6.500 JOD estimated profit before other costs/taxes; this is display arithmetic, not USD settlement. Test profit/discount/fees, partial refunds, currencies, cost changes and provider reconciliation. Acceptance: reference scenarios match.
+
+### Stage 11 — Promotions and coupons
+
+Product/category/time/quantity/country/customer promotions with ID/type/discount/start/end/usage/eligibility/status. Backend pricing and stacking policy. Test expired/fake/duplicate/ineligible coupons, browser discount tampering, concurrent usage limits and nonnegative prices. Acceptance: confirmed cart and order display totals agree; immutable FX yields matching USD charge under rounding rules.
+
+### Stage 12 — Audit and reporting
+
+Record PRODUCT_CREATED/UPDATED/ARCHIVED; INVENTORY_RESERVED/RELEASED/ADJUSTED; ORDER_CREATED/PAID/CANCELLED; PAYMENT_STARTED/SUCCEEDED/FAILED; REFUND_REQUESTED/COMPLETED; USER_LOGIN/LOGOUT/LOGIN_FAILED; ADMIN_PERMISSION_CHANGED; PROMOTION_CREATED/UPDATED, plus supplier/allocation/shipment events. Actor/entity ID, UTC time, nonsecret before/after, result and correlation ID in centralized access-controlled retained storage; WORM when required. Test sensitive-event coverage, normal deletion denial, no password/PAN/CVV/session leakage, filter/export. Acceptance: identify who changed what and when.
+
+### Stage 13 — Prelaunch verification
+
+Reference targets: OWASP ASVS 5.0 / API Security Top 10 and merchant-specific payment/PCI scope; verify current standards at implementation. Vitest, Supertest, Playwright, ZAP, Semgrep, SCA, load/concurrency/recovery. Gate: Lint → Typecheck → Unit → Integration → Security → Review → Staging → E2E/Regression → Approval → Production. Target 90% critical-business-logic coverage plus every money/stock transition, all mandatory tests pass, no discovered unresolved Critical/High finding, no oversell/double deduction, restored backup and independent penetration test before commercial launch. Acceptance: signed results and decisive risks closed.
+
+### Stage 14 — Deployment, monitoring and operations
+
+Staging, final checks, production secrets/provider/network settings, backups/restore, alerts, gradual rollout/rollback. Monitor payment errors, webhook duplication, failed logins, stock conflicts, API latency, DB/backup errors and reconciliation mismatches. Test smoke/recovery/rollback/alerts/payment matching. Acceptance: documented operating indicators and incident response plan, legal/provider/source readiness and explicit launch approval.
+
+## E. Critical engineering details
+
+### Recommended order flow (BD08 supersedes former confirm-first default)
 
 ```text
-PRODUCT_CREATED / PRODUCT_UPDATED / PRODUCT_ARCHIVED
-INVENTORY_RESERVED / INVENTORY_RELEASED / INVENTORY_ADJUSTED
-ORDER_CREATED / ORDER_PAID / ORDER_CANCELLED
-PAYMENT_STARTED / PAYMENT_SUCCEEDED / PAYMENT_FAILED
-REFUND_REQUESTED / REFUND_COMPLETED
-USER_LOGIN / USER_LOGOUT / LOGIN_FAILED
-ADMIN_PERMISSION_CHANGED
-PROMOTION_CREATED / PROMOTION_UPDATED
+Product Selection → Anonymous Cart → Cart Confirmation → Google / Apple Authentication
+→ Confirm Display Total + Expiring USD FX Quote + Shipping + Pending-Supplier Disclosure
+→ Backend Checkout Validation → Source Allocation + Atomic Warehouse Reservation + Durable Supplier Intents
+→ Pending Order + Attempt → Conditional Hosted Immediate Capture + 3DS
+→ Signed Webhook + Provider Inquiry → Idempotent Paid Settlement + Eligible Warehouse Sale + Finance/Audit
+→ Supplier Confirmation → Alternative Sourcing if Needed
+→ Approved Available-Item Fulfillment + Original-USD Partial/Full Refund Resolution
+→ Source-Ready Shipments / Tracking / Reconciliation / Customer Notifications
 ```
 
-**العمل:** Actor ID، Entity ID، timestamp UTC، قبل/بعد للحقول غير السرية، Result، correlation ID، تخزين مركزي بصلاحيات وRetention مناسب، وقد تستخدم WORM للبيانات المطلوبة تدقيقيًا.  
-**الاختبارات:** كل حدث حساس مسجّل، السجلات غير قابلة للحذف العادي، لا تسرب كلمات مرور/PAN/CVV/Session Tokens، تصدير وتصفية.  
-**القبول:** القدرة على تتبع كل تغيير حساس إلى من نفذه ومتى.
+Keep independent payment-attempt IDs/references/states and provider-scoped unique event/transaction guards. Use transactional outbox for post-commit work and unique invoice effects. Warehouse reservation increments reserved only; verified sale decrements on_hand and reserved once. Reconcile late/cancelled outcomes with explicit compensation. Snapshot price/discount/cost/currency/tax at order creation. Approve provider stock-hold and pending-bank escalation rules before production.
 
-### المرحلة 13 — اختبارات ما قبل الإطلاق
-**المرجع:** OWASP ASVS 5.0 وOWASP API Security Top 10، ومراجعة متطلبات الدفع وPCI DSS حسب نطاق التاجر.  
-**الأدوات:** Vitest، Supertest، Playwright، OWASP ZAP، Semgrep، SCA، اختبارات Load/Concurrency وRecovery.  
-**البوابة:** Lint → Type Check → Unit → Integration → Security Scans → Review → Staging → E2E/Regression → Approval → Production.  
-**معايير مستهدفة:** جميع الاختبارات الإلزامية ناجحة؛ 90% تغطية مستهدفة لمنطق الأعمال الحرج مع استيعاب جميع انتقالات حالات الدفع والمخزون؛ صفر ثغرات Critical/High مكتشفة وغير معالجة؛ لا خصم مزدوج/بيع زائد؛ استعادة نسخة احتياطية ناجحة؛ اختبار اختراق مستقل قبل الإطلاق التجاري.  
-**القبول:** توقيع نتائج الفحص وإغلاق المخاطر الحاسمة.
+### Mandatory security rules
 
-### المرحلة 14 — النشر والمراقبة والتشغيل
-**العمل:** نشر Staging، بوابة اختبارات نهائية، أسرار إنتاج، إعدادات مزود الدفع، شبكة، نسخ احتياطية واختبار استرجاع، Alerting، إطلاق تدريجي وخطة Rollback.  
-**راقب:** أخطاء الدفع، تكرار Webhook، محاولات دخول فاشلة، تعارض المخزون، زمن API، أخطاء DB، فشل Backup، عدم تطابق تسوية البوابة مع الطلبات.  
-**الاختبارات:** Smoke، Recovery، Rollback، Monitoring Alerts، Payments Reconciliation.  
-**القبول:** التشغيل الفعلي مع مؤشرات موثقة وخطة استجابة للحوادث.
+No React/Git secrets, full card/CVV storage, redirect-based payment confirmation, trusted client prices/discounts, stock edits outside transactions/journal, cross-user access, plaintext passwords, arbitrary financial deletion, deployment with failed mandatory CI, frontend-only authorization, skipped dependency/container scans, absolute-security claims, session/API secrets in logs, unauthorized third-party penetration tests or duplicate webhook/charge effects.
 
----
-
-## هـ. تفاصيل هندسية حرجة يجب الحفاظ عليها
-
-### تدفق الطلب الموصى به
-
-```text
-Product Selection
-   → Cart (not yet reserved)
-   → Checkout Validation (server-side)
-   → Atomic Inventory Reservation
-   → Pending Order + Payment Attempt
-   → Hosted Gateway and 3-D Secure
-   → Verified Provider Webhook / Reconciliation
-   → Idempotent Order Confirmation
-   → Stock Commit + Financial Records + Audit
-   → Invoice / Fulfillment
-```
-
-### متطلبات إضافية لمنع الأخطاء المالية
-1. احتفظ بمعرف مستقل لكل `payment_attempt` ورقم مرجع المزود وحالته.
-2. طبّق قيود `UNIQUE` على معرف الحدث/المعاملة لدى مزود الدفع حسب مواصفات تكامله.
-3. استخدم Outbox/Queue عند الحاجة لربط تأكيد DB بالتنبيهات والأعمال اللاحقة، دون إرسال Invoice مرتين.
-4. لا تخفض قيمة المخزون في مرحلتي الحجز وتأكيد الدفع معًا؛ في الحجز تزيد `reserved` فقط، وعند التأكيد تخفض `on_hand` و`reserved` معًا.
-5. عالج الحالات المتأخرة والملغاة عبر reconciliation وعمليات تعويض/استرجاع واضحة بدل الاعتماد على Frontend.
-6. احفظ snapshot للسعر والخصم والتكلفة والعملة والضريبة عند إنشاء الطلب وفق السياسة المعتمدة.
-7. عرّف سياسة حجز المخزون عند تعثر البنك ووقت انتهاء الدفع مع المزود تجاريًا قبل الإنتاج.
-
-### قواعد أمنية غير قابلة للتجاهل
-1. لا أسرار في React أو Git.
-2. لا تخزين لبيانات البطاقة الكاملة أو CVV.
-3. لا اعتماد على Redirect نجاح الدفع.
-4. لا ثقة بأسعار وخصومات العميل.
-5. لا تعديل مخزون خارج Transaction وآلية ترحيل حركة.
-6. لا وصول لبيانات حساب/طلب مستخدم آخر.
-7. لا كلمات مرور بالنص الواضح.
-8. لا حذف اعتباطي للتاريخ المالي.
-9. لا نشر مع فشل CI الإلزامي.
-10. لا اعتماد على Frontend لتطبيق الصلاحيات.
-11. لا إهمال فحص التبعيات والحاويات.
-12. لا اعتبار غياب الأخطاء ضمانًا للأمان.
-13. لا رموز جلسات أو API Keys في Logs.
-14. لا Pentest على طرف ثالث دون تصريح.
-15. لا معالجة مزدوجة للـ Webhooks أو الخصم.
-
-### حماية الملفات والاتصالات
-
-| البيانات | الآلية |
+| Data | Protection |
 |---|---|
-| كلمات المرور | Argon2id |
-| حساسة في DB | تشفير أثناء النقل وبحالة السكون؛ تشفير حقلي حسب المخاطر |
-| الصور العامة | تحسين، سياسات وصول، علامة مائية اختيارية؛ لا يمكن منع نسخها مطلقًا |
-| الملفات الخاصة | Private Storage + Signed Expiring URLs |
-| الجلسات | Cookies `HttpOnly`, `Secure`, `SameSite` + Server-side revocation |
+| Approved staff passwords | Argon2id |
+| Sensitive DB fields | TLS/at-rest encryption; risk-based field encryption |
+| Public images | Optimization/access policy/optional watermark; copying cannot be eliminated |
+| Private files | Private storage + expiring signed URLs |
+| Sessions | HttpOnly/Secure/SameSite cookies + server revocation |
 | API secrets | Secrets Manager |
-| DB traffic | TLS + Private Networking |
-| النسخ الاحتياطية | تشفير + صلاحيات + تمارين استعادة |
-| الإدارة | MFA + RBAC + backend authorization |
+| DB traffic | TLS + private networking |
+| Backups | Encryption/access control/restore drills |
+| Administration | MFA + RBAC + backend resource/action authorization |
 
----
+## F. Critical CI test inventory
 
-## و. قائمة الاختبارات الحرجة المطلوب ربطها بـ CI
+SQLi/XSS/CSRF/access control/IDOR; identity/sensitive actions/role changes; every endpoint unauthenticated, wrong-role and wrong-owner; variant/product/server price/availability; last-piece races; reservation/payment/settlement/invoice/refund idempotency; DB failure/rollback/retry; expiry with pending/late payment; forged/duplicate/unordered/mismatched callbacks; historical prices after catalog edit; concurrent coupon usage; upload size/type; full/partial refunds and stock/finance matching; Arabic RTL / English LTR mobile/desktop/accessibility; checkout network loss/recovery; backup restoration with integrity and audit checks. Add BD01–BD13 scenario obligations in verification.md; documentary checks are not CI runtime evidence.
 
-- SQL injection وXSS وCSRF حيث ينطبق، وBroken Access Control/IDOR.
-- تغطية المصادقة والإجراءات الإدارية الحساسة وتغيير الصلاحيات.
-- استخدام كل Endpoint بغير مصادقة أو بدور غير مصرح أو بحساب مستخدم آخر.
-- التحقق من معرف المنتج والمتغير وسعر الخادم والتوفر.
-- الطلب المتزامن على آخر قطعة؛ ومنع Overselling.
-- Idempotency للحجز والدفع والتأكيد والفاتورة وRefund.
-- فشل DB بين الخطوات وRollback وإعادة المحاولة.
-- الحجز المنتهي مع دفع معلق وتسوية لاحقة.
-- Webhook مزور/مكرر/غير مرتب/متأخر، ومبلغ أو عملة خاطئة.
-- تأكد أن تغيير سعر المنتج بعد الدفع لا يغيّر السجل القديم.
-- كوبون منتهي أو تجاوز حد استخدامه تحت التزامن.
-- التحقق من ملفات الرفع واختبار الحد الأقصى والأنواع المسموحة.
-- استرداد المال الكامل والجزئي ومطابقة المخزون والمالية.
-- اختبار عربي RTL وإنجليزي LTR على Mobile/Desktop وAccessibility.
-- اختبار فقد الاتصال في Checkout والدفع واسترداد الحالة دون الازدواج.
-- استرجاع Backup وفحص صحة البيانات وسجلات التدقيق بعد الاستعادة.
-
----
-
-## ز. هيكل مستودع مقترح (لم يُنشأ بعد)
+## G. Proposed repository structure (not created)
 
 ```text
 ecommerce/
-├── AGENTS.md                 # هذا الملف، مرجع متطلبات وتعليمات الوكلاء
+├── AGENTS.md
+├── ECOMMERCE_MASTER_REFERENCE.md
 ├── apps/
-│   ├── storefront/           # React + TS — customer
-│   ├── admin/                # React + TS — staff/admin
-│   └── api/                  # NestJS — secured backend
+│   ├── storefront/           # React + TS customer
+│   ├── admin/                # React + TS staff
+│   └── api/                  # NestJS secured backend
 ├── packages/
 │   ├── shared-types/
 │   └── validation/
@@ -355,11 +286,9 @@ ecommerce/
     └── stage-approvals/
 ```
 
-الهيكل مقترح وليس دليلًا على وجود هذه الملفات بالفعل. عند إنشاء المشروع اختر هيكلًا مناسبًا بعد اعتماد المرحلة 0.
+Choose structure after Stage 0 acceptance; this diagram does not prove files exist.
 
----
-
-## ح. قالب التقرير الذي يقدمه الوكيل عند نهاية كل مرحلة
+## H. End-stage report template
 
 ```text
 Stage: [number + title]
@@ -377,17 +306,95 @@ Ready for owner approval: Yes/No
 Next proposed stage (do not begin before approval):
 ```
 
-## ط. المصادر المرجعية
+## I. Reference sources
 
-- PostgreSQL Locking: https://www.postgresql.org/docs/current/explicit-locking.html
+Historical reference links, not refreshed capability/legal evidence in this revision:
+
+- PostgreSQL locking: https://www.postgresql.org/docs/current/explicit-locking.html
 - OWASP ASVS: https://asvs.owasp.org/
 - OWASP API Security: https://owasp.org/API-Security/
-- OWASP Session Management Cheat Sheet: https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html
-- OWASP SQL Injection Prevention: https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html
-- MyFatoorah Documentation (candidate only): https://docs.myfatoorah.com/
-- PCI Security Standards Council: https://www.pcisecuritystandards.org/
-- Codex AGENTS.md workflow: https://developers.openai.com/cookbook/examples/codex/iterating-development-workflows-with-codex
+- Session management: https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html
+- SQL injection: https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html
+- MyFatoorah (candidate only): https://docs.myfatoorah.com/
+- PCI SSC: https://www.pcisecuritystandards.org/
+- Codex workflow: https://developers.openai.com/cookbook/examples/codex/iterating-development-workflows-with-codex
 
----
+Current project status: Stage 0 documentation only, acceptance FAIL pending decisions/owner approval. Stage 1 has not started. No business service implemented/tested. Revalidate provider/dependency/standard facts at implementation; no legal/security/compliance certification is made.
 
-**حالة المشروع الحالية عند إنشاء هذا المرجع:** التخطيط فقط؛ لم تبدأ المرحلة 0 عمليًا، ولم تُنفذ أو تُختبر أي وظيفة أو خدمة. يجب التحقق من أي قرارات حديثة للمزود والدفع والتبعيات عند وقت التنفيذ؛ هذه الخطة لا تمثل اعتمادًا قانونيًا أو أمنيًا أو امتثالًا مكتملًا.
+## Revision implementation constraints
+
+The detailed Stage 0 model in [domain-model.md](docs/architecture/domain-model.md) and [workflows.md](docs/architecture/workflows.md) distinguishes display, USD charge and provider settlement currencies. Proposed decimal precision, quote expiry/retry, refund allocation and finance reconciliation must be approved and tested in their feature stages. The legacy JOD profit example is display-currency arithmetic only, not a USD capture or settlement assertion.
+
+Stages 0–14 retain their sequence. Stage 1 may prepare isolated local development without selecting hosting; staging/production infrastructure requires later explicit authorization and hosting/data-region review. Stage 2 models external identities, anonymous carts, FX snapshots and warehouse/report records. Stages 3/4 enforce the Google/Apple boundary. Stage 7 validates USD hosted Visa/Mastercard only, refunds and chargebacks. Stage 9 adds external-delivery reports and warehouse settings. Stage 10 adds display/USD/settlement reconciliation; automated tax implementation remains deferred without removing tax duties. Exceptional physical remedies remain distinct from voluntary returns/exchanges, which are disallowed.
+
+## Hybrid release baseline — 2026-11-21
+
+Version 1.2 records the owner's requested change from a proposed single stock pool to hybrid fulfillment from the first release. B01–B07 remain binding. B08 still separates hosting from dispatch configuration; its physical warehouse requirement applies only to active warehouse sources. A supplier-only operation does not need a merchant-owned warehouse. Commercial registration and merchant account configuration are supported production-readiness records, not prerequisites for local development or authorized sandbox testing. Applicable legal/provider approvals are mandatory before production payment activation. Synthetic warehouses/suppliers and simulated adapters suffice locally; provider-issued test access may be required for real sandbox calls. Stage 0 remains FAIL pending design decisions and owner acceptance; this scope authorization is not Stage 1 approval. Production merchant registration/account approval is not a local-development gate. Provider selection requires merchant-specific evidence when pursued before integration; missing production onboarding cannot block synthetic local work after Stage 0 design acceptance.
+
+| ID | Required hybrid release behavior | Detailed authority |
+|---|---|---|
+| H01 | Warehouse fulfillment, multiple warehouses and inventory locations; per-location atomic PostgreSQL reservations and no overselling | [Domain](docs/architecture/domain-model.md), [workflows](docs/architecture/workflows.md) |
+| H02 | Dropshipping fulfillment, multiple suppliers, versioned supplier product offers/availability/costs; supplier-reported availability is not guaranteed reserved stock | [Requirements](docs/architecture/requirements.md), [domain](docs/architecture/domain-model.md) |
+| H03 | Warehouse, Dropshipping and Hybrid modes on one product/variant identity; multiple sources per variant, multi-supplier orders, mixed-source orders and multiple shipments | [Domain](docs/architecture/domain-model.md) |
+| H04 | Durable supplier purchase orders, manual supplier confirmations as a required path; optional supplier API integrations, no blind retry of unknown supplier orders | [Boundaries](docs/architecture/system-design.md), [workflows](docs/architecture/workflows.md) |
+| H05 | Supplier stock rejection, supplier timeout, supplier price changes, cancellation and recovery/compensation with immutable evidence | [Workflows](docs/architecture/workflows.md) |
+| H06 | Compare authorization/capture versus immediate capture as historical alternatives; BD08 now selects conditional collection before supplier confirmation with explicit owner commercial-risk acceptance | [Payment](docs/architecture/payment-feasibility.md) |
+| H07 | Fulfillment allocations and order fulfillment groups; warehouse-to-customer and supplier-to-customer external delivery, tracking and structured delivery reports | [Domain](docs/architecture/domain-model.md), [workflows](docs/architecture/workflows.md) |
+| H08 | Partial fulfillment, supplier fulfillment failure after payment, refunds/reconciliation and duplicate supplier order prevention; no duplicate charge or incorrect warehouse deduction | [Verification](docs/architecture/verification.md) |
+| H09 | Supplier/warehouse scoped permissions, credential security, validated supplier data, minimal delivery disclosure and audit | [Security](docs/architecture/security-privacy.md) |
+| H10 | Local development without a physical warehouse, commercial registration or configured merchant account; production legal/provider approvals and source readiness remain mandatory | [Requirements](docs/architecture/requirements.md) |
+
+### Revised scope and dependencies within stages 0–14
+
+This section extends the existing stage descriptions without adding, removing or reordering stages. Stage 0 reviews hybrid requirements, source-aware ERD, supplier/payment failure flows, threat model and open operating choices. Stage 1 supports synthetic local supplier/warehouse fixtures and future supplier secrets separation. Stage 2 models the source tables above with scoped FKs, immutable costs, quantity/uniqueness guards and supplier inbox/outbox. Stage 3 enforces warehouse/supplier action and resource grants. Stage 4 exposes split delivery estimates, confirmation/pending and partial progress using fixtures until Stages 6/7/9. Stage 5 manages multiple warehouses/locations, offers and supplier freshness. Stage 6 implements source routing, warehouse reservations, durable manual supplier confirmation/PO orchestration, timeout/rejection/price compensation and simulated payment contracts. Stage 7 proves the selected hosted USD Visa/Mastercard + 3DS payment timing policy in an authorized sandbox, including authorization/capture only if verified. Stage 8 extends abuse limits to supplier holds and callbacks. Stage 9 delivers staff supplier/warehouse operations, groups/shipments/tracking/reports and partial cancellation. Stage 10 reconciles supplier commitments, costs, payables and cancellations separately from customer USD payments/payouts. Stage 11 preserves discount/refund component allocations across groups. Stage 12 governs source and shipment audit. Stage 13 proves mixed-source, multi-supplier/multi-warehouse concurrency and fault recovery. Stage 14 requires operating approvals, source readiness and reconciliation/alert runbooks.
+
+Required supplier backend operations belong in Stage 6 even when the admin UI arrives in Stage 9. Optional live supplier API adapters may follow an approved supplier contract; the manual path makes the hybrid release independent of those integrations. No live hybrid checkout before Stage 7 evidence and Stage 9 operational readiness. Supplier failure does not initiate a second customer charge. Warehouse sale movements occur once per active reserved allocation upon verified capture; supplier allocations never decrement warehouse inventory. Authorization alone does not sell stock. Paid is a money fact, never proof of supplier commitment or complete delivery.
+
+Operational values remain unresolved: actual suppliers/locations and domestic service regions, routing weights/splits, supplier commitment enforceability, freshness/confirmation SLAs, provider capabilities/hold periods, loss limits and approval authorities, partial-fulfillment consent, supplier settlement and lawful processor handling. International direct-to-customer delivery is deferred under BD02. See Q15–Q20; no provider or fixed exchange rate is selected.
+
+## Stage 0 v1.3 business decisions — 2026-11-22
+
+BD01–BD13 are owner-approved decisions from the current request. Preserve B01–B08 and H01–H10 except the explicit BD08 timing supersession and BD02 first-release shipping boundary. This is architecture/documentation approval only, not Stage 0 acceptance, application implementation, provider selection or production activation.
+
+| ID | Approved business decision | Design authority / remaining values |
+|---|---|---|
+| BD01 | Actual suppliers are not selected. Support multiple suppliers and configurable manual or API integrations without a specific supplier dependency; manual operations required, APIs optional | requirements.md / system-design.md; actual contracts before source activation |
+| BD02 | Domestic fulfillment in Jordan and Kuwait from eligible local sources per market. Cross-border and international direct-to-customer shipping are outside release one; preserve extensibility | workflows.md; actual domestic sources/regions before dispatch |
+| BD03 | Configurable rule-based sourcing: product availability, total fulfillment cost, delivery time, supplier reliability, source eligibility and service region. No unnecessary AI/ML | workflows.md; weights/priorities/tie-break/split values open |
+| BD04 | Supplier rejection triggers eligible alternative sourcing first. Never silently alter customer prices, quantities or material delivery terms | workflows.md; consent/approval procedures open |
+| BD05 | Preserve JOD for Jordan / KWD for Kuwait display and USD charge, immutable conversion/FX records. No payment provider selected; no fixed exchange rate | domain-model.md / payment-feasibility.md; FX source/TTL and merchant evidence open |
+| BD06 | Role-based Store Owner / Super Admin, Product Management, Warehouse Operations, Supplier Operations, Order Management, Finance, Security and Audit; backend action-level and resource-level authorization | requirements.md; detailed grants/refund approval thresholds open |
+| BD07 | Actual warehouse locations/counts not finalized. Multiple warehouses/inventory locations supported; no owned physical warehouse required locally | domain-model.md; actual active-source origin/contact before dispatch, independently of hosting |
+| BD08 | Owner selects immediate payment collection before supplier confirmation, superseding the former prohibition/default. Owner-selected commercial risk, not implemented or provider-approved capability | Conditional hosted Visa/Mastercard + 3DS, verified capture, pending-supplier disclosure, post-payment confirmation, alternatives, partial fulfillment, partial/full refunds, reconciliation, notification and funded risk controls. No actual collection without provider-specific validation, refund capability, applicable legal approval and explicit activation authorization |
+| BD09 | No voluntary customer cancellation baseline. Preserve mandatory legal rights, payment-error remedies, chargebacks and merchant-initiated unavailable-item resolution | requirements.md / workflows.md; jurisdiction/process review before live commerce |
+| BD10 | Shipping depends on delivery company, shipment origin, destination region, weight, fulfillment source and number of shipments. Show charges before payment | workflows.md / domain-model.md; tariffs and allocation rules open |
+| BD11 | If alternatives fail continue eligible available items and appropriate partial refund for unavailable items plus associated charges. Full refund if none can fulfill or law requires; partial shipment does not automatically satisfy consent/notification/legal obligations | Original immutable USD payment allocation only, never new FX; allocation rules, refund deadlines and customer procedures open |
+| BD12 | Supplier-specific configurable confirmation SLAs bounded by configurable global maximum; timeout, unknown acknowledgment, escalation and manual reconciliation. Timeout never proves cancellation | workflows.md; actual SLA durations/global maximum open |
+| BD13 | Merchant absorbs supplier increases within approved configurable loss threshold; above threshold try alternatives, require appropriate approval, then approved partial/full refund if fulfillment cannot proceed. Never auto-charge customer extra | workflows.md; actual loss thresholds, currency/scope and approval authorities open |
+
+### Design acceptance versus operational readiness
+
+Stage 0 must obtain explicit owner acceptance of this design, diagrams, threat controls, remaining technical choices and design policies (Q01–Q10/Q14–Q20); BD17/BD18 now approve the core stack, modular monolith and local environment, without approving versions or the whole stage. BD01–BD13 are resolved business direction; do not reopen payment timing, domestic scope, role families or unavailable-item resolution as undecided.
+
+Operational values may close later: actual suppliers/warehouse locations and contact data before active-source dispatch; supplier SLA durations/global maximum, loss/refund approval thresholds, shipping allocation rules, refund deadlines, notification and consent procedures before affected checkout/fulfillment activation; actual provider capability/refund/idempotency evidence and authorized sandbox access before integration; applicable registration, legal/provider merchant approvals and consumer-protection/tax/manual-invoice compliance before production payments. No legal conclusion or fixed values are invented. Missing safety-critical operational configuration blocks affected activation, not synthetic local development after Stage 0 acceptance.
+
+Primary risk: captured funds may precede stock/cost commitment. Require approved exposure/outstanding-paid-unconfirmed limits, funded original-USD refund capacity independent of supplier reimbursement, aging alerts, scoped collection circuit breaker, reconciliation and staffed escalation. Actual limits/funding procedures require approval. No owned warehouse, registration or production merchant account is a local-fixture prerequisite. Stage 0 remains FAIL until explicit acceptance; successful documentation checks authorize only reviewed commit/push on docs/stage-0-revision, no merge or Stage 1.
+
+## Stage 0 v1.4 owner decisions — 2026-11-22
+
+These decisions extend, without removing, B01–B08, H01–H10 and BD01–BD13. Prior dated decisions and links remain history; the approved core stack/local environment and initial catalog direction below close those specific choices only. Stage 0 acceptance remains pending (FAIL); no Stage 1 execution is authorized.
+
+| ID | Approved owner decision | Authority / remaining values |
+|---|---|---|
+| BD14 | Finance staff handle authorized refunds. Large refunds require additional Store Owner approval. Use configurable thresholds and separate request/approval/execution permissions, audit evidence and duplicate/excess-refund safeguards. Internal approval must not prevent legally required refunds within applicable deadlines | requirements.md / workflows.md / security-privacy.md; monetary threshold, denomination/boundary, aggregation window, approval coverage and lawful escalation procedure remain unselected before affected activation |
+| BD15 | Minimum-cost local development using Ubuntu and free local tools wherever practical. No paid hosting, production environment, commercial provider subscription or production merchant account is required for Stage 1 local development. Production operating costs remain undecided | system-design.md / stage-plan.md; no paid service procurement or production readiness inferred |
+| BD16 | Initial release targets fewer than 100 products. Keep the relational catalog extensible; avoid unnecessary distributed infrastructure or specialized search services. Product count does not imply traffic, concurrency, uptime or capacity targets | requirements.md / system-design.md; variants/source offers are not duplicate products, operational scale/load targets remain open |
+| BD17 | Approve React, TypeScript, NestJS, PostgreSQL, Prisma, Redis and Docker. Retain the modular monolith backend and logically separated storefront/admin with backend-enforced permissions. Document responsibilities/tradeoffs; dependency versions await Stage 1 compatibility review | system-design.md; this does not approve Tailwind, test tool choices, CI/CD configuration, a cloud vendor or deployment |
+| BD18 | Approve Ubuntu with Docker Engine and Docker Compose locally. Isolate database/Redis networks, use persistent PostgreSQL storage and an approved backup/restore strategy, avoid unnecessary published DB/Redis services, exclude secrets from Git/images and review Docker socket access, privileges, mounts, image provenance and development configuration. No real customer or payment data in local fixtures | security-privacy.md / stage-plan.md; backup retention/restore targets, host resources and exact versions/configuration still require review before implementation |
+
+See [Stage 1 learning checklist](docs/architecture/stage-plan.md#stage-1-learning-checklist--v14): explain every future implementation decision and test after each step. This is planning, not instructions to run Stage 1 now. Preserve immutable FX/original-USD refunds, hosted Visa/Mastercard/3DS, supplier/warehouse separation, domestic routing and all approval gates. Do not infer refund authority from a role name or treat minimum cost as permission to drop security or backup tests.
+
+
+## Active Stage 0 v1.5 supersession — 2026-11-23
+
+The owner approved the [release-one Kuwait manual-wallet design](docs/architecture/release-v1.5.md). This supersedes historical card-only (B03), JOD/USD/FX (B04/BD05), two-country launch (BD02), card-first capture (BD08), and Google/Apple-only (B05) requirements. For release one use KWD-only pricing/receipts/refunds, manual Finance verification, prepared customer-to-Finance WhatsApp requiring Send, instant Finance dashboard order, separate Sales WhatsApp and Finance-to-Sales dashboard handoff after verified funds, and Google, Apple or phone sign-in plus mandatory verified phone OTP for every customer. Earlier tables are preserved for audit history, not current release-one direction. Stage 0 is still pending final architecture acceptance, Stage 1 prohibited.
