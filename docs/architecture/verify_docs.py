@@ -735,6 +735,9 @@ def check_v14(base=BASE):
 # acceptance statement and its limits, the Stage 1 authorization and its
 # scope limits, the rootless environment record, and the current Stage 1
 # status ("authorized 2026-11-25 and started") in each v1.5 banner.
+# Since the owner Stage 1 acceptance (2026-11-26) each banner must also state
+# that acceptance and that Stage 2 is not authorized, and verification.md must
+# keep the acceptance record and its limits.
 V15_OWNING = {
     "../../AGENTS.md": ("release-v1.5.md", "Kuwait", "manual", "Stage 1", "Stage 1 authorized 2026-11-25 and started (local environment setup only)"),
     "../../ECOMMERCE_MASTER_REFERENCE.md": ("**Version:** 1.5", "release-v1.5.md", "historical", "Stage 1 authorized 2026-11-25 and started (local environment setup only)"),
@@ -749,6 +752,15 @@ V15_OWNING = {
     "stage-plan.md": ("release-v1.5.md", "Stage 7", "wallet", "Stage 1 authorized 2026-11-25 and started (local environment setup only)"),
     "verification.md": ("release-v1.5.md", "V82", "V96", "Stage 0", "Owner Stage 0 acceptance statement — 2026-11-25", "Stage 0 gate: **PASS** (documentary design acceptance)", "Not authorized by this statement", "Stage 1 or any later stage", "Owner Stage 1 authorization — 2026-11-25", "synthetic data only", "No live providers, no paid hosting, no merge to main", "Stage 1 authorized 2026-11-25 and started (local environment setup only)", "Stage 1 environment setup — 2026-11-25", "Security Options: rootless"),
 }
+V15_STAGE1_ACCEPTED = ("Stage 1 accepted by the owner on 2026-11-26 "
+                       "(local, synthetic data only; see verification.md); Stage 2 not authorized")
+for _name in V15_OWNING:
+    if _name != "release-v1.5.md":
+        V15_OWNING[_name] += (V15_STAGE1_ACCEPTED,)
+V15_OWNING["release-v1.5.md"] += ("Updated 2026-11-26: Stage 1 accepted by the owner; Stage 2 not authorized",)
+V15_OWNING["verification.md"] += ("Owner Stage 1 acceptance — 2026-11-26",
+                                  "for the local development environment with synthetic data only",
+                                  "Stage 2 or any later stage")
 V15_BAD = (
     "Release-one checkout collects USD.",
     "Jordan is enabled for first-release customer checkout.",
@@ -768,6 +780,9 @@ V15_BAD = (
     "Paid hosting is approved for Stage 1.",
     "Stage 1 is complete.",
     "Docker runs as root in Stage 1.",
+    "Stage 1 acceptance authorizes Stage 2.",
+    "Stage 2 is authorized.",
+    "Stage 2 has started.",
 )
 V15_ROW_TOKENS = {
     "CR01": ("Kuwait only", "no Jordanian", "release one",),
