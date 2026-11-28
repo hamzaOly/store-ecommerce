@@ -1,6 +1,6 @@
 # Stage 0 revision verification and report
 
-> **CURRENT v1.5 CHANGE-REQUEST REVIEW:** [Current Kuwait release authority](release-v1.5.md) supersedes conflicting old test-policy assumptions. Earlier test results are historical, not v1.5 proof. Stage 0 was accepted by the owner on 2026-11-25; see "Owner Stage 0 acceptance statement — 2026-11-25" at the end. Stage 1 authorized 2026-11-25 and started (local environment setup only). Stage 1 accepted by the owner on 2026-11-26 (local, synthetic data only; see verification.md); Stage 2 not authorized. (Superseded 2026-11-26: Stage 2 authorized for local synthetic development, not started; see verification.md.) (Updated 2026-11-26: Stage 2 in progress; S2.1 accepted by the owner; S2.2 not authorized; see verification.md.) (Superseded 2026-11-28: S2.2 authorized by the owner for local synthetic development, not started; see verification.md.)
+> **CURRENT v1.5 CHANGE-REQUEST REVIEW:** [Current Kuwait release authority](release-v1.5.md) supersedes conflicting old test-policy assumptions. Earlier test results are historical, not v1.5 proof. Stage 0 was accepted by the owner on 2026-11-25; see "Owner Stage 0 acceptance statement — 2026-11-25" at the end. Stage 1 authorized 2026-11-25 and started (local environment setup only). Stage 1 accepted by the owner on 2026-11-26 (local, synthetic data only; see verification.md); Stage 2 not authorized. (Superseded 2026-11-26: Stage 2 authorized for local synthetic development, not started; see verification.md.) (Updated 2026-11-26: Stage 2 in progress; S2.1 accepted by the owner; S2.2 not authorized; see verification.md.) (Superseded 2026-11-28: S2.2 authorized by the owner for local synthetic development, not started; see verification.md.) (Updated 2026-11-28: S2.2 in progress; step 1 (O1) implemented and tested locally; see verification.md.)
 
 Date: 2026-11-22 (Asia/Amman). Branch: `docs/stage-0-revision`. This v1.4 report supersedes previous run results. Documentation-only revision; Stage 1 has not started.
 
@@ -1276,3 +1276,36 @@ Approval required before next stage: Yes — owner acceptance of L03, L07, L10, 
 **Status:** S2.2 authorized, not started. Each S2.2 step needs its own explicit owner approval. Planned next step: read-only inspection of the identity and RBAC sections of `domain-model.md` and `release-v1.5.md`.
 
 **Limit:** Documentation only.
+
+## Stage 2 S2.2 step 1 — O1 migration checksum check (2026-11-28)
+
+**Purpose:** Close open item O1 before the first migration with tables: Prisma 7.10.1 `migrate deploy` and `migrate status` do not detect an edited applied migration (S2.1 step 6, C9).
+
+**Owner decisions (2026-11-28):** Option C, both checks: (A) each `migration.sql` SHA-256 against `app._prisma_migrations.checksum`, read as `store_migrator` because `store_app` has no access; (B) against the committed append-only file `apps/api/prisma/migration-checksums.txt`. `db:deploy` runs the check first and stops on failure.
+
+**Checksum basis:** `sha256sum` of `20261126000000_init_privileges/migration.sql` and the stored `_prisma_migrations.checksum` in `store_dev` were both `8ccd96da7d037de4eaf0393232380a11db9a28967fc95437863732f5444761d2`: Prisma 7.10.1 stores a plain SHA-256 of the file bytes (LF files; CRLF not tested).
+
+**Changes:** `apps/api/scripts/verify-migrations.ts` (Node.js type stripping, `node:crypto`, existing `pg`; no new dependency); `apps/api/prisma/migration-checksums.txt` (one line); `apps/api/package.json`: `db:verify-migrations`, `db:deploy` = check then `prisma migrate deploy`, lint includes `scripts/`. The check ignores rows with `rolled_back_at`, treats a missing `_prisma_migrations` table as no applied migration, and prints neither password nor URL.
+
+| # | Check | Result |
+|---|---|---|
+| S1 | `tsc --noEmit`; oxlint; `prettier --check` | tsc and oxlint (0 findings, 8 files) pass; Prettier failed on two long lines, reformatted with `--write` (formatting only, previewed with `diff`), then passed |
+| T1 | `db:verify-migrations` on `store_dev` | `OK: 1 migrations, 1 applied`, exit 0 |
+| T0 | Disposable project `store-reset-test`, fresh volume, before deploy | `OK: 1 migrations, 0 applied`, exit 0 |
+| P2 | `db:deploy` on the disposable project | Check OK, then 1 migration applied, exit 0 |
+| T2 | Applied `migration.sql` changed (one trailing newline) | `file differs from lock`, `file differs from database`, exit 1 |
+| T6 | `db:deploy` with the T2 change | Same failures, exit 1; Prisma did not run |
+| T2b | Stored checksum changed in the disposable database | `file differs from database`, exit 1 |
+| T3 | Applied migration directory moved away | `in lock, file missing`, `applied, file missing`, exit 1 |
+| T4 | Unlisted migration directory added | `not in lock`, exit 1 |
+| T5 | Malformed, duplicate and out-of-order lock lines | `malformed line`, `duplicate`, `out of order`, `in lock, file missing`, exit 1 |
+| T7 | Row marked `rolled_back_at` | Ignored: `OK: 1 migrations, 0 applied`, exit 0 |
+| T8 | Row with `finished_at` NULL | `failed or unfinished in database`, exit 1 |
+| C1 | `down -v` of the disposable project; volume list | Only `store-reset-test_*` removed; `store-local_postgres-data`, `store-local_npm-cache`, `l10-grype-cache` unchanged |
+| C2 | After all reverts: file SHA-256, `git status`, check on `store_dev` | `8ccd96da…`; only the three intended changes; `OK: 1 migrations, 1 applied` |
+
+**Note:** a duplicate lock line also reports `out of order`; kept by owner decision as redundant, not missed.
+
+**Open item:** O1b — check that existing lines of `migration-checksums.txt` are unchanged relative to `main` (needs Git on the host, not in the toolchain container). Before the first merge of Stage 2 into `main`. O1 (A) and (B) are implemented and tested locally.
+
+**Limit:** Local synthetic data only; no application tables yet; no CI.
