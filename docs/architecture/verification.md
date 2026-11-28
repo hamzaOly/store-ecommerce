@@ -1,6 +1,6 @@
 # Stage 0 revision verification and report
 
-> **CURRENT v1.5 CHANGE-REQUEST REVIEW:** [Current Kuwait release authority](release-v1.5.md) supersedes conflicting old test-policy assumptions. Earlier test results are historical, not v1.5 proof. Stage 0 was accepted by the owner on 2026-11-25; see "Owner Stage 0 acceptance statement — 2026-11-25" at the end. Stage 1 authorized 2026-11-25 and started (local environment setup only). Stage 1 accepted by the owner on 2026-11-26 (local, synthetic data only; see verification.md); Stage 2 not authorized. (Superseded 2026-11-26: Stage 2 authorized for local synthetic development, not started; see verification.md.) (Updated 2026-11-26: Stage 2 in progress; S2.1 accepted by the owner; S2.2 not authorized; see verification.md.)
+> **CURRENT v1.5 CHANGE-REQUEST REVIEW:** [Current Kuwait release authority](release-v1.5.md) supersedes conflicting old test-policy assumptions. Earlier test results are historical, not v1.5 proof. Stage 0 was accepted by the owner on 2026-11-25; see "Owner Stage 0 acceptance statement — 2026-11-25" at the end. Stage 1 authorized 2026-11-25 and started (local environment setup only). Stage 1 accepted by the owner on 2026-11-26 (local, synthetic data only; see verification.md); Stage 2 not authorized. (Superseded 2026-11-26: Stage 2 authorized for local synthetic development, not started; see verification.md.) (Updated 2026-11-26: Stage 2 in progress; S2.1 accepted by the owner; S2.2 not authorized; see verification.md.) (Superseded 2026-11-28: S2.2 authorized by the owner for local synthetic development, not started; see verification.md.)
 
 Date: 2026-11-22 (Asia/Amman). Branch: `docs/stage-0-revision`. This v1.4 report supersedes previous run results. Documentation-only revision; Stage 1 has not started.
 
@@ -1262,3 +1262,17 @@ Approval required before next stage: Yes — owner acceptance of L03, L07, L10, 
 | O8 | Move to Node.js 26 when Prisma lists it | Later |
 
 **Limit:** This acceptance covers S2.1 only. It does not authorize S2.2, a pull request, a merge to `main` or any deployment; each needs a separate owner decision. Local synthetic data only.
+
+## Owner S2.2 authorization — 2026-11-28
+
+**Statement:** After the S2.1 acceptance, the owner authorized S2.2 (identity and RBAC; decision D6) on 2026-11-28.
+
+**Scope:** The identity and RBAC unit of Stage 2 as defined by decision D6, `domain-model.md` and `release-v1.5.md`; exact tables are decided in the S2.2 planning steps. Local development on branch `stage-2/data-model` with the Stage 1 environment. Synthetic data only.
+
+**Preconditions before the first migration with tables:** O1 (automated checksum check for applied migrations) implemented and tested; the phone blind index design (D7, O7) decided by the owner.
+
+**Not authorized:** live Google, Apple, OTP, WhatsApp, wallet, payment, carrier or supplier providers; real customer data; paid services; production configuration; deployment; a pull request or merge into `main` without a separate owner decision; S2.3 or any later unit; Stage 3.
+
+**Status:** S2.2 authorized, not started. Each S2.2 step needs its own explicit owner approval. Planned next step: read-only inspection of the identity and RBAC sections of `domain-model.md` and `release-v1.5.md`.
+
+**Limit:** Documentation only.
