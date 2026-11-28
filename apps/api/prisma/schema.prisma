@@ -8,3 +8,215 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+enum UserKind {
+  CUSTOMER
+  STAFF
+
+  @@map("user_kind")
+}
+
+enum UserStatus {
+  ACTIVE
+  DISABLED
+
+  @@map("user_status")
+}
+
+enum Locale {
+  ar
+  en
+
+  @@map("locale")
+}
+
+enum IdentityProvider {
+  GOOGLE
+  APPLE
+
+  @@map("identity_provider")
+}
+
+enum IdentityStatus {
+  ACTIVE
+  UNLINKED
+
+  @@map("identity_status")
+}
+
+enum OtpPurpose {
+  SIGN_IN
+  PHONE_VERIFY
+
+  @@map("otp_purpose")
+}
+
+enum SessionAudience {
+  CUSTOMER
+  STAFF
+
+  @@map("session_audience")
+}
+
+enum AuthStrength {
+  SOCIAL
+  PHONE_OTP
+  SOCIAL_AND_PHONE_OTP
+
+  @@map("auth_strength")
+}
+
+enum RoleFamily {
+  PRODUCT_MANAGEMENT
+  WAREHOUSE_OPERATIONS
+  SUPPLIER_OPERATIONS
+  ORDER_MANAGEMENT
+  FINANCE
+  SALES
+  SECURITY_AND_AUDIT
+  STORE_OWNER
+
+  @@map("role_family")
+}
+
+model User {
+  id          String     @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  kind        UserKind
+  status      UserStatus @default(ACTIVE)
+  locale      Locale
+  contactName String?    @map("contact_name")
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  externalIdentities ExternalIdentity[]
+  phones             UserPhone[]
+  otpChallenges      OtpChallenge[]
+  sessions           UserSession[]
+  roles              UserRole[]         @relation("UserRoleUser")
+  grantedRoles       UserRole[]         @relation("UserRoleGrantedBy")
+  revokedRoles       UserRole[]         @relation("UserRoleRevokedBy")
+
+  @@map("users")
+}
+
+model ExternalIdentity {
+  id        String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId    String           @map("user_id") @db.Uuid
+  provider  IdentityProvider
+  issuer    String
+  subject   String
+  status    IdentityStatus   @default(ACTIVE)
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([issuer, subject])
+  @@index([userId])
+  @@map("external_identities")
+}
+
+model UserPhone {
+  id                   String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId               String    @map("user_id") @db.Uuid
+  phoneCiphertext      Bytes     @map("phone_ciphertext")
+  encryptionKeyVersion Int       @map("encryption_key_version") @db.SmallInt
+  phoneBlindIndex      Bytes     @map("phone_blind_index")
+  blindIndexKeyVersion Int       @map("blind_index_key_version") @db.SmallInt
+  verifiedAt           DateTime? @map("verified_at") @db.Timestamptz(3)
+  removedAt            DateTime? @map("removed_at") @db.Timestamptz(3)
+  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([userId])
+  @@map("user_phones")
+}
+
+model OtpChallenge {
+  id                   String     @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  purpose              OtpPurpose
+  userId               String?    @map("user_id") @db.Uuid
+  phoneBlindIndex      Bytes      @map("phone_blind_index")
+  blindIndexKeyVersion Int        @map("blind_index_key_version") @db.SmallInt
+  codeHash             Bytes      @map("code_hash")
+  attemptCount         Int        @default(0) @map("attempt_count")
+  expiresAt            DateTime   @map("expires_at") @db.Timestamptz(3)
+  consumedAt           DateTime?  @map("consumed_at") @db.Timestamptz(3)
+  createdAt            DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User? @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([phoneBlindIndex, createdAt])
+  @@index([userId])
+  @@map("otp_challenges")
+}
+
+model UserSession {
+  id           String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId       String          @map("user_id") @db.Uuid
+  audience     SessionAudience
+  tokenHash    Bytes           @unique @map("token_hash")
+  authStrength AuthStrength    @map("auth_strength")
+  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt    DateTime        @map("expires_at") @db.Timestamptz(3)
+  lastSeenAt   DateTime?       @map("last_seen_at") @db.Timestamptz(3)
+  revokedAt    DateTime?       @map("revoked_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([userId])
+  @@map("user_sessions")
+}
+
+model Role {
+  id        String     @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  code      String     @unique
+  family    RoleFamily
+  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  permissions RolePermission[]
+  users       UserRole[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  code      String   @unique
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  roles RolePermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       String @map("role_id") @db.Uuid
+  permissionId String @map("permission_id") @db.Uuid
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([roleId, permissionId])
+  @@index([permissionId])
+  @@map("role_permissions")
+}
+
+model UserRole {
+  id        String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  roleId    String    @map("role_id") @db.Uuid
+  grantedBy String    @map("granted_by") @db.Uuid
+  grantedAt DateTime  @default(now()) @map("granted_at") @db.Timestamptz(3)
+  revokedBy String?   @map("revoked_by") @db.Uuid
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(3)
+
+  user    User  @relation("UserRoleUser", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  role    Role  @relation(fields: [roleId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  granter User  @relation("UserRoleGrantedBy", fields: [grantedBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  revoker User? @relation("UserRoleRevokedBy", fields: [revokedBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([userId])
+  @@index([roleId])
+  @@map("user_roles")
+}
