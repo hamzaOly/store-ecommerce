@@ -1309,3 +1309,28 @@ Approval required before next stage: Yes — owner acceptance of L03, L07, L10, 
 **Open item:** O1b — check that existing lines of `migration-checksums.txt` are unchanged relative to `main` (needs Git on the host, not in the toolchain container). Before the first merge of Stage 2 into `main`. O1 (A) and (B) are implemented and tested locally.
 
 **Limit:** Local synthetic data only; no application tables yet; no CI.
+
+## Stage 2 S2.2 identity and RBAC design decisions — 2026-11-28
+
+**Inputs read (read-only):** `domain-model.md` (core relationships, records, revised identity records, v1.5 schema changes); `release-v1.5.md` (CR05, CR10, CR12, CR17, independent states, Stage 2/3 overlay); `requirements.md` (BD06 permission matrix and staff rules, v1.5 owner decisions); `security-privacy.md` (T04, data inventory, Google/Apple rules, BD06/BD14 review, v1.5 overlay and threat review).
+
+**Findings:** BD06 role families are Customer, Product Management, Warehouse Operations, Supplier Operations, Order Management, Finance, Security and Audit and Store Owner / Super Admin; v1.5 adds Sales, and Admin/Owner map to Store Owner / Super Admin. Grants are action plus resource scope; staff MFA is required; no self-escalation; bootstrap administration is a controlled operation. The sending WhatsApp number must match the order's verified phone. CR05 (v1.5) supersedes the Google/Apple-only customer login in `security-privacy.md`: phone sign-in is allowed and every customer verifies a phone.
+
+**Owner decisions (2026-11-28):**
+
+| ID | Decision |
+|---|---|
+| S22-1 | Phone stored encrypted (AES-256-GCM, D7) plus a blind index: HMAC-SHA-256 with a key separate from the encryption key, over the E.164-normalized number |
+| S22-2 | Phones in a separate `user_phones` table with `verified_at`, not as an `external_identities` provider |
+| S22-3 | A verified phone belongs to one user: partial UNIQUE on the blind index for verified rows |
+| S22-4 | Any valid E.164 number is accepted; no country restriction in the schema |
+| S22-5 | Resource-scoped grants (warehouse, supplier) are added in the unit that creates the resource (S2.3, S2.6) |
+| S22-6 | Staff credential and MFA tables are deferred until the staff credential and privileged recovery policy (Q07) is decided; S2.2 `users` records the user kind (customer or staff) |
+| S22-7 | No role or permission seed data in S2.2; the detailed grant matrix remains Stage 3 |
+| S22-8 | `otp_challenges` schema (hashed code, attempt count, expiry, consumed time) in S2.2; OTP behavior in Stage 3 |
+
+**Closes:** O7 phone blind index part (D7). INSERT-only financial tables remain for S2.5 and S2.7.
+
+**Not decided:** OTP provider, rates and recovery; staff credential and privileged recovery policy; detailed grant matrix; session and audit retention values.
+
+**Limit:** Documentation of design decisions only; no schema, migration or secret created.
