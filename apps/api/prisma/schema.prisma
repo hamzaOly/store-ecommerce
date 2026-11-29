@@ -1496,3 +1496,59 @@ model SecurityEvent {
   @@index([subjectUserId, occurredAt])
   @@map("security_events")
 }
+
+enum OutboxStatus {
+  PENDING
+  LEASED
+  DELIVERED
+  FAILED
+
+  @@map("outbox_status")
+}
+
+enum IdempotencyStatus {
+  IN_PROGRESS
+  COMPLETED
+  FAILED
+
+  @@map("idempotency_status")
+}
+
+model OutboxEvent {
+  id            String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessKey   String       @unique @map("business_key")
+  topic         String
+  aggregateType String       @map("aggregate_type")
+  aggregateId   String       @map("aggregate_id") @db.Uuid
+  payload       Json         @db.JsonB
+  status        OutboxStatus @default(PENDING)
+  attempts      Int          @default(0)
+  availableAt   DateTime     @default(now()) @map("available_at") @db.Timestamptz(3)
+  leaseOwner    String?      @map("lease_owner")
+  leasedUntil   DateTime?    @map("leased_until") @db.Timestamptz(3)
+  deliveredAt   DateTime?    @map("delivered_at") @db.Timestamptz(3)
+  lastError     String?      @map("last_error")
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([status, availableAt])
+  @@index([aggregateType, aggregateId])
+  @@map("outbox_events")
+}
+
+model IdempotencyRecord {
+  id           String            @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  scope        String
+  key          String
+  requestHash  Bytes             @map("request_hash")
+  status       IdempotencyStatus @default(IN_PROGRESS)
+  resourceType String?           @map("resource_type")
+  resourceId   String?           @map("resource_id") @db.Uuid
+  responseCode Int?              @map("response_code")
+  createdAt    DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  completedAt  DateTime?         @map("completed_at") @db.Timestamptz(3)
+  expiresAt    DateTime          @map("expires_at") @db.Timestamptz(3)
+
+  @@unique([scope, key])
+  @@index([expiresAt])
+  @@map("idempotency_records")
+}

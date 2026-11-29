@@ -275,6 +275,7 @@ async function removeDesk(
       [orders],
     ],
     ['DELETE FROM app.order_versions WHERE order_id = ANY($1)', [orders]],
+    ['DELETE FROM app.outbox_events WHERE aggregate_id = ANY($1)', [orders]],
     ['DELETE FROM app.orders WHERE id = ANY($1)', [orders]],
     ['DELETE FROM app.order_policies WHERE id = $1', [d.policy]],
     ['DELETE FROM app.user_phones WHERE id = $1', [d.phone]],

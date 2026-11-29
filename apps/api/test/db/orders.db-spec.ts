@@ -564,6 +564,10 @@ describe('orders under concurrency (db)', () => {
         'DELETE FROM app.order_status_events WHERE order_id IN (SELECT id FROM app.orders WHERE user_id = $1)',
         [setup.customer],
       );
+      await cleanup.query(
+        'DELETE FROM app.outbox_events WHERE aggregate_id IN (SELECT id FROM app.orders WHERE user_id = $1)',
+        [setup.customer],
+      );
       await cleanup.query('DELETE FROM app.orders WHERE user_id = $1', [
         setup.customer,
       ]);

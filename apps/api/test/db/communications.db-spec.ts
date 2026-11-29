@@ -161,6 +161,9 @@ async function removeDesk(client: pg.Client, d: Desk): Promise<void> {
     'DELETE FROM app.order_status_events WHERE order_id = $1',
     [d.order],
   );
+  await client.query('DELETE FROM app.outbox_events WHERE aggregate_id = $1', [
+    d.order,
+  ]);
   await client.query('DELETE FROM app.orders WHERE id = $1', [d.order]);
   await client.query('DELETE FROM app.order_policies WHERE id = $1', [
     d.policy,

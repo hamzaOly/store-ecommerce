@@ -667,6 +667,7 @@ async function removeTill(client: pg.Client, c: Till): Promise<void> {
       [c.order],
     ],
     ['DELETE FROM app.order_versions WHERE order_id = $1', [c.order]],
+    ['DELETE FROM app.outbox_events WHERE aggregate_id = $1', [c.order]],
     ['DELETE FROM app.orders WHERE id = $1', [c.order]],
     ['DELETE FROM app.order_policies WHERE id = $1', [c.policy]],
     ['DELETE FROM app.user_phones WHERE id = $1', [c.phone]],

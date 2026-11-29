@@ -614,6 +614,7 @@ async function removeAll(
       'DELETE FROM app.wallet_credit_verifications WHERE order_id = ANY($1)',
       [orders],
     ],
+    ['DELETE FROM app.outbox_events WHERE aggregate_id = ANY($1)', [orders]],
     ['DELETE FROM app.orders WHERE id = ANY($1)', [orders]],
     ['DELETE FROM app.order_policies WHERE id = $1', [s.policy]],
     ['DELETE FROM app.inventory WHERE id = $1', [s.inventory]],

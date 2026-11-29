@@ -2259,3 +2259,43 @@ Approval required before next stage: Yes — owner acceptance of L03, L07, L10, 
 **Notes:** The details denylist covers top-level keys only; nested values and free text remain an application responsibility (Stage 3 and 12).
 
 **Limit:** Local synthetic data only; S2.8 step 2 not started; no application code uses the tables; no CI.
+
+## Stage 2 S2.8 step 2 — outbox events and idempotency records (2026-11-29)
+
+**Purpose:** Implement S2.8 step 2 (S28-5 to S28-7). Run under the owner's S2.8 batch approval.
+
+**Changes:** `schema.prisma`: enums `outbox_status` and `idempotency_status`, 2 models. Migration `20261130010000_outbox_idempotency`: generated SQL without comments (2 types, 2 tables, 2 UNIQUE, 3 indexes), 5 CHECK constraints and six triggers: `outbox_events_before_insert` (forces PENDING with no lease), `outbox_events_guard` (immutable identity, attempts never decrease, transitions, DELIVERED final), `orders_outbox` and `sales_handoffs_outbox` (`SECURITY DEFINER`, `finance.order_created` and `sales.order_paid` in the source transaction), `idempotency_records_before_insert` and `idempotency_records_guard`. Grants: INSERT on both tables; UPDATE on the outbox delivery columns and on the idempotency outcome columns. `audit.db-spec.ts` gains 20 tests, two of them concurrency tests; the committed-fixture cleanups in six test files delete outbox rows of their orders, because outbox events have no FK to their aggregate.
+
+| # | Check | Result |
+|---|---|---|
+| S1 | `prisma validate`; format preview; `prisma format`; `--check`; `migrate diff`; checksum; `db:verify-migrations`; `db:check` | Valid; whitespace only; no DROP; `OK: 16 migrations, 15 applied`; `No difference detected.` |
+| T1 | Prettier (formatting only, seven files); `tsc`; oxlint; first `test:db` | 1 of 307 failed: the new test fixture used a lowercase SKU that the existing SKU format CHECK rejects; fixed to the uppercase form used elsewhere; 307 passed |
+| N1 | Drop each of the six triggers in turn | 2, 5, 2, 1, 5 and 2 dependent tests failed |
+| N2 | Drop each of the five CHECKs and two UNIQUE indexes in turn | Every control failed its dependent tests, including the idempotency concurrency test for the (scope, key) index |
+| N3 | Definitions; row counts; `test:db`; `down -v` | One restored CHECK differs only in parentheses; all counts 0; 307 passed; only `store-reset-test_*` removed |
+| C1 | Concurrency | Two workers leasing one PENDING event: the second waits on the row, then updates 0 rows; one lease owner remains. Two requests with one idempotency key: the second waits on the index and fails with `23505` |
+| B1 | Backup of `store_dev` | `store_dev-20261129T104446Z.dump`, mode 600, 331149 bytes, 62 tables listed, SHA-256 `1c82807d9e398df1593b4b407d6816c609e184a88e1206a936c6a4e2f682dc6a` |
+| D1 | `db:deploy` on `store_dev`; counts | 16 migrations; 62 to 64 tables; no leftover rows |
+| K14 | Retention after B1 | `store_dev-20261129T094951Z.dump` (SHA-256 `6876d78f…`, as S2.6 step 2 B1) moved with `mv -n`; `sha256sum -c` OK for fourteen archived files; 5 active backups |
+
+**Limit:** Local synthetic data only; no outbox worker or delivery exists; no application code uses the tables; no CI.
+
+## Stage 2 S2.8 step 3 — regression (2026-11-29)
+
+| # | Check | Result |
+|---|---|---|
+| R1–R3 | `db:verify-migrations`; `db:status`; `db:check` on `store_dev` | `OK: 16 migrations, 16 applied`; up to date; `No difference detected.` |
+| R4–R8 | Prisma validate and format check; `tsc`; oxlint (19 files); Prettier | All exit 0 |
+| R9–R12 | Build; unit; e2e; `test:db` | All exit 0; `test:db` 307 passed (11 files); no leftover rows |
+| R13 | `git status` | Clean after this commit |
+
+**Proposed deferrals for the S2.8 acceptance decision:**
+
+| # | Item | When |
+|---|---|---|
+| H1 | Audit, security event and idempotency retention periods and purge jobs (Q09) | Before real data (Stage 12 and 14) |
+| H2 | Outbox delivery worker, retry limits, backoff and alert routing | Stage 6 |
+| H3 | Application-wide audit coverage, nested-detail redaction and audit reports | Stages 3, 9 and 12 |
+| H4 | Application use of idempotency records (canonical request hashing, conflict responses) | Stage 3 and the feature stages |
+
+**Remaining before S2.8 acceptance:** owner decision only. After S2.8, the Stage 2 acceptance gate and O1b remain before any merge to `main`.
