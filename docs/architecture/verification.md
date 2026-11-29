@@ -1730,3 +1730,23 @@ Approval required before next stage: Yes — owner acceptance of L03, L07, L10, 
 **Status:** S2.5 authorized, not started. Each S2.5 step needs its own explicit owner approval. Planned next step: S2.5 design decisions for owner review.
 
 **Limit:** Documentation only.
+
+## Stage 2 S2.5 wallet, payment evidence and communications design decisions — 2026-11-29
+
+**Unit boundaries:** S2.5 covers wallet methods, Finance and Sales WhatsApp numbers, chat link open events, Finance message receipt confirmations, customer transfer claims, Finance wallet credit verifications, payment amount exceptions with the settlement window, and Sales handoffs (CR04, CR09–CR12). Refund requests, approvals and executions and the KWD ledger belong to S2.7; supplier records to S2.6; audit, outbox and idempotency to S2.8.
+
+**Owner decisions (2026-11-29):**
+
+| ID | Decision |
+|---|---|
+| S25-1 | S2.5 is delivered in two steps: step 1 configuration and communications (versioned wallet methods, Finance and Sales WhatsApp numbers with a CHECK that they differ, chat link open events as telemetry, Finance message receipt confirmations); step 2 payment evidence (transfer claims, INSERT-only Finance credit verifications, amount exceptions and settlement window, Sales handoffs) |
+| S25-2 | A receipt image is stored as a pointer only: object key, SHA-256, media type and size; the storage location is decided in a later stage |
+| S25-3 | Wallet payee details are stored encrypted (AES-256-GCM ciphertext and key version, as D7); encryption code and keys follow A3 in Stage 3 |
+| S25-4 | The database derives PAID_VERIFIED, UNDERPAID and OVERPAID by trigger from the sum of verified credits in fils against the current order version's `products_total_fils`; the application may set only AWAITING_TRANSFER, CUSTOMER_CLAIMED_TRANSFER and FINANCE_REVIEW |
+| S25-5 | A wallet transaction reference is UNIQUE per (wallet method, reference) across all orders, so one transfer is never counted twice (v1.5 scenario 5) |
+| S25-6 | A credit verified on a cancelled order is recorded as evidence; the trigger sets REFUND_DUE and never reopens the order (CR11); the refund itself belongs to S2.7 |
+| S25-7 | The underpayment settlement window is held in a versioned policy table with no seed, like `order_policies`; the owner-approved default of 24 hours (CR11) is entered as data, not as a migration default |
+
+**Open values (not invented):** real wallet providers, accounts and payee details; real Finance and Sales numbers; receipt storage location and retention; hold extension during the settlement window beyond the S2.4 extension bound.
+
+**Limit:** Documentation of design decisions only; no schema, migration or test created.
