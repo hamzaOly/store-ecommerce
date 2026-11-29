@@ -1750,3 +1750,43 @@ Approval required before next stage: Yes — owner acceptance of L03, L07, L10, 
 **Open values (not invented):** real wallet providers, accounts and payee details; real Finance and Sales numbers; receipt storage location and retention; hold extension during the settlement window beyond the S2.4 extension bound.
 
 **Limit:** Documentation of design decisions only; no schema, migration or test created.
+
+## Stage 2 S2.5 step 1 — configuration and communications schema and migration (2026-11-29)
+
+**Purpose:** Implement S2.5 step 1 (S25-1): versioned wallet methods, Finance and Sales WhatsApp numbers, chat link open events and Finance message receipt confirmations. Each step was approved by the owner; the owner later approved batches of 10 and then 20 planned steps, including Git commands, with a stop at the first failure.
+
+**Owner decisions (2026-11-29), found while writing the schema:**
+
+| ID | Decision |
+|---|---|
+| P1 | `wallet_methods` holds `code`, `version` (UNIQUE per code), `active` per version and Arabic and English names; the current version is the highest `version` per code |
+| P2 | One `contact_channel_policies` row per version holds both numbers as plain E.164 text (`^\+[1-9][0-9]{7,14}$`), because they are public business numbers; a CHECK requires them to differ (CR12); no `+965` restriction is decided |
+| P3 | MESSAGE_MANUALLY_CONFIRMED is set only by a trigger from a confirmation record; a direct application update to it is rejected (CR10) |
+| P4 | The database requires the confirmer to hold an active FINANCE role |
+| P5 | Finance records `sender_phone_matched`; an unmatched sender sets CONTACT_EXCEPTION |
+| P6 | An unmatched confirmation after a matched one is kept as evidence and does not change the status, so the order cannot be stuck (v1.5 scenario 3) |
+| P7 | `confirmed_by` must equal `app.actor_id` |
+| P8 | The trigger stamps `confirmed_at` with the transaction time |
+
+**Changes:** `schema.prisma`: 4 models and back-relations on `users` and `orders`. Migration `20261129160000_communications`: generated SQL without comments (4 tables, 5 FK, 2 UNIQUE, 2 indexes), a partial UNIQUE index (one matched confirmation per order), 5 CHECK constraints and three triggers: `message_receipt_confirmations_before_insert` (actor, order OPEN under a row lock, active FINANCE role, confirmation time), `message_receipt_confirmations_apply` (communication status) and `orders_communication_guard` (`pg_trigger_depth()`). No function is `SECURITY DEFINER`: `store_app` already reads every table through the default privileges and updates `communication_status`. Grants: INSERT on the four tables; no UPDATE or DELETE. New test file `apps/api/test/db/communications.db-spec.ts` (30 tests, including one concurrency test).
+
+| # | Check | Result |
+|---|---|---|
+| S1 | `prisma validate`; format preview (whitespace only, `diff -w` 0); `prisma format`; `--check` | Valid; formatted |
+| S2 | `migrate diff` | First attempt `P1001`: `store-local` PostgreSQL was stopped; batch stopped; started after owner approval (healthy after 2 s). Then 4 tables, 5 FK, 4 indexes; no DROP or ALTER of existing tables |
+| S3 | Checksum line appended; `db:verify-migrations`; `db:check` | `OK: 7 migrations, 6 applied`; `No difference detected.` |
+| E1 | Disposable `store-reset-test`: deploy; `db:check`; existing `test:db`; catalog | 7 migrations; `No difference detected.`; 87 passed; 5 CHECK, 3 triggers, partial index present; no `SECURITY DEFINER`; `store_app` INSERT and SELECT only |
+| T1 | `tsc`; oxlint (14 files); Prettier | Pass after formatting. A first preview copied the file to `/tmp`, so Prettier missed the project configuration and changed every quote; batch stopped; rerun with `--stdin-filepath` showed line breaks and commas only |
+| T2 | `test:db` | 117 passed (7 files) |
+| N1 | Drop each of the three triggers in turn | Before insert 4 failed, apply 3, guard 1; only dependent tests |
+| N2 | Drop the partial UNIQUE index | 2 failed, including the concurrency test |
+| N3 | Drop each of the four CHECK constraints in turn | Distinct numbers 1, E.164 4, payee 2, values 2 |
+| N4 | Definitions before and after; row counts; `test:db`; `down -v` | Identical; all counts 0; 117 passed; only `store-reset-test_*` removed |
+| C1 | Concurrency | Two matched confirmations of one order: the second waits on the order row lock, then fails with `23505`; one row remains |
+| B1 | Backup of `store_dev` | `store_dev-20261129T082201Z.dump`, mode 600, 148660 bytes, SHA-256 `121af0ac899acb49183340ac2493fe333b868d2a66da4ec6f87c164ae630c692` |
+| D1 | `db:deploy`; `db:verify-migrations`; `db:check`; `test:db`; table and row counts on `store_dev` | `OK: 7 migrations, 7 applied`; `No difference detected.`; 117 passed; 31 to 35 tables; no leftover rows |
+| K5 | Retention after B1 | `store_dev-20261126T120821Z.dump` (SHA-256 `a84fc1f8082e6e28840aa9d16d498aec0e648d8d1a09fd27e5be172cf739653e`) moved with `mv -n` to `~/store-backups/postgres-archive/`; `sha256sum -c` OK for all five archived files; 5 active backups |
+
+**Notes:** The confirmer check trusts `app.actor_id` as the application's claim, as in S2.4. Who may insert wallet methods and contact channels (the Store Admin family) is not decided and is not enforced by the database. The application may move an order out of MESSAGE_MANUALLY_CONFIRMED, for example to CONTACT_IN_PROGRESS.
+
+**Limit:** Local synthetic data only; S2.5 step 2 (payment evidence) not started; no application code uses the tables; no CI.

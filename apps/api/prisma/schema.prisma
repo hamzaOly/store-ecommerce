@@ -88,23 +88,26 @@ model User {
   createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  externalIdentities    ExternalIdentity[]
-  phones                UserPhone[]
-  otpChallenges         OtpChallenge[]
-  sessions              UserSession[]
-  roles                 UserRole[]              @relation("UserRoleUser")
-  grantedRoles          UserRole[]              @relation("UserRoleGrantedBy")
-  revokedRoles          UserRole[]              @relation("UserRoleRevokedBy")
-  prices                VariantPrice[]
-  stockMovements        StockMovement[]
-  locationGrants        UserLocationGrant[]     @relation("LocationGrantUser")
-  grantedLocationGrants UserLocationGrant[]     @relation("LocationGrantGrantedBy")
-  revokedLocationGrants UserLocationGrant[]     @relation("LocationGrantRevokedBy")
-  carts                 Cart[]
-  orders                Order[]
-  orderPolicies         OrderPolicy[]
-  deliveryLocations     OrderDeliveryLocation[]
-  statusEvents          OrderStatusEvent[]
+  externalIdentities     ExternalIdentity[]
+  phones                 UserPhone[]
+  otpChallenges          OtpChallenge[]
+  sessions               UserSession[]
+  roles                  UserRole[]                   @relation("UserRoleUser")
+  grantedRoles           UserRole[]                   @relation("UserRoleGrantedBy")
+  revokedRoles           UserRole[]                   @relation("UserRoleRevokedBy")
+  prices                 VariantPrice[]
+  stockMovements         StockMovement[]
+  locationGrants         UserLocationGrant[]          @relation("LocationGrantUser")
+  grantedLocationGrants  UserLocationGrant[]          @relation("LocationGrantGrantedBy")
+  revokedLocationGrants  UserLocationGrant[]          @relation("LocationGrantRevokedBy")
+  carts                  Cart[]
+  orders                 Order[]
+  orderPolicies          OrderPolicy[]
+  deliveryLocations      OrderDeliveryLocation[]
+  statusEvents           OrderStatusEvent[]
+  walletMethods          WalletMethod[]
+  contactChannelPolicies ContactChannelPolicy[]
+  receiptConfirmations   MessageReceiptConfirmation[]
 
   @@map("users")
 }
@@ -592,13 +595,15 @@ model Order {
   createdAt           DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt           DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  user              User                    @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  phone             UserPhone               @relation(fields: [phoneId, userId], references: [id, userId], onDelete: Restrict, onUpdate: Restrict)
-  policy            OrderPolicy             @relation(fields: [policyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  versions          OrderVersion[]
-  deliveryLocations OrderDeliveryLocation[]
-  statusEvents      OrderStatusEvent[]
-  fulfillmentGroups OrderFulfillmentGroup[]
+  user                 User                         @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  phone                UserPhone                    @relation(fields: [phoneId, userId], references: [id, userId], onDelete: Restrict, onUpdate: Restrict)
+  policy               OrderPolicy                  @relation(fields: [policyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  versions             OrderVersion[]
+  deliveryLocations    OrderDeliveryLocation[]
+  statusEvents         OrderStatusEvent[]
+  fulfillmentGroups    OrderFulfillmentGroup[]
+  chatLinkEvents       ChatLinkEvent[]
+  receiptConfirmations MessageReceiptConfirmation[]
 
   @@unique([userId, checkoutKey])
   @@index([userId, status])
@@ -770,4 +775,62 @@ model StockReservation {
   @@index([inventoryId, status])
   @@index([status, expiresAt])
   @@map("stock_reservations")
+}
+
+model WalletMethod {
+  id              String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  code            String
+  version         Int
+  nameAr          String   @map("name_ar")
+  nameEn          String   @map("name_en")
+  active          Boolean
+  payeeCiphertext Bytes    @map("payee_ciphertext")
+  payeeKeyVersion Int      @map("payee_key_version") @db.SmallInt
+  activeFrom      DateTime @map("active_from") @db.Timestamptz(3)
+  createdBy       String   @map("created_by") @db.Uuid
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  creator User @relation(fields: [createdBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([code, version])
+  @@map("wallet_methods")
+}
+
+model ContactChannelPolicy {
+  id                  String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  version             Int      @unique
+  financeWhatsappE164 String   @map("finance_whatsapp_e164")
+  salesWhatsappE164   String   @map("sales_whatsapp_e164")
+  activeFrom          DateTime @map("active_from") @db.Timestamptz(3)
+  createdBy           String   @map("created_by") @db.Uuid
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  creator User @relation(fields: [createdBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@map("contact_channel_policies")
+}
+
+model ChatLinkEvent {
+  id       String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  orderId  String   @map("order_id") @db.Uuid
+  openedAt DateTime @default(now()) @map("opened_at") @db.Timestamptz(3)
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([orderId, openedAt])
+  @@map("chat_link_events")
+}
+
+model MessageReceiptConfirmation {
+  id                 String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  orderId            String   @map("order_id") @db.Uuid
+  senderPhoneMatched Boolean  @map("sender_phone_matched")
+  confirmedBy        String   @map("confirmed_by") @db.Uuid
+  confirmedAt        DateTime @default(now()) @map("confirmed_at") @db.Timestamptz(3)
+
+  order     Order @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  confirmer User  @relation(fields: [confirmedBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([orderId, confirmedAt])
+  @@map("message_receipt_confirmations")
 }
