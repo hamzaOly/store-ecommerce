@@ -127,6 +127,8 @@ model User {
   refundExecutions       RefundExecution[]
   financialPostings      FinancialPosting[]
   productCosts           ProductCost[]
+  auditLogs              AuditLog[]
+  securityEvents         SecurityEvent[]
 
   @@map("users")
 }
@@ -1433,4 +1435,64 @@ model ProductCost {
 
   @@index([variantId, validFrom])
   @@map("product_costs")
+}
+
+enum ActorKind {
+  USER
+  SERVICE
+
+  @@map("actor_kind")
+}
+
+enum AuditResult {
+  SUCCEEDED
+  DENIED
+  FAILED
+
+  @@map("audit_result")
+}
+
+enum SecuritySeverity {
+  INFO
+  WARNING
+  HIGH
+  CRITICAL
+
+  @@map("security_severity")
+}
+
+model AuditLog {
+  id            String      @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  actorKind     ActorKind   @map("actor_kind")
+  actorId       String?     @map("actor_id") @db.Uuid
+  entityType    String      @map("entity_type")
+  entityId      String      @map("entity_id") @db.Uuid
+  action        String
+  result        AuditResult
+  correlationId String      @map("correlation_id") @db.Uuid
+  details       Json        @default("{}") @db.JsonB
+  occurredAt    DateTime    @default(now()) @map("occurred_at") @db.Timestamptz(3)
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([entityType, entityId, occurredAt])
+  @@index([actorId, occurredAt])
+  @@map("audit_logs")
+}
+
+model SecurityEvent {
+  id                 String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  eventType          String           @map("event_type")
+  severity           SecuritySeverity
+  subjectUserId      String?          @map("subject_user_id") @db.Uuid
+  networkFingerprint Bytes?           @map("network_fingerprint")
+  correlationId      String           @map("correlation_id") @db.Uuid
+  details            Json             @default("{}") @db.JsonB
+  occurredAt         DateTime         @default(now()) @map("occurred_at") @db.Timestamptz(3)
+
+  subject User? @relation(fields: [subjectUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([eventType, occurredAt])
+  @@index([subjectUserId, occurredAt])
+  @@map("security_events")
 }

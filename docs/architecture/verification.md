@@ -2238,3 +2238,24 @@ Approval required before next stage: Yes — owner acceptance of L03, L07, L10, 
 **Open values (not invented):** audit and idempotency retention periods (Q09), outbox retry limits and backoff, alert routing.
 
 **Limit:** Documentation of design decisions only; no schema, migration or test created.
+
+## Stage 2 S2.8 step 1 — audit logs and security events (2026-11-29)
+
+**Purpose:** Implement S2.8 step 1 (S28-1 to S28-4). Run under the owner's S2.8 batch approval.
+
+**Changes:** `schema.prisma`: enums `actor_kind`, `audit_result` and `security_severity`, 2 models and back-relations. Migration `20261130000000_audit`: generated SQL without comments (3 types, 2 tables, 2 FK, 4 indexes), 4 CHECK constraints (identifier formats, actor kind consistency, 32-byte network fingerprint, details as a JSON object of at most 4096 bytes without denylisted top-level keys), a shared `append_only_reject` function used by two UPDATE triggers, and two insert triggers that stamp the time and, for USER audit entries, require the session actor. Grants: INSERT only. New test file `test/db/audit.db-spec.ts` (18 tests).
+
+| # | Check | Result |
+|---|---|---|
+| S1 | `prisma validate`; format preview; `prisma format`; `--check`; `migrate diff`; checksum; `db:verify-migrations`; `db:check` | Valid; whitespace only; no DROP; `OK: 15 migrations, 14 applied`; `No difference detected.` |
+| T1 | Prettier (formatting only); `tsc`; oxlint; disposable `test:db` | Pass; 286 passed at the first run |
+| N1 | Weak control found before running controls | The time-stamp tests also passed through the column default; a test that sends an old `occurred_at` was added |
+| N2 | Drop each of the four triggers and four CHECKs in turn | Every control failed its dependent tests (1 to 5 each); definitions identical after restore |
+| N3 | Row counts; `test:db`; `down -v` | All counts 0; 287 passed; only `store-reset-test_*` removed |
+| B1 | Backup of `store_dev` | `store_dev-20261129T103812Z.dump`, mode 600, 320318 bytes, 60 tables listed, SHA-256 `2d35b8ad087cda3e45a4dceaec1f4887e892d6dd7042974d71101d142d0a6461` |
+| D1 | `db:deploy`; `db:verify-migrations`; `db:check`; `test:db`; counts on `store_dev` | `OK: 15 migrations, 15 applied`; no difference; 287 passed; 60 to 62 tables; no leftover rows |
+| K13 | Retention after B1 | `store_dev-20261129T094304Z.dump` (SHA-256 `0ae1d2e6…`, as S2.6 step 1 B1) moved with `mv -n`; `sha256sum -c` OK for thirteen archived files; 5 active backups |
+
+**Notes:** The details denylist covers top-level keys only; nested values and free text remain an application responsibility (Stage 3 and 12).
+
+**Limit:** Local synthetic data only; S2.8 step 2 not started; no application code uses the tables; no CI.
