@@ -255,6 +255,10 @@ async function removeDesk(
   orders: string[],
 ): Promise<void> {
   const steps: [string, unknown[]][] = [
+    ['DELETE FROM app.sales_link_events WHERE order_id = ANY($1)', [orders]],
+    ['DELETE FROM app.sales_handoffs WHERE order_id = ANY($1)', [orders]],
+    ['DELETE FROM app.payment_mismatches WHERE order_id = ANY($1)', [orders]],
+    ['DELETE FROM app.underpayment_notices WHERE order_id = ANY($1)', [orders]],
     [
       'DELETE FROM app.wallet_credit_verifications WHERE order_id = ANY($1)',
       [orders],
@@ -781,5 +785,298 @@ describe('wallet credit verifications under concurrency (db)', () => {
       await b.query('ROLLBACK').catch(() => undefined);
       await removeDesk(cleanup, d, [first, second]);
     }
+  });
+});
+
+const NOTICE = `INSERT INTO app.underpayment_notices (order_id, policy_id, notified_by, deadline_at) VALUES ($1, '00000000-0000-7000-8000-000000000000', $2, now() + interval '1 day') RETURNING id`;
+const LINK = `INSERT INTO app.sales_link_events (order_id, opened_by) VALUES ($1, $2)`;
+
+async function followup(
+  client: pg.Client,
+  order: string,
+): Promise<{
+  fulfillment: string;
+  handoffs: number;
+  mismatches: {
+    kind: string;
+    required: string;
+    received: string;
+    diff: string;
+  }[];
+}> {
+  const o = await client.query<{ fulfillment_status: string }>(
+    'SELECT fulfillment_status FROM app.orders WHERE id = $1',
+    [order],
+  );
+  const h = await client.query<{ n: number }>(
+    'SELECT count(*)::int AS n FROM app.sales_handoffs WHERE order_id = $1',
+    [order],
+  );
+  const m = await client.query<{
+    kind: string;
+    required: string;
+    received: string;
+    diff: string;
+  }>(
+    'SELECT kind::text, required_fils::text AS required, received_fils::text AS received, difference_fils::text AS diff FROM app.payment_mismatches WHERE order_id = $1 ORDER BY created_at, id',
+    [order],
+  );
+  return {
+    fulfillment: o.rows[0].fulfillment_status,
+    handoffs: h.rows[0].n,
+    mismatches: m.rows,
+  };
+}
+
+describe('payment mismatches and sales handoffs (db)', () => {
+  const owner = connect('store_migrator', 'pg_migrator_password');
+
+  beforeAll(async () => {
+    await owner.connect();
+  });
+
+  afterAll(async () => {
+    await owner.end();
+  });
+
+  it('records an underpayment without a handoff', () =>
+    inRollback(owner, async () => {
+      const d = await desk(owner);
+      const order = await placeOrder(owner, d);
+      await actor(owner, d.finance);
+      await owner.query(VERIFY, credit(d, order, 1000));
+      expect(await followup(owner, order)).toEqual({
+        fulfillment: 'WAITING_FINANCE',
+        handoffs: 0,
+        mismatches: [
+          {
+            kind: 'UNDERPAID',
+            required: '3000',
+            received: '1000',
+            diff: '-2000',
+          },
+        ],
+      });
+    }));
+
+  it('hands off once on payment and records a later overpayment', () =>
+    inRollback(owner, async () => {
+      const d = await desk(owner);
+      const order = await placeOrder(owner, d);
+      await actor(owner, d.finance);
+      await owner.query(VERIFY, credit(d, order, 3000));
+      expect(await followup(owner, order)).toEqual({
+        fulfillment: 'SALES_REVIEW',
+        handoffs: 1,
+        mismatches: [],
+      });
+      await owner.query(VERIFY, credit(d, order, 200));
+      expect(await followup(owner, order)).toEqual({
+        fulfillment: 'SALES_REVIEW',
+        handoffs: 1,
+        mismatches: [
+          { kind: 'OVERPAID', required: '3000', received: '3200', diff: '200' },
+        ],
+      });
+      const events = await owner.query<{ actor_id: string }>(
+        `SELECT actor_id FROM app.order_status_events WHERE order_id = $1 AND domain = 'FULFILLMENT' AND to_status = 'SALES_REVIEW'`,
+        [order],
+      );
+      expect(events.rows).toEqual([{ actor_id: d.finance }]);
+    }));
+
+  it('hands off and records an overpayment in one credit', () =>
+    inRollback(owner, async () => {
+      const d = await desk(owner);
+      const order = await placeOrder(owner, d);
+      await actor(owner, d.finance);
+      await owner.query(VERIFY, credit(d, order, 3500));
+      expect(await followup(owner, order)).toEqual({
+        fulfillment: 'SALES_REVIEW',
+        handoffs: 1,
+        mismatches: [
+          { kind: 'OVERPAID', required: '3000', received: '3500', diff: '500' },
+        ],
+      });
+    }));
+
+  it('records nothing for a credit on a cancelled order', () =>
+    inRollback(owner, async () => {
+      const d = await desk(owner);
+      const order = await placeOrder(owner, d);
+      await owner.query(
+        `UPDATE app.orders SET status = 'CANCELLED', updated_at = now() WHERE id = $1`,
+        [order],
+      );
+      await actor(owner, d.finance);
+      await owner.query(VERIFY, credit(d, order, 1000));
+      expect(await followup(owner, order)).toEqual({
+        fulfillment: 'WAITING_FINANCE',
+        handoffs: 0,
+        mismatches: [],
+      });
+    }));
+
+  it('starts fulfillment only after a sales handoff', () =>
+    inRollback(owner, async () => {
+      const d = await desk(owner);
+      const order = await placeOrder(owner, d);
+      const set = `UPDATE app.orders SET fulfillment_status = $2, updated_at = now() WHERE id = $1`;
+      await rejects(owner, CHECK, set, [order, 'SALES_REVIEW']);
+      await rejects(owner, CHECK, set, [order, 'PREPARING']);
+      await actor(owner, d.finance);
+      await owner.query(VERIFY, credit(d, order, 3000));
+      await owner.query(set, [order, 'PREPARING']);
+      expect((await followup(owner, order)).fulfillment).toBe('PREPARING');
+    }));
+
+  it('opens the Sales link only for Finance after a handoff', () =>
+    inRollback(owner, async () => {
+      const d = await desk(owner);
+      const order = await placeOrder(owner, d);
+      await actor(owner, d.finance);
+      await rejects(owner, CHECK, LINK, [order, d.finance]);
+      await owner.query(VERIFY, credit(d, order, 3000));
+      await owner.query(LINK, [order, d.finance]);
+      await rejects(owner, CHECK, LINK, [order, d.sales]);
+      await actor(owner, d.sales);
+      await rejects(owner, INSUFFICIENT_PRIVILEGE, LINK, [order, d.sales]);
+    }));
+});
+
+describe('underpayment notices (db)', () => {
+  const owner = connect('store_migrator', 'pg_migrator_password');
+  const FUTURE_POLICY = `INSERT INTO app.payment_policies (version, settlement_window_minutes, active_from, created_by) VALUES ($1, $2, now() + interval '1 day', $3)`;
+
+  beforeAll(async () => {
+    await owner.connect();
+  });
+
+  afterAll(async () => {
+    await owner.end();
+  });
+
+  it('starts the settlement window from the active policy', () =>
+    inRollback(owner, async () => {
+      const d = await desk(owner);
+      const order = await placeOrder(owner, d);
+      const version = randomInt(1, 1_000_000_000);
+      await owner.query(POLICY, [version, 1440, d.admin]);
+      await owner.query(FUTURE_POLICY, [version + 1, 60, d.admin]);
+      await actor(owner, d.finance);
+      await owner.query(VERIFY, credit(d, order, 1000));
+      await owner.query(NOTICE, [order, d.finance]);
+      const { rows } = await owner.query<{
+        minutes: number;
+        version: number;
+        fresh: boolean;
+      }>(
+        `SELECT extract(epoch FROM n.deadline_at - n.notified_at)::int / 60 AS minutes, p.version, n.notified_at = now()::timestamptz(3) AS fresh FROM app.underpayment_notices n JOIN app.payment_policies p ON p.id = n.policy_id WHERE n.order_id = $1`,
+        [order],
+      );
+      expect(rows).toEqual([{ minutes: 1440, version, fresh: true }]);
+      await rejects(owner, UNIQUE, NOTICE, [order, d.finance]);
+    }));
+
+  it('requires an open underpaid order and an active policy', () =>
+    inRollback(owner, async () => {
+      const d = await desk(owner);
+      const order = await placeOrder(owner, d);
+      await actor(owner, d.finance);
+      await rejects(owner, CHECK, NOTICE, [order, d.finance]);
+      await owner.query(VERIFY, credit(d, order, 1000));
+      await owner.query('DELETE FROM app.payment_policies');
+      await rejects(owner, CHECK, NOTICE, [order, d.finance]);
+    }));
+
+  it('rejects notices from non-Finance staff or another actor', () =>
+    inRollback(owner, async () => {
+      const d = await desk(owner);
+      const order = await placeOrder(owner, d);
+      await owner.query(POLICY, [randomInt(1, 1_000_000_000), 1440, d.admin]);
+      await actor(owner, d.finance);
+      await owner.query(VERIFY, credit(d, order, 1000));
+      await actor(owner, d.sales);
+      await rejects(owner, INSUFFICIENT_PRIVILEGE, NOTICE, [order, d.sales]);
+      await rejects(owner, CHECK, NOTICE, [order, d.finance]);
+    }));
+});
+
+describe('payment follow-up rows written outside the triggers (db)', () => {
+  const owner = connect('store_migrator', 'pg_migrator_password');
+  const MISMATCH = `INSERT INTO app.payment_mismatches (order_id, verification_id, kind, required_fils, received_fils, difference_fils) VALUES ($1, $2, $3, 3000, $4, $5)`;
+  const HANDOFF = `INSERT INTO app.sales_handoffs (order_id, verification_id) VALUES ($1, $2)`;
+
+  beforeAll(async () => {
+    await owner.connect();
+  });
+
+  afterAll(async () => {
+    await owner.end();
+  });
+
+  it('rejects inconsistent or duplicate mismatches and handoffs', () =>
+    inRollback(owner, async () => {
+      const d = await desk(owner);
+      const first = await placeOrder(owner, d);
+      const second = await placeOrder(owner, d);
+      await actor(owner, d.finance);
+      const paid = await one(owner, VERIFY, credit(d, first, 3000));
+      const partial = await one(owner, VERIFY, credit(d, second, 1000));
+      await rejects(owner, CHECK, MISMATCH, [
+        second,
+        paid,
+        'UNDERPAID',
+        1000,
+        -1000,
+      ]);
+      await rejects(owner, CHECK, MISMATCH, [
+        second,
+        paid,
+        'OVERPAID',
+        1000,
+        -2000,
+      ]);
+      await rejects(owner, UNIQUE, MISMATCH, [
+        second,
+        partial,
+        'UNDERPAID',
+        1000,
+        -2000,
+      ]);
+      await rejects(owner, UNIQUE, HANDOFF, [second, paid]);
+    }));
+});
+
+describe('store_app payment follow-up privileges (db)', () => {
+  const app = connect('store_app', 'pg_app_password');
+
+  beforeAll(async () => {
+    await app.connect();
+  });
+
+  afterAll(async () => {
+    await app.end();
+  });
+
+  it.each([
+    [
+      `INSERT INTO app.payment_mismatches (order_id, verification_id, kind, required_fils, received_fils, difference_fils) VALUES (uuidv7(), uuidv7(), 'UNDERPAID', 2, 1, -1)`,
+    ],
+    [
+      'INSERT INTO app.sales_handoffs (order_id, verification_id) VALUES (uuidv7(), uuidv7())',
+    ],
+    ['UPDATE app.payment_mismatches SET difference_fils = 0'],
+    ['DELETE FROM app.payment_mismatches'],
+    ['UPDATE app.sales_handoffs SET handed_at = now()'],
+    ['DELETE FROM app.sales_handoffs'],
+    ['UPDATE app.underpayment_notices SET deadline_at = now()'],
+    ['DELETE FROM app.underpayment_notices'],
+    ['UPDATE app.sales_link_events SET opened_at = now()'],
+    ['DELETE FROM app.sales_link_events'],
+  ])('denies %s', async (sql: string) => {
+    await expect(app.query(sql)).rejects.toMatchObject({
+      code: INSUFFICIENT_PRIVILEGE,
+    });
   });
 });

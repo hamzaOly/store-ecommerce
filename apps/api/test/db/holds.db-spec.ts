@@ -603,6 +603,8 @@ async function removeAll(
     ],
     ['DELETE FROM app.order_versions WHERE order_id = ANY($1)', [orders]],
     ['DELETE FROM app.order_status_events WHERE order_id = ANY($1)', [orders]],
+    ['DELETE FROM app.sales_handoffs WHERE order_id = ANY($1)', [orders]],
+    ['DELETE FROM app.payment_mismatches WHERE order_id = ANY($1)', [orders]],
     [
       'DELETE FROM app.wallet_credit_verifications WHERE order_id = ANY($1)',
       [orders],

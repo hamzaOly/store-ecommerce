@@ -111,6 +111,8 @@ model User {
   paymentPolicies        PaymentPolicy[]
   transferClaims         TransferClaim[]
   creditVerifications    WalletCreditVerification[]
+  underpaymentNotices    UnderpaymentNotice[]
+  salesLinkEvents        SalesLinkEvent[]
 
   @@map("users")
 }
@@ -609,6 +611,10 @@ model Order {
   receiptConfirmations MessageReceiptConfirmation[]
   transferClaims       TransferClaim[]
   creditVerifications  WalletCreditVerification[]
+  paymentMismatches    PaymentMismatch[]
+  underpaymentNotice   UnderpaymentNotice?
+  salesHandoff         SalesHandoff?
+  salesLinkEvents      SalesLinkEvent[]
 
   @@unique([userId, checkoutKey])
   @@index([userId, status])
@@ -851,7 +857,8 @@ model PaymentPolicy {
   createdBy               String   @map("created_by") @db.Uuid
   createdAt               DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  creator User @relation(fields: [createdBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  creator             User                 @relation(fields: [createdBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  underpaymentNotices UnderpaymentNotice[]
 
   @@map("payment_policies")
 }
@@ -895,11 +902,78 @@ model WalletCreditVerification {
   verifiedBy           String   @map("verified_by") @db.Uuid
   verifiedAt           DateTime @default(now()) @map("verified_at") @db.Timestamptz(3)
 
-  order        Order          @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  walletMethod WalletMethod   @relation(fields: [walletMethodId, walletCode], references: [id, code], onDelete: Restrict, onUpdate: Restrict)
-  claim        TransferClaim? @relation(fields: [claimId, orderId], references: [id, orderId], onDelete: Restrict, onUpdate: Restrict)
-  verifier     User           @relation(fields: [verifiedBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  order        Order            @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  walletMethod WalletMethod     @relation(fields: [walletMethodId, walletCode], references: [id, code], onDelete: Restrict, onUpdate: Restrict)
+  claim        TransferClaim?   @relation(fields: [claimId, orderId], references: [id, orderId], onDelete: Restrict, onUpdate: Restrict)
+  verifier     User             @relation(fields: [verifiedBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  mismatch     PaymentMismatch?
+  salesHandoff SalesHandoff?
 
   @@index([orderId, verifiedAt])
   @@map("wallet_credit_verifications")
+}
+
+enum PaymentMismatchKind {
+  UNDERPAID
+  OVERPAID
+
+  @@map("payment_mismatch_kind")
+}
+
+model PaymentMismatch {
+  id             String              @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  orderId        String              @map("order_id") @db.Uuid
+  verificationId String              @unique @map("verification_id") @db.Uuid
+  kind           PaymentMismatchKind
+  requiredFils   BigInt              @map("required_fils")
+  receivedFils   BigInt              @map("received_fils")
+  differenceFils BigInt              @map("difference_fils")
+  createdAt      DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  order        Order                    @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  verification WalletCreditVerification @relation(fields: [verificationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([orderId, createdAt])
+  @@map("payment_mismatches")
+}
+
+model UnderpaymentNotice {
+  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  orderId    String   @unique @map("order_id") @db.Uuid
+  policyId   String   @map("policy_id") @db.Uuid
+  notifiedBy String   @map("notified_by") @db.Uuid
+  notifiedAt DateTime @default(now()) @map("notified_at") @db.Timestamptz(3)
+  deadlineAt DateTime @map("deadline_at") @db.Timestamptz(3)
+
+  order    Order         @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  policy   PaymentPolicy @relation(fields: [policyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  notifier User          @relation(fields: [notifiedBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([deadlineAt])
+  @@map("underpayment_notices")
+}
+
+model SalesHandoff {
+  id             String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  orderId        String   @unique @map("order_id") @db.Uuid
+  verificationId String   @unique @map("verification_id") @db.Uuid
+  handedAt       DateTime @default(now()) @map("handed_at") @db.Timestamptz(3)
+
+  order        Order                    @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  verification WalletCreditVerification @relation(fields: [verificationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@map("sales_handoffs")
+}
+
+model SalesLinkEvent {
+  id       String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  orderId  String   @map("order_id") @db.Uuid
+  openedBy String   @map("opened_by") @db.Uuid
+  openedAt DateTime @default(now()) @map("opened_at") @db.Timestamptz(3)
+
+  order  Order @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  opener User  @relation(fields: [openedBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([orderId, openedAt])
+  @@map("sales_link_events")
 }

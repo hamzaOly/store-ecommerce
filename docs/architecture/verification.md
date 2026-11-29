@@ -1836,3 +1836,37 @@ Approval required before next stage: Yes — owner acceptance of L03, L07, L10, 
 **Notes:** The verifier and recorder checks trust `app.actor_id` as the application's claim. Who may insert payment policies (Store Admin family) is not enforced by the database. The settlement window is not yet used: underpayment notices and deadlines are step 2b.
 
 **Limit:** Local synthetic data only; S2.5 step 2b not started; no application code uses the tables; no CI.
+
+## Stage 2 S2.5 step 2b — payment mismatches, underpayment notices and Sales handoffs (2026-11-29)
+
+**Purpose:** Implement S2.5 step 2b (Q1, Q7, CR11, CR12): auditable mismatch records, the underpayment settlement window, the automatic Sales handoff and Sales link telemetry. Run under the owner's 50-step batch approval; the decisions below follow the recommendations the owner pre-approved and change no Stage 0 decision.
+
+**Decisions (2026-11-29, owner pre-approved recommendations):**
+
+| ID | Decision |
+|---|---|
+| P2b-1 | `payment_mismatches` is written only by a `SECURITY DEFINER` trigger on credit verification (as N3); `store_app` has no write privilege. Each verification that leaves the order UNDERPAID or OVERPAID creates one row (UNIQUE `verification_id`) with required, received and signed difference amounts; a CHECK ties the sign to the kind |
+| P2b-2 | `sales_handoffs` is written by the same trigger when the order first reaches PAID_VERIFIED or OVERPAID (UNIQUE `order_id`); the trigger also moves `fulfillment_status` from WAITING_FINANCE to SALES_REVIEW (CR12) |
+| P2b-3 | `orders_fulfillment_guard`: the application cannot move an order out of WAITING_FINANCE without a Sales handoff |
+| P2b-4 | `underpayment_notices` are recorded by Finance (session actor with an active FINANCE role) for an OPEN and UNDERPAID order; one per order, so the window runs from the first notice; the trigger picks the highest-version payment policy that is already active, stamps `notified_at` and computes `deadline_at` from `settlement_window_minutes`; no active policy means no notice |
+| P2b-5 | `sales_link_events` (Finance opening the Sales WhatsApp link) require the session actor with an active FINANCE role and an existing Sales handoff |
+| P2b-6 | A credit on a cancelled order records neither a mismatch nor a handoff (S25-6 REFUND_DUE only) |
+
+**Changes:** `schema.prisma`: enum `payment_mismatch_kind`, 4 models and back-relations. Migration `20261129180000_payment_followup`: generated SQL without comments (1 type, 4 tables, 7 FK, 5 UNIQUE, 3 indexes), 2 CHECK constraints and four triggers: `wallet_credit_verifications_record` (`SECURITY DEFINER`, runs after `…_apply` by name order), `orders_fulfillment_guard`, `underpayment_notices_before_insert` and `sales_link_events_before_insert`. Grants: INSERT on `underpayment_notices` and `sales_link_events` only. `payments.db-spec.ts` gains 20 tests; the `holds.db-spec.ts` cleanup deletes handoffs and mismatches before verifications.
+
+| # | Check | Result |
+|---|---|---|
+| S1 | `prisma validate`; format preview (`diff -w` 0); `prisma format`; `--check`; `migrate diff` | Valid; whitespace only; 1 type, 4 tables, 7 FK, 8 indexes; no DROP |
+| S2 | Checksum; `db:verify-migrations`; `db:check` | `OK: 9 migrations, 8 applied`; `No difference detected.` |
+| T1 | First `test:db` on the disposable database | 3 of 167 failed: (a) the `holds` concurrency cleanup deleted verifications before the new handoff row (`RESTRICT`), leaving committed synthetic rows in the disposable database only; (b) a wrong expected difference in the test (1000 − 3000 is −2000); (c) `active_from = now()` stored at millisecond precision can exceed `now()`, so the policy lookup found none. Fixes: cleanup order; test value; lookup compares with `now()::timestamptz(3)` before any database applied it, checksum refreshed |
+| T2 | Disposable recreated; deploy; `test:db` | 167 passed |
+| N1 | Drop each of the four triggers in turn | Record 5 failed, fulfillment guard 1, notice 2, Sales link 1 |
+| N2 | Weak controls found | The notice test passed without its trigger because a `deadline_at = now()` probe hit the deadline CHECK first; the probe now sends a future deadline and the control fails 3 tests. The mismatch and handoff `verification_id` UNIQUE indexes and the mismatch amount CHECK failed no test because only the trigger writes them; a test of direct inserts by `store_migrator` was added and each control then failed it. `underpayment_notices_deadline_check` stays a second layer: the trigger always overwrites the deadline |
+| N3 | Definitions before and after; row counts; `test:db`; `down -v` | Identical; all counts 0; 168 passed; only `store-reset-test_*` removed |
+| B1 | Backup of `store_dev` | `store_dev-20261129T091449Z.dump`, mode 600, 185242 bytes, 38 tables listed, SHA-256 `06c3b3604ef9af8607f96ba01b1bbce890424e2beb19e131534b2f3ac1b8b7d2` |
+| D1 | `db:deploy`; `db:verify-migrations`; `db:check`; `test:db`; counts on `store_dev` | `OK: 9 migrations, 9 applied`; no difference; 168 passed; 38 to 42 tables; no leftover rows |
+| K7 | Retention after B1 | `store_dev-20261129T055623Z.dump` (SHA-256 `071adfb8…`, as S2.3 B1) moved with `mv -n`; `sha256sum -c` OK for seven archived files; 5 active backups |
+
+**Notes:** The settlement deadline is recorded but not enforced by the database; cancellation at the deadline and the hold extension belong to the Stage 6 or 7 worker (C1, Q8). Overpayment and late-payment refunds are S2.7. The notice and link checks trust `app.actor_id` as in earlier steps.
+
+**Limit:** Local synthetic data only; no application code uses the tables; no CI. S2.5 acceptance remains an owner decision.
