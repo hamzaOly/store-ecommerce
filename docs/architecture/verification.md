@@ -1,6 +1,6 @@
 # Stage 0 revision verification and report
 
-> **CURRENT v1.5 CHANGE-REQUEST REVIEW:** [Current Kuwait release authority](release-v1.5.md) supersedes conflicting old test-policy assumptions. Earlier test results are historical, not v1.5 proof. Stage 0 was accepted by the owner on 2026-11-25; see "Owner Stage 0 acceptance statement — 2026-11-25" at the end. Stage 1 authorized 2026-11-25 and started (local environment setup only). Stage 1 accepted by the owner on 2026-11-26 (local, synthetic data only; see verification.md); Stage 2 not authorized. (Superseded 2026-11-26: Stage 2 authorized for local synthetic development, not started; see verification.md.) (Updated 2026-11-26: Stage 2 in progress; S2.1 accepted by the owner; S2.2 not authorized; see verification.md.) (Superseded 2026-11-28: S2.2 authorized by the owner for local synthetic development, not started; see verification.md.) (Updated 2026-11-28: S2.2 in progress; step 1 (O1) implemented and tested locally; see verification.md.)
+> **CURRENT v1.5 CHANGE-REQUEST REVIEW:** [Current Kuwait release authority](release-v1.5.md) supersedes conflicting old test-policy assumptions. Earlier test results are historical, not v1.5 proof. Stage 0 was accepted by the owner on 2026-11-25; see "Owner Stage 0 acceptance statement — 2026-11-25" at the end. Stage 1 authorized 2026-11-25 and started (local environment setup only). Stage 1 accepted by the owner on 2026-11-26 (local, synthetic data only; see verification.md); Stage 2 not authorized. (Superseded 2026-11-26: Stage 2 authorized for local synthetic development, not started; see verification.md.) (Updated 2026-11-26: Stage 2 in progress; S2.1 accepted by the owner; S2.2 not authorized; see verification.md.) (Superseded 2026-11-28: S2.2 authorized by the owner for local synthetic development, not started; see verification.md.) (Updated 2026-11-28: S2.2 in progress; step 1 (O1) implemented and tested locally; see verification.md.) (Updated 2026-11-29: S2.2 accepted by the owner; S2.3 not authorized; see verification.md.)
 
 Date: 2026-11-22 (Asia/Amman). Branch: `docs/stage-0-revision`. This v1.4 report supersedes previous run results. Documentation-only revision; Stage 1 has not started.
 
@@ -1414,3 +1414,24 @@ Approval required before next stage: Yes — owner acceptance of L03, L07, L10, 
 **Remaining before S2.2 acceptance:** owner decision only. Proposed recorded deferrals: business commit/rollback, SQL injection and encryption code (Stage 3); O1b before the first Stage 2 merge.
 
 **Limit:** Local synthetic data only; no application code uses the tables; no CI.
+
+## Owner S2.2 acceptance — 2026-11-29
+
+**Decision (owner, 2026-11-29):** S2.2 (identity and RBAC; decision D6) is accepted.
+
+**Evidence:** S2.2 steps 1–3 and the design decision records above (commits `726ad85`, `1abcf51`, `b237b6e`, `21481cf`, `5251c4b`). Final state on `store_dev`: two migrations applied; `db:verify-migrations`, `db:status`, `db:check`, Prisma validate and format, `tsc`, oxlint, Prettier, build, unit, e2e and `test:db` (26, 3 files) all exit 0. Negative controls showed that removing a CHECK, a partial UNIQUE index or adding a DELETE grant fails exactly the dependent tests.
+
+**Accepted deferrals:**
+
+| # | Item | When |
+|---|---|---|
+| A1 | Business commit/rollback behavior | With the first application code using these tables (Stage 3) |
+| A2 | SQL injection tests | Stage 3 API code |
+| A3 | Phone encryption and HMAC code, and the two local HMAC key secrets | Stage 3, separate credential-handling approval |
+| A4 | Customer must not hold a staff role (application check and test) | Stage 3 |
+| A5 | Staff credential, MFA and privileged recovery policy (Q07) and their tables | Before staff sign-in in Stage 3 |
+| A6 | Blind index key rotation procedure | Before any real data |
+
+**Open items carried forward:** O1b (append-only check of `migration-checksums.txt` against `main`) before the first Stage 2 merge; O2–O6 and O8 from the S2.1 acceptance unchanged; backup retention (6 backups, limit 5) by owner decision.
+
+**Limit:** This acceptance covers S2.2 only. It does not authorize S2.3, a pull request, a merge to `main` or any deployment; each needs a separate owner decision. Local synthetic data only.

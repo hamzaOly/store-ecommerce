@@ -780,6 +780,10 @@ V15_S22_STARTED = "Updated 2026-11-28: S2.2 in progress; step 1 (O1) implemented
 for _name in V15_OWNING:
     V15_OWNING[_name] += (V15_S22_STARTED,)
 V15_OWNING["verification.md"] += ("Stage 2 S2.2 step 1 — O1 migration checksum check (2026-11-28)",)
+V15_S22_ACCEPTED = "Updated 2026-11-29: S2.2 accepted by the owner; S2.3 not authorized"
+for _name in V15_OWNING:
+    V15_OWNING[_name] += (V15_S22_ACCEPTED,)
+V15_OWNING["verification.md"] += ("Owner S2.2 acceptance — 2026-11-29",)
 V15_BAD = (
     "Release-one checkout collects USD.",
     "Jordan is enabled for first-release customer checkout.",
@@ -803,6 +807,7 @@ V15_BAD = (
     "S2.1 acceptance authorizes S2.2.",
     "S2.2 is complete.",
     "S2.2 authorization authorizes S2.3.",
+    "S2.2 acceptance authorizes S2.3.",
     "Stage 2 is complete.",
     "Stage 3 is authorized.",
     "Live providers are enabled for Stage 2.",
