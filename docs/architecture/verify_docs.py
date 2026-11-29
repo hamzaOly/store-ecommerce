@@ -792,6 +792,10 @@ V15_S23_ACCEPTED = "Updated 2026-11-29: S2.3 accepted by the owner; S2.4 not aut
 for _name in V15_OWNING:
     V15_OWNING[_name] += (V15_S23_ACCEPTED,)
 V15_OWNING["verification.md"] += ("Owner S2.3 acceptance — 2026-11-29",)
+V15_S24_AUTHORIZED = "Superseded 2026-11-29: S2.4 authorized by the owner for local synthetic development, not started"
+for _name in V15_OWNING:
+    V15_OWNING[_name] += (V15_S24_AUTHORIZED,)
+V15_OWNING["verification.md"] += ("Owner S2.4 authorization — 2026-11-29",)
 V15_BAD = (
     "Release-one checkout collects USD.",
     "Jordan is enabled for first-release customer checkout.",
@@ -819,6 +823,8 @@ V15_BAD = (
     "S2.3 has started.",
     "S2.3 authorization authorizes S2.4.",
     "S2.3 acceptance authorizes S2.4.",
+    "S2.4 has started.",
+    "S2.4 authorization authorizes S2.5.",
     "Stage 2 is complete.",
     "Stage 3 is authorized.",
     "Live providers are enabled for Stage 2.",
