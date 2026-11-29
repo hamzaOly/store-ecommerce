@@ -1,6 +1,6 @@
 # Stage 0 revision verification and report
 
-> **CURRENT v1.5 CHANGE-REQUEST REVIEW:** [Current Kuwait release authority](release-v1.5.md) supersedes conflicting old test-policy assumptions. Earlier test results are historical, not v1.5 proof. Stage 0 was accepted by the owner on 2026-11-25; see "Owner Stage 0 acceptance statement — 2026-11-25" at the end. Stage 1 authorized 2026-11-25 and started (local environment setup only). Stage 1 accepted by the owner on 2026-11-26 (local, synthetic data only; see verification.md); Stage 2 not authorized. (Superseded 2026-11-26: Stage 2 authorized for local synthetic development, not started; see verification.md.) (Updated 2026-11-26: Stage 2 in progress; S2.1 accepted by the owner; S2.2 not authorized; see verification.md.) (Superseded 2026-11-28: S2.2 authorized by the owner for local synthetic development, not started; see verification.md.) (Updated 2026-11-28: S2.2 in progress; step 1 (O1) implemented and tested locally; see verification.md.) (Updated 2026-11-29: S2.2 accepted by the owner; S2.3 not authorized; see verification.md.) (Superseded 2026-11-29: S2.3 authorized by the owner for local synthetic development, not started; see verification.md.) (Updated 2026-11-29: S2.3 accepted by the owner; S2.4 not authorized; see verification.md.) (Superseded 2026-11-29: S2.4 authorized by the owner for local synthetic development, not started; see verification.md.) (Updated 2026-11-29: S2.4 accepted by the owner; S2.5 not authorized; see verification.md.) (Superseded 2026-11-29: S2.5 authorized by the owner for local synthetic development, not started; see verification.md.) (Updated 2026-11-29: S2.5 accepted by the owner; S2.6 not authorized; see verification.md.) (Superseded 2026-11-29: S2.6 authorized by the owner for local synthetic development, not started; see verification.md.)
+> **CURRENT v1.5 CHANGE-REQUEST REVIEW:** [Current Kuwait release authority](release-v1.5.md) supersedes conflicting old test-policy assumptions. Earlier test results are historical, not v1.5 proof. Stage 0 was accepted by the owner on 2026-11-25; see "Owner Stage 0 acceptance statement — 2026-11-25" at the end. Stage 1 authorized 2026-11-25 and started (local environment setup only). Stage 1 accepted by the owner on 2026-11-26 (local, synthetic data only; see verification.md); Stage 2 not authorized. (Superseded 2026-11-26: Stage 2 authorized for local synthetic development, not started; see verification.md.) (Updated 2026-11-26: Stage 2 in progress; S2.1 accepted by the owner; S2.2 not authorized; see verification.md.) (Superseded 2026-11-28: S2.2 authorized by the owner for local synthetic development, not started; see verification.md.) (Updated 2026-11-28: S2.2 in progress; step 1 (O1) implemented and tested locally; see verification.md.) (Updated 2026-11-29: S2.2 accepted by the owner; S2.3 not authorized; see verification.md.) (Superseded 2026-11-29: S2.3 authorized by the owner for local synthetic development, not started; see verification.md.) (Updated 2026-11-29: S2.3 accepted by the owner; S2.4 not authorized; see verification.md.) (Superseded 2026-11-29: S2.4 authorized by the owner for local synthetic development, not started; see verification.md.) (Updated 2026-11-29: S2.4 accepted by the owner; S2.5 not authorized; see verification.md.) (Superseded 2026-11-29: S2.5 authorized by the owner for local synthetic development, not started; see verification.md.) (Updated 2026-11-29: S2.5 accepted by the owner; S2.6 not authorized; see verification.md.) (Superseded 2026-11-29: S2.6 authorized by the owner for local synthetic development, not started; see verification.md.) (Updated 2026-11-29: S2.6 accepted by the owner; S2.7 not authorized; see verification.md.)
 
 Date: 2026-11-22 (Asia/Amman). Branch: `docs/stage-0-revision`. This v1.4 report supersedes previous run results. Documentation-only revision; Stage 1 has not started.
 
@@ -2058,3 +2058,32 @@ Approval required before next stage: Yes — owner acceptance of L03, L07, L10, 
 | F6 | Concurrency tests for parallel receipts, shipment items and tracking events (row locks exist but are not yet proven under concurrency) | Before the first Stage 2 merge, with O1b |
 
 **Remaining before S2.6 acceptance:** owner decision only.
+
+## Stage 2 S2.6 step 5 — fulfillment concurrency tests, closing F6 (2026-11-29)
+
+**Purpose:** Close the proposed deferral F6 before the S2.6 acceptance, at the owner's request.
+
+**Changes:** `suppliers.db-spec.ts` gains a cleanup helper for committed fixtures and three concurrency tests with two connections each. No schema change.
+
+| # | Check | Result |
+|---|---|---|
+| C1 | Two receipts of one purchase order item with a confirmed quantity of 1 | The second waits on the item row lock, then fails with `23514`; one receipt remains |
+| C2 | Two shipment items of one allocation in two shipments with a received quantity of 1 | The second waits on the order row lock, then fails with `23514`; one shipment item remains |
+| C3 | Two HANDED_OFF events on one shipment | The second waits on the shipment row lock, then fails with `23514` (HANDED_OFF to HANDED_OFF is not a transition); one event remains; status HANDED_OFF |
+| N1 | Drop each of the three lock-holding triggers in turn | Each concurrency test failed with its trigger dropped (the second insert no longer waited), together with the dependent non-concurrent tests |
+| T1 | `tsc`; oxlint; Prettier; disposable `test:db`; row counts; `down -v` | Pass; 238 passed; all counts 0 after the committed-fixture cleanup; only `store-reset-test_*` removed |
+| D1 | `db:verify-migrations`; `test:db` and row counts on `store_dev` | `OK: 12 migrations, 12 applied`; 238 passed; no leftover rows |
+
+**Limit:** Local synthetic data only; no schema change.
+
+## Owner S2.6 acceptance — 2026-11-29
+
+**Decision (owner, 2026-11-29):** S2.6 (suppliers and fulfillment; decision D6) is accepted after F6 was closed.
+
+**Evidence:** S2.6 authorization, design decisions and steps 1–5 (commits `7445051`, `5b84128`, `aaf6dba`, `16b1860`, `60a35bf` and the F6 commit that records this acceptance). Final state on `store_dev`: twelve migrations applied; regression R1–R13 exit 0 (step 4); `test:db` 238 passed (9 files). Concurrency is proven for receipts, shipment items and tracking events; negative controls cover every S2.6 trigger, UNIQUE index and CHECK, with the tracking `status <> 'PREPARING'` part as a second layer.
+
+**Accepted deferrals:** F1–F5 as proposed in S2.6 step 4. F6 is closed.
+
+**Open items carried forward:** O1b before the first Stage 2 merge; A1–A6; B1, B2 and B5 (B3 moved to S2.7 by S26-8); C1, C2, C4–C6 (C3 closed by S2.6 step 1); E1–E6; F1–F5.
+
+**Limit:** This acceptance covers S2.6 only. It does not authorize S2.7, a pull request, a merge to `main` or any deployment; each needs a separate owner decision. Local synthetic data only.

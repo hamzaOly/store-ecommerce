@@ -1,5 +1,6 @@
 import { randomBytes, randomInt } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { setTimeout as delay } from 'node:timers/promises';
 import pg from 'pg';
 import { verifyPayment } from './payment-fixture.js';
 
@@ -1533,5 +1534,300 @@ describe('store_app shipment privileges (db)', () => {
     await expect(app.query(sql, params)).rejects.toMatchObject({
       code: INSUFFICIENT_PRIVILEGE,
     });
+  });
+});
+
+async function removeYard(
+  client: pg.Client,
+  y: Yard,
+  orders: string[],
+): Promise<void> {
+  const rows = async <T extends pg.QueryResultRow>(
+    sql: string,
+    params: unknown[],
+  ): Promise<T[]> => (await client.query<T>(sql, params)).rows;
+  const fixture = await rows<{
+    finance: string;
+    granter: string;
+    wallet: string;
+  }>(
+    'SELECT DISTINCT v.verified_by AS finance, w.created_by AS granter, w.id AS wallet FROM app.wallet_credit_verifications v JOIN app.wallet_methods w ON w.id = v.wallet_method_id WHERE v.order_id = ANY($1)',
+    [orders],
+  );
+  const users = [
+    y.admin,
+    y.sales,
+    y.finance,
+    y.customer,
+    ...fixture.flatMap((f) => [f.finance, f.granter]),
+  ];
+  const roles = (
+    await rows<{ role_id: string }>(
+      'SELECT role_id FROM app.user_roles WHERE user_id = ANY($1)',
+      [users],
+    )
+  ).map((r) => r.role_id);
+  const products = await rows<{ id: string; category_id: string }>(
+    'SELECT DISTINCT p.id, p.category_id FROM app.products p JOIN app.product_variants v ON v.product_id = p.id WHERE v.id = ANY($1)',
+    [[y.variant, y.otherVariant]],
+  );
+  const shipments = 'SELECT id FROM app.shipments WHERE order_id = ANY($1)';
+  const poItems =
+    'SELECT i.id FROM app.supplier_purchase_order_items i JOIN app.supplier_purchase_orders o ON o.id = i.purchase_order_id WHERE o.order_id = ANY($1)';
+  const steps: [string, unknown[]][] = [
+    [
+      `DELETE FROM app.tracking_events WHERE shipment_id IN (${shipments})`,
+      [orders],
+    ],
+    [
+      `DELETE FROM app.shipment_items WHERE shipment_id IN (${shipments})`,
+      [orders],
+    ],
+    ['DELETE FROM app.shipments WHERE order_id = ANY($1)', [orders]],
+    [
+      `DELETE FROM app.supplier_receipts WHERE purchase_order_item_id IN (${poItems})`,
+      [orders],
+    ],
+    [
+      `DELETE FROM app.supplier_failures WHERE purchase_order_item_id IN (${poItems})`,
+      [orders],
+    ],
+    [
+      `DELETE FROM app.supplier_confirmations WHERE purchase_order_item_id IN (${poItems})`,
+      [orders],
+    ],
+    [
+      `DELETE FROM app.supplier_purchase_order_items WHERE id IN (${poItems})`,
+      [orders],
+    ],
+    [
+      'DELETE FROM app.supplier_purchase_orders WHERE order_id = ANY($1)',
+      [orders],
+    ],
+    ['DELETE FROM app.sales_link_events WHERE order_id = ANY($1)', [orders]],
+    ['DELETE FROM app.sales_handoffs WHERE order_id = ANY($1)', [orders]],
+    ['DELETE FROM app.payment_mismatches WHERE order_id = ANY($1)', [orders]],
+    ['DELETE FROM app.underpayment_notices WHERE order_id = ANY($1)', [orders]],
+    [
+      'DELETE FROM app.wallet_credit_verifications WHERE order_id = ANY($1)',
+      [orders],
+    ],
+    ['DELETE FROM app.order_status_events WHERE order_id = ANY($1)', [orders]],
+    ['DELETE FROM app.stock_movements WHERE inventory_id = $1', [y.inventory]],
+    [
+      'DELETE FROM app.stock_reservations WHERE inventory_id = $1',
+      [y.inventory],
+    ],
+    [
+      'DELETE FROM app.fulfillment_allocations WHERE order_id = ANY($1)',
+      [orders],
+    ],
+    [
+      'DELETE FROM app.order_fulfillment_groups WHERE order_id = ANY($1)',
+      [orders],
+    ],
+    [
+      'DELETE FROM app.supplier_availability_checks WHERE order_id = ANY($1)',
+      [orders],
+    ],
+    [
+      'DELETE FROM app.order_items WHERE version_id IN (SELECT id FROM app.order_versions WHERE order_id = ANY($1))',
+      [orders],
+    ],
+    ['DELETE FROM app.order_versions WHERE order_id = ANY($1)', [orders]],
+    ['DELETE FROM app.orders WHERE id = ANY($1)', [orders]],
+    ['DELETE FROM app.order_policies WHERE id = $1', [y.policy]],
+    ['DELETE FROM app.user_phones WHERE id = $1', [y.phone]],
+    [
+      'DELETE FROM app.supplier_offer_costs WHERE offer_id IN (SELECT id FROM app.supplier_offers WHERE supplier_id = $1)',
+      [y.supplier],
+    ],
+    ['DELETE FROM app.supplier_offers WHERE supplier_id = $1', [y.supplier]],
+    ['DELETE FROM app.suppliers WHERE id = $1', [y.supplier]],
+    ['DELETE FROM app.inventory WHERE id = $1', [y.inventory]],
+    [
+      'DELETE FROM app.inventory_locations WHERE warehouse_id = $1',
+      [y.warehouse],
+    ],
+    ['DELETE FROM app.warehouses WHERE id = $1', [y.warehouse]],
+    [
+      'DELETE FROM app.variant_prices WHERE variant_id = ANY($1)',
+      [[y.variant, y.otherVariant]],
+    ],
+    [
+      'DELETE FROM app.product_variants WHERE id = ANY($1)',
+      [[y.variant, y.otherVariant]],
+    ],
+    [
+      'DELETE FROM app.products WHERE id = ANY($1)',
+      [products.map((p) => p.id)],
+    ],
+    [
+      'DELETE FROM app.categories WHERE id = ANY($1)',
+      [products.map((p) => p.category_id)],
+    ],
+    [
+      'DELETE FROM app.wallet_methods WHERE id = ANY($1)',
+      [fixture.map((f) => f.wallet)],
+    ],
+    ['DELETE FROM app.user_roles WHERE user_id = ANY($1)', [users]],
+    ['DELETE FROM app.roles WHERE id = ANY($1)', [roles]],
+    ['DELETE FROM app.users WHERE id = ANY($1)', [users]],
+  ];
+  for (const [sql, params] of steps) {
+    await client.query(sql, params);
+  }
+}
+
+describe('fulfillment under concurrency (db)', () => {
+  const a = connect('store_migrator', 'pg_migrator_password');
+  const b = connect('store_migrator', 'pg_migrator_password');
+  const cleanup = connect('store_migrator', 'pg_migrator_password');
+
+  beforeAll(async () => {
+    await Promise.all([a.connect(), b.connect(), cleanup.connect()]);
+  });
+
+  afterAll(async () => {
+    await Promise.all([a.end(), b.end(), cleanup.end()]);
+  });
+
+  async function race(
+    y: Yard,
+    first: [string, unknown[]],
+    second: [string, unknown[]],
+  ): Promise<string | undefined> {
+    await a.query('BEGIN');
+    await actor(a, y.sales);
+    await a.query(...first);
+    await b.query('BEGIN');
+    await actor(b, y.sales);
+    let done = false;
+    const result = b.query(...second).then(
+      () => {
+        done = true;
+        return 'ok';
+      },
+      (error: { code?: string }) => {
+        done = true;
+        return error.code;
+      },
+    );
+    await delay(200);
+    expect(done).toBe(false);
+    await a.query('COMMIT');
+    const outcome = await result;
+    await b.query('ROLLBACK');
+    return outcome;
+  }
+
+  async function count(sql: string, params: unknown[]): Promise<number> {
+    const { rows } = await cleanup.query<{ n: number }>(sql, params);
+    return rows[0].n;
+  }
+
+  it('accepts one of two concurrent receipts of one item', async () => {
+    await cleanup.query('BEGIN');
+    const y = await yard(cleanup);
+    const d = await confirmed(cleanup, y, true);
+    await cleanup.query('COMMIT');
+    try {
+      expect(
+        await race(
+          y,
+          [RECEIVE, [d.items[0], 1, y.sales]],
+          [RECEIVE, [d.items[0], 1, y.sales]],
+        ),
+      ).toBe(CHECK);
+      expect(
+        await count(
+          'SELECT count(*)::int AS n FROM app.supplier_receipts WHERE purchase_order_item_id = $1',
+          [d.items[0]],
+        ),
+      ).toBe(1);
+    } finally {
+      await a.query('ROLLBACK').catch(() => undefined);
+      await b.query('ROLLBACK').catch(() => undefined);
+      await removeYard(cleanup, y, [d.order]);
+    }
+  });
+
+  it('ships one received unit once under concurrent shipment items', async () => {
+    await cleanup.query('BEGIN');
+    const y = await yard(cleanup);
+    const d = await confirmed(cleanup, y, true);
+    await cleanup.query(RECEIVE, [d.items[0], 1, y.sales]);
+    const s1 = await one(cleanup, SHIP, [
+      d.order,
+      'DELIVERY',
+      'Carrier',
+      null,
+      y.sales,
+    ]);
+    const s2 = await one(cleanup, SHIP, [
+      d.order,
+      'DELIVERY',
+      'Carrier',
+      null,
+      y.sales,
+    ]);
+    await cleanup.query('COMMIT');
+    try {
+      expect(
+        await race(
+          y,
+          [SHIP_ITEM, [s1, d.allocations[0], 1]],
+          [SHIP_ITEM, [s2, d.allocations[0], 1]],
+        ),
+      ).toBe(CHECK);
+      expect(
+        await count(
+          'SELECT count(*)::int AS n FROM app.shipment_items WHERE allocation_id = $1',
+          [d.allocations[0]],
+        ),
+      ).toBe(1);
+    } finally {
+      await a.query('ROLLBACK').catch(() => undefined);
+      await b.query('ROLLBACK').catch(() => undefined);
+      await removeYard(cleanup, y, [d.order]);
+    }
+  });
+
+  it('applies one of two concurrent handoff events', async () => {
+    await cleanup.query('BEGIN');
+    const y = await yard(cleanup);
+    const d = await confirmed(cleanup, y, true);
+    await cleanup.query(RECEIVE, [d.items[0], 1, y.sales]);
+    const shipment = await one(cleanup, SHIP, [
+      d.order,
+      'DELIVERY',
+      'Carrier',
+      null,
+      y.sales,
+    ]);
+    await cleanup.query(SHIP_ITEM, [shipment, d.allocations[0], 1]);
+    await cleanup.query('COMMIT');
+    const event: [string, unknown[]] = [
+      TRACK,
+      [shipment, 'HANDED_OFF', null, '-1 second', y.sales],
+    ];
+    try {
+      expect(await race(y, event, event)).toBe(CHECK);
+      expect(
+        await count(
+          'SELECT count(*)::int AS n FROM app.tracking_events WHERE shipment_id = $1',
+          [shipment],
+        ),
+      ).toBe(1);
+      const { rows } = await cleanup.query<{ status: string }>(
+        'SELECT status::text FROM app.shipments WHERE id = $1',
+        [shipment],
+      );
+      expect(rows[0].status).toBe('HANDED_OFF');
+    } finally {
+      await a.query('ROLLBACK').catch(() => undefined);
+      await b.query('ROLLBACK').catch(() => undefined);
+      await removeYard(cleanup, y, [d.order]);
+    }
   });
 });

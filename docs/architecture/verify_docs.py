@@ -812,6 +812,10 @@ V15_S26_AUTHORIZED = "Superseded 2026-11-29: S2.6 authorized by the owner for lo
 for _name in V15_OWNING:
     V15_OWNING[_name] += (V15_S26_AUTHORIZED,)
 V15_OWNING["verification.md"] += ("Owner S2.6 authorization — 2026-11-29",)
+V15_S26_ACCEPTED = "Updated 2026-11-29: S2.6 accepted by the owner; S2.7 not authorized"
+for _name in V15_OWNING:
+    V15_OWNING[_name] += (V15_S26_ACCEPTED,)
+V15_OWNING["verification.md"] += ("Owner S2.6 acceptance — 2026-11-29",)
 V15_BAD = (
     "Release-one checkout collects USD.",
     "Jordan is enabled for first-release customer checkout.",
@@ -847,6 +851,7 @@ V15_BAD = (
     "S2.5 acceptance authorizes S2.6.",
     "S2.6 has started.",
     "S2.6 authorization authorizes S2.7.",
+    "S2.6 acceptance authorizes S2.7.",
     "Stage 2 is complete.",
     "Stage 3 is authorized.",
     "Live providers are enabled for Stage 2.",
