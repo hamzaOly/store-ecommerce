@@ -267,6 +267,9 @@ enum StockMovementReason {
   INITIAL
   RECEIPT
   ADJUSTMENT
+  RESERVE
+  RELEASE
+  SALE
 
   @@map("stock_movement_reason")
 }
@@ -381,7 +384,8 @@ model Warehouse {
   createdAt    DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  locations InventoryLocation[]
+  locations         InventoryLocation[]
+  fulfillmentGroups OrderFulfillmentGroup[]
 
   @@map("warehouses")
 }
@@ -409,10 +413,13 @@ model Inventory {
   reserved   Int      @default(0)
   updatedAt  DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
 
-  variant   ProductVariant    @relation(fields: [variantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  location  InventoryLocation @relation(fields: [locationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  movements StockMovement[]
+  variant      ProductVariant          @relation(fields: [variantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  location     InventoryLocation       @relation(fields: [locationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  movements    StockMovement[]
+  allocations  FulfillmentAllocation[]
+  reservations StockReservation[]
 
+  @@unique([id, variantId])
   @@unique([variantId, locationId])
   @@index([locationId])
   @@map("inventory")
@@ -429,10 +436,13 @@ model StockMovement {
   actorId       String              @map("actor_id") @db.Uuid
   createdAt     DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  inventory Inventory @relation(fields: [inventoryId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  actor     User      @relation(fields: [actorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  inventory     Inventory         @relation(fields: [inventoryId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  actor         User              @relation(fields: [actorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  reservationId String?           @map("reservation_id") @db.Uuid
+  reservation   StockReservation? @relation(fields: [reservationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([inventoryId, createdAt])
+  @@index([reservationId])
   @@map("stock_movements")
 }
 
@@ -560,8 +570,9 @@ model OrderPolicy {
   createdBy            String   @map("created_by") @db.Uuid
   createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  creator User    @relation(fields: [createdBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  orders  Order[]
+  creator      User               @relation(fields: [createdBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  orders       Order[]
+  reservations StockReservation[]
 
   @@map("order_policies")
 }
@@ -587,6 +598,7 @@ model Order {
   versions          OrderVersion[]
   deliveryLocations OrderDeliveryLocation[]
   statusEvents      OrderStatusEvent[]
+  fulfillmentGroups OrderFulfillmentGroup[]
 
   @@unique([userId, checkoutKey])
   @@index([userId, status])
@@ -625,10 +637,12 @@ model OrderItem {
   unitPriceFils BigInt @map("unit_price_fils")
   lineTotalFils BigInt @map("line_total_fils")
 
-  version OrderVersion   @relation(fields: [versionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  variant ProductVariant @relation(fields: [variantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  price   VariantPrice   @relation(fields: [priceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  version     OrderVersion            @relation(fields: [versionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  variant     ProductVariant          @relation(fields: [variantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  price       VariantPrice            @relation(fields: [priceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  allocations FulfillmentAllocation[]
 
+  @@unique([id, variantId])
   @@unique([versionId, variantId])
   @@index([variantId])
   @@map("order_items")
@@ -663,4 +677,97 @@ model OrderStatusEvent {
 
   @@index([orderId, createdAt])
   @@map("order_status_events")
+}
+
+enum FulfillmentSourceType {
+  WAREHOUSE
+  SUPPLIER
+
+  @@map("fulfillment_source_type")
+}
+
+enum AllocationState {
+  ACTIVE
+  CANCELLED
+  SUPERSEDED
+
+  @@map("allocation_state")
+}
+
+enum ReservationStatus {
+  ACTIVE
+  EXTENDED
+  RELEASED
+  CONFIRMED
+  EXPIRED_RECONCILIATION
+
+  @@map("reservation_status")
+}
+
+model OrderFulfillmentGroup {
+  id          String                @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  orderId     String                @map("order_id") @db.Uuid
+  sourceType  FulfillmentSourceType @map("source_type")
+  warehouseId String?               @map("warehouse_id") @db.Uuid
+  status      FulfillmentStatus     @default(WAITING_FINANCE)
+  createdAt   DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  order       Order                   @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  warehouse   Warehouse?              @relation(fields: [warehouseId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  allocations FulfillmentAllocation[]
+
+  @@unique([id, orderId])
+  @@index([orderId])
+  @@map("order_fulfillment_groups")
+}
+
+model FulfillmentAllocation {
+  id          String                @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  groupId     String                @map("group_id") @db.Uuid
+  orderId     String                @map("order_id") @db.Uuid
+  orderItemId String                @map("order_item_id") @db.Uuid
+  variantId   String                @map("variant_id") @db.Uuid
+  sourceType  FulfillmentSourceType @map("source_type")
+  inventoryId String?               @map("inventory_id") @db.Uuid
+  quantity    Int
+  revision    Int                   @default(1)
+  state       AllocationState       @default(ACTIVE)
+  createdAt   DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  group        OrderFulfillmentGroup @relation(fields: [groupId, orderId], references: [id, orderId], onDelete: Restrict, onUpdate: Restrict)
+  orderItem    OrderItem             @relation(fields: [orderItemId, variantId], references: [id, variantId], onDelete: Restrict, onUpdate: Restrict)
+  inventory    Inventory?            @relation(fields: [inventoryId, variantId], references: [id, variantId], onDelete: Restrict, onUpdate: Restrict)
+  reservations StockReservation[]
+
+  @@unique([id, inventoryId])
+  @@index([groupId])
+  @@index([orderItemId])
+  @@index([inventoryId])
+  @@map("fulfillment_allocations")
+}
+
+model StockReservation {
+  id             String            @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  allocationId   String            @map("allocation_id") @db.Uuid
+  inventoryId    String            @map("inventory_id") @db.Uuid
+  policyId       String            @map("policy_id") @db.Uuid
+  quantity       Int
+  status         ReservationStatus @default(ACTIVE)
+  expiresAt      DateTime          @map("expires_at") @db.Timestamptz(3)
+  extensionCount Int               @default(0) @map("extension_count")
+  resolvedAt     DateTime?         @map("resolved_at") @db.Timestamptz(3)
+  createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  allocation FulfillmentAllocation @relation(fields: [allocationId, inventoryId], references: [id, inventoryId], onDelete: Restrict, onUpdate: Restrict)
+  inventory  Inventory             @relation(fields: [inventoryId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  policy     OrderPolicy           @relation(fields: [policyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  movements  StockMovement[]
+
+  @@index([allocationId])
+  @@index([inventoryId, status])
+  @@index([status, expiresAt])
+  @@map("stock_reservations")
 }

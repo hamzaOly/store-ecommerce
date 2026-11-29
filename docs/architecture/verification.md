@@ -1620,3 +1620,40 @@ Approval required before next stage: Yes — owner acceptance of L03, L07, L10, 
 **Notes:** `app.actor_id` is set by the application for each transaction and is trusted as the application's claim, not verified by the database. The BEFORE INSERT trigger overwrites `phone_blind_index` and `policy_id`, so application values for them are ignored; Stage 3 code must not rely on them. Raw SQL inserts must supply `updated_at`. `~/store-backups/postgres/` now holds 8 backups (retention 5; owner decision).
 
 **Limit:** Local synthetic data only; S2.4 step 2 (holds) not started; no application code uses the tables; no CI.
+
+## Stage 2 S2.4 step 2 — holds schema and migrations (2026-11-29)
+
+**Purpose:** Implement S2.4 step 2 (S24-4, S24-5, S24-13): warehouse fulfillment groups and allocations, stock reservations and reservation stock movements, including the S2.3 deferral B4. The owner approved a batch of up to 20 planned steps including Git, with a stop at the first failure.
+
+**Owner decisions (2026-11-29):**
+
+| ID | Decision |
+|---|---|
+| H-A | Two migrations: `20261129140000_reservation_reasons` only adds RESERVE, RELEASE and SALE to `stock_movement_reason` (a new enum value cannot be used in the transaction that adds it); `20261129140100_holds` holds everything else |
+| H-B | Reservation transitions: ACTIVE or EXTENDED to RELEASED, CONFIRMED or EXPIRED_RECONCILIATION; EXPIRED_RECONCILIATION to RELEASED or CONFIRMED; RELEASED and CONFIRMED are final. An extension is requested by incrementing `extension_count` by one; the trigger sets EXTENDED, adds `extension_minutes` and enforces `max_extensions`; the application cannot write EXTENDED directly |
+| H-C | ACTIVE, EXTENDED and EXPIRED_RECONCILIATION hold stock (CR15: keep the hold while payment is uncertain) |
+| H-D | CONFIRMED requires the order payment status PAID_VERIFIED or OVERPAID |
+| H-E | Allocation states ACTIVE, CANCELLED, SUPERSEDED; an allocation with a holding reservation cannot be cancelled |
+| H-F | Time-based expiry is not enforced by the database; the Stage 6 worker changes the state. The database records `expires_at` from the order's policy and enforces the extension bound |
+
+**Changes:** `schema.prisma`: 3 enums (`fulfillment_source_type` already includes SUPPLIER for S2.6, blocked by CHECK), 3 models, `stock_movements.reservation_id`, UNIQUE (`id`, `variant_id`) on `inventory` and `order_items`. Composite foreign keys keep an allocation and its group in one order, an allocation and its item and inventory on one variant, and a reservation and its allocation on one inventory row. Migration `…140100_holds`: 7 CHECK constraints (warehouse source only; quantities; resolved time exactly for RELEASED and CONFIRMED; reservation reasons need `reservation_id` and fixed delta signs, SALE decreases both balances equally), 3 partial UNIQUE indexes (one holding reservation per allocation; one RESERVE and one RELEASE or SALE movement per reservation) and six triggers: `stock_movements_guard` rejects reservation reasons unless inserted from a trigger (`pg_trigger_depth()`); `fulfillment_allocations_before_insert` (item in the order, location in the group's warehouse, active allocations not above the item quantity, under an order row lock); `fulfillment_allocations_before_update`; `stock_reservations_before_insert` (matches an active allocation of an OPEN order, sets policy, ACTIVE and expiry); `stock_reservations_before_update` (identity immutable, extension, transitions, payment check, resolved time); `stock_reservations_movements` (`SECURITY DEFINER`; RESERVE, RELEASE or SALE through the existing balance trigger; requires `app.actor_id`). Insufficient stock fails the reservation through the existing `inventory` balance CHECK. Grants: INSERT on the three tables; UPDATE on group status, allocation state, reservation status and `extension_count`; no DELETE. New test file `apps/api/test/db/holds.db-spec.ts` (17 tests).
+
+| # | Check | Result |
+|---|---|---|
+| S1 | Schema edits; validate; format | Valid; formatting diff whitespace only (16 lines). A first check command used bash process substitution inside `sh` and did not run at all; batch stopped; rerun with temporary files after owner approval |
+| S2 | `migrate diff` | 3 enum values, 3 types, 3 tables, 9 FK, 12 indexes; no DROP |
+| S3 | Pre-apply fix | `SELECT … p.* INTO v_order_status, v_policy` mixed a row variable with a scalar in one INTO list; split into two queries before any database applied it; checksum refreshed |
+| E1 | Disposable deploy of 6 migrations; `db:check`; existing tests; catalog | Applied without "unsafe use of new value"; `No difference detected.`; 69 passed; 73 CHECK, 50 FK, 13 triggers |
+| T1 | `tsc`; oxlint (13 files); Prettier | Pass; Prettier split long lines and added trailing commas (formatting only) |
+| T2 | First `test:db` | 1 of 17 new tests failed: the concurrency setup ran in autocommit, so the deferred total trigger rejected the version before its item (`order version total mismatch`, the intended behaviour); setup was outside `try`, leaving synthetic rows in the disposable database only. Batch stopped; owner approved wrapping the setup in one transaction |
+| T3 | Disposable recreated; deploy; `test:db` | 86 passed (6 files) |
+| N1 | Drop each of the six triggers in turn; `test:db` | Every drop failed dependent tests (guard 1, allocation insert 1, allocation update 1, reservation insert 2, reservation update 5, reservation movements 7 including R04 concurrency) |
+| N2 | Drop the holding reservation unique index | 1 test failed |
+| N3 | Restore from saved definitions; compare; row counts; `test:db`; `down -v` | Identical; all counts 0; 86 passed; only `store-reset-test_*` removed |
+| C1 | R04 on PostgreSQL | With 5 available, a reservation of 3 commits and a concurrent reservation of 4 waits, then fails with `23514`; reserved 3 equals the holding sum |
+| B1 | Backup of `store_dev` | `store_dev-20261129T063634Z.dump`, mode 600, 116262 bytes, 28 tables listed, SHA-256 `02277d4c087cd0c66e603bee7cc010cc2d6bf78854acbb52f841111290ded30a` |
+| D1 | `db:deploy`; check; `db:check`; `test:db`; row counts on `store_dev` | Two migrations applied; `OK: 6 migrations, 6 applied`; `No difference detected.`; 86 passed; no leftover rows |
+
+**Notes:** Three negative controls fail the same multi-assertion test (`guards movements, allocations and holding uniqueness`); detection is proven but not isolated per control. An allocation is not checked against the order's current version. `~/store-backups/postgres/` now holds 9 backups (retention 5; owner decision).
+
+**Limit:** Local synthetic data only; S2.4 acceptance pending; no application code or worker uses the tables; no CI.
