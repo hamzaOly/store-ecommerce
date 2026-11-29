@@ -2,6 +2,11 @@ import { randomBytes, randomInt } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
 import pg from 'pg';
+import {
+  removePayments,
+  verifyPayment,
+  type Payment,
+} from './payment-fixture.js';
 
 const CHECK = '23514';
 const UNIQUE = '23505';
@@ -326,10 +331,7 @@ describe('stock reservation constraints and triggers (db)', () => {
       const r = await reserve(owner, s, p, 3);
       const confirm = `UPDATE app.stock_reservations SET status = 'CONFIRMED' WHERE id = $1`;
       await rejects(owner, CHECK, confirm, [r]);
-      await owner.query(
-        `UPDATE app.orders SET payment_status = 'PAID_VERIFIED' WHERE id = $1`,
-        [p.order],
-      );
+      await verifyPayment(owner, p.order, 3 * 1500);
       await owner.query(confirm, [r]);
       expect(await balance(owner, s.inventory)).toEqual({
         on_hand: 2,
@@ -542,10 +544,7 @@ describe('stock reservations under concurrency (db)', () => {
     const s = await shop(cleanup, 5, false);
     const p = await place(cleanup, s, 3);
     const r = await reserve(cleanup, s, p, 3);
-    await cleanup.query(
-      `UPDATE app.orders SET payment_status = 'PAID_VERIFIED' WHERE id = $1`,
-      [p.order],
-    );
+    const payment = await verifyPayment(cleanup, p.order, 3 * 1500);
     await cleanup.query('COMMIT');
     await actor(a, s.admin, false);
     await actor(b, s.admin, false);
@@ -571,7 +570,7 @@ describe('stock reservations under concurrency (db)', () => {
     } finally {
       await a.query('ROLLBACK');
       await b.query('ROLLBACK');
-      await removeAll(cleanup, s, [p]);
+      await removeAll(cleanup, s, [p], [payment]);
     }
   });
 });
@@ -580,6 +579,7 @@ async function removeAll(
   cleanup: pg.Client,
   s: Shop,
   placed: Placed[],
+  payments: Payment[] = [],
 ): Promise<void> {
   const orders = placed.map((p) => p.order);
   const users = [...placed.map((p) => p.customer), s.admin];
@@ -603,6 +603,10 @@ async function removeAll(
     ],
     ['DELETE FROM app.order_versions WHERE order_id = ANY($1)', [orders]],
     ['DELETE FROM app.order_status_events WHERE order_id = ANY($1)', [orders]],
+    [
+      'DELETE FROM app.wallet_credit_verifications WHERE order_id = ANY($1)',
+      [orders],
+    ],
     ['DELETE FROM app.orders WHERE id = ANY($1)', [orders]],
     ['DELETE FROM app.order_policies WHERE id = $1', [s.policy]],
     ['DELETE FROM app.inventory WHERE id = $1', [s.inventory]],
@@ -618,4 +622,5 @@ async function removeAll(
   for (const [sql, params] of steps) {
     await cleanup.query(sql, params);
   }
+  await removePayments(cleanup, payments);
 }

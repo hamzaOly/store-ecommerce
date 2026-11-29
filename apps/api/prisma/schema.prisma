@@ -108,6 +108,9 @@ model User {
   walletMethods          WalletMethod[]
   contactChannelPolicies ContactChannelPolicy[]
   receiptConfirmations   MessageReceiptConfirmation[]
+  paymentPolicies        PaymentPolicy[]
+  transferClaims         TransferClaim[]
+  creditVerifications    WalletCreditVerification[]
 
   @@map("users")
 }
@@ -604,6 +607,8 @@ model Order {
   fulfillmentGroups    OrderFulfillmentGroup[]
   chatLinkEvents       ChatLinkEvent[]
   receiptConfirmations MessageReceiptConfirmation[]
+  transferClaims       TransferClaim[]
+  creditVerifications  WalletCreditVerification[]
 
   @@unique([userId, checkoutKey])
   @@index([userId, status])
@@ -790,9 +795,12 @@ model WalletMethod {
   createdBy       String   @map("created_by") @db.Uuid
   createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  creator User @relation(fields: [createdBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  creator             User                       @relation(fields: [createdBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  transferClaims      TransferClaim[]
+  creditVerifications WalletCreditVerification[]
 
   @@unique([code, version])
+  @@unique([id, code])
   @@map("wallet_methods")
 }
 
@@ -833,4 +841,65 @@ model MessageReceiptConfirmation {
 
   @@index([orderId, confirmedAt])
   @@map("message_receipt_confirmations")
+}
+
+model PaymentPolicy {
+  id                      String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  version                 Int      @unique
+  settlementWindowMinutes Int      @map("settlement_window_minutes")
+  activeFrom              DateTime @map("active_from") @db.Timestamptz(3)
+  createdBy               String   @map("created_by") @db.Uuid
+  createdAt               DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  creator User @relation(fields: [createdBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@map("payment_policies")
+}
+
+model TransferClaim {
+  id                String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  orderId           String   @map("order_id") @db.Uuid
+  walletMethodId    String   @map("wallet_method_id") @db.Uuid
+  claimedAmountFils BigInt?  @map("claimed_amount_fils")
+  customerReference String?  @map("customer_reference")
+  receiptObjectKey  String?  @map("receipt_object_key")
+  receiptSha256     Bytes?   @map("receipt_sha256")
+  receiptMediaType  String?  @map("receipt_media_type")
+  receiptSizeBytes  Int?     @map("receipt_size_bytes")
+  recordedBy        String   @map("recorded_by") @db.Uuid
+  recordedAt        DateTime @default(now()) @map("recorded_at") @db.Timestamptz(3)
+
+  order         Order                      @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  walletMethod  WalletMethod               @relation(fields: [walletMethodId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  recorder      User                       @relation(fields: [recordedBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  verifications WalletCreditVerification[]
+
+  @@unique([id, orderId])
+  @@index([orderId, recordedAt])
+  @@map("transfer_claims")
+}
+
+model WalletCreditVerification {
+  id                   String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  orderId              String   @map("order_id") @db.Uuid
+  walletMethodId       String   @map("wallet_method_id") @db.Uuid
+  walletCode           String   @map("wallet_code")
+  transactionReference String   @map("transaction_reference")
+  amountFils           BigInt   @map("amount_fils")
+  creditedAt           DateTime @map("credited_at") @db.Timestamptz(3)
+  evidenceObjectKey    String   @map("evidence_object_key")
+  evidenceSha256       Bytes    @map("evidence_sha256")
+  evidenceMediaType    String   @map("evidence_media_type")
+  evidenceSizeBytes    Int      @map("evidence_size_bytes")
+  claimId              String?  @map("claim_id") @db.Uuid
+  verifiedBy           String   @map("verified_by") @db.Uuid
+  verifiedAt           DateTime @default(now()) @map("verified_at") @db.Timestamptz(3)
+
+  order        Order          @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  walletMethod WalletMethod   @relation(fields: [walletMethodId, walletCode], references: [id, code], onDelete: Restrict, onUpdate: Restrict)
+  claim        TransferClaim? @relation(fields: [claimId, orderId], references: [id, orderId], onDelete: Restrict, onUpdate: Restrict)
+  verifier     User           @relation(fields: [verifiedBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([orderId, verifiedAt])
+  @@map("wallet_credit_verifications")
 }

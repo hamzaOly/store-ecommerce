@@ -1790,3 +1790,49 @@ Approval required before next stage: Yes — owner acceptance of L03, L07, L10, 
 **Notes:** The confirmer check trusts `app.actor_id` as the application's claim, as in S2.4. Who may insert wallet methods and contact channels (the Store Admin family) is not decided and is not enforced by the database. The application may move an order out of MESSAGE_MANUALLY_CONFIRMED, for example to CONTACT_IN_PROGRESS.
 
 **Limit:** Local synthetic data only; S2.5 step 2 (payment evidence) not started; no application code uses the tables; no CI.
+
+## Stage 2 S2.5 step 2a — payment verification schema and migration (2026-11-29)
+
+**Purpose:** Implement S2.5 step 2a (S25-4 to S25-7): payment policies, Finance-recorded transfer claims and INSERT-only wallet credit verifications that derive the order payment status. The owner approved the design questions one by one, then a batch of up to 50 steps including Git commit and push on `stage-2/data-model`, with a stop for `main`, merge, force push, deletion, Stage 0 changes or a test failure that cannot be fixed.
+
+**Owner decisions (2026-11-29):**
+
+| ID | Decision |
+|---|---|
+| Q1 | Step 2 is split: 2a verification and status; 2b mismatch records, underpayment notices and Sales handoffs |
+| Q2 | Reference uniqueness is per wallet code, not per wallet method version, through a composite FK `(wallet_method_id, wallet_code)` → `wallet_methods (id, code)` |
+| Q3 | References have no surrounding spaces (CHECK); the UNIQUE index is on `(wallet_code, lower(transaction_reference))` |
+| Q4 | Transfer claims are recorded by Finance (release one has no customer upload) |
+| Q5 | Amends S25-4: the application may also set PAYMENT_EXCEPTION, so the allowed list is AWAITING_TRANSFER, CUSTOMER_CLAIMED_TRANSFER, FINANCE_REVIEW and PAYMENT_EXCEPTION |
+| Q6 | Once an order has a verified credit, the application cannot change its payment status |
+| Q7 | Mismatch outcomes are derived from `order_status_events`; no outcome table |
+| Q8 | Hold extension during the settlement window is deferred to Stage 6 or 7 with the expiry worker (added to C1) |
+| R1 | The payment guard applies to every role; the three S2.4 tests that set PAID_VERIFIED directly now reach it through a real verification (`test/db/payment-fixture.ts`) |
+| R2 | A verification must use the active latest version of its wallet code |
+| R3 | `credited_at` cannot be later than the transaction time (compared at millisecond precision) |
+| R4 | Credits are accepted on CANCELLED orders (REFUND_DUE, S25-6) and rejected on CLOSED orders |
+| R5 | Claim recorders are the session actor with an active FINANCE role; the trigger stamps `recorded_at` |
+
+**Changes:** `schema.prisma`: 3 models, UNIQUE `wallet_methods (id, code)` and back-relations. Migration `20261129170000_payment_evidence`: generated SQL without comments (3 tables, 8 FK, 3 UNIQUE, 2 indexes, one UNIQUE on an existing table), the expression UNIQUE index, 8 CHECK constraints and four triggers: `transfer_claims_before_insert`, `wallet_credit_verifications_before_insert` (actor, order row lock, not CLOSED, FINANCE role, latest active wallet version, credit time, verification time), `wallet_credit_verifications_apply` (sums credits against the current version total: UNDERPAID, PAID_VERIFIED or OVERPAID; REFUND_DUE on a cancelled order) and `orders_payment_guard` (`pg_trigger_depth()`). No function is `SECURITY DEFINER`. Grants: INSERT on the three tables. New test files `test/db/payment-fixture.ts` and `test/db/payments.db-spec.ts` (31 tests, two concurrency tests); `orders.db-spec.ts` and `holds.db-spec.ts` use the fixture instead of direct status updates.
+
+| # | Check | Result |
+|---|---|---|
+| S1 | `prisma validate`; `format --check` | Valid; formatted at first write |
+| S2 | `migrate diff` (PostgreSQL started first, healthy after 2 s) | 3 tables, 8 FK, 5 indexes; no DROP |
+| S3 | Pre-apply fix | `credited_at > now()` could reject a valid value rounded up by `timestamptz(3)`; changed to `now()::timestamptz(3)` before any database applied it; checksum refreshed |
+| S4 | Checksum; `db:verify-migrations`; `db:check` | `OK: 8 migrations, 7 applied`; `No difference detected.` |
+| T1 | `tsc`; oxlint; Prettier | First `tsc` failed: the new relative imports lacked the `.js` extension that `nodenext` requires; fixed to the project convention; then all pass |
+| E1 | Disposable deploy; `db:check`; existing `test:db` with the guard and fixture | 8 migrations; no difference; 117 passed |
+| T2 | First `test:db` with the new file | 1 of 147 failed: a mismatched wallet code was expected to fail with `23503`, but the BEFORE INSERT trigger finds no wallet version for the code and rejects with `23514` first; the expectation was corrected and the FK remains a second layer |
+| N1 | Drop each of the four triggers in turn | Claim 1 failed, verification insert 6 (including the concurrency test, so the order row lock is what serializes credits), apply 7, guard 1 |
+| N2 | Drop the reference UNIQUE index; drop the claim composite FK | 2 failed (including the concurrency test); 1 failed |
+| N3 | Drop each of the eight CHECK constraints in turn | 7 of 8 failed dependent tests; `wallet_credit_verifications_evidence_check` failed none, so a test for a short evidence hash was added and then failed exactly when that CHECK was dropped |
+| N4 | Definitions before and after; row counts; `test:db`; `down -v` | Two restored CHECK definitions differ only in parentheses (`BETWEEN` was expanded at first creation); semantically identical, disposable only; all counts 0; 148 passed; only `store-reset-test_*` removed |
+| C1 | Concurrency | Two credits of one order: the second waits on the order row lock and the sum gives PAID_VERIFIED; one reference on two orders: the second waits on the index and fails with `23505` |
+| B1 | Backup of `store_dev` | `store_dev-20261129T090551Z.dump`, mode 600, 164508 bytes, 35 tables listed, SHA-256 `1cee51c57c722b8573e19c619cbb152303871fd104cfe446e136d20c22401b8f` |
+| D1 | `db:deploy`; `db:verify-migrations`; `db:check`; `test:db`; table and row counts on `store_dev` | `OK: 8 migrations, 8 applied`; no difference; 148 passed; 35 to 38 tables; no leftover rows |
+| K6 | Retention after B1 | `store_dev-20261128T123048Z.dump` (SHA-256 `2aa9d0f6…`, as S2.2 B1) moved with `mv -n` to the archive; `sha256sum -c` OK for six archived files; 5 active backups |
+
+**Notes:** The verifier and recorder checks trust `app.actor_id` as the application's claim. Who may insert payment policies (Store Admin family) is not enforced by the database. The settlement window is not yet used: underpayment notices and deadlines are step 2b.
+
+**Limit:** Local synthetic data only; S2.5 step 2b not started; no application code uses the tables; no CI.

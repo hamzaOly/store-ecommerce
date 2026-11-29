@@ -2,6 +2,7 @@ import { randomBytes, randomInt } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
 import pg from 'pg';
+import { verifyPayment } from './payment-fixture.js';
 
 const CHECK = '23514';
 const UNIQUE = '23505';
@@ -402,10 +403,7 @@ describe('order constraints and triggers (db)', () => {
         3000,
         null,
       ]);
-      await owner.query(
-        `UPDATE app.orders SET payment_status = 'PAID_VERIFIED' WHERE id = $1`,
-        [order],
-      );
+      await verifyPayment(owner, order, 3000);
       await rejects(owner, CHECK, VERSION, [
         order,
         2,
