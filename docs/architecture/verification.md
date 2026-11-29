@@ -1447,3 +1447,31 @@ Approval required before next stage: Yes — owner acceptance of L03, L07, L10, 
 **Status:** S2.3 authorized, not started. Each S2.3 step needs its own explicit owner approval. Planned next step: read-only inspection of the catalog, inventory and warehouse sections of `domain-model.md`, `release-v1.5.md` and `requirements.md`.
 
 **Limit:** Documentation only.
+
+## Stage 2 S2.3 catalog and inventory design decisions — 2026-11-29
+
+**Inputs read (read-only):** `domain-model.md` (ERD, records and constraints, invariants, warehouses, hybrid source records, v1.5 schema changes); `release-v1.5.md` (CR07, CR13, CR15, reservation states, atomicity); `requirements.md` (R01, R03, R04, R15, R17, R20, D12, permission matrix, Q01, Q07, Q19); `security-privacy.md` (T13, T15, T16, hybrid warehouse review).
+
+**Unit boundaries:** S2.3 covers categories, products, variants, images, prices, warehouses, inventory locations, inventory balances, stock movements without order references, and location-scoped staff grants. `stock_reservations`, carts and order-linked stock movement reasons belong to S2.4; supplier offers, availability and costs to S2.6.
+
+**Owner decisions (2026-11-29):**
+
+| ID | Decision |
+|---|---|
+| S23-1 | Prices in integer fils (`bigint`) with `currency` fixed to `KWD` by CHECK; supersedes the older `NUMERIC(20,3)` display money for release one |
+| S23-2 | Localized text as explicit `name_ar`/`name_en` (and description) columns, both required |
+| S23-3 | Price history is append-only with `valid_from` only and UNIQUE (variant_id, valid_from); the current price is the latest `valid_from` not after now. No exclusion constraint and no extension |
+| S23-4 | Fulfillment mode (Warehouse, Dropshipping, Hybrid) is a variant attribute |
+| S23-5 | Category tree with nullable `parent_id` and no depth limit; a trigger rejects cycles and serializes category parent changes with an advisory lock; a concurrency test is required |
+| S23-6 | Inventory balances change only through `stock_movements`: an insert trigger (`SECURITY DEFINER`, fixed `search_path`) updates `inventory`; `store_app` gets no UPDATE on `inventory` |
+| S23-7 | `product_costs` deferred to S2.6 or S2.7 (cost currency Q19 and cost visibility Q07 open; financial INSERT-only rule D4) |
+| S23-8 | Warehouse contact phone and email stored as plaintext operational contacts with restricted grants; revisit if a personal number is used |
+| S23-9 | `warehouses` is mutable with a `version` column; orders and shipments keep their own snapshots (S2.4, S2.6) |
+| S23-10 | Location-scoped staff grants in `user_location_grants`, following the `user_roles` pattern (granter, revocation pair, no self-grant, one active grant per user and location) |
+| S23-11 | `product_images` stores an object key and derivative key as text, `scan_status` PENDING/CLEAN/REJECTED, ordering, and an optional variant constrained to the same product by a composite foreign key |
+
+**BD16 note (owner, 2026-11-29):** BD16 states fewer than 100 products. The owner expects about 100 products at launch and possibly 400 or more within a month. BD16 is not changed by this note; schema and indexes do not depend on the product count, and capacity targets remain open under Q10. The category tree (S23-5) was chosen with this growth in mind.
+
+**To verify during implementation:** whether `db:check` reports triggers or functions as drift; the global function EXECUTE revoke from S2.1 applies to the new trigger functions.
+
+**Limit:** Documentation of design decisions only; no schema, migration or test created.
