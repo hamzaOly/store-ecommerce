@@ -222,6 +222,7 @@ async function yard(client: pg.Client): Promise<Yard> {
 async function placeOrder(
   client: pg.Client,
   y: Yard,
+  delivery = false,
 ): Promise<{ order: string; item: string }> {
   const order = await one(
     client,
@@ -230,8 +231,10 @@ async function placeOrder(
   );
   const version = await one(
     client,
-    `INSERT INTO app.order_versions (order_id, version_number, delivery_method, products_total_fils) VALUES ($1, 1, 'PICKUP', 3000) RETURNING id`,
-    [order],
+    `INSERT INTO app.order_versions (order_id, version_number, delivery_method, address_ciphertext, address_key_version, delivery_fee_notice_version, products_total_fils) VALUES ($1, 1, $2, $3, $4, $5, 3000) RETURNING id`,
+    delivery
+      ? [order, 'DELIVERY', randomBytes(40), 1, 'notice-v1']
+      : [order, 'PICKUP', null, null, null],
   );
   const item = await one(
     client,
@@ -792,8 +795,9 @@ async function procure(
   client: pg.Client,
   y: Yard,
   paid = true,
+  delivery = false,
 ): Promise<Procurement> {
-  const { order, item } = await placeOrder(client, y);
+  const { order, item } = await placeOrder(client, y, delivery);
   const group = await one(client, GROUP, [order, 'SUPPLIER', null, y.supplier]);
   const allocations: string[] = [];
   for (let n = 0; n < 2; n += 1) {
@@ -1131,6 +1135,400 @@ describe('store_app procurement privileges (db)', () => {
     ['DELETE FROM app.supplier_confirmations', []],
     ['UPDATE app.supplier_failures SET affected_quantity = 1', []],
     ['DELETE FROM app.supplier_failures', []],
+  ])('denies %s', async (sql: string, params: unknown[]) => {
+    await expect(app.query(sql, params)).rejects.toMatchObject({
+      code: INSUFFICIENT_PRIVILEGE,
+    });
+  });
+});
+
+const RECEIVE = `INSERT INTO app.supplier_receipts (purchase_order_item_id, received_quantity, evidence_reference, received_by) VALUES ($1, $2, 'Delivery note', $3)`;
+const SHIP = `INSERT INTO app.shipments (order_id, delivery_method, carrier_name, tracking_reference, status, created_by, updated_at) VALUES ($1, $2, $3, $4, 'DELIVERED', $5, now()) RETURNING id`;
+const SHIP_ITEM = `INSERT INTO app.shipment_items (shipment_id, allocation_id, quantity) VALUES ($1, $2, $3)`;
+const TRACK = `INSERT INTO app.tracking_events (shipment_id, status, event_reference, occurred_at, recorded_by) VALUES ($1, $2, $3, now() + $4::interval, $5)`;
+
+type Delivered = Procurement & { items: string[] };
+
+async function confirmed(
+  client: pg.Client,
+  y: Yard,
+  delivery = false,
+): Promise<Delivered> {
+  const p = await procure(client, y, true, delivery);
+  const po = await one(client, PO, [
+    y.supplier,
+    p.order,
+    p.group,
+    `PO-${tag()}`,
+    y.sales,
+  ]);
+  const items: string[] = [];
+  for (const allocation of p.allocations) {
+    items.push(await one(client, PO_ITEM, [po, allocation, y.offer, 1]));
+  }
+  for (const item of items) {
+    await client.query(CONFIRM, [item, 1, y.sales]);
+  }
+  return { ...p, items };
+}
+
+async function shipmentStatus(
+  client: pg.Client,
+  shipment: string,
+): Promise<string> {
+  const { rows } = await client.query<{ status: string }>(
+    'SELECT status::text FROM app.shipments WHERE id = $1',
+    [shipment],
+  );
+  return rows[0].status;
+}
+
+describe('supplier receipts (db)', () => {
+  const owner = connect('store_migrator', 'pg_migrator_password');
+
+  beforeAll(async () => {
+    await owner.connect();
+  });
+
+  afterAll(async () => {
+    await owner.end();
+  });
+
+  it('receives up to the confirmed quantity only', () =>
+    inRollback(owner, async () => {
+      const y = await yard(owner);
+      const d = await confirmed(owner, y);
+      await owner.query(RECEIVE, [d.items[0], 1, y.sales]);
+      await rejects(owner, CHECK, RECEIVE, [d.items[0], 1, y.sales]);
+      await rejects(owner, CHECK, RECEIVE, [d.items[1], 0, y.sales]);
+      await actor(owner, y.finance);
+      await rejects(owner, INSUFFICIENT_PRIVILEGE, RECEIVE, [
+        d.items[1],
+        1,
+        y.finance,
+      ]);
+    }));
+
+  it('rejects receipts before a supplier confirmation', () =>
+    inRollback(owner, async () => {
+      const y = await yard(owner);
+      const p = await procure(owner, y);
+      const po = await one(owner, PO, [
+        y.supplier,
+        p.order,
+        p.group,
+        `PO-${tag()}`,
+        y.sales,
+      ]);
+      const item = await one(owner, PO_ITEM, [
+        po,
+        p.allocations[0],
+        y.offer,
+        1,
+      ]);
+      await rejects(owner, CHECK, RECEIVE, [item, 1, y.sales]);
+    }));
+});
+
+describe('shipments and tracking (db)', () => {
+  const owner = connect('store_migrator', 'pg_migrator_password');
+
+  beforeAll(async () => {
+    await owner.connect();
+  });
+
+  afterAll(async () => {
+    await owner.end();
+  });
+
+  it('opens shipments only after the Sales handoff with the order method', () =>
+    inRollback(owner, async () => {
+      const y = await yard(owner);
+      const unpaid = await procure(owner, y, false);
+      await rejects(owner, CHECK, SHIP, [
+        unpaid.order,
+        'PICKUP',
+        null,
+        null,
+        y.sales,
+      ]);
+      const d = await confirmed(owner, y);
+      await rejects(owner, CHECK, SHIP, [
+        d.order,
+        'DELIVERY',
+        'Carrier',
+        null,
+        y.sales,
+      ]);
+      await rejects(owner, CHECK, SHIP, [
+        d.order,
+        'PICKUP',
+        'Carrier',
+        null,
+        y.sales,
+      ]);
+      const shipment = await one(owner, SHIP, [
+        d.order,
+        'PICKUP',
+        null,
+        null,
+        y.sales,
+      ]);
+      expect(await shipmentStatus(owner, shipment)).toBe('PREPARING');
+      await actor(owner, y.finance);
+      await rejects(owner, INSUFFICIENT_PRIVILEGE, SHIP, [
+        d.order,
+        'PICKUP',
+        null,
+        null,
+        y.finance,
+      ]);
+    }));
+
+  it('ships supplier items only after they are received', () =>
+    inRollback(owner, async () => {
+      const y = await yard(owner);
+      const d = await confirmed(owner, y);
+      const shipment = await one(owner, SHIP, [
+        d.order,
+        'PICKUP',
+        null,
+        null,
+        y.sales,
+      ]);
+      await rejects(owner, CHECK, SHIP_ITEM, [shipment, d.allocations[0], 1]);
+      await owner.query(RECEIVE, [d.items[0], 1, y.sales]);
+      await owner.query(SHIP_ITEM, [shipment, d.allocations[0], 1]);
+      await rejects(owner, CHECK, SHIP_ITEM, [shipment, d.allocations[0], 1]);
+      const second = await one(owner, SHIP, [
+        d.order,
+        'PICKUP',
+        null,
+        null,
+        y.sales,
+      ]);
+      await rejects(owner, CHECK, SHIP_ITEM, [second, d.allocations[0], 1]);
+      await rejects(owner, CHECK, SHIP_ITEM, [second, d.allocations[1], 0]);
+    }));
+
+  it('ships warehouse items only after the reservation is sold', () =>
+    inRollback(owner, async () => {
+      const y = await yard(owner);
+      const { order, item } = await placeOrder(owner, y);
+      await owner.query(
+        `INSERT INTO app.stock_movements (inventory_id, operation_key, reason, delta_on_hand, delta_reserved, actor_id) VALUES ($1, $2, 'INITIAL', 5, 0, $3)`,
+        [y.inventory, `init-${tag()}`, y.admin],
+      );
+      const store = await one(owner, GROUP, [
+        order,
+        'WAREHOUSE',
+        y.warehouse,
+        null,
+      ]);
+      const allocation = await one(owner, ALLOCATE, [
+        store,
+        order,
+        item,
+        y.variant,
+        'WAREHOUSE',
+        y.inventory,
+        null,
+        2,
+      ]);
+      const reservation = await one(
+        owner,
+        `INSERT INTO app.stock_reservations (allocation_id, inventory_id, policy_id, quantity, expires_at, updated_at) VALUES ($1, $2, $3, 2, now(), now()) RETURNING id`,
+        [allocation, y.inventory, y.policy],
+      );
+      await verifyPayment(owner, order, 3000);
+      await actor(owner, y.sales);
+      const shipment = await one(owner, SHIP, [
+        order,
+        'PICKUP',
+        null,
+        null,
+        y.sales,
+      ]);
+      await rejects(owner, CHECK, SHIP_ITEM, [shipment, allocation, 2]);
+      await owner.query(
+        `UPDATE app.stock_reservations SET status = 'CONFIRMED' WHERE id = $1`,
+        [reservation],
+      );
+      await rejects(owner, CHECK, SHIP_ITEM, [shipment, allocation, 3]);
+      await owner.query(SHIP_ITEM, [shipment, allocation, 1]);
+      await rejects(owner, UNIQUE, SHIP_ITEM, [shipment, allocation, 1]);
+    }));
+
+  it('follows carrier delivery transitions and a repeat attempt', () =>
+    inRollback(owner, async () => {
+      const y = await yard(owner);
+      const d = await confirmed(owner, y, true);
+      await owner.query(RECEIVE, [d.items[0], 1, y.sales]);
+      const shipment = await one(owner, SHIP, [
+        d.order,
+        'DELIVERY',
+        'Carrier',
+        null,
+        y.sales,
+      ]);
+      const track = (status: string, ref: string | null = null) => [
+        shipment,
+        status,
+        ref,
+        '-1 second',
+        y.sales,
+      ];
+      await rejects(owner, CHECK, TRACK, track('HANDED_OFF'));
+      await owner.query(SHIP_ITEM, [shipment, d.allocations[0], 1]);
+      await rejects(owner, CHECK, TRACK, track('DELIVERED'));
+      await owner.query(TRACK, track('HANDED_OFF', 'E-1'));
+      await rejects(owner, CHECK, SHIP_ITEM, [shipment, d.allocations[1], 1]);
+      await owner.query(TRACK, track('FAILED'));
+      await owner.query(TRACK, track('HANDED_OFF', 'E-2'));
+      await rejects(owner, UNIQUE, TRACK, track('DELIVERED', 'E-2'));
+      await owner.query(TRACK, track('DELIVERED', 'E-3'));
+      expect(await shipmentStatus(owner, shipment)).toBe('DELIVERED');
+      await rejects(owner, CHECK, TRACK, track('FAILED'));
+      await rejects(
+        owner,
+        CHECK,
+        `UPDATE app.shipments SET status = 'PREPARING', updated_at = now() WHERE id = $1`,
+        [shipment],
+      );
+    }));
+
+  it('releases quantity after a returned shipment', () =>
+    inRollback(owner, async () => {
+      const y = await yard(owner);
+      const d = await confirmed(owner, y, true);
+      await owner.query(RECEIVE, [d.items[0], 1, y.sales]);
+      const first = await one(owner, SHIP, [
+        d.order,
+        'DELIVERY',
+        'Carrier',
+        null,
+        y.sales,
+      ]);
+      await owner.query(SHIP_ITEM, [first, d.allocations[0], 1]);
+      for (const status of ['HANDED_OFF', 'FAILED', 'RETURNED']) {
+        await owner.query(TRACK, [first, status, null, '-1 second', y.sales]);
+      }
+      const second = await one(owner, SHIP, [
+        d.order,
+        'DELIVERY',
+        'Carrier',
+        null,
+        y.sales,
+      ]);
+      await owner.query(SHIP_ITEM, [second, d.allocations[0], 1]);
+    }));
+
+  it('collects a pickup in one step and rejects invalid tracking', () =>
+    inRollback(owner, async () => {
+      const y = await yard(owner);
+      const d = await confirmed(owner, y);
+      await owner.query(RECEIVE, [d.items[0], 1, y.sales]);
+      const shipment = await one(owner, SHIP, [
+        d.order,
+        'PICKUP',
+        null,
+        null,
+        y.sales,
+      ]);
+      await owner.query(SHIP_ITEM, [shipment, d.allocations[0], 1]);
+      await rejects(owner, CHECK, TRACK, [
+        shipment,
+        'HANDED_OFF',
+        null,
+        '-1 second',
+        y.sales,
+      ]);
+      await rejects(owner, CHECK, TRACK, [
+        shipment,
+        'DELIVERED',
+        null,
+        '1 minute',
+        y.sales,
+      ]);
+      await rejects(owner, CHECK, TRACK, [
+        shipment,
+        'DELIVERED',
+        '',
+        '-1 second',
+        y.sales,
+      ]);
+      await actor(owner, y.finance);
+      await rejects(owner, INSUFFICIENT_PRIVILEGE, TRACK, [
+        shipment,
+        'DELIVERED',
+        null,
+        '-1 second',
+        y.finance,
+      ]);
+      await actor(owner, y.sales);
+      await owner.query(TRACK, [
+        shipment,
+        'DELIVERED',
+        null,
+        '-1 second',
+        y.sales,
+      ]);
+      expect(await shipmentStatus(owner, shipment)).toBe('DELIVERED');
+    }));
+
+  it('keeps carrier tracking references unique and trimmed', () =>
+    inRollback(owner, async () => {
+      const y = await yard(owner);
+      const d = await confirmed(owner, y, true);
+      const first = await one(owner, SHIP, [
+        d.order,
+        'DELIVERY',
+        'Carrier',
+        'TRK-1',
+        y.sales,
+      ]);
+      await rejects(owner, UNIQUE, SHIP, [
+        d.order,
+        'DELIVERY',
+        'Carrier',
+        'TRK-1',
+        y.sales,
+      ]);
+      await owner.query(SHIP, [d.order, 'DELIVERY', 'Other', 'TRK-1', y.sales]);
+      await rejects(
+        owner,
+        CHECK,
+        `UPDATE app.shipments SET tracking_reference = ' TRK-2', updated_at = now() WHERE id = $1`,
+        [first],
+      );
+      await owner.query(
+        `UPDATE app.shipments SET tracking_reference = 'TRK-2', updated_at = now() WHERE id = $1`,
+        [first],
+      );
+    }));
+});
+
+describe('store_app shipment privileges (db)', () => {
+  const app = connect('store_app', 'pg_app_password');
+
+  beforeAll(async () => {
+    await app.connect();
+  });
+
+  afterAll(async () => {
+    await app.end();
+  });
+
+  it.each([
+    ['UPDATE app.supplier_receipts SET received_quantity = 1', []],
+    ['DELETE FROM app.supplier_receipts', []],
+    ['UPDATE app.shipments SET order_id = NULL', []],
+    ['UPDATE app.shipments SET delivery_method = $1', ['PICKUP']],
+    ['DELETE FROM app.shipments', []],
+    ['UPDATE app.shipment_items SET quantity = 1', []],
+    ['DELETE FROM app.shipment_items', []],
+    ['UPDATE app.tracking_events SET status = $1', ['DELIVERED']],
+    ['DELETE FROM app.tracking_events', []],
   ])('denies %s', async (sql: string, params: unknown[]) => {
     await expect(app.query(sql, params)).rejects.toMatchObject({
       code: INSUFFICIENT_PRIVILEGE,

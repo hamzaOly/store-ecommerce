@@ -2005,3 +2005,56 @@ Approval required before next stage: Yes — owner acceptance of L03, L07, L10, 
 | K9 | Retention after B1 | `store_dev-20261129T063634Z.dump` (SHA-256 `02277d4c…`, as S2.4 step 2 B1) moved with `mv -n`; `sha256sum -c` OK for nine archived files; 5 active backups |
 
 **Limit:** Local synthetic data only; S2.6 step 3 (shipments and tracking) not started; no application code uses the tables; no CI.
+
+## Stage 2 S2.6 step 3 — supplier receipts, shipments and tracking (2026-11-29)
+
+**Purpose:** Implement S2.6 step 3 (S26-1, CR13, CR14): receipt of supplier goods at the store, outbound pickup or carrier shipments under the store's name, and tracking. Run under the owner's S2.6 batch approval.
+
+**Decisions (2026-11-29, owner pre-approved recommendations):**
+
+| ID | Decision |
+|---|---|
+| S26-16 | `supplier_receipts` are INSERT-only, by a SALES actor, up to the confirmed accepted quantity of the purchase order item (cumulative, under an item row lock); no receipt before a confirmation |
+| S26-17 | A shipment is opened by a SALES actor for an OPEN order that has a Sales handoff, with the delivery method of the current order version; PICKUP has no carrier or tracking, DELIVERY needs a carrier name; carrier and tracking reference are updatable; (carrier, tracking reference) is UNIQUE when present; the initial status is forced to PREPARING |
+| S26-18 | Shipment items, only while PREPARING and under the order row lock: for an active allocation of the same order; a warehouse allocation needs a CONFIRMED (sold) reservation and ships up to its quantity; a supplier allocation ships up to its received quantity; quantities of RETURNED shipments are released; one item per (shipment, allocation) |
+| S26-19 | The shipment status is derived only from INSERT-only tracking events (`SECURITY DEFINER` trigger): DELIVERY PREPARING → HANDED_OFF → DELIVERED or FAILED, FAILED → HANDED_OFF (repeat attempt, CR14) or RETURNED; PICKUP PREPARING → DELIVERED; HANDED_OFF needs at least one item; no future event time; event references UNIQUE per shipment |
+| S26-20 | The SALES role check reuses `supplier_staff_check` for receipts, shipments and tracking (Sales runs fulfillment, CR13 and CR14) |
+
+**Changes:** `schema.prisma`: enum `shipment_status`, 4 models and back-relations. Migration `20261129210000_shipments`: generated SQL without comments (1 type, 4 tables, 8 FK, 2 UNIQUE, 4 indexes), a partial UNIQUE index on tracking references, 5 CHECK constraints and five triggers: `supplier_receipts_before_insert`, `shipments_before_insert`, `shipments_status_guard`, `shipment_items_before_insert` and `tracking_events_before_insert` (`SECURITY DEFINER`). Grants: INSERT on the four tables; UPDATE on shipment carrier and tracking reference. `suppliers.db-spec.ts` gains 18 tests; its order fixture gains a DELIVERY option.
+
+| # | Check | Result |
+|---|---|---|
+| S1 | `prisma validate`; format preview; `prisma format`; `--check`; `migrate diff` | Valid; whitespace only; no DROP |
+| S2 | Checksum; `db:verify-migrations`; `db:check` | `OK: 12 migrations, 11 applied`; `No difference detected.` |
+| T1 | First `test:db` | 7 of 235 failed from one fixture mistake: it confirmed the first purchase order item before adding the second, so the trigger correctly set CONFIRMED and refused the late item (S26-11); the fixture now adds all items first |
+| T2 | Second `test:db` | 1 failed: a duplicate shipment item was expected to hit the UNIQUE index, but the quantity trigger rejected it first (`23514`); the expectation was corrected and the UNIQUE index is now tested on the warehouse path where quantity allows a duplicate; 235 passed |
+| N1 | Drop each of the five triggers in turn | 2, 6, 1, 3 and 3 dependent tests failed |
+| N2 | Drop each of the five CHECKs and three UNIQUE indexes in turn | Every control failed its dependent tests; the `status <> 'PREPARING'` part of the tracking CHECK is a second layer behind the transition trigger |
+| N3 | Definitions; row counts; `test:db`; `down -v` | One restored CHECK differs only in parentheses; all counts 0; 235 passed; only `store-reset-test_*` removed |
+| B1 | Backup of `store_dev` | `store_dev-20261129T095650Z.dump`, mode 600, 256207 bytes, 50 tables listed, SHA-256 `bf53a0ab6c609e61d01c8ecb57447f1cf9fdf11bcbf6911062baa37d1c064f5a` |
+| D1 | `db:deploy` on `store_dev`; counts | 12 migrations applied; 50 to 54 tables; no leftover rows |
+| K10 | Retention after B1 | `store_dev-20261129T082201Z.dump` (SHA-256 `121af0ac…`, as S2.5 step 1 B1) moved with `mv -n`; `sha256sum -c` OK for ten archived files; 5 active backups |
+
+**Limit:** Local synthetic data only; no application code uses the tables; no CI.
+
+## Stage 2 S2.6 step 4 — regression (2026-11-29)
+
+| # | Check | Result |
+|---|---|---|
+| R1–R3 | `db:verify-migrations`; `db:status`; `db:check` on `store_dev` | `OK: 12 migrations, 12 applied`; up to date; `No difference detected.` |
+| R4–R8 | Prisma validate and format check; `tsc`; oxlint (17 files); Prettier | All exit 0 |
+| R9–R12 | Build; unit; e2e; `test:db` | All exit 0; `test:db` 235 passed (9 files); no leftover rows |
+| R13 | `git status` | Clean after this commit |
+
+**Proposed deferrals for the S2.6 acceptance decision:**
+
+| # | Item | When |
+|---|---|---|
+| F1 | Role check for who maintains suppliers, offers and costs | Stage 3 (as E1) |
+| F2 | Supplier SLA and confirmation deadline values and timeout detection | Stage 6 worker; values before real suppliers |
+| F3 | Resolution of supplier failures, partial confirmations and price changes: alternatives, customer consent and refunds | Stage 6 and 9; refunds S2.7 |
+| F4 | Order and group closure states and the fulfillment status progression after SALES_REVIEW | Stage 6 and 9 |
+| F5 | Carrier integration, structured delivery reports and the carrier return fee as a store expense | Stage 9; expense S2.7 |
+| F6 | Concurrency tests for parallel receipts, shipment items and tracking events (row locks exist but are not yet proven under concurrency) | Before the first Stage 2 merge, with O1b |
+
+**Remaining before S2.6 acceptance:** owner decision only.
