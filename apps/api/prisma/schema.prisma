@@ -88,13 +88,18 @@ model User {
   createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  externalIdentities ExternalIdentity[]
-  phones             UserPhone[]
-  otpChallenges      OtpChallenge[]
-  sessions           UserSession[]
-  roles              UserRole[]         @relation("UserRoleUser")
-  grantedRoles       UserRole[]         @relation("UserRoleGrantedBy")
-  revokedRoles       UserRole[]         @relation("UserRoleRevokedBy")
+  externalIdentities    ExternalIdentity[]
+  phones                UserPhone[]
+  otpChallenges         OtpChallenge[]
+  sessions              UserSession[]
+  roles                 UserRole[]          @relation("UserRoleUser")
+  grantedRoles          UserRole[]          @relation("UserRoleGrantedBy")
+  revokedRoles          UserRole[]          @relation("UserRoleRevokedBy")
+  prices                VariantPrice[]
+  stockMovements        StockMovement[]
+  locationGrants        UserLocationGrant[] @relation("LocationGrantUser")
+  grantedLocationGrants UserLocationGrant[] @relation("LocationGrantGrantedBy")
+  revokedLocationGrants UserLocationGrant[] @relation("LocationGrantRevokedBy")
 
   @@map("users")
 }
@@ -219,4 +224,223 @@ model UserRole {
   @@index([userId])
   @@index([roleId])
   @@map("user_roles")
+}
+
+enum CatalogStatus {
+  ACTIVE
+  ARCHIVED
+
+  @@map("catalog_status")
+}
+
+enum FulfillmentMode {
+  WAREHOUSE
+  DROPSHIPPING
+  HYBRID
+
+  @@map("fulfillment_mode")
+}
+
+enum ImageScanStatus {
+  PENDING
+  CLEAN
+  REJECTED
+
+  @@map("image_scan_status")
+}
+
+enum OperationalStatus {
+  ACTIVE
+  INACTIVE
+
+  @@map("operational_status")
+}
+
+enum StockMovementReason {
+  INITIAL
+  RECEIPT
+  ADJUSTMENT
+
+  @@map("stock_movement_reason")
+}
+
+model Category {
+  id        String        @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  parentId  String?       @map("parent_id") @db.Uuid
+  slug      String        @unique
+  nameAr    String        @map("name_ar")
+  nameEn    String        @map("name_en")
+  status    CatalogStatus @default(ACTIVE)
+  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  parent   Category?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  children Category[] @relation("CategoryTree")
+  products Product[]
+
+  @@index([parentId])
+  @@map("categories")
+}
+
+model Product {
+  id            String        @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  categoryId    String        @map("category_id") @db.Uuid
+  slug          String        @unique
+  nameAr        String        @map("name_ar")
+  nameEn        String        @map("name_en")
+  descriptionAr String        @map("description_ar")
+  descriptionEn String        @map("description_en")
+  status        CatalogStatus @default(ACTIVE)
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  category Category         @relation(fields: [categoryId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  variants ProductVariant[]
+  images   ProductImage[]
+
+  @@index([categoryId])
+  @@map("products")
+}
+
+model ProductVariant {
+  id              String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  productId       String          @map("product_id") @db.Uuid
+  sku             String          @unique
+  fulfillmentMode FulfillmentMode @map("fulfillment_mode")
+  attributes      Json            @default("{}")
+  status          CatalogStatus   @default(ACTIVE)
+  createdAt       DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  product   Product        @relation(fields: [productId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  images    ProductImage[]
+  prices    VariantPrice[]
+  inventory Inventory[]
+
+  @@unique([id, productId])
+  @@index([productId])
+  @@map("product_variants")
+}
+
+model ProductImage {
+  id            String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  productId     String          @map("product_id") @db.Uuid
+  variantId     String?         @map("variant_id") @db.Uuid
+  objectKey     String          @unique @map("object_key")
+  derivativeKey String?         @map("derivative_key")
+  position      Int
+  scanStatus    ImageScanStatus @default(PENDING) @map("scan_status")
+  createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  product Product         @relation(fields: [productId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  variant ProductVariant? @relation(fields: [variantId, productId], references: [id, productId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([productId])
+  @@index([variantId])
+  @@map("product_images")
+}
+
+model VariantPrice {
+  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  variantId  String   @map("variant_id") @db.Uuid
+  amountFils BigInt   @map("amount_fils")
+  currency   String   @default("KWD") @db.Char(3)
+  validFrom  DateTime @map("valid_from") @db.Timestamptz(3)
+  createdBy  String   @map("created_by") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  variant ProductVariant @relation(fields: [variantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  creator User           @relation(fields: [createdBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([variantId, validFrom])
+  @@map("variant_prices")
+}
+
+model Warehouse {
+  id           String            @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  code         String            @unique
+  nameAr       String            @map("name_ar")
+  nameEn       String            @map("name_en")
+  addressText  String?           @map("address_text")
+  latitude     Decimal?          @db.Decimal(9, 6)
+  longitude    Decimal?          @db.Decimal(9, 6)
+  contactPhone String?           @map("contact_phone")
+  contactEmail String?           @map("contact_email")
+  status       OperationalStatus @default(INACTIVE)
+  version      Int               @default(1)
+  createdAt    DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  locations InventoryLocation[]
+
+  @@map("warehouses")
+}
+
+model InventoryLocation {
+  id          String            @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  warehouseId String            @map("warehouse_id") @db.Uuid
+  code        String
+  status      OperationalStatus @default(ACTIVE)
+  createdAt   DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  warehouse Warehouse           @relation(fields: [warehouseId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  inventory Inventory[]
+  grants    UserLocationGrant[]
+
+  @@unique([warehouseId, code])
+  @@map("inventory_locations")
+}
+
+model Inventory {
+  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  variantId  String   @map("variant_id") @db.Uuid
+  locationId String   @map("location_id") @db.Uuid
+  onHand     Int      @default(0) @map("on_hand")
+  reserved   Int      @default(0)
+  updatedAt  DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
+
+  variant   ProductVariant    @relation(fields: [variantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  location  InventoryLocation @relation(fields: [locationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  movements StockMovement[]
+
+  @@unique([variantId, locationId])
+  @@index([locationId])
+  @@map("inventory")
+}
+
+model StockMovement {
+  id            String              @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  inventoryId   String              @map("inventory_id") @db.Uuid
+  operationKey  String              @unique @map("operation_key")
+  reason        StockMovementReason
+  deltaOnHand   Int                 @map("delta_on_hand")
+  deltaReserved Int                 @default(0) @map("delta_reserved")
+  note          String?
+  actorId       String              @map("actor_id") @db.Uuid
+  createdAt     DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  inventory Inventory @relation(fields: [inventoryId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  actor     User      @relation(fields: [actorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([inventoryId, createdAt])
+  @@map("stock_movements")
+}
+
+model UserLocationGrant {
+  id         String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  locationId String    @map("location_id") @db.Uuid
+  grantedBy  String    @map("granted_by") @db.Uuid
+  grantedAt  DateTime  @default(now()) @map("granted_at") @db.Timestamptz(3)
+  revokedBy  String?   @map("revoked_by") @db.Uuid
+  revokedAt  DateTime? @map("revoked_at") @db.Timestamptz(3)
+
+  user     User              @relation("LocationGrantUser", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  location InventoryLocation @relation(fields: [locationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  granter  User              @relation("LocationGrantGrantedBy", fields: [grantedBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  revoker  User?             @relation("LocationGrantRevokedBy", fields: [revokedBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([userId])
+  @@index([locationId])
+  @@map("user_location_grants")
 }

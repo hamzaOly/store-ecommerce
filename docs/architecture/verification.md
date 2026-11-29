@@ -1475,3 +1475,31 @@ Approval required before next stage: Yes — owner acceptance of L03, L07, L10, 
 **To verify during implementation:** whether `db:check` reports triggers or functions as drift; the global function EXECUTE revoke from S2.1 applies to the new trigger functions.
 
 **Limit:** Documentation of design decisions only; no schema, migration or test created.
+
+## Stage 2 S2.3 step 1 — catalog and inventory schema and migration (2026-11-29)
+
+**Purpose:** Implement S23-1 to S23-11 with database constraints, triggers, column-level grants and real PostgreSQL tests. The owner approved a batch of up to 20 planned steps including Git commands, with a stop at the first failure.
+
+**Changes:** `schema.prisma`: 5 enums and 10 models (`categories`, `products`, `product_variants`, `product_images`, `variant_prices`, `warehouses`, `inventory_locations`, `inventory`, `stock_movements`, `user_location_grants`) and back-relations on `users`; all foreign keys `RESTRICT`, including the composite `product_images (variant_id, product_id)` → `product_variants (id, product_id)`. Migration `20261129100000_catalog_inventory`: generated SQL without comments, then 27 CHECK constraints, 1 partial UNIQUE index (one active location grant per user and location), two triggers and `store_app` grants. `categories_prevent_cycle` (BEFORE INSERT or UPDATE OF `parent_id`) walks ancestors under `pg_advisory_xact_lock` and raises `check_violation` on a cycle. `stock_movements_apply` (AFTER INSERT, `SECURITY DEFINER`, `search_path = app, pg_temp`) adds the deltas to `inventory`; `store_app` has no UPDATE on `inventory` and may insert only `variant_id` and `location_id`, so balances start at zero and change only through movements. `variant_prices` and `stock_movements` are INSERT-only for `store_app`; SKU, warehouse and location codes are not updatable; no DELETE anywhere. New test file `apps/api/test/db/catalog-inventory.db-spec.ts` (20 tests: constraints, privileges, two concurrency tests).
+
+| # | Check | Result |
+|---|---|---|
+| S1 | `prisma validate` | Valid, including the composite optional relation |
+| S2 | `prisma format --check` | Failed on `users` alignment; batch stopped; previewed diff was whitespace only; owner approved; formatted, then passed |
+| S3 | `migrate diff` | 5 types, 10 tables, 16 FK, 19 indexes; no DROP and no change to S2.2 tables |
+| S4 | `db:verify-migrations` before deploy | `OK: 3 migrations, 2 applied` |
+| E1 | Disposable `store-reset-test`: deploy; `db:check`; existing `test:db` | 3 migrations applied; `No difference detected.` (triggers and functions are not compared by Prisma); 26 passed |
+| E2 | Catalog | 50 CHECK, 26 FK; both triggers present; only `stock_movements_apply` is `SECURITY DEFINER`; function ACL `{store_migrator=X/store_migrator}` |
+| T1 | `tsc`; oxlint; Prettier preview, `--write`, `--check` | Pass; 0 findings (11 files); five long lines reformatted (formatting only) |
+| T2 | `test:db` on the disposable project | 46 passed (4 files) at the first run. The `store_app` test fires both triggers without EXECUTE on their functions: trigger execution does not check EXECUTE |
+| N1 | Drop `stock_movements_apply`; `test:db` | Exactly the 3 dependent tests failed (balances, `store_app` path, stock concurrency) |
+| N2 | Recreate it; drop `categories_prevent_cycle`; `test:db` | Exactly the 2 dependent tests failed (cycle, category concurrency) |
+| N3 | Recreate it; trigger definitions; row counts; `test:db`; `down -v` | Definitions as migrated; all counts 0 (cleanup ran after the failures); 46 passed; only `store-reset-test_*` removed |
+| B1 | Backup of `store_dev` before the migration | `store_dev-20261129T055623Z.dump`, mode 600, 32814 bytes, 10 tables listed, SHA-256 `071adfb80bc01824c21906052739853b562671833e1a9117a14fd45d8bbbaf6c` |
+| D1 | `db:deploy`; check; `db:check`; `test:db` on `store_dev` | Check `OK: 3 migrations, 2 applied`, migration applied; `OK: 3 migrations, 3 applied`; `No difference detected.`; 46 passed |
+
+**Future flexibility (owner request):** more products, deeper category trees, new warehouses, locations, variant attributes (JSON object) and prices need no migration. New movement reasons (S2.4) need `ALTER TYPE … ADD VALUE`; the reserved-delta CHECK is written to allow them. A second currency or market needs a small migration (currency CHECK and a market column on `variant_prices`). A third language needs new columns, the cost of S23-2; a translation table could still replace it before real data exists. Product search needs full-text indexes later. Deleting products or warehouses is prevented by design (archive or INACTIVE).
+
+**Notes:** The category cycle check relies on READ COMMITTED: the statement after the advisory lock sees committed parent changes; a REPEATABLE READ or SERIALIZABLE caller would need a retry on serialization failure. `~/store-backups/postgres/` now holds 7 backups (Stage 1 retention 5; owner decision).
+
+**Limit:** Local synthetic data only; tables are empty; no application code uses them yet; no CI.
