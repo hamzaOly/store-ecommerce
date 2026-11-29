@@ -260,6 +260,11 @@ async function removeDesk(
     ['DELETE FROM app.payment_mismatches WHERE order_id = ANY($1)', [orders]],
     ['DELETE FROM app.underpayment_notices WHERE order_id = ANY($1)', [orders]],
     [
+      'DELETE FROM app.financial_postings WHERE order_id = ANY($1) AND reversal_of IS NOT NULL',
+      [orders],
+    ],
+    ['DELETE FROM app.financial_postings WHERE order_id = ANY($1)', [orders]],
+    [
       'DELETE FROM app.wallet_credit_verifications WHERE order_id = ANY($1)',
       [orders],
     ],

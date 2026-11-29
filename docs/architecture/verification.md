@@ -2143,3 +2143,54 @@ Approval required before next stage: Yes — owner acceptance of L03, L07, L10, 
 **Notes:** The Owner-approval threshold is not seeded and no value is chosen; without a policy every refund needs Store Owner approval. The order payment status is not changed by refunds in Stage 2 (S27-6). The actor checks trust `app.actor_id` as in earlier steps.
 
 **Limit:** Local synthetic data only; S2.7 step 2 (financial postings and product costs) not started; no application code uses the tables; no CI.
+
+## Stage 2 S2.7 step 2 — financial postings and product costs (2026-11-29)
+
+**Purpose:** Implement S2.7 step 2 (S27-7, S27-8, B3, F5): the INSERT-only KWD ledger of D4 and product cost history. Run under the owner's S2.7 batch approval.
+
+**Decisions (2026-11-29, owner pre-approved recommendations):**
+
+| ID | Decision |
+|---|---|
+| S27-9 | `financial_postings` rejects every UPDATE for every role by trigger; `store_app` has INSERT only (D4); DELETE stays possible only for the migration role so committed test fixtures can be cleaned; corrections are reversals |
+| S27-10 | Only a Finance actor posts manually, and only STORE_EXPENSE postings (negative, with description and evidence, for example a carrier return fee, F5) or reversals; CUSTOMER_RECEIPT and CUSTOMER_REFUND postings are written only by `SECURITY DEFINER` triggers |
+| S27-11 | A reversal copies the kind and order, verification or refund links of the original and negates its amount (trigger); it needs a description; one reversal per posting (UNIQUE `reversal_of`); a reversal cannot itself be reversed |
+| S27-12 | Posting keys are UNIQUE business idempotency keys: `receipt:<verification>` and `refund:<refund request>` for system postings |
+
+**Changes:** `schema.prisma`: enum `posting_kind`, 2 models and back-relations. Migration `20261129230000_ledger`: generated SQL without comments (1 type, 2 tables, 7 FK, 2 UNIQUE, 3 indexes), 4 CHECK constraints and four triggers: `financial_postings_before_insert`, `financial_postings_immutable`, `wallet_credit_verifications_post` and `refund_executions_post` (both `SECURITY DEFINER`). Grants: INSERT on both tables. `refunds.db-spec.ts` gains 10 tests; the committed-fixture cleanups in `payments`, `holds`, `suppliers` and `refunds` tests delete postings (reversals first) before verifications.
+
+| # | Check | Result |
+|---|---|---|
+| S1 | `prisma validate`; format preview; `prisma format`; `--check`; `migrate diff` | Valid; whitespace only; no DROP and no ALTER of existing tables |
+| S2 | Checksum; `db:verify-migrations`; `db:check` | `OK: 14 migrations, 13 applied`; `No difference detected.` |
+| T1 | Prettier (formatting only, four files); `tsc`; oxlint; disposable `test:db` | Pass; 269 passed at the first run; no leftover rows from the committed fixtures |
+| N1 | Drop each of the four triggers in turn | 2, 1, 2 and 1 dependent tests failed |
+| N2 | Drop each of the four CHECKs and two UNIQUE indexes in turn | All failed dependent tests except the values CHECK, whose zero-amount probe the kind CHECK also caught; a padded posting key test was added and then failed exactly when the values CHECK was dropped |
+| N3 | Definitions; row counts; `test:db`; `down -v` | Identical; all counts 0; 269 passed; only `store-reset-test_*` removed |
+| B1 | Backup of `store_dev` | `store_dev-20261129T102455Z.dump`, mode 600, 304434 bytes, 58 tables listed, SHA-256 `b7687912fcc40dc2d5e09e4ecac9062a38e8bd9ed1667540fa10197893f1bc5a` |
+| D1 | `db:deploy` on `store_dev`; counts | 14 migrations; 58 to 60 tables; no leftover rows |
+| K12 | Retention after B1 | `store_dev-20261129T091449Z.dump` (SHA-256 `06c3b360…`, as S2.5 step 2b B1) moved with `mv -n`; `sha256sum -c` OK for twelve archived files; 5 active backups |
+
+**Limit:** Local synthetic data only; no application code uses the tables; no CI.
+
+## Stage 2 S2.7 step 3 — regression (2026-11-29)
+
+| # | Check | Result |
+|---|---|---|
+| R1–R3 | `db:verify-migrations`; `db:status`; `db:check` on `store_dev` | `OK: 14 migrations, 14 applied`; up to date; `No difference detected.` |
+| R4–R8 | Prisma validate and format check; `tsc`; oxlint (18 files); Prettier | All exit 0 |
+| R9–R12 | Build; unit; e2e; `test:db` | All exit 0; `test:db` 269 passed (10 files); no leftover rows |
+| R13 | `git status` | Clean after this commit |
+
+**Proposed deferrals for the S2.7 acceptance decision:**
+
+| # | Item | When |
+|---|---|---|
+| G1 | The Owner-approval threshold value and any aggregation window (BD14); until set, every refund needs Store Owner approval | Owner decision before refund activation |
+| G2 | Legal refund deadlines, escalation and deadline-safe coverage (BD14) | Before real refunds (Stage 10 and 14) |
+| G3 | Order payment status after refunds (PARTIAL_REFUND, REFUNDED) and financial closure | Stage 10 |
+| G4 | Revenue and profit reports, reconciliation, accounting categories and exports | Stage 10 |
+| G5 | Role check for who records product costs | Stage 3 (as E1) |
+| G6 | Refund and expense evidence file storage | As E3 |
+
+**Remaining before S2.7 acceptance:** owner decision only.

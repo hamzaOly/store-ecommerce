@@ -642,6 +642,11 @@ async function removeTill(client: pg.Client, c: Till): Promise<void> {
   ];
   const steps: [string, unknown[]][] = [
     [
+      'DELETE FROM app.financial_postings WHERE order_id = $1 AND reversal_of IS NOT NULL',
+      [c.order],
+    ],
+    ['DELETE FROM app.financial_postings WHERE order_id = $1', [c.order]],
+    [
       'DELETE FROM app.refund_executions WHERE request_id IN (SELECT id FROM app.refund_requests WHERE order_id = $1)',
       [c.order],
     ],
@@ -742,5 +747,180 @@ describe('refund requests under concurrency (db)', () => {
       await b.query('ROLLBACK').catch(() => undefined);
       await removeTill(cleanup, c);
     }
+  });
+});
+
+const EXPENSE = `INSERT INTO app.financial_postings (posting_key, kind, amount_fils, order_id, description, evidence_object_key, evidence_sha256, recorded_by) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`;
+const REVERSE = `INSERT INTO app.financial_postings (posting_key, kind, amount_fils, reversal_of, description, recorded_by) VALUES ($1, 'STORE_EXPENSE', 1, $2, $3, $4) RETURNING id`;
+const COST = `INSERT INTO app.product_costs (variant_id, cost_fils, currency, valid_from, created_by) VALUES ($1, $2, $3, now(), $4)`;
+
+async function ledger(
+  client: pg.Client,
+  order: string,
+): Promise<{ kind: string; amount: string }[]> {
+  const { rows } = await client.query<{ kind: string; amount: string }>(
+    'SELECT kind::text, amount_fils::text AS amount FROM app.financial_postings WHERE order_id = $1 ORDER BY created_at, id',
+    [order],
+  );
+  return rows;
+}
+
+function expense(c: Till, key = `exp-${tag()}`, amount = -750): unknown[] {
+  return [
+    key,
+    'STORE_EXPENSE',
+    amount,
+    c.order,
+    'Carrier return fee',
+    'expenses/fee',
+    randomBytes(32),
+    c.financeA,
+  ];
+}
+
+describe('financial postings (db)', () => {
+  const owner = connect('store_migrator', 'pg_migrator_password');
+
+  beforeAll(async () => {
+    await owner.connect();
+  });
+
+  afterAll(async () => {
+    await owner.end();
+  });
+
+  it('posts a receipt for each verified credit', () =>
+    inRollback(owner, async () => {
+      const c = await till(owner);
+      expect(await ledger(owner, c.order)).toEqual([
+        { kind: 'CUSTOMER_RECEIPT', amount: '3000' },
+      ]);
+      const { rows } = await owner.query<{ recorder: string; key: string }>(
+        `SELECT recorded_by AS recorder, posting_key AS key FROM app.financial_postings WHERE order_id = $1`,
+        [c.order],
+      );
+      expect(rows[0].recorder).toBe(c.payment.finance);
+      expect(rows[0].key.startsWith('receipt:')).toBe(true);
+    }));
+
+  it('posts a refund once when it is verified complete', () =>
+    inRollback(owner, async () => {
+      const c = await till(owner);
+      const request = await approved(owner, c, 500);
+      await owner.query(
+        EXECUTE,
+        execution(c, request, 'TRANSFER_SENT', 'OUT-L1', false),
+      );
+      expect(await ledger(owner, c.order)).toHaveLength(1);
+      await owner.query(
+        EXECUTE,
+        execution(c, request, 'VERIFIED_COMPLETE', null, true),
+      );
+      expect(await ledger(owner, c.order)).toEqual([
+        { kind: 'CUSTOMER_RECEIPT', amount: '3000' },
+        { kind: 'CUSTOMER_REFUND', amount: '-500' },
+      ]);
+      const { rows } = await owner.query<{ balance: string }>(
+        'SELECT sum(amount_fils)::text AS balance FROM app.financial_postings WHERE order_id = $1',
+        [c.order],
+      );
+      expect(rows[0].balance).toBe('2500');
+    }));
+
+  it('accepts manual store expenses from Finance only', () =>
+    inRollback(owner, async () => {
+      const c = await till(owner);
+      await owner.query(EXPENSE, expense(c, 'exp-1'));
+      await rejects(owner, UNIQUE, EXPENSE, expense(c, 'exp-1'));
+      await rejects(owner, CHECK, EXPENSE, expense(c, ' exp-2'));
+      await rejects(owner, CHECK, EXPENSE, expense(c, `exp-${tag()}`, 750));
+      const receipt = expense(c);
+      receipt[1] = 'CUSTOMER_RECEIPT';
+      receipt[2] = 750;
+      await rejects(owner, CHECK, EXPENSE, receipt);
+      const bare = expense(c);
+      bare[5] = null;
+      bare[6] = null;
+      await rejects(owner, CHECK, EXPENSE, bare);
+      const short = expense(c);
+      short[6] = randomBytes(31);
+      await rejects(owner, CHECK, EXPENSE, short);
+      await actor(owner, c.sales);
+      const sales = expense(c);
+      sales[7] = c.sales;
+      await rejects(owner, INSUFFICIENT_PRIVILEGE, EXPENSE, sales);
+    }));
+
+  it('corrects postings only through one reversal', () =>
+    inRollback(owner, async () => {
+      const c = await till(owner);
+      const original = await one(owner, EXPENSE, expense(c));
+      const reversal = await one(owner, REVERSE, [
+        `rev-${tag()}`,
+        original,
+        'Entered twice',
+        c.financeA,
+      ]);
+      const { rows } = await owner.query<{ kind: string; amount: string }>(
+        'SELECT kind::text, amount_fils::text AS amount FROM app.financial_postings WHERE id = $1',
+        [reversal],
+      );
+      expect(rows[0]).toEqual({ kind: 'STORE_EXPENSE', amount: '750' });
+      await rejects(owner, UNIQUE, REVERSE, [
+        `rev-${tag()}`,
+        original,
+        'Again',
+        c.financeA,
+      ]);
+      await rejects(owner, CHECK, REVERSE, [
+        `rev-${tag()}`,
+        reversal,
+        'Reverse the reversal',
+        c.financeA,
+      ]);
+      const other = await one(owner, EXPENSE, expense(c));
+      await rejects(owner, CHECK, REVERSE, [
+        `rev-${tag()}`,
+        other,
+        null,
+        c.financeA,
+      ]);
+      await rejects(
+        owner,
+        CHECK,
+        'UPDATE app.financial_postings SET amount_fils = -1 WHERE id = $1',
+        [original],
+      );
+    }));
+
+  it('records product costs in positive KWD fils', () =>
+    inRollback(owner, async () => {
+      const c = await till(owner);
+      await owner.query(COST, [c.variant, 900, 'KWD', c.admin]);
+      await rejects(owner, CHECK, COST, [c.variant, 0, 'KWD', c.admin]);
+      await rejects(owner, CHECK, COST, [c.variant, 900, 'USD', c.admin]);
+    }));
+});
+
+describe('store_app ledger privileges (db)', () => {
+  const app = connect('store_app', 'pg_app_password');
+
+  beforeAll(async () => {
+    await app.connect();
+  });
+
+  afterAll(async () => {
+    await app.end();
+  });
+
+  it.each([
+    ['UPDATE app.financial_postings SET amount_fils = 1'],
+    ['DELETE FROM app.financial_postings'],
+    ['UPDATE app.product_costs SET cost_fils = 1'],
+    ['DELETE FROM app.product_costs'],
+  ])('denies %s', async (sql: string) => {
+    await expect(app.query(sql)).rejects.toMatchObject({
+      code: INSUFFICIENT_PRIVILEGE,
+    });
   });
 });
