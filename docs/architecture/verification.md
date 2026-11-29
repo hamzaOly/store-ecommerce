@@ -1929,3 +1929,25 @@ Approval required before next stage: Yes — owner acceptance of L03, L07, L10, 
 **Status:** S2.6 authorized, not started. Planned next step: read-only inspection of the supplier and fulfillment sections of `domain-model.md`, `release-v1.5.md` and the S2.4 records.
 
 **Limit:** Documentation only.
+
+## Stage 2 S2.6 suppliers and fulfillment design decisions — 2026-11-29
+
+**Unit boundaries:** S2.6 covers suppliers, supplier offers and their KWD cost history, Sales' manual preliminary availability checks, the supplier source of fulfillment groups and allocations (S24-4), the allocation check against the current order version (C3), supplier purchase orders with manual confirmations, failures and cancellations, and shipments with tracking. Refunds and the ledger belong to S2.7; audit, outbox and idempotency to S2.8. Release one is domestic and KWD-only (CR01, CR02), so the multi-currency supplier cost and FX fields in `domain-model.md` are superseded for release one; supplier communication is manual and suppliers receive no customer data (CR13).
+
+**Decisions (2026-11-29, owner pre-approved recommendations):**
+
+| ID | Decision |
+|---|---|
+| S26-1 | S2.6 is delivered in three steps: step 1 sourcing (suppliers, offers, offer costs, availability checks, supplier source on groups and allocations, C3); step 2 procurement (purchase orders, items, confirmations, failures and cancellations); step 3 shipments and tracking |
+| S26-2 | `suppliers` holds code, Arabic and English names, optional business contact phone (E.164) and email in plain text, and `status` (`operational_status`, default INACTIVE); no customer or address data |
+| S26-3 | `supplier_offers`: one offer per (supplier, variant), UNIQUE (supplier, external SKU), lead time and quantity bounds, `active`; supplier and variant are immutable after insert |
+| S26-4 | `supplier_offer_costs` is INSERT-only cost history in integer fils with currency KWD and `valid_from`; the current cost is the latest one already valid |
+| S26-5 | `supplier_availability_checks` is INSERT-only evidence of Sales' manual, non-binding preliminary check (CR13): order, offer, requested quantity, result (AVAILABLE, PARTIAL, UNAVAILABLE, UNKNOWN), optional available quantity, Sales actor and time; it never reserves or changes inventory |
+| S26-6 | Fulfillment groups gain `supplier_id` and allocations gain `offer_id`; CHECKs make the source exclusive by type (warehouse XOR supplier, inventory XOR offer); a composite FK keeps the offer on the allocation's variant; supplier allocations cannot be reserved, because a reservation requires the allocation's inventory row |
+| S26-7 | The allocation insert trigger also checks the allocation type against its group, an active offer of the group's active supplier, and that the item belongs to the order's current version (closes C3) |
+| S26-8 | `product_costs` (B3) moves to S2.7 with the ledger |
+| S26-9 | The database does not check who maintains suppliers, offers and costs (as E1, Stage 3); availability checks require the session actor with an active SALES role |
+
+**Open values (not invented):** real suppliers, offers, costs, lead times and SLAs; supplier contact details; supplier confirmation deadlines (Q-series operational values).
+
+**Limit:** Documentation of design decisions only; no schema, migration or test created.
