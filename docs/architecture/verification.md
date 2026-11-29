@@ -1,6 +1,6 @@
 # Stage 0 revision verification and report
 
-> **CURRENT v1.5 CHANGE-REQUEST REVIEW:** [Current Kuwait release authority](release-v1.5.md) supersedes conflicting old test-policy assumptions. Earlier test results are historical, not v1.5 proof. Stage 0 was accepted by the owner on 2026-11-25; see "Owner Stage 0 acceptance statement — 2026-11-25" at the end. Stage 1 authorized 2026-11-25 and started (local environment setup only). Stage 1 accepted by the owner on 2026-11-26 (local, synthetic data only; see verification.md); Stage 2 not authorized. (Superseded 2026-11-26: Stage 2 authorized for local synthetic development, not started; see verification.md.) (Updated 2026-11-26: Stage 2 in progress; S2.1 accepted by the owner; S2.2 not authorized; see verification.md.) (Superseded 2026-11-28: S2.2 authorized by the owner for local synthetic development, not started; see verification.md.) (Updated 2026-11-28: S2.2 in progress; step 1 (O1) implemented and tested locally; see verification.md.) (Updated 2026-11-29: S2.2 accepted by the owner; S2.3 not authorized; see verification.md.) (Superseded 2026-11-29: S2.3 authorized by the owner for local synthetic development, not started; see verification.md.) (Updated 2026-11-29: S2.3 accepted by the owner; S2.4 not authorized; see verification.md.) (Superseded 2026-11-29: S2.4 authorized by the owner for local synthetic development, not started; see verification.md.)
+> **CURRENT v1.5 CHANGE-REQUEST REVIEW:** [Current Kuwait release authority](release-v1.5.md) supersedes conflicting old test-policy assumptions. Earlier test results are historical, not v1.5 proof. Stage 0 was accepted by the owner on 2026-11-25; see "Owner Stage 0 acceptance statement — 2026-11-25" at the end. Stage 1 authorized 2026-11-25 and started (local environment setup only). Stage 1 accepted by the owner on 2026-11-26 (local, synthetic data only; see verification.md); Stage 2 not authorized. (Superseded 2026-11-26: Stage 2 authorized for local synthetic development, not started; see verification.md.) (Updated 2026-11-26: Stage 2 in progress; S2.1 accepted by the owner; S2.2 not authorized; see verification.md.) (Superseded 2026-11-28: S2.2 authorized by the owner for local synthetic development, not started; see verification.md.) (Updated 2026-11-28: S2.2 in progress; step 1 (O1) implemented and tested locally; see verification.md.) (Updated 2026-11-29: S2.2 accepted by the owner; S2.3 not authorized; see verification.md.) (Superseded 2026-11-29: S2.3 authorized by the owner for local synthetic development, not started; see verification.md.) (Updated 2026-11-29: S2.3 accepted by the owner; S2.4 not authorized; see verification.md.) (Superseded 2026-11-29: S2.4 authorized by the owner for local synthetic development, not started; see verification.md.) (Updated 2026-11-29: S2.4 accepted by the owner; S2.5 not authorized; see verification.md.)
 
 Date: 2026-11-22 (Asia/Amman). Branch: `docs/stage-0-revision`. This v1.4 report supersedes previous run results. Documentation-only revision; Stage 1 has not started.
 
@@ -1675,3 +1675,24 @@ Approval required before next stage: Yes — owner acceptance of L03, L07, L10, 
 **Remaining before S2.4 acceptance:** owner decision only.
 
 **Limit:** Local synthetic data only; no schema change in this step; no CI.
+
+## Owner S2.4 acceptance — 2026-11-29
+
+**Decision (owner, 2026-11-29):** S2.4 (orders and holds; decision D6) is accepted.
+
+**Evidence:** S2.4 authorization, design decisions and steps 1–3 (commits `bffc650`, `3e8c64a`, `93c93fa`, `2a7553f`, `f04fd8b`). Final state on `store_dev`: six migrations applied; full regression R1–R13 exit 0; `test:db` 87 passed (6 files). R04 and the open order limit are proven under concurrency; negative controls cover every S2.4 trigger and the holding, cart and SKU unique indexes.
+
+**Accepted deferrals:**
+
+| # | Item | When |
+|---|---|---|
+| C1 | Time-based reservation expiry and the expiry worker (H-F) | Stage 6 |
+| C2 | Address and location encryption code and keys | Stage 3 with A3 |
+| C3 | Allocation check against the order's current version | S2.6 with source routing |
+| C4 | Splitting the multi-assertion `guards…` test for isolated negative controls | Optional, any later step |
+| C5 | Policy, open-order limit and public reference length values | Before Stage 4 and before real orders |
+| C6 | SQL injection tests and application use of `app.actor_id` | Stage 3 |
+
+**Open items carried forward:** O1b before the first Stage 2 merge; A1–A6; B1–B5 except B4 (closed by S2.4); backup retention (9 backups, limit 5) by owner decision.
+
+**Limit:** This acceptance covers S2.4 only. It does not authorize S2.5, a pull request, a merge to `main` or any deployment; each needs a separate owner decision. Local synthetic data only.
