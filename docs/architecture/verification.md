@@ -1553,3 +1553,31 @@ Approval required before next stage: Yes — owner acceptance of L03, L07, L10, 
 **Status:** S2.4 authorized, not started. Each S2.4 step needs its own explicit owner approval. Planned next step: read-only inspection of the order, cart, reservation and order-reference sections of `domain-model.md`, `release-v1.5.md`, `requirements.md` and `security-privacy.md`.
 
 **Limit:** Documentation only.
+
+## Stage 2 S2.4 orders and holds design decisions — 2026-11-29
+
+**Inputs read (read-only):** `release-v1.5.md` (CR06, CR07, CR08, CR15, order lifecycle, independent states, atomicity and money safeguards); `domain-model.md` (carts, orders, order items, stock reservations, stock movements, invariants, v1.5 schema changes); `requirements.md` (R03, R04, R06, Q06, v1.5 owner decisions, exception ownership); `security-privacy.md` (T02, T09, address data, v1.5 threat review).
+
+**Unit boundaries:** S2.4 covers carts, order policies, orders, immutable order versions and items, delivery details, order status history, warehouse-sourced fulfillment groups and allocations, stock reservations and reservation stock movements. Payment evidence, wallet, WhatsApp and Finance confirmation records belong to S2.5; supplier sources, purchase orders and supplier allocations to S2.6. The `NUMERIC(20,3)` and USD money in `domain-model.md` invariant 3 is superseded for release one by integer KWD fils (v1.5, S23-1).
+
+**Owner decisions (2026-11-29):**
+
+| ID | Decision |
+|---|---|
+| S24-1 | `orders` is a stable header (reference, owner, current states, current version pointer); `order_versions` and `order_items` are INSERT-only for `store_app`; a new version needs recorded customer consent and none is created after PAID_VERIFIED |
+| S24-2 | Current communication, payment and fulfillment states are columns on `orders` with the v1.5 state names; every change is also recorded in append-only `order_status_events`. S2.5 adds the evidence records |
+| S24-3 | A deferred constraint trigger checks at commit that a version's `products_total_fils` equals the sum of its items |
+| S24-4 | `order_fulfillment_groups` and `fulfillment_allocations` are created in S2.4 with the warehouse source only (CHECK); the supplier source and its exclusive foreign key are added in S2.6; reservations reference allocations |
+| S24-5 | `stock_movements` gains a nullable `reservation_id`; RESERVE, RELEASE and SALE require it; a reconciliation test checks that ACTIVE and EXTENDED reservations sum to `inventory.reserved` |
+| S24-6 | Public order reference is UNIQUE with a CHECK on an unambiguous alphabet (`^KW-[0-9A-HJKMNP-TV-Z-]+$`, length 8–20); the exact length is decided before Stage 4 |
+| S24-7 | `order_delivery_details` stores the address and the Finance-recorded location encrypted (ciphertext and key version, D7); a CHECK requires an address exactly when the method is DELIVERY |
+| S24-8 | An order references the verified `user_phones` row and snapshots its blind index for the WhatsApp sender match |
+| S24-9 | Order creation is idempotent through UNIQUE (`user_id`, `checkout_key`) |
+| S24-10 | `order_policies` is versioned and holds reservation duration, extension bound and maximum open orders per account, with no seed and no default; each order records the applied policy version; no order without an active policy |
+| S24-11 | `order_versions.delivery_fee_notice_version` records the symbolic carrier fee notice shown before payment for delivery orders; the fee is not stored as an amount |
+| S24-12 | A cart belongs to a user or to a 32-byte capability hash with expiry (CHECK exactly one); UNIQUE (`cart_id`, `variant_id`); quantity > 0 |
+| S24-13 | S2.4 is delivered in two steps: step 1 orders (carts, policies, orders, versions, items, delivery details, status events); step 2 holds (groups, allocations, reservations, reservation movements, last-item concurrency) |
+
+**Open values (not invented):** reservation duration, extension bound, maximum open orders per account (Q06, CR15, v1.5 threat review); public reference length (before Stage 4); delivery fee notice wording.
+
+**Limit:** Documentation of design decisions only; no schema, migration or test created.
