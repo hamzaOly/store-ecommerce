@@ -1503,3 +1503,21 @@ Approval required before next stage: Yes — owner acceptance of L03, L07, L10, 
 **Notes:** The category cycle check relies on READ COMMITTED: the statement after the advisory lock sees committed parent changes; a REPEATABLE READ or SERIALIZABLE caller would need a retry on serialization failure. `~/store-backups/postgres/` now holds 7 backups (Stage 1 retention 5; owner decision).
 
 **Limit:** Local synthetic data only; tables are empty; no application code uses them yet; no CI.
+
+## Stage 2 S2.3 step 2 — regression and acceptance gaps (2026-11-29)
+
+**Purpose:** Full regression after S2.3 step 1 and closure of two gaps found in the S2.3 acceptance review (owner option A): item 3, no failing test for several unique keys; item 8, no test for separate balances of one variant at two locations (R15). Each step or named batch was approved by the owner, Git included.
+
+| # | Check | Result |
+|---|---|---|
+| R1–R13 | Full regression on `store_dev` (migrations check, status, `db:check`, Prisma validate and format, `tsc`, oxlint, Prettier, build, unit, e2e, `test:db`, `git status`) | All exit 0; `OK: 3 migrations, 3 applied`; 46 passed; tree clean |
+| G1 | Two tests added to `catalog-inventory.db-spec.ts`: duplicate SKU, product slug, category slug, warehouse code, `(warehouse_id, code)` and `(variant_id, location_id)` each rejected with `23505`; one variant at locations A1 (5) and B1 (2), a movement at A1 leaves B1 unchanged and a B1 decrement beyond its own balance is rejected | Written |
+| G2 | `tsc`; oxlint; Prettier preview, `--write`, `--check` | Pass; 0 findings (11 files); two long lines reformatted (formatting only) |
+| G3 | `test:db` on `store_dev` | 48 passed (4 files) |
+| N1 | Disposable `store-reset-test`: deploy; `test:db`; drop `product_variants_sku_key` | 48 passed; index dropped |
+| N2 | `test:db` without the index | Only `rejects duplicate SKUs, slugs and location keys` failed; 47 passed |
+| N3 | Index recreated with the migrated definition; `test:db`; `down -v` | Definition identical; 48 passed; only `store-reset-test_*` removed |
+
+**Remaining before S2.3 acceptance:** owner decision only. Proposed recorded deferrals: SQL injection tests and application-level location scope checks (T13) with the Stage 3 API; O1b before the first Stage 2 merge.
+
+**Limit:** Local synthetic data only; no application code uses the tables; no CI.

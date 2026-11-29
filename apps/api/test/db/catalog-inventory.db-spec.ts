@@ -203,6 +203,84 @@ describe('catalog and inventory constraints (db)', () => {
       );
     }));
 
+  it('rejects duplicate SKUs, slugs and location keys', () =>
+    inRollback(owner, async () => {
+      const f = await fixture(owner);
+      const other = await fixture(owner);
+      await rejects(
+        owner,
+        UNIQUE,
+        'UPDATE app.product_variants SET sku = (SELECT sku FROM app.product_variants WHERE id = $1) WHERE id = $2',
+        [f.variant, other.variant],
+      );
+      await rejects(
+        owner,
+        UNIQUE,
+        'UPDATE app.products SET slug = (SELECT slug FROM app.products WHERE id = $1) WHERE id = $2',
+        [f.product, other.product],
+      );
+      await rejects(
+        owner,
+        UNIQUE,
+        'UPDATE app.categories SET slug = (SELECT slug FROM app.categories WHERE id = $1) WHERE id = $2',
+        [f.category, other.category],
+      );
+      await rejects(
+        owner,
+        UNIQUE,
+        'UPDATE app.warehouses SET code = (SELECT code FROM app.warehouses WHERE id = $1) WHERE id = $2',
+        [f.warehouse, other.warehouse],
+      );
+      await rejects(
+        owner,
+        UNIQUE,
+        `INSERT INTO app.inventory_locations (warehouse_id, code) VALUES ($1, 'A1')`,
+        [f.warehouse],
+      );
+      await rejects(
+        owner,
+        UNIQUE,
+        'INSERT INTO app.inventory (variant_id, location_id) VALUES ($1, $2)',
+        [f.variant, f.location],
+      );
+    }));
+
+  it('keeps separate balances per location for one variant', () =>
+    inRollback(owner, async () => {
+      const f = await fixture(owner);
+      const second = await one(
+        owner,
+        `INSERT INTO app.inventory_locations (warehouse_id, code) VALUES ($1, 'B1') RETURNING id`,
+        [f.warehouse],
+      );
+      const other = await one(
+        owner,
+        'INSERT INTO app.inventory (variant_id, location_id) VALUES ($1, $2) RETURNING id',
+        [f.variant, second],
+      );
+      await owner.query(MOVE, [f.inventory, tag(), 'INITIAL', 5, 0, f.user]);
+      await owner.query(MOVE, [other, tag(), 'INITIAL', 2, 0, f.user]);
+      await owner.query(MOVE, [
+        f.inventory,
+        tag(),
+        'ADJUSTMENT',
+        -1,
+        0,
+        f.user,
+      ]);
+      expect(await onHand(owner, f.inventory)).toBe(4);
+      expect(await onHand(owner, other)).toBe(2);
+      await rejects(owner, CHECK, MOVE, [
+        other,
+        tag(),
+        'ADJUSTMENT',
+        -3,
+        0,
+        f.user,
+      ]);
+      expect(await onHand(owner, other)).toBe(2);
+    }));
+
   it('keeps image variants inside their product', () =>
     inRollback(owner, async () => {
       const f = await fixture(owner);
