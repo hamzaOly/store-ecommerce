@@ -1,6 +1,6 @@
 # Stage 0 revision verification and report
 
-> **CURRENT v1.5 CHANGE-REQUEST REVIEW:** [Current Kuwait release authority](release-v1.5.md) supersedes conflicting old test-policy assumptions. Earlier test results are historical, not v1.5 proof. Stage 0 was accepted by the owner on 2026-11-25; see "Owner Stage 0 acceptance statement — 2026-11-25" at the end. Stage 1 authorized 2026-11-25 and started (local environment setup only). Stage 1 accepted by the owner on 2026-11-26 (local, synthetic data only; see verification.md); Stage 2 not authorized. (Superseded 2026-11-26: Stage 2 authorized for local synthetic development, not started; see verification.md.) (Updated 2026-11-26: Stage 2 in progress; S2.1 accepted by the owner; S2.2 not authorized; see verification.md.) (Superseded 2026-11-28: S2.2 authorized by the owner for local synthetic development, not started; see verification.md.) (Updated 2026-11-28: S2.2 in progress; step 1 (O1) implemented and tested locally; see verification.md.) (Updated 2026-11-29: S2.2 accepted by the owner; S2.3 not authorized; see verification.md.) (Superseded 2026-11-29: S2.3 authorized by the owner for local synthetic development, not started; see verification.md.) (Updated 2026-11-29: S2.3 accepted by the owner; S2.4 not authorized; see verification.md.) (Superseded 2026-11-29: S2.4 authorized by the owner for local synthetic development, not started; see verification.md.) (Updated 2026-11-29: S2.4 accepted by the owner; S2.5 not authorized; see verification.md.) (Superseded 2026-11-29: S2.5 authorized by the owner for local synthetic development, not started; see verification.md.)
+> **CURRENT v1.5 CHANGE-REQUEST REVIEW:** [Current Kuwait release authority](release-v1.5.md) supersedes conflicting old test-policy assumptions. Earlier test results are historical, not v1.5 proof. Stage 0 was accepted by the owner on 2026-11-25; see "Owner Stage 0 acceptance statement — 2026-11-25" at the end. Stage 1 authorized 2026-11-25 and started (local environment setup only). Stage 1 accepted by the owner on 2026-11-26 (local, synthetic data only; see verification.md); Stage 2 not authorized. (Superseded 2026-11-26: Stage 2 authorized for local synthetic development, not started; see verification.md.) (Updated 2026-11-26: Stage 2 in progress; S2.1 accepted by the owner; S2.2 not authorized; see verification.md.) (Superseded 2026-11-28: S2.2 authorized by the owner for local synthetic development, not started; see verification.md.) (Updated 2026-11-28: S2.2 in progress; step 1 (O1) implemented and tested locally; see verification.md.) (Updated 2026-11-29: S2.2 accepted by the owner; S2.3 not authorized; see verification.md.) (Superseded 2026-11-29: S2.3 authorized by the owner for local synthetic development, not started; see verification.md.) (Updated 2026-11-29: S2.3 accepted by the owner; S2.4 not authorized; see verification.md.) (Superseded 2026-11-29: S2.4 authorized by the owner for local synthetic development, not started; see verification.md.) (Updated 2026-11-29: S2.4 accepted by the owner; S2.5 not authorized; see verification.md.) (Superseded 2026-11-29: S2.5 authorized by the owner for local synthetic development, not started; see verification.md.) (Updated 2026-11-29: S2.5 accepted by the owner; S2.6 not authorized; see verification.md.)
 
 Date: 2026-11-22 (Asia/Amman). Branch: `docs/stage-0-revision`. This v1.4 report supersedes previous run results. Documentation-only revision; Stage 1 has not started.
 
@@ -1896,3 +1896,24 @@ Approval required before next stage: Yes — owner acceptance of L03, L07, L10, 
 **Remaining before S2.5 acceptance:** owner decision only.
 
 **Limit:** Local synthetic data only; no schema change in this step; no CI.
+
+## Owner S2.5 acceptance — 2026-11-29
+
+**Decision (owner, 2026-11-29):** S2.5 (wallet, payment evidence and communications; decision D6) is accepted.
+
+**Evidence:** S2.5 authorization, design decisions, step 1, steps 2a and 2b and the regression (commits `c1d59e8`, `aa8b527`, `161e90b`, `888610a`, `86d5f9d`, `a2ee025`). Final state on `store_dev`: nine migrations applied; regression R1–R13 exit 0; `test:db` 168 passed (8 files). Concurrency is proven for message confirmations, credits of one order and one wallet reference on two orders; negative controls cover every S2.5 trigger, unique index and CHECK, except `underpayment_notices_deadline_check`, which the trigger always overrides.
+
+**Accepted deferrals:**
+
+| # | Item | When |
+|---|---|---|
+| E1 | Role check for who may insert wallet methods, contact channels and payment policies (Store Admin family) | Stage 3 with the RBAC grants |
+| E2 | Payee encryption code and keys (S25-3) | Stage 3 with A3 |
+| E3 | Receipt and evidence file storage, scanning and retention (S25-2) | The stage that adds file upload |
+| E4 | Settlement deadline enforcement, cancellation and hold extension | Stage 6 or 7 worker (C1, Q8) |
+| E5 | Overpayment, late-payment and cancelled-order refunds | S2.7 |
+| E6 | Application use of `app.actor_id` and SQL injection tests for the new tables | Stage 3 (as C6) |
+
+**Open items carried forward:** O1b before the first Stage 2 merge; A1–A6; B1–B3 and B5; C1–C6.
+
+**Limit:** This acceptance covers S2.5 only. It does not authorize S2.6, a pull request, a merge to `main` or any deployment; each needs a separate owner decision. Local synthetic data only.
