@@ -1379,3 +1379,38 @@ Approval required before next stage: Yes — owner acceptance of L03, L07, L10, 
 **Not enforced in the database:** a customer holding a staff role (Stage 3 application check and test); blind index key rotation procedure (later operational record).
 
 **Limit:** Local synthetic data only; tables are empty; no application code uses them yet; no CI.
+
+## Stage 2 S2.2 step 3 — regression and concurrency (2026-11-29)
+
+**Purpose:** Close the two gaps from the S2.2 acceptance review before the owner decides on acceptance (owner option A): item 15, full regression after the last change; item 11, concurrency of the verified phone blind index. Each step or named batch was approved by the owner.
+
+**Regression on `store_dev` (item 15):**
+
+| # | Check | Result |
+|---|---|---|
+| R1 | `db:verify-migrations` | `OK: 2 migrations, 2 applied` |
+| R2 | `db:status` | `Database schema is up to date!` |
+| R3 | `db:check` | `No difference detected.` |
+| R4–R5 | `prisma validate`; `prisma format --check` | Valid; formatted |
+| R6–R8 | `tsc --noEmit`; oxlint; Prettier on configs, `src`, `test`, `scripts` | Pass; 0 findings (9 files); all formatted |
+| R9 | `npm run build` | Pass |
+| R10–R11 | `npm test`; `test:e2e` | 1 passed; 1 passed |
+| R12 | `test:db` | 24 passed (2 files) |
+| R13 | `git status` | Clean; `dist/` is ignored |
+
+**Concurrency (item 11):** New test file `apps/api/test/db/concurrency.db-spec.ts`, as `store_migrator` with two connections A and B, each in its own transaction, inserting a verified phone with the same blind index. B is required to wait (still pending after 300 ms). If A rolls back, B succeeds; if A commits, B fails with `23505`. The commit case deletes its rows in `finally`; an interrupted run could leave one synthetic user and phone in `store_dev`, to be removed manually.
+
+| # | Check | Result |
+|---|---|---|
+| C1 | `tsc`; oxlint; Prettier preview, then `--write` and `--check` | Pass; 0 findings (10 files); four long lines reformatted (formatting only) |
+| C2 | `test:db` on `store_dev` | 26 passed (3 files); each concurrency test waited about 300 ms |
+| C3 | Row count of `users` and `user_phones` on `store_dev` after the run | `0` and `0` |
+| N1 | Disposable project `store-reset-test`: deploy, `test:db` | 26 passed |
+| N2 | `DROP INDEX user_phones_verified_blind_index_key`; `test:db` | Exactly the expected 3 failed: both concurrency tests and `keeps one verified owner per phone…`; 23 passed |
+| N3 | Index recreated; `test:db`; row counts; `down -v` | `CREATE INDEX`; 26 passed; `0` and `0`; only `store-reset-test_*` removed |
+
+**Process notes:** C3 was not in the plan shown to the owner; it is a read-only count and was reported. In N3 a follow-up query to print the index definition failed (`missing FROM-clause entry for table "app"`) because of shell quoting in the helper; the batch continued instead of stopping, contrary to the stop-on-failure rule, and this was reported. The recreated index is evidenced by the three dependent tests failing without it and passing after it; its definition text was not displayed before the disposable project was removed.
+
+**Remaining before S2.2 acceptance:** owner decision only. Proposed recorded deferrals: business commit/rollback, SQL injection and encryption code (Stage 3); O1b before the first Stage 2 merge.
+
+**Limit:** Local synthetic data only; no application code uses the tables; no CI.
