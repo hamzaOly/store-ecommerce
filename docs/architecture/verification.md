@@ -1696,3 +1696,25 @@ Approval required before next stage: Yes — owner acceptance of L03, L07, L10, 
 **Open items carried forward:** O1b before the first Stage 2 merge; A1–A6; B1–B5 except B4 (closed by S2.4); backup retention (9 backups, limit 5) by owner decision.
 
 **Limit:** This acceptance covers S2.4 only. It does not authorize S2.5, a pull request, a merge to `main` or any deployment; each needs a separate owner decision. Local synthetic data only.
+
+## Backup retention — 2026-11-29
+
+**Decision (owner, 2026-11-29):** The four oldest backups are moved, not deleted, to `~/store-backups/postgres-archive/` (outside the repository, directory mode 700), so `~/store-backups/postgres/` keeps the latest 5 under the Stage 1 retention rule. Each step was approved by the owner.
+
+| # | Step | Result |
+|---|---|---|
+| K1 | `mkdir -m 700 ~/store-backups/postgres-archive` | Exit 0; mode 700 |
+| K2 | `sha256sum` of the four oldest backups before the move | Exit 0; hashes below; `075003Z` and `103154Z` match L05 C3 and S2.1 B2 |
+| K3 | `mv -n -v` of the four files | First attempt blocked by the Claude Code permission classifier before it ran; after explicit owner approval, exit 0, four files renamed |
+| K4 | `ls -la` of both directories; `sha256sum -c` in the archive | Exit 0; 5 files in `postgres/`, 4 in `postgres-archive/`, all mode 600; four `OK` |
+
+| Archived backup | SHA-256 |
+|---|---|
+| `store_dev-20261126T073023Z.dump` | `fd0a30204044e88ce0d939be2df06f5a82d67defbd22b9ece91fd82077b98b07` |
+| `store_dev-20261126T075003Z.dump` | `772a869d269964fbe1fcede742a4887d21406c12d21791c3840bc9029a8b2c03` |
+| `store_dev-20261126T103154Z.dump` | `89cebed90b095b3f55452fb055de158cfb68f6e51f4dba9b5b26f5a0e0842e31` |
+| `store_dev-20261126T115559Z.dump` | `3d0bd62ad9a422a5d6cf13764c60f9d88691c02b063945614eec100aa75a874e` |
+
+**Closes:** the backup retention open item carried forward in the S2.4 acceptance.
+
+**Limit:** The archive is on the same host as the active backups, so a host disk failure loses both; accepted for synthetic data only, as in the Stage 1 strategy. Nothing was deleted. A retention rule for the archive itself is not decided.
