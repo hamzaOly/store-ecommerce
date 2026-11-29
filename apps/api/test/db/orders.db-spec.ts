@@ -463,6 +463,12 @@ describe('order constraints and triggers (db)', () => {
         'INSERT INTO app.cart_items (cart_id, variant_id, quantity, updated_at) VALUES ($1, $2, 2, now())',
         [cart, item.variant],
       );
+      await rejects(
+        owner,
+        UNIQUE,
+        'INSERT INTO app.cart_items (cart_id, variant_id, quantity, updated_at) VALUES ($1, $2, 1, now())',
+        [cart, item.variant],
+      );
       await owner.query('DELETE FROM app.carts WHERE id = $1', [cart]);
       const left = await owner.query(
         'SELECT 1 FROM app.cart_items WHERE cart_id = $1',

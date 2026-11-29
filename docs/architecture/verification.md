@@ -1657,3 +1657,21 @@ Approval required before next stage: Yes — owner acceptance of L03, L07, L10, 
 **Notes:** Three negative controls fail the same multi-assertion test (`guards movements, allocations and holding uniqueness`); detection is proven but not isolated per control. An allocation is not checked against the order's current version. `~/store-backups/postgres/` now holds 9 backups (retention 5; owner decision).
 
 **Limit:** Local synthetic data only; S2.4 acceptance pending; no application code or worker uses the tables; no CI.
+
+## Stage 2 S2.4 step 3 — regression and acceptance gaps (2026-11-29)
+
+**Purpose:** Full regression after S2.4 step 2 and closure of two gaps from the S2.4 acceptance review (owner option A): item 6, no failing test for UNIQUE (`cart_id`, `variant_id`); item 7, R06 "duplicates do not repeat sale" not tested under concurrency. Batch of up to 20 steps including Git, approved by the owner.
+
+| # | Check | Result |
+|---|---|---|
+| R1–R13 | Full regression on `store_dev` | All exit 0; `OK: 6 migrations, 6 applied`; 86 passed; tree clean |
+| G1 | `orders.db-spec.ts`: duplicate cart item rejected with `23505`. `holds.db-spec.ts`: new test with two connections confirming the same committed reservation; the second waits, then changes nothing; one SALE movement and `on_hand` 5 → 2. Cleanup moved to a shared `removeAll` helper | Written |
+| G2 | `tsc`; oxlint; Prettier preview (whitespace and commas only, checked by stripping both), `--write`, `--check` | Pass |
+| G3 | Disposable deploy; `test:db` | 87 passed (6 files) |
+| N1 | Drop `cart_items_cart_id_variant_id_key` | Only the cart test failed; index restored identical |
+| N2 | Drop `stock_movements_reservation_terminal_key` | No test failed, as predicted before the run: the waiting update re-reads the row as CONFIRMED and the reservation triggers see no status change, so the index is a third layer for paths outside the application role; restored identical |
+| N3 | Row counts; `test:db`; `down -v`; `test:db` on `store_dev` | All 0; 87 passed; only `store-reset-test_*` removed; 87 passed |
+
+**Remaining before S2.4 acceptance:** owner decision only.
+
+**Limit:** Local synthetic data only; no schema change in this step; no CI.

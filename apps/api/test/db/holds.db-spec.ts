@@ -533,49 +533,89 @@ describe('stock reservations under concurrency (db)', () => {
     } finally {
       await a.query('ROLLBACK');
       await b.query('ROLLBACK');
-      const orders = [first.order, second.order];
-      const users = [first.customer, second.customer, s.admin];
-      const steps: [string, unknown[]][] = [
-        [
-          'DELETE FROM app.stock_movements WHERE inventory_id = $1',
-          [s.inventory],
-        ],
-        [
-          'DELETE FROM app.stock_reservations WHERE inventory_id = $1',
-          [s.inventory],
-        ],
-        [
-          'DELETE FROM app.fulfillment_allocations WHERE order_id = ANY($1)',
-          [orders],
-        ],
-        [
-          'DELETE FROM app.order_fulfillment_groups WHERE order_id = ANY($1)',
-          [orders],
-        ],
-        [
-          'DELETE FROM app.order_items WHERE version_id IN (SELECT id FROM app.order_versions WHERE order_id = ANY($1))',
-          [orders],
-        ],
-        ['DELETE FROM app.order_versions WHERE order_id = ANY($1)', [orders]],
-        [
-          'DELETE FROM app.order_status_events WHERE order_id = ANY($1)',
-          [orders],
-        ],
-        ['DELETE FROM app.orders WHERE id = ANY($1)', [orders]],
-        ['DELETE FROM app.order_policies WHERE id = $1', [s.policy]],
-        ['DELETE FROM app.inventory WHERE id = $1', [s.inventory]],
-        ['DELETE FROM app.inventory_locations WHERE id = $1', [s.location]],
-        ['DELETE FROM app.warehouses WHERE id = $1', [s.warehouse]],
-        ['DELETE FROM app.variant_prices WHERE id = $1', [s.price]],
-        ['DELETE FROM app.product_variants WHERE id = $1', [s.variant]],
-        ['DELETE FROM app.products WHERE id = $1', [s.product]],
-        ['DELETE FROM app.categories WHERE id = $1', [s.category]],
-        ['DELETE FROM app.user_phones WHERE user_id = ANY($1)', [users]],
-        ['DELETE FROM app.users WHERE id = ANY($1)', [users]],
-      ];
-      for (const [sql, params] of steps) {
-        await cleanup.query(sql, params);
-      }
+      await removeAll(cleanup, s, [first, second]);
+    }
+  });
+
+  it('confirms one reservation once under concurrent confirmations', async () => {
+    await cleanup.query('BEGIN');
+    const s = await shop(cleanup, 5, false);
+    const p = await place(cleanup, s, 3);
+    const r = await reserve(cleanup, s, p, 3);
+    await cleanup.query(
+      `UPDATE app.orders SET payment_status = 'PAID_VERIFIED' WHERE id = $1`,
+      [p.order],
+    );
+    await cleanup.query('COMMIT');
+    await actor(a, s.admin, false);
+    await actor(b, s.admin, false);
+    const confirm = `UPDATE app.stock_reservations SET status = 'CONFIRMED' WHERE id = $1`;
+    try {
+      await a.query('BEGIN');
+      await b.query('BEGIN');
+      await a.query(confirm, [r]);
+      const competing = b.query(confirm, [r]);
+      expect(await state(competing)).toBe('waiting');
+      await a.query('COMMIT');
+      await competing;
+      await b.query('COMMIT');
+      expect(await balance(cleanup, s.inventory)).toEqual({
+        on_hand: 2,
+        reserved: 0,
+      });
+      const { rows } = await cleanup.query<{ sales: number }>(
+        `SELECT count(*)::int AS sales FROM app.stock_movements WHERE reservation_id = $1 AND reason = 'SALE'`,
+        [r],
+      );
+      expect(rows[0].sales).toBe(1);
+    } finally {
+      await a.query('ROLLBACK');
+      await b.query('ROLLBACK');
+      await removeAll(cleanup, s, [p]);
     }
   });
 });
+
+async function removeAll(
+  cleanup: pg.Client,
+  s: Shop,
+  placed: Placed[],
+): Promise<void> {
+  const orders = placed.map((p) => p.order);
+  const users = [...placed.map((p) => p.customer), s.admin];
+  const steps: [string, unknown[]][] = [
+    ['DELETE FROM app.stock_movements WHERE inventory_id = $1', [s.inventory]],
+    [
+      'DELETE FROM app.stock_reservations WHERE inventory_id = $1',
+      [s.inventory],
+    ],
+    [
+      'DELETE FROM app.fulfillment_allocations WHERE order_id = ANY($1)',
+      [orders],
+    ],
+    [
+      'DELETE FROM app.order_fulfillment_groups WHERE order_id = ANY($1)',
+      [orders],
+    ],
+    [
+      'DELETE FROM app.order_items WHERE version_id IN (SELECT id FROM app.order_versions WHERE order_id = ANY($1))',
+      [orders],
+    ],
+    ['DELETE FROM app.order_versions WHERE order_id = ANY($1)', [orders]],
+    ['DELETE FROM app.order_status_events WHERE order_id = ANY($1)', [orders]],
+    ['DELETE FROM app.orders WHERE id = ANY($1)', [orders]],
+    ['DELETE FROM app.order_policies WHERE id = $1', [s.policy]],
+    ['DELETE FROM app.inventory WHERE id = $1', [s.inventory]],
+    ['DELETE FROM app.inventory_locations WHERE id = $1', [s.location]],
+    ['DELETE FROM app.warehouses WHERE id = $1', [s.warehouse]],
+    ['DELETE FROM app.variant_prices WHERE id = $1', [s.price]],
+    ['DELETE FROM app.product_variants WHERE id = $1', [s.variant]],
+    ['DELETE FROM app.products WHERE id = $1', [s.product]],
+    ['DELETE FROM app.categories WHERE id = $1', [s.category]],
+    ['DELETE FROM app.user_phones WHERE user_id = ANY($1)', [users]],
+    ['DELETE FROM app.users WHERE id = ANY($1)', [users]],
+  ];
+  for (const [sql, params] of steps) {
+    await cleanup.query(sql, params);
+  }
+}
