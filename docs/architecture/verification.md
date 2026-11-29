@@ -1870,3 +1870,29 @@ Approval required before next stage: Yes — owner acceptance of L03, L07, L10, 
 **Notes:** The settlement deadline is recorded but not enforced by the database; cancellation at the deadline and the hold extension belong to the Stage 6 or 7 worker (C1, Q8). Overpayment and late-payment refunds are S2.7. The notice and link checks trust `app.actor_id` as in earlier steps.
 
 **Limit:** Local synthetic data only; no application code uses the tables; no CI. S2.5 acceptance remains an owner decision.
+
+## Stage 2 S2.5 step 3 — regression (2026-11-29)
+
+**Purpose:** Full regression after S2.5 steps 1, 2a and 2b, under the owner's 50-step batch approval.
+
+| # | Check | Result |
+|---|---|---|
+| R1–R3 | `db:verify-migrations`; `db:status`; `db:check` on `store_dev` | `OK: 9 migrations, 9 applied`; `Database schema is up to date!`; `No difference detected.` |
+| R4–R8 | Prisma validate and format check; `tsc`; oxlint (16 files); Prettier | All exit 0 |
+| R9–R12 | Build; unit tests; e2e tests; `test:db` | All exit 0; `test:db` 168 passed (8 files) |
+| R13 | `git status` | Clean |
+
+**Proposed deferrals for the S2.5 acceptance decision:**
+
+| # | Item | When |
+|---|---|---|
+| E1 | Role check for who may insert wallet methods, contact channels and payment policies (Store Admin family) | Stage 3 with the RBAC grants |
+| E2 | Payee encryption code and keys (S25-3) | Stage 3 with A3 |
+| E3 | Receipt and evidence file storage, scanning and retention (S25-2) | The stage that adds file upload |
+| E4 | Settlement deadline enforcement, cancellation and hold extension | Stage 6 or 7 worker (C1, Q8) |
+| E5 | Overpayment, late-payment and cancelled-order refunds | S2.7 |
+| E6 | Application use of `app.actor_id` and SQL injection tests for the new tables | Stage 3 (as C6) |
+
+**Remaining before S2.5 acceptance:** owner decision only.
+
+**Limit:** Local synthetic data only; no schema change in this step; no CI.
