@@ -113,6 +113,8 @@ model User {
   creditVerifications    WalletCreditVerification[]
   underpaymentNotices    UnderpaymentNotice[]
   salesLinkEvents        SalesLinkEvent[]
+  supplierOfferCosts     SupplierOfferCost[]
+  availabilityChecks     SupplierAvailabilityCheck[]
 
   @@map("users")
 }
@@ -330,12 +332,13 @@ model ProductVariant {
   createdAt       DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  product    Product        @relation(fields: [productId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  images     ProductImage[]
-  prices     VariantPrice[]
-  inventory  Inventory[]
-  cartItems  CartItem[]
-  orderItems OrderItem[]
+  product        Product         @relation(fields: [productId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  images         ProductImage[]
+  prices         VariantPrice[]
+  inventory      Inventory[]
+  cartItems      CartItem[]
+  orderItems     OrderItem[]
+  supplierOffers SupplierOffer[]
 
   @@unique([id, productId])
   @@index([productId])
@@ -615,6 +618,7 @@ model Order {
   underpaymentNotice   UnderpaymentNotice?
   salesHandoff         SalesHandoff?
   salesLinkEvents      SalesLinkEvent[]
+  availabilityChecks   SupplierAvailabilityCheck[]
 
   @@unique([userId, checkoutKey])
   @@index([userId, status])
@@ -725,12 +729,14 @@ model OrderFulfillmentGroup {
   orderId     String                @map("order_id") @db.Uuid
   sourceType  FulfillmentSourceType @map("source_type")
   warehouseId String?               @map("warehouse_id") @db.Uuid
+  supplierId  String?               @map("supplier_id") @db.Uuid
   status      FulfillmentStatus     @default(WAITING_FINANCE)
   createdAt   DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   order       Order                   @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   warehouse   Warehouse?              @relation(fields: [warehouseId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  supplier    Supplier?               @relation(fields: [supplierId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   allocations FulfillmentAllocation[]
 
   @@unique([id, orderId])
@@ -746,6 +752,7 @@ model FulfillmentAllocation {
   variantId   String                @map("variant_id") @db.Uuid
   sourceType  FulfillmentSourceType @map("source_type")
   inventoryId String?               @map("inventory_id") @db.Uuid
+  offerId     String?               @map("offer_id") @db.Uuid
   quantity    Int
   revision    Int                   @default(1)
   state       AllocationState       @default(ACTIVE)
@@ -755,6 +762,7 @@ model FulfillmentAllocation {
   group        OrderFulfillmentGroup @relation(fields: [groupId, orderId], references: [id, orderId], onDelete: Restrict, onUpdate: Restrict)
   orderItem    OrderItem             @relation(fields: [orderItemId, variantId], references: [id, variantId], onDelete: Restrict, onUpdate: Restrict)
   inventory    Inventory?            @relation(fields: [inventoryId, variantId], references: [id, variantId], onDelete: Restrict, onUpdate: Restrict)
+  offer        SupplierOffer?        @relation(fields: [offerId, variantId], references: [id, variantId], onDelete: Restrict, onUpdate: Restrict)
   reservations StockReservation[]
 
   @@unique([id, inventoryId])
@@ -976,4 +984,89 @@ model SalesLinkEvent {
 
   @@index([orderId, openedAt])
   @@map("sales_link_events")
+}
+
+enum AvailabilityResult {
+  AVAILABLE
+  PARTIAL
+  UNAVAILABLE
+  UNKNOWN
+
+  @@map("availability_result")
+}
+
+model Supplier {
+  id           String            @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  code         String            @unique
+  nameAr       String            @map("name_ar")
+  nameEn       String            @map("name_en")
+  contactPhone String?           @map("contact_phone")
+  contactEmail String?           @map("contact_email")
+  status       OperationalStatus @default(INACTIVE)
+  createdAt    DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  offers            SupplierOffer[]
+  fulfillmentGroups OrderFulfillmentGroup[]
+
+  @@map("suppliers")
+}
+
+model SupplierOffer {
+  id           String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  supplierId   String   @map("supplier_id") @db.Uuid
+  variantId    String   @map("variant_id") @db.Uuid
+  externalSku  String   @map("external_sku")
+  leadTimeDays Int      @map("lead_time_days")
+  minQuantity  Int      @default(1) @map("min_quantity")
+  maxQuantity  Int?     @map("max_quantity")
+  active       Boolean  @default(false)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  supplier    Supplier                    @relation(fields: [supplierId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  variant     ProductVariant              @relation(fields: [variantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  costs       SupplierOfferCost[]
+  checks      SupplierAvailabilityCheck[]
+  allocations FulfillmentAllocation[]
+
+  @@unique([supplierId, variantId])
+  @@unique([supplierId, externalSku])
+  @@unique([id, variantId])
+  @@index([variantId])
+  @@map("supplier_offers")
+}
+
+model SupplierOfferCost {
+  id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  offerId   String   @map("offer_id") @db.Uuid
+  costFils  BigInt   @map("cost_fils")
+  currency  String   @default("KWD") @db.Char(3)
+  validFrom DateTime @map("valid_from") @db.Timestamptz(3)
+  createdBy String   @map("created_by") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  offer   SupplierOffer @relation(fields: [offerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  creator User          @relation(fields: [createdBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([offerId, validFrom])
+  @@map("supplier_offer_costs")
+}
+
+model SupplierAvailabilityCheck {
+  id                String             @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  orderId           String             @map("order_id") @db.Uuid
+  offerId           String             @map("offer_id") @db.Uuid
+  requestedQuantity Int                @map("requested_quantity")
+  result            AvailabilityResult
+  availableQuantity Int?               @map("available_quantity")
+  checkedBy         String             @map("checked_by") @db.Uuid
+  checkedAt         DateTime           @default(now()) @map("checked_at") @db.Timestamptz(3)
+
+  order   Order         @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  offer   SupplierOffer @relation(fields: [offerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  checker User          @relation(fields: [checkedBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([orderId, checkedAt])
+  @@map("supplier_availability_checks")
 }

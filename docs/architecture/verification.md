@@ -1951,3 +1951,26 @@ Approval required before next stage: Yes — owner acceptance of L03, L07, L10, 
 **Open values (not invented):** real suppliers, offers, costs, lead times and SLAs; supplier contact details; supplier confirmation deadlines (Q-series operational values).
 
 **Limit:** Documentation of design decisions only; no schema, migration or test created.
+
+## Stage 2 S2.6 step 1 — supplier sourcing schema and migration (2026-11-29)
+
+**Purpose:** Implement S2.6 step 1 (S26-1 to S26-9): suppliers, offers, KWD offer costs, Sales availability checks and the supplier source of fulfillment groups and allocations, with the current-version allocation check (C3). Run under the owner's S2.6 batch approval.
+
+**Changes:** `schema.prisma`: enum `availability_result`, 4 models, `order_fulfillment_groups.supplier_id`, `fulfillment_allocations.offer_id` with a composite FK `(offer_id, variant_id)` → `supplier_offers (id, variant_id)`, and back-relations. Migration `20261129190000_supplier_sourcing`: generated SQL without comments (1 type, 4 tables, 2 columns, 9 FK, 4 UNIQUE, 3 indexes); the S2.4 warehouse-only source CHECKs on groups and allocations are replaced by exclusive warehouse-or-supplier CHECKs (S24-4); 5 new CHECK constraints; `fulfillment_allocations_before_insert` is replaced (`CREATE OR REPLACE`, same trigger) to add the group type match, the active offer of the active group supplier and the current order version (closes C3); new trigger `supplier_availability_checks_before_insert` (actor, active SALES role, OPEN order, check time). Grants: INSERT on the four tables; UPDATE on supplier names, contacts and status and on offer lead time, quantities and `active`; no DELETE. New test file `test/db/suppliers.db-spec.ts` (34 tests).
+
+| # | Check | Result |
+|---|---|---|
+| S1 | `prisma validate`; format preview (`diff -w` 0); `prisma format`; `--check`; `migrate diff` | Valid; whitespace only; no DROP; only two nullable columns and their FKs touch existing tables |
+| S2 | Checksum; `db:verify-migrations`; `db:check` | `OK: 10 migrations, 9 applied`; `No difference detected.` |
+| T1 | Prettier (formatting only); `tsc`; oxlint | Pass |
+| E1 | Disposable deploy; `db:check`; `test:db` | 10 migrations; no difference; 202 passed at the first run, including all earlier tests after the allocation trigger change |
+| N1 | Drop each of the two triggers in turn | Availability check 1 failed; allocation insert 4 failed |
+| N2 | Drop each of the eight new or replaced constraints and the three supplier UNIQUE indexes in turn | Every control failed its dependent tests (1 to 4 each) |
+| N3 | Definitions before and after; row counts; `test:db`; `down -v` | Two restored CHECKs differ only in parentheses from the expanded `BETWEEN`, as in S2.5 step 2a; all counts 0; 202 passed; only `store-reset-test_*` removed |
+| B1 | Backup of `store_dev` | `store_dev-20261129T094304Z.dump`, mode 600, 205927 bytes, 42 tables listed, SHA-256 `0ae1d2e60afd260f73eb57782089a206f90b1ab13e4660d9603b57a0124af69d` |
+| D1 | `db:deploy`; `db:verify-migrations`; `db:check`; `test:db`; counts on `store_dev` | `OK: 10 migrations, 10 applied`; no difference; 202 passed; 42 to 46 tables; no leftover rows |
+| K8 | Retention after B1 | `store_dev-20261129T062523Z.dump` (SHA-256 `4df569dd…`, as S2.4 step 1 B1) moved with `mv -n`; `sha256sum -c` OK for eight archived files; 5 active backups |
+
+**Notes:** A supplier allocation cannot hold warehouse stock: a reservation's composite FK needs the allocation's inventory row, which a supplier allocation does not have (shown by a test). Supplier and offer maintenance is not role-checked by the database (S26-9, as E1).
+
+**Limit:** Local synthetic data only; S2.6 steps 2 and 3 not started; no application code uses the tables; no CI.
