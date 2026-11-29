@@ -1581,3 +1581,42 @@ Approval required before next stage: Yes — owner acceptance of L03, L07, L10, 
 **Open values (not invented):** reservation duration, extension bound, maximum open orders per account (Q06, CR15, v1.5 threat review); public reference length (before Stage 4); delivery fee notice wording.
 
 **Limit:** Documentation of design decisions only; no schema, migration or test created.
+
+## Stage 2 S2.4 step 1 — orders schema and migration (2026-11-29)
+
+**Purpose:** Implement S2.4 step 1 (S24-13): carts, order policies, orders, immutable versions and items, delivery locations and status history. The owner approved a batch of up to 20 planned steps including Git commands, with a stop at the first failure.
+
+**Owner amendments and decisions (2026-11-29), found while writing the schema:**
+
+| ID | Decision |
+|---|---|
+| S24-1a | No current version pointer (it would create a circular foreign key); the current version is the highest `version_number`, UNIQUE (`order_id`, `version_number`) |
+| S24-7a | Delivery method, encrypted address and fee notice are on `order_versions`, so one CHECK enforces "address exactly when DELIVERY"; the Finance-recorded location is in INSERT-only `order_delivery_locations` (history kept) |
+| S24-8a | Composite foreign key `orders (phone_id, user_id)` → `user_phones (id, user_id)` (new UNIQUE on `user_phones`); a BEFORE INSERT trigger requires a verified, not removed phone and copies its blind index itself |
+| N1 | Order lifecycle status values OPEN, CANCELLED, CLOSED (v1.5 names none; owner-approved proposal) |
+| N2 | Carts are the exception to "no DELETE": `store_app` may delete carts and items; `cart_items` cascade from `carts` |
+| N3 | `order_status_events` is written only by an AFTER INSERT or UPDATE trigger on `orders` (`SECURITY DEFINER`); the actor comes from `SET LOCAL app.actor_id`; `store_app` has no privilege on the table |
+| N4 | The open order limit is enforced in the database by the BEFORE INSERT trigger under a per-user advisory lock; no active policy means no order |
+
+**Changes:** `schema.prisma`: 6 enums, 8 models and back-relations. Migration `20261129120000_orders`: generated SQL without comments (8 tables, 15 FK, 14 indexes, UNIQUE `user_phones (id, user_id)`), 16 CHECK constraints and five triggers: `orders_before_insert` (verified phone, blind index copy, active policy, open order limit), `orders_status_history`, `order_versions_before_insert` (order OPEN and payment status AWAITING_WALLET_INSTRUCTIONS or AWAITING_TRANSFER, which is stricter than "none after PAID_VERIFIED"; version numbers without gaps), and the deferred constraint triggers `order_versions_total` and `order_items_total` (items sum to the version total at commit; items only in their version's transaction; a version needs items). Grants: INSERT on carts, items, policies, orders, versions, order items and delivery locations; UPDATE on order state columns and cart columns; DELETE on carts and cart items only. New test file `apps/api/test/db/orders.db-spec.ts` (21 tests).
+
+| # | Check | Result |
+|---|---|---|
+| S1 | `prisma validate`; format preview (whitespace only); `prisma format`; `--check` | Valid; formatted |
+| S2 | `migrate diff` | 6 types, 8 tables, 15 FK, 14 indexes; no DROP; only the new UNIQUE touches an existing table |
+| S3 | Pre-apply fix | `order_versions_check_total` first compared `created_at` with `date_trunc('milliseconds', now())`; `timestamptz(3)` rounds, so it would fail about half the time; changed to `now()::timestamptz(3)` before any database applied the migration; checksum refreshed |
+| E1 | Disposable `store-reset-test`: deploy; `db:check`; existing `test:db`; catalog | 4 migrations; `No difference detected.`; 48 passed; 66 CHECK, 41 FK, triggers present, the two total triggers deferrable and initially deferred |
+| T1 | `tsc`; oxlint (12 files); Prettier | Pass; no formatting change needed |
+| T2 | First `test:db` | 7 of 21 new tests failed with `23502`: the test's order INSERT omitted `updated_at` (NOT NULL, set by Prisma, no database default). Tests rejected by a BEFORE trigger passed. Batch stopped; owner approved the one-line test fix |
+| T3 | `test:db` after the fix | 69 passed (5 files) |
+| N1 | Drop `orders_before_insert` | Exactly its 5 dependent tests failed |
+| N2 | Drop `orders_status_history` | Exactly its 2 dependent tests failed |
+| N3 | Drop `order_versions_before_insert` | Only the version sequence and state test failed |
+| N4 | Drop both total triggers | Only the item total test failed |
+| N5 | Restore from saved definitions; compare; row counts; `test:db`; `down -v` | Definitions identical; all counts 0; 69 passed; only `store-reset-test_*` removed |
+| B1 | Backup of `store_dev` | `store_dev-20261129T062523Z.dump`, mode 600, 77462 bytes, 20 tables listed, SHA-256 `4df569dd1887d9c7f4d2c202998a8a50f7846d525ad517c893ac9b3b696d2090` |
+| D1 | `db:deploy`; check; `db:check`; `test:db` on `store_dev` | Migration applied; `OK: 4 migrations, 4 applied`; `No difference detected.`; 69 passed |
+
+**Notes:** `app.actor_id` is set by the application for each transaction and is trusted as the application's claim, not verified by the database. The BEFORE INSERT trigger overwrites `phone_blind_index` and `policy_id`, so application values for them are ignored; Stage 3 code must not rely on them. Raw SQL inserts must supply `updated_at`. `~/store-backups/postgres/` now holds 8 backups (retention 5; owner decision).
+
+**Limit:** Local synthetic data only; S2.4 step 2 (holds) not started; no application code uses the tables; no CI.
