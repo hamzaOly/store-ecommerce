@@ -2311,3 +2311,20 @@ Approval required before next stage: Yes — owner acceptance of L03, L07, L10, 
 **Open items carried forward:** O1b before the first Stage 2 merge; A1–A6; B1, B2 and B5; C1, C2, C4–C6; E1–E6; F1–F5; G1–G6; H1–H4.
 
 **Limit:** This acceptance covers S2.8 only. It is not the Stage 2 acceptance gate and does not authorize O1b, a pull request, a merge to `main`, any deployment or Stage 3; each needs a separate owner decision. Local synthetic data only.
+
+## Stage 2 O1b — migration checksum lock check against main (2026-11-29)
+
+**Purpose:** Close open item O1b: confirm, with Git on the host, that existing lines of `apps/api/prisma/migration-checksums.txt` are unchanged relative to `main`, before any Stage 2 merge. Read-only Git commands only, approved by the owner.
+
+| # | Check | Result |
+|---|---|---|
+| G1 | `git fetch origin`; `main`, `origin/main` and branch heads | Exit 0; `main` = `origin/main` = `ba4f50d`; branch `f4c14c5`; `main` is an ancestor of the branch |
+| G2 | The lock file on `main` | Absent (`path … exists on disk, but not in 'main'`): no Stage 2 migration exists on `main`, so no existing line can have changed |
+| G3 | `git diff main...stage-2/data-model` of the lock file | 0 deleted lines, 16 added lines |
+| G4 | `git log -p main..stage-2/data-model` of the lock file (15 commits) | 0 deleted lines and 16 added lines across the whole branch history: every checksum line was appended once and never changed after its commit |
+| G5 | Migration files changed in more than one commit | Only `20261126000000_init_privileges` (`0457bbd`, `6adadf4`, both 2026-11-26), the one-time exception recorded in S2.1 step 6 decision 4, two days before the lock file existed (`1abcf51`, 2026-11-28); no migration changed after the lock |
+| G6 | Each `migration.sql` against its lock line | 16 migrations, 16 lock lines, no mismatch |
+
+**Result:** O1b is closed. The checksum lock is append-only on the branch, and no migration has changed since the lock was introduced. `db:verify-migrations` continues to guard the lock, the files and `store_dev` together.
+
+**Limit:** A check of the branch only; it does not accept Stage 2 or authorize a pull request, a merge to `main` or any deployment.
