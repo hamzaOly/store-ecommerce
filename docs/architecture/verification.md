@@ -2099,3 +2099,24 @@ Approval required before next stage: Yes — owner acceptance of L03, L07, L10, 
 **Status:** S2.7 authorized, not started. Planned next step: read-only inspection of the refund and finance sections of `domain-model.md`, `release-v1.5.md` and the BD14 baseline.
 
 **Limit:** Documentation only.
+
+## Stage 2 S2.7 refunds and ledger design decisions — 2026-11-29
+
+**Unit boundaries:** S2.7 covers KWD wallet refund requests, Finance and Store Owner approvals, refund executions with outbound transfer proof, the INSERT-only financial postings and `product_costs`. Full revenue and profit reports, reconciliation UI and accounting exports belong to Stage 10; audit and outbox to S2.8. Release one is KWD-only, so the original-USD refund fields of `domain-model.md` are superseded (CR02).
+
+**Decisions (2026-11-29, owner pre-approved recommendations):**
+
+| ID | Decision |
+|---|---|
+| S27-1 | S2.7 is delivered in two steps: step 1 refund lifecycle; step 2 financial postings and product costs |
+| S27-2 | `refund_policies` is versioned with no seed and holds `owner_approval_threshold_fils`; the threshold applies to the cumulative refunded amount per order, so splitting requests cannot avoid Owner approval (BD14). With no active policy every refund needs Store Owner approval: a missing threshold never means unlimited authority. The threshold value stays an owner decision before activation |
+| S27-3 | `refund_requests` holds order, amount in fils, reason (OVERPAYMENT, LATE_PAYMENT, CANCELLED_ORDER, SUPPLIER_SHORTAGE, FAILED_DELIVERY, PAYMENT_ERROR, LEGAL_REMEDY), an idempotency key UNIQUE per order, the requester and the policy snapshot. FINANCE may request any reason; SALES only SUPPLIER_SHORTAGE (Q07). The trigger computes `owner_approval_required`; under the order row lock, non-FAILED requests may not exceed the verified credits of the order (pending and UNKNOWN refunds hold capacity) |
+| S27-4 | `refund_approvals` is INSERT-only, at most one FINANCE and one OWNER approval per request. FINANCE approval needs an active FINANCE role and an approver other than the requester; OWNER approval needs an active STORE_OWNER role, follows the Finance approval and is accepted only when required |
+| S27-5 | `refund_executions` is INSERT-only, by an active FINANCE role, after the required approvals. Outcomes TRANSFER_SENT, VERIFIED_COMPLETE, UNKNOWN or FAILED; an outbound reference and evidence pointer are required except for FAILED; the outbound reference is UNIQUE per wallet code. Transitions: approved → TRANSFER_SENT, UNKNOWN or FAILED; TRANSFER_SENT → VERIFIED_COMPLETE, UNKNOWN or FAILED; UNKNOWN → VERIFIED_COMPLETE or FAILED; VERIFIED_COMPLETE and FAILED are final; FAILED releases capacity |
+| S27-6 | The refund status (REQUESTED, APPROVED_FINANCE, OWNER_APPROVAL_REQUIRED, APPROVED_OWNER, TRANSFER_SENT, VERIFIED_COMPLETE, UNKNOWN, FAILED) is a column on `refund_requests` written only by `SECURITY DEFINER` triggers; the order payment status is not changed by refunds in Stage 2 (separate statuses, CR17) |
+| S27-7 | Step 2: `financial_postings` is INSERT-only for every role and holds signed amounts in fils, a kind, a UNIQUE posting key and an optional reversal link; triggers post a CUSTOMER_RECEIPT for each verified credit and a CUSTOMER_REFUND when a refund reaches VERIFIED_COMPLETE; Finance records manual STORE_EXPENSE postings (for example a carrier return fee, F5) with evidence; corrections are reversing postings, never updates (D4) |
+| S27-8 | Step 2: `product_costs` is INSERT-only cost history per variant in fils with `valid_from` (B3) |
+
+**Open values (not invented):** the Owner approval threshold and any aggregation window; legal refund deadlines and escalation; accounting categories beyond the kinds above.
+
+**Limit:** Documentation of design decisions only; no schema, migration or test created.
