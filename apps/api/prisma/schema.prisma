@@ -121,6 +121,10 @@ model User {
   supplierReceipts       SupplierReceipt[]
   shipments              Shipment[]
   trackingEvents         TrackingEvent[]
+  refundPolicies         RefundPolicy[]
+  refundRequests         RefundRequest[]
+  refundApprovals        RefundApproval[]
+  refundExecutions       RefundExecution[]
 
   @@map("users")
 }
@@ -627,6 +631,7 @@ model Order {
   availabilityChecks   SupplierAvailabilityCheck[]
   purchaseOrders       SupplierPurchaseOrder[]
   shipments            Shipment[]
+  refundRequests       RefundRequest[]
 
   @@unique([userId, checkoutKey])
   @@index([userId, status])
@@ -823,6 +828,7 @@ model WalletMethod {
   creator             User                       @relation(fields: [createdBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
   transferClaims      TransferClaim[]
   creditVerifications WalletCreditVerification[]
+  refundExecutions    RefundExecution[]
 
   @@unique([code, version])
   @@unique([id, code])
@@ -1256,4 +1262,117 @@ model TrackingEvent {
   @@unique([shipmentId, eventReference])
   @@index([shipmentId, recordedAt])
   @@map("tracking_events")
+}
+
+enum RefundReason {
+  OVERPAYMENT
+  LATE_PAYMENT
+  CANCELLED_ORDER
+  SUPPLIER_SHORTAGE
+  FAILED_DELIVERY
+  PAYMENT_ERROR
+  LEGAL_REMEDY
+
+  @@map("refund_reason")
+}
+
+enum RefundStatus {
+  REQUESTED
+  APPROVED_FINANCE
+  OWNER_APPROVAL_REQUIRED
+  APPROVED_OWNER
+  TRANSFER_SENT
+  VERIFIED_COMPLETE
+  UNKNOWN
+  FAILED
+
+  @@map("refund_status")
+}
+
+enum RefundApprovalKind {
+  FINANCE
+  OWNER
+
+  @@map("refund_approval_kind")
+}
+
+enum RefundOutcome {
+  TRANSFER_SENT
+  VERIFIED_COMPLETE
+  UNKNOWN
+  FAILED
+
+  @@map("refund_outcome")
+}
+
+model RefundPolicy {
+  id                         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  version                    Int      @unique
+  ownerApprovalThresholdFils BigInt   @map("owner_approval_threshold_fils")
+  activeFrom                 DateTime @map("active_from") @db.Timestamptz(3)
+  createdBy                  String   @map("created_by") @db.Uuid
+  createdAt                  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  creator  User            @relation(fields: [createdBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  requests RefundRequest[]
+
+  @@map("refund_policies")
+}
+
+model RefundRequest {
+  id                    String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  orderId               String       @map("order_id") @db.Uuid
+  requestKey            String       @map("request_key")
+  amountFils            BigInt       @map("amount_fils")
+  reason                RefundReason
+  status                RefundStatus @default(REQUESTED)
+  ownerApprovalRequired Boolean      @default(true) @map("owner_approval_required")
+  policyId              String?      @map("policy_id") @db.Uuid
+  requestedBy           String       @map("requested_by") @db.Uuid
+  requestedAt           DateTime     @default(now()) @map("requested_at") @db.Timestamptz(3)
+  statusChangedAt       DateTime     @default(now()) @map("status_changed_at") @db.Timestamptz(3)
+
+  order      Order             @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  policy     RefundPolicy?     @relation(fields: [policyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  requester  User              @relation(fields: [requestedBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  approvals  RefundApproval[]
+  executions RefundExecution[]
+
+  @@unique([orderId, requestKey])
+  @@index([status])
+  @@map("refund_requests")
+}
+
+model RefundApproval {
+  id         String             @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  requestId  String             @map("request_id") @db.Uuid
+  kind       RefundApprovalKind
+  approvedBy String             @map("approved_by") @db.Uuid
+  approvedAt DateTime           @default(now()) @map("approved_at") @db.Timestamptz(3)
+
+  request  RefundRequest @relation(fields: [requestId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  approver User          @relation(fields: [approvedBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([requestId, kind])
+  @@map("refund_approvals")
+}
+
+model RefundExecution {
+  id                String        @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  requestId         String        @map("request_id") @db.Uuid
+  outcome           RefundOutcome
+  walletMethodId    String?       @map("wallet_method_id") @db.Uuid
+  walletCode        String?       @map("wallet_code")
+  outboundReference String?       @map("outbound_reference")
+  evidenceObjectKey String?       @map("evidence_object_key")
+  evidenceSha256    Bytes?        @map("evidence_sha256")
+  executedBy        String        @map("executed_by") @db.Uuid
+  executedAt        DateTime      @default(now()) @map("executed_at") @db.Timestamptz(3)
+
+  request      RefundRequest @relation(fields: [requestId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  walletMethod WalletMethod? @relation(fields: [walletMethodId, walletCode], references: [id, code], onDelete: Restrict, onUpdate: Restrict)
+  executor     User          @relation(fields: [executedBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([requestId, executedAt])
+  @@map("refund_executions")
 }

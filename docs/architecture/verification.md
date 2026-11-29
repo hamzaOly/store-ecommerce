@@ -2120,3 +2120,26 @@ Approval required before next stage: Yes — owner acceptance of L03, L07, L10, 
 **Open values (not invented):** the Owner approval threshold and any aggregation window; legal refund deadlines and escalation; accounting categories beyond the kinds above.
 
 **Limit:** Documentation of design decisions only; no schema, migration or test created.
+
+## Stage 2 S2.7 step 1 — refund lifecycle schema and migration (2026-11-29)
+
+**Purpose:** Implement S2.7 step 1 (S27-1 to S27-6): refund policies, requests, Finance and Store Owner approvals and executions with outbound transfer proof. Run under the owner's S2.7 batch approval.
+
+**Changes:** `schema.prisma`: enums `refund_reason`, `refund_status`, `refund_approval_kind` and `refund_outcome`, 4 models and back-relations. Migration `20261129220000_refunds`: generated SQL without comments (4 types, 4 tables, 8 FK, 3 UNIQUE, 2 indexes), a partial expression UNIQUE index on `(wallet_code, lower(outbound_reference))`, 6 CHECK constraints, a role helper `refund_staff_check` (EXECUTE granted to `store_app` only, as `supplier_staff_check`) and four triggers: `refund_requests_before_insert` (role by reason, order row lock, capacity against verified credits counting every non-FAILED request, latest active policy and cumulative Owner-approval rule), `refund_requests_guard` (no direct update), `refund_approvals_before_insert` and `refund_executions_before_insert` (both `SECURITY DEFINER`, row lock on the request, transitions, separation of requester and Finance approver, outbound reference rules). Grants: INSERT on the four tables; no UPDATE or DELETE. New test file `test/db/refunds.db-spec.ts` (22 tests, one concurrency test).
+
+| # | Check | Result |
+|---|---|---|
+| S1 | `prisma validate`; format preview; `prisma format`; `--check`; `migrate diff` | Valid; whitespace only; no DROP and no ALTER of existing tables |
+| S2 | Checksum; `db:verify-migrations`; `db:check` | `OK: 13 migrations, 12 applied`; `No difference detected.` |
+| T1 | Prettier (formatting only); `tsc`; oxlint; disposable `test:db` | Pass; 259 passed at the first run |
+| N1 | Drop each of the four triggers in turn | 5 (including the concurrency test), 1, 6 and 4 dependent tests failed |
+| N2 | Drop each of the six CHECKs and four UNIQUE indexes in turn | All failed dependent tests except the refund policy CHECK and version index, which had no test; a policy test was added and each then failed it. The approval (request, kind) UNIQUE index stays a second layer: the transition trigger rejects a second approval of the same kind first |
+| N3 | Definitions; row counts; `test:db`; `down -v` | One restored CHECK differs only in parentheses; all counts 0; 260 passed; only `store-reset-test_*` removed |
+| C1 | Concurrency | Two requests of 2000 fils against 3000 fils of credits: the second waits on the order row lock and fails with `23514`; one request remains |
+| B1 | Backup of `store_dev` | `store_dev-20261129T101836Z.dump`, mode 600, 279969 bytes, 54 tables listed, SHA-256 `884fed03471d109fb62e39b8e0282194358002d01baa5915ab55b1db79fe5d7a` |
+| D1 | `db:deploy`; `db:verify-migrations`; `db:check`; `test:db`; counts on `store_dev` | `OK: 13 migrations, 13 applied`; no difference; 260 passed; 54 to 58 tables; no leftover rows |
+| K11 | Retention after B1 | `store_dev-20261129T090551Z.dump` (SHA-256 `1cee51c5…`, as S2.5 step 2a B1) moved with `mv -n`; `sha256sum -c` OK for eleven archived files; 5 active backups |
+
+**Notes:** The Owner-approval threshold is not seeded and no value is chosen; without a policy every refund needs Store Owner approval. The order payment status is not changed by refunds in Stage 2 (S27-6). The actor checks trust `app.actor_id` as in earlier steps.
+
+**Limit:** Local synthetic data only; S2.7 step 2 (financial postings and product costs) not started; no application code uses the tables; no CI.
