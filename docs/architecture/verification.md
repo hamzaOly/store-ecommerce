@@ -2218,3 +2218,23 @@ Approval required before next stage: Yes — owner acceptance of L03, L07, L10, 
 **Status:** S2.8 authorized, not started. Planned next step: read-only inspection of the audit, outbox and idempotency requirements.
 
 **Limit:** Documentation only.
+
+## Stage 2 S2.8 audit, outbox and idempotency design decisions — 2026-11-29
+
+**Unit boundaries:** S2.8 covers append-only audit logs and security events, a durable outbox for internal notifications and idempotency records. Delivery workers, alerting, retention purges and audit reports belong to Stages 6, 9 and 12. Existing per-domain history tables (for example `order_status_events`, tracking events, financial postings) stay the authoritative domain history; `audit_logs` records actions across domains.
+
+**Decisions (2026-11-29, owner pre-approved recommendations):**
+
+| ID | Decision |
+|---|---|
+| S28-1 | S2.8 is delivered in two steps: step 1 `audit_logs` and `security_events`; step 2 `outbox_events` and `idempotency_records` |
+| S28-2 | `audit_logs`: actor kind (USER or SERVICE), actor (the session actor for USER, none for SERVICE), entity type, entity ID, action, result (SUCCEEDED, DENIED, FAILED), correlation ID, details as a JSON object of at most 4096 bytes whose top-level keys exclude a denylist (password, token, otp, secret, phone, address, card), and a trigger-stamped time |
+| S28-3 | `security_events`: event type, severity (INFO, WARNING, HIGH, CRITICAL), optional subject user, an optional 32-byte network fingerprint instead of a raw IP address, correlation ID, the same details rules and a trigger-stamped time |
+| S28-4 | Both tables reject UPDATE for every role by trigger; `store_app` has INSERT only; DELETE stays possible only for the migration role (as S27-9) |
+| S28-5 | `outbox_events`: UNIQUE business key, topic, aggregate type and ID (no FK, so history outlives the aggregate), a JSON object payload of at most 2048 bytes with the same denylist, status PENDING → LEASED → DELIVERED, LEASED → PENDING (retry, attempts + 1) or FAILED, FAILED → PENDING (operator requeue); key, topic, aggregate and payload are immutable |
+| S28-6 | Triggers write outbox events in the same transaction as their source: `finance.order_created` for each new order (CR08 Finance dashboard alert) and `sales.order_paid` for each Sales handoff (CR12); payloads hold the order ID and the public order reference only |
+| S28-7 | `idempotency_records`: scope (principal, operation and version), key, 32-byte canonical request hash, status IN_PROGRESS → COMPLETED or FAILED, optional resource type and ID, optional response code, completion time and a required expiry chosen by the application; UNIQUE (scope, key); scope, key and hash are immutable |
+
+**Open values (not invented):** audit and idempotency retention periods (Q09), outbox retry limits and backoff, alert routing.
+
+**Limit:** Documentation of design decisions only; no schema, migration or test created.
