@@ -1,6 +1,7 @@
 import { randomBytes, randomInt } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import pg from 'pg';
+import { verifyPayment } from './payment-fixture.js';
 
 const CHECK = '23514';
 const UNIQUE = '23505';
@@ -768,6 +769,368 @@ describe('store_app supplier privileges (db)', () => {
     ['DELETE FROM app.supplier_availability_checks', []],
     ['UPDATE app.order_fulfillment_groups SET supplier_id = NULL', []],
     ['UPDATE app.fulfillment_allocations SET offer_id = NULL', []],
+  ])('denies %s', async (sql: string, params: unknown[]) => {
+    await expect(app.query(sql, params)).rejects.toMatchObject({
+      code: INSUFFICIENT_PRIVILEGE,
+    });
+  });
+});
+
+const PO = `INSERT INTO app.supplier_purchase_orders (supplier_id, order_id, group_id, merchant_reference, status, created_by, updated_at) VALUES ($1, $2, $3, $4, 'CONFIRMED', $5, now()) RETURNING id`;
+const PO_ITEM = `INSERT INTO app.supplier_purchase_order_items (purchase_order_id, allocation_id, offer_id, quantity, unit_cost_fils) VALUES ($1, $2, $3, $4, 1) RETURNING id`;
+const CONFIRM = `INSERT INTO app.supplier_confirmations (purchase_order_item_id, accepted_quantity, confirmed_unit_cost_fils, evidence_reference, confirmed_by) VALUES ($1, $2, 1200, 'WhatsApp note', $3)`;
+const FAILURE = `INSERT INTO app.supplier_failures (purchase_order_item_id, reason, affected_quantity, evidence_reference, recorded_by) VALUES ($1, $2, $3, 'Phone call', $4)`;
+
+type Procurement = {
+  order: string;
+  item: string;
+  group: string;
+  allocations: string[];
+};
+
+async function procure(
+  client: pg.Client,
+  y: Yard,
+  paid = true,
+): Promise<Procurement> {
+  const { order, item } = await placeOrder(client, y);
+  const group = await one(client, GROUP, [order, 'SUPPLIER', null, y.supplier]);
+  const allocations: string[] = [];
+  for (let n = 0; n < 2; n += 1) {
+    allocations.push(
+      await one(client, ALLOCATE, [
+        group,
+        order,
+        item,
+        y.variant,
+        'SUPPLIER',
+        null,
+        y.offer,
+        1,
+      ]),
+    );
+  }
+  await client.query(
+    `INSERT INTO app.supplier_offer_costs (offer_id, cost_fils, currency, valid_from, created_by) VALUES ($1, 1100, 'KWD', now() - interval '1 day', $2), ($1, 1200, 'KWD', now() - interval '1 hour', $2), ($1, 9900, 'KWD', now() + interval '1 day', $2)`,
+    [y.offer, y.admin],
+  );
+  if (paid) {
+    await verifyPayment(client, order, 3000);
+  }
+  await actor(client, y.sales);
+  return { order, item, group, allocations };
+}
+
+async function poStatus(client: pg.Client, po: string): Promise<string> {
+  const { rows } = await client.query<{ status: string }>(
+    'SELECT status::text FROM app.supplier_purchase_orders WHERE id = $1',
+    [po],
+  );
+  return rows[0].status;
+}
+
+describe('supplier purchase orders (db)', () => {
+  const owner = connect('store_migrator', 'pg_migrator_password');
+
+  beforeAll(async () => {
+    await owner.connect();
+  });
+
+  afterAll(async () => {
+    await owner.end();
+  });
+
+  it('opens a purchase order only for a paid order and its supplier group', () =>
+    inRollback(owner, async () => {
+      const y = await yard(owner);
+      const unpaid = await procure(owner, y, false);
+      await rejects(owner, CHECK, PO, [
+        y.supplier,
+        unpaid.order,
+        unpaid.group,
+        `PO-${tag()}`,
+        y.sales,
+      ]);
+      const p = await procure(owner, y);
+      const rival = await supplier(owner);
+      await rejects(owner, CHECK, PO, [
+        rival,
+        p.order,
+        p.group,
+        `PO-${tag()}`,
+        y.sales,
+      ]);
+      const store = await one(owner, GROUP, [
+        p.order,
+        'WAREHOUSE',
+        y.warehouse,
+        null,
+      ]);
+      await rejects(owner, CHECK, PO, [
+        y.supplier,
+        p.order,
+        store,
+        `PO-${tag()}`,
+        y.sales,
+      ]);
+      const ref = `PO-${tag()}`;
+      const po = await one(owner, PO, [
+        y.supplier,
+        p.order,
+        p.group,
+        ref,
+        y.sales,
+      ]);
+      expect(await poStatus(owner, po)).toBe('AWAITING_CONFIRMATION');
+      await rejects(owner, UNIQUE, PO, [
+        y.supplier,
+        p.order,
+        p.group,
+        ref,
+        y.sales,
+      ]);
+      await rejects(owner, CHECK, PO, [
+        y.supplier,
+        p.order,
+        p.group,
+        ' PO-1',
+        y.sales,
+      ]);
+    }));
+
+  it('rejects purchase orders from non-Sales staff or another actor', () =>
+    inRollback(owner, async () => {
+      const y = await yard(owner);
+      const p = await procure(owner, y);
+      await rejects(owner, CHECK, PO, [
+        y.supplier,
+        p.order,
+        p.group,
+        `PO-${tag()}`,
+        y.finance,
+      ]);
+      await actor(owner, y.finance);
+      await rejects(owner, INSUFFICIENT_PRIVILEGE, PO, [
+        y.supplier,
+        p.order,
+        p.group,
+        `PO-${tag()}`,
+        y.finance,
+      ]);
+    }));
+
+  it('snapshots the current valid cost on each item', () =>
+    inRollback(owner, async () => {
+      const y = await yard(owner);
+      const p = await procure(owner, y);
+      const po = await one(owner, PO, [
+        y.supplier,
+        p.order,
+        p.group,
+        `PO-${tag()}`,
+        y.sales,
+      ]);
+      const item = await one(owner, PO_ITEM, [
+        po,
+        p.allocations[0],
+        y.offer,
+        1,
+      ]);
+      const { rows } = await owner.query<{ cost: string; currency: string }>(
+        'SELECT unit_cost_fils::text AS cost, currency FROM app.supplier_purchase_order_items WHERE id = $1',
+        [item],
+      );
+      expect(rows[0]).toEqual({ cost: '1200', currency: 'KWD' });
+      await rejects(owner, UNIQUE, PO_ITEM, [po, p.allocations[0], y.offer, 1]);
+    }));
+
+  it('rejects items outside the supplier allocation or without a cost', () =>
+    inRollback(owner, async () => {
+      const y = await yard(owner);
+      const p = await procure(owner, y);
+      const po = await one(owner, PO, [
+        y.supplier,
+        p.order,
+        p.group,
+        `PO-${tag()}`,
+        y.sales,
+      ]);
+      await rejects(owner, CHECK, PO_ITEM, [po, p.allocations[0], y.offer, 2]);
+      await rejects(owner, CHECK, PO_ITEM, [po, p.allocations[0], y.offer, 0]);
+      const otherOffer = await one(owner, OFFER, [
+        y.supplier,
+        y.otherVariant,
+        `EXT-${tag()}`,
+        3,
+        1,
+        null,
+        true,
+      ]);
+      await rejects(owner, CHECK, PO_ITEM, [
+        po,
+        p.allocations[0],
+        otherOffer,
+        1,
+      ]);
+      await owner.query(
+        `UPDATE app.fulfillment_allocations SET state = 'CANCELLED', updated_at = now() WHERE id = $1`,
+        [p.allocations[1]],
+      );
+      const store = await one(owner, GROUP, [
+        p.order,
+        'WAREHOUSE',
+        y.warehouse,
+        null,
+      ]);
+      const stock = await one(owner, ALLOCATE, [
+        store,
+        p.order,
+        p.item,
+        y.variant,
+        'WAREHOUSE',
+        y.inventory,
+        null,
+        1,
+      ]);
+      await rejects(owner, CHECK, PO_ITEM, [po, stock, y.offer, 1]);
+      await rejects(owner, CHECK, PO_ITEM, [po, p.allocations[1], y.offer, 1]);
+      await owner.query(
+        'DELETE FROM app.supplier_offer_costs WHERE offer_id = $1',
+        [y.offer],
+      );
+      await rejects(owner, CHECK, PO_ITEM, [po, p.allocations[0], y.offer, 1]);
+    }));
+
+  it('derives the purchase order status from item confirmations', () =>
+    inRollback(owner, async () => {
+      const y = await yard(owner);
+      const p = await procure(owner, y);
+      const open = async (): Promise<{ po: string; items: string[] }> => {
+        const po = await one(owner, PO, [
+          y.supplier,
+          p.order,
+          p.group,
+          `PO-${tag()}`,
+          y.sales,
+        ]);
+        const items = [
+          await one(owner, PO_ITEM, [po, p.allocations[0], y.offer, 1]),
+          await one(owner, PO_ITEM, [po, p.allocations[1], y.offer, 1]),
+        ];
+        return { po, items };
+      };
+      const full = await open();
+      await owner.query(CONFIRM, [full.items[0], 1, y.sales]);
+      expect(await poStatus(owner, full.po)).toBe('AWAITING_CONFIRMATION');
+      await owner.query(CONFIRM, [full.items[1], 1, y.sales]);
+      expect(await poStatus(owner, full.po)).toBe('CONFIRMED');
+      await rejects(owner, UNIQUE, CONFIRM, [full.items[1], 1, y.sales]);
+      await rejects(owner, CHECK, PO_ITEM, [
+        full.po,
+        p.allocations[0],
+        y.offer,
+        1,
+      ]);
+      const partial = await open();
+      await owner.query(CONFIRM, [partial.items[0], 1, y.sales]);
+      await owner.query(CONFIRM, [partial.items[1], 0, y.sales]);
+      expect(await poStatus(owner, partial.po)).toBe('PARTIAL');
+      const rejected = await open();
+      await owner.query(CONFIRM, [rejected.items[0], 0, y.sales]);
+      await owner.query(CONFIRM, [rejected.items[1], 0, y.sales]);
+      expect(await poStatus(owner, rejected.po)).toBe('REJECTED');
+    }));
+
+  it('rejects invalid confirmations and direct derived statuses', () =>
+    inRollback(owner, async () => {
+      const y = await yard(owner);
+      const p = await procure(owner, y);
+      const po = await one(owner, PO, [
+        y.supplier,
+        p.order,
+        p.group,
+        `PO-${tag()}`,
+        y.sales,
+      ]);
+      const item = await one(owner, PO_ITEM, [
+        po,
+        p.allocations[0],
+        y.offer,
+        1,
+      ]);
+      await rejects(owner, CHECK, CONFIRM, [item, 2, y.sales]);
+      await rejects(owner, CHECK, CONFIRM, [item, -1, y.sales]);
+      await actor(owner, y.finance);
+      await rejects(owner, INSUFFICIENT_PRIVILEGE, CONFIRM, [
+        item,
+        1,
+        y.finance,
+      ]);
+      const set = `UPDATE app.supplier_purchase_orders SET status = $2, updated_at = now() WHERE id = $1`;
+      for (const status of ['CONFIRMED', 'PARTIAL', 'REJECTED']) {
+        await rejects(owner, CHECK, set, [po, status]);
+      }
+      await owner.query(set, [po, 'ESCALATED']);
+      await rejects(owner, CHECK, set, [po, 'AWAITING_CONFIRMATION']);
+      await owner.query(set, [po, 'UNKNOWN']);
+    }));
+
+  it('records supplier failures as evidence', () =>
+    inRollback(owner, async () => {
+      const y = await yard(owner);
+      const p = await procure(owner, y);
+      const po = await one(owner, PO, [
+        y.supplier,
+        p.order,
+        p.group,
+        `PO-${tag()}`,
+        y.sales,
+      ]);
+      const item = await one(owner, PO_ITEM, [
+        po,
+        p.allocations[0],
+        y.offer,
+        1,
+      ]);
+      await owner.query(FAILURE, [item, 'STOCK_REJECTED', 1, y.sales]);
+      await owner.query(FAILURE, [item, 'TIMEOUT', 1, y.sales]);
+      await rejects(owner, CHECK, FAILURE, [item, 'TIMEOUT', 2, y.sales]);
+      await rejects(owner, CHECK, FAILURE, [item, 'TIMEOUT', 0, y.sales]);
+      await actor(owner, y.finance);
+      await rejects(owner, INSUFFICIENT_PRIVILEGE, FAILURE, [
+        item,
+        'TIMEOUT',
+        1,
+        y.finance,
+      ]);
+      const { rows } = await owner.query<{ fresh: boolean }>(
+        `SELECT bool_and(recorded_at = now()::timestamptz(3)) AS fresh FROM app.supplier_failures WHERE purchase_order_item_id = $1`,
+        [item],
+      );
+      expect(rows[0].fresh).toBe(true);
+    }));
+});
+
+describe('store_app procurement privileges (db)', () => {
+  const app = connect('store_app', 'pg_app_password');
+
+  beforeAll(async () => {
+    await app.connect();
+  });
+
+  afterAll(async () => {
+    await app.end();
+  });
+
+  it.each([
+    ['UPDATE app.supplier_purchase_orders SET merchant_reference = $1', ['x']],
+    ['DELETE FROM app.supplier_purchase_orders', []],
+    ['UPDATE app.supplier_purchase_order_items SET quantity = 1', []],
+    ['DELETE FROM app.supplier_purchase_order_items', []],
+    ['UPDATE app.supplier_confirmations SET accepted_quantity = 1', []],
+    ['DELETE FROM app.supplier_confirmations', []],
+    ['UPDATE app.supplier_failures SET affected_quantity = 1', []],
+    ['DELETE FROM app.supplier_failures', []],
   ])('denies %s', async (sql: string, params: unknown[]) => {
     await expect(app.query(sql, params)).rejects.toMatchObject({
       code: INSUFFICIENT_PRIVILEGE,

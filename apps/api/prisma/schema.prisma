@@ -115,6 +115,9 @@ model User {
   salesLinkEvents        SalesLinkEvent[]
   supplierOfferCosts     SupplierOfferCost[]
   availabilityChecks     SupplierAvailabilityCheck[]
+  purchaseOrders         SupplierPurchaseOrder[]
+  supplierConfirmations  SupplierConfirmation[]
+  supplierFailures       SupplierFailure[]
 
   @@map("users")
 }
@@ -619,6 +622,7 @@ model Order {
   salesHandoff         SalesHandoff?
   salesLinkEvents      SalesLinkEvent[]
   availabilityChecks   SupplierAvailabilityCheck[]
+  purchaseOrders       SupplierPurchaseOrder[]
 
   @@unique([userId, checkoutKey])
   @@index([userId, status])
@@ -734,10 +738,11 @@ model OrderFulfillmentGroup {
   createdAt   DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  order       Order                   @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  warehouse   Warehouse?              @relation(fields: [warehouseId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  supplier    Supplier?               @relation(fields: [supplierId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  allocations FulfillmentAllocation[]
+  order          Order                   @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  warehouse      Warehouse?              @relation(fields: [warehouseId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  supplier       Supplier?               @relation(fields: [supplierId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  allocations    FulfillmentAllocation[]
+  purchaseOrders SupplierPurchaseOrder[]
 
   @@unique([id, orderId])
   @@index([orderId])
@@ -759,11 +764,12 @@ model FulfillmentAllocation {
   createdAt   DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  group        OrderFulfillmentGroup @relation(fields: [groupId, orderId], references: [id, orderId], onDelete: Restrict, onUpdate: Restrict)
-  orderItem    OrderItem             @relation(fields: [orderItemId, variantId], references: [id, variantId], onDelete: Restrict, onUpdate: Restrict)
-  inventory    Inventory?            @relation(fields: [inventoryId, variantId], references: [id, variantId], onDelete: Restrict, onUpdate: Restrict)
-  offer        SupplierOffer?        @relation(fields: [offerId, variantId], references: [id, variantId], onDelete: Restrict, onUpdate: Restrict)
-  reservations StockReservation[]
+  group              OrderFulfillmentGroup       @relation(fields: [groupId, orderId], references: [id, orderId], onDelete: Restrict, onUpdate: Restrict)
+  orderItem          OrderItem                   @relation(fields: [orderItemId, variantId], references: [id, variantId], onDelete: Restrict, onUpdate: Restrict)
+  inventory          Inventory?                  @relation(fields: [inventoryId, variantId], references: [id, variantId], onDelete: Restrict, onUpdate: Restrict)
+  offer              SupplierOffer?              @relation(fields: [offerId, variantId], references: [id, variantId], onDelete: Restrict, onUpdate: Restrict)
+  reservations       StockReservation[]
+  purchaseOrderItems SupplierPurchaseOrderItem[]
 
   @@unique([id, inventoryId])
   @@index([groupId])
@@ -1008,6 +1014,7 @@ model Supplier {
 
   offers            SupplierOffer[]
   fulfillmentGroups OrderFulfillmentGroup[]
+  purchaseOrders    SupplierPurchaseOrder[]
 
   @@map("suppliers")
 }
@@ -1024,11 +1031,12 @@ model SupplierOffer {
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  supplier    Supplier                    @relation(fields: [supplierId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  variant     ProductVariant              @relation(fields: [variantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  costs       SupplierOfferCost[]
-  checks      SupplierAvailabilityCheck[]
-  allocations FulfillmentAllocation[]
+  supplier           Supplier                    @relation(fields: [supplierId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  variant            ProductVariant              @relation(fields: [variantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  costs              SupplierOfferCost[]
+  checks             SupplierAvailabilityCheck[]
+  allocations        FulfillmentAllocation[]
+  purchaseOrderItems SupplierPurchaseOrderItem[]
 
   @@unique([supplierId, variantId])
   @@unique([supplierId, externalSku])
@@ -1069,4 +1077,100 @@ model SupplierAvailabilityCheck {
 
   @@index([orderId, checkedAt])
   @@map("supplier_availability_checks")
+}
+
+enum SupplierStatus {
+  AWAITING_CONFIRMATION
+  CONFIRMED
+  PARTIAL
+  REJECTED
+  UNKNOWN
+  ESCALATED
+
+  @@map("supplier_status")
+}
+
+enum SupplierFailureReason {
+  STOCK_REJECTED
+  TIMEOUT
+  PRICE_CHANGED
+  FULFILLMENT_FAILED
+  CANCELLED
+
+  @@map("supplier_failure_reason")
+}
+
+model SupplierPurchaseOrder {
+  id                String         @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  supplierId        String         @map("supplier_id") @db.Uuid
+  orderId           String         @map("order_id") @db.Uuid
+  groupId           String         @map("group_id") @db.Uuid
+  merchantReference String         @map("merchant_reference")
+  status            SupplierStatus @default(AWAITING_CONFIRMATION)
+  createdBy         String         @map("created_by") @db.Uuid
+  createdAt         DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  supplier Supplier                    @relation(fields: [supplierId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  order    Order                       @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  group    OrderFulfillmentGroup       @relation(fields: [groupId, orderId], references: [id, orderId], onDelete: Restrict, onUpdate: Restrict)
+  creator  User                        @relation(fields: [createdBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  items    SupplierPurchaseOrderItem[]
+
+  @@unique([supplierId, merchantReference])
+  @@index([orderId])
+  @@index([groupId])
+  @@map("supplier_purchase_orders")
+}
+
+model SupplierPurchaseOrderItem {
+  id              String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  purchaseOrderId String   @map("purchase_order_id") @db.Uuid
+  allocationId    String   @map("allocation_id") @db.Uuid
+  offerId         String   @map("offer_id") @db.Uuid
+  quantity        Int
+  unitCostFils    BigInt   @map("unit_cost_fils")
+  currency        String   @default("KWD") @db.Char(3)
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  purchaseOrder SupplierPurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  allocation    FulfillmentAllocation @relation(fields: [allocationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  offer         SupplierOffer         @relation(fields: [offerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  confirmation  SupplierConfirmation?
+  failures      SupplierFailure[]
+
+  @@unique([purchaseOrderId, allocationId])
+  @@index([allocationId])
+  @@map("supplier_purchase_order_items")
+}
+
+model SupplierConfirmation {
+  id                    String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  purchaseOrderItemId   String   @unique @map("purchase_order_item_id") @db.Uuid
+  acceptedQuantity      Int      @map("accepted_quantity")
+  confirmedUnitCostFils BigInt   @map("confirmed_unit_cost_fils")
+  evidenceReference     String   @map("evidence_reference")
+  confirmedBy           String   @map("confirmed_by") @db.Uuid
+  confirmedAt           DateTime @default(now()) @map("confirmed_at") @db.Timestamptz(3)
+
+  item      SupplierPurchaseOrderItem @relation(fields: [purchaseOrderItemId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  confirmer User                      @relation(fields: [confirmedBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@map("supplier_confirmations")
+}
+
+model SupplierFailure {
+  id                  String                @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  purchaseOrderItemId String                @map("purchase_order_item_id") @db.Uuid
+  reason              SupplierFailureReason
+  affectedQuantity    Int                   @map("affected_quantity")
+  evidenceReference   String                @map("evidence_reference")
+  recordedBy          String                @map("recorded_by") @db.Uuid
+  recordedAt          DateTime              @default(now()) @map("recorded_at") @db.Timestamptz(3)
+
+  item     SupplierPurchaseOrderItem @relation(fields: [purchaseOrderItemId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  recorder User                      @relation(fields: [recordedBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([purchaseOrderItemId, recordedAt])
+  @@map("supplier_failures")
 }

@@ -1974,3 +1974,34 @@ Approval required before next stage: Yes — owner acceptance of L03, L07, L10, 
 **Notes:** A supplier allocation cannot hold warehouse stock: a reservation's composite FK needs the allocation's inventory row, which a supplier allocation does not have (shown by a test). Supplier and offer maintenance is not role-checked by the database (S26-9, as E1).
 
 **Limit:** Local synthetic data only; S2.6 steps 2 and 3 not started; no application code uses the tables; no CI.
+
+## Stage 2 S2.6 step 2 — supplier procurement schema and migration (2026-11-29)
+
+**Purpose:** Implement S2.6 step 2 (S26-1): supplier purchase orders, items, manual confirmations and failures after verified payment (CR13). Run under the owner's S2.6 batch approval.
+
+**Decisions (2026-11-29, owner pre-approved recommendations):**
+
+| ID | Decision |
+|---|---|
+| S26-10 | A purchase order is opened only by the session actor with an active SALES role, for an OPEN order whose payment is PAID_VERIFIED or OVERPAID (CR13 final confirmation after payment), on a SUPPLIER group of the same supplier (composite FK to the group's order); the merchant reference is UNIQUE per supplier; the trigger forces the initial status AWAITING_CONFIRMATION; purchase orders hold no customer data |
+| S26-11 | Purchase order items are INSERT-only, only while the order is AWAITING_CONFIRMATION, for an ACTIVE supplier allocation of the same group and offer, up to the allocation quantity, one per (purchase order, allocation); the trigger snapshots the latest already valid offer cost in fils (no cost, no item) |
+| S26-12 | Supplier confirmations are INSERT-only, one per item, with accepted quantity up to the item quantity, the supplier's confirmed unit cost and a required evidence note, by a SALES actor; a `SECURITY DEFINER` trigger derives the status once every item is confirmed: all accepted CONFIRMED, none accepted REJECTED, otherwise PARTIAL |
+| S26-13 | The application may set the purchase order status only to UNKNOWN or ESCALATED; the other values are derived |
+| S26-14 | Supplier failures (STOCK_REJECTED, TIMEOUT, PRICE_CHANGED, FULFILLMENT_FAILED, CANCELLED) are INSERT-only evidence by a SALES actor with an affected quantity up to the item quantity; they change no status, allocation or stock; resolution belongs to the Stage 6 and 9 workflows |
+| S26-15 | A confirmed unit cost that differs from the snapshot is recorded as evidence only; no automatic customer surcharge (BD13); handling belongs to Stage 6 and S2.7 |
+
+**Changes:** `schema.prisma`: enums `supplier_status` and `supplier_failure_reason`, 4 models and back-relations. Migration `20261129200000_supplier_procurement`: generated SQL without comments (2 types, 4 tables, 11 FK, 3 UNIQUE, 4 indexes), 4 CHECK constraints, a shared role helper `supplier_staff_check` (EXECUTE granted to `store_app` only, because the triggers run as the invoking role and EXECUTE is revoked from PUBLIC by default) and six triggers: `supplier_purchase_orders_before_insert`, `supplier_purchase_orders_status_guard`, `supplier_purchase_order_items_before_insert`, `supplier_confirmations_before_insert`, `supplier_confirmations_apply` (`SECURITY DEFINER`) and `supplier_failures_before_insert`. Grants: INSERT on the four tables; UPDATE on purchase order status. `suppliers.db-spec.ts` gains 15 tests using the payment fixture.
+
+| # | Check | Result |
+|---|---|---|
+| S1 | `prisma validate`; format preview; `prisma format`; `--check`; `migrate diff` | Valid; whitespace only; no DROP and no ALTER of existing tables |
+| S2 | Checksum; `db:verify-migrations`; `db:check` | `OK: 11 migrations, 10 applied`; `No difference detected.` |
+| T1 | First `test:db` | 2 of 217 failed, both test mistakes: a warehouse allocation was added while the item quantity was already fully allocated (the trigger rejected it correctly), and an update to the unchanged status AWAITING_CONFIRMATION changed nothing; the tests were reordered; disposable recreated; 217 passed |
+| N1 | Drop each of the six triggers in turn | 6, 1, 3, 1, 1 and 1 dependent tests failed |
+| N2 | Drop each of the four CHECKs and three UNIQUE indexes in turn | All failed dependent tests except the item CHECK, whose cost and currency the trigger overwrites; a zero-quantity item test was added and then failed exactly when that CHECK was dropped |
+| N3 | Definitions before and after; row counts; `test:db`; `down -v` | One restored CHECK differs only in parentheses from the expanded `BETWEEN`; all counts 0; 217 passed; only `store-reset-test_*` removed |
+| B1 | Backup of `store_dev` | `store_dev-20261129T094951Z.dump`, mode 600, 226814 bytes, 46 tables listed, SHA-256 `6876d78f346b29080c95c83e59a04fd323427ad29e2234b68654c8e39f05daaf` |
+| D1 | `db:deploy`; `db:verify-migrations`; `db:check`; `test:db`; counts on `store_dev` | `OK: 11 migrations, 11 applied`; no difference; 217 passed; 46 to 50 tables; no leftover rows |
+| K9 | Retention after B1 | `store_dev-20261129T063634Z.dump` (SHA-256 `02277d4c…`, as S2.4 step 2 B1) moved with `mv -n`; `sha256sum -c` OK for nine archived files; 5 active backups |
+
+**Limit:** Local synthetic data only; S2.6 step 3 (shipments and tracking) not started; no application code uses the tables; no CI.
