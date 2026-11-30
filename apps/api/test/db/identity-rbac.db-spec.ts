@@ -609,6 +609,29 @@ describe('last store owner guard (db)', () => {
       expect(rowCount).toBe(1);
     }));
 
+  it('rejects a disabled owner as granter, revoker or configuration creator', () =>
+    inRollback(app, async () => {
+      const denied = {
+        code: INSUFFICIENT_PRIVILEGE,
+        message: 'grant actor lacks an active store owner role',
+      };
+      const target = await user(app, 'STAFF');
+      await as(app, o.dormant);
+      const probes: [string, unknown[]][] = [
+        [GRANT, [target, o.role, o.dormant, null, null]],
+        [OWNER_REVOKE, [o.dormant, o.partner, o.role]],
+        [
+          `INSERT INTO app.wallet_methods (code, version, name_ar, name_en, active, payee_ciphertext, payee_key_version, active_from, created_by) VALUES ($1, 1, 'ar', 'en', true, $2, 1, now(), $3)`,
+          [`w-${randomBytes(4).toString('hex')}`, bytes(60), o.dormant],
+        ],
+      ];
+      for (const [sql, params] of probes) {
+        await app.query('SAVEPOINT probe');
+        await expect(app.query(sql, params)).rejects.toMatchObject(denied);
+        await app.query('ROLLBACK TO SAVEPOINT probe');
+      }
+    }));
+
   it('lets the migrator remove the last active owner', () =>
     inRollback(migrator, async () => {
       await as(migrator, null);

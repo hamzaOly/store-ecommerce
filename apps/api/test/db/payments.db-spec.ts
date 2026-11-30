@@ -623,6 +623,25 @@ describe('wallet credit verification triggers (db)', () => {
       await rejects(owner, CHECK, VERIFY, credit(d, order, 1000));
     }));
 
+  it('rejects a disabled Finance verifier', () =>
+    inRollback(owner, async () => {
+      const d = await desk(owner);
+      const order = await placeOrder(owner, d);
+      await owner.query(
+        `UPDATE app.users SET status = 'DISABLED', updated_at = now() WHERE id = $1`,
+        [d.finance],
+      );
+      await actor(owner, d.finance);
+      await owner.query('SAVEPOINT probe');
+      await expect(
+        owner.query(VERIFY, credit(d, order, 1000)),
+      ).rejects.toMatchObject({
+        code: INSUFFICIENT_PRIVILEGE,
+        message: 'verifier lacks an active finance role',
+      });
+      await owner.query('ROLLBACK TO SAVEPOINT probe');
+    }));
+
   it('links a claim of the same order only', () =>
     inRollback(owner, async () => {
       const d = await desk(owner);

@@ -2736,7 +2736,8 @@ Approval required before next stage: Owner decision on the security review, Stag
 | SR-M4 | Fixed and tested locally | `3819260` |
 | Last Store Owner guard | Added and tested locally | `bf47845` |
 | SR-L1–SR-L4 | Deferred (table above) | — |
-| Independent review items 1 (disabled owner passes the authority check) and 2 (last-owner guard under REPEATABLE READ) | Open, Medium; owner decision needed | — |
+| Independent review item 1 (disabled owner passes the authority check) | Fixed (`20261130090000_active_user_authority`) | see below |
+| Independent review item 2 (last-owner guard under REPEATABLE READ) | Open, Medium; owner decided to fix now | — |
 | Independent review items 3, 6, 8–12 | Deferred to Stage 13 (owner decision 2026-11-30, see below) | — |
 | Independent review item 13 (migrator secret not in the runtime container) | Open for Stage 3 | — |
 | `npm audit` (all and `--omit=dev`) | `found 0 vulnerabilities`, exit 0 | — |
@@ -2769,3 +2770,21 @@ Approval required before next stage: Owner decision on the security review, Stag
 | 12 | `orders.db-spec.ts` `base()` leaves the owner as the actor after the policy insert |
 
 **Same authorization as before:** commit and push on `stage-2/security-fixes` after each step, back up before each apply to `store_dev`, restore PostgreSQL afterwards; ask before a merge into `stage-2/data-model`, any change to `main`, a force push, a deletion or Stage 3.
+
+## Stage 2 security fix — active user in every authority check (independent review item 1, 2026-11-30)
+
+**Changes:** Migration `20261130090000_active_user_authority`: `CREATE OR REPLACE` of the nine functions that check the acting user's own role: `grant_authority_check`, `refund_staff_check`, `supplier_staff_check`, `transfer_claims_before_insert`, `wallet_credit_verifications_before_insert`, `message_receipt_confirmations_before_insert`, `underpayment_notices_before_insert`, `sales_link_events_before_insert` and `supplier_availability_checks_before_insert`. Each copy is identical to its latest definition except two lines: the role query also joins `users` and requires `status = 'ACTIVE'`. `stock_movements_manual_authority` already had the condition; `last_owner_check` already counts active users only. Tests: new `active-authority.db-spec.ts` (7 tests: for each shared check or role-first trigger, an active user passes the role check, reaching the next expected outcome, and a disabled user gets `42501` with the function's message); one disabled-Finance test each in `payments.db-spec.ts` and `communications.db-spec.ts`; one `store_app` test in `identity-rbac.db-spec.ts` where a disabled owner with an unrevoked grant is refused as granter, revoker and wallet-method creator.
+
+| # | Check | Result |
+|---|---|---|
+| T1 | Fresh disposable `store-reset-test`: `db:deploy`; `test:db` | 24 migrations applied; 351 passed (13 files) at the first run |
+| N1 | Restore the previous definition of each of the nine functions in turn | 2 tests failed for `grant_authority_check`, 1 for each other function; 127 passed in the four affected files after each restore |
+| S1 | `db:verify-migrations`; `db:check`; `tsc --noEmit`; oxlint; Prettier | `OK: 24 migrations, 24 applied`; `No difference detected.`; all exit 0; 0 lint findings (22 files) |
+| C1 | `down -v` of the disposable project | Only `store-reset-test_*` removed |
+| B1 | Backup of `store_dev` | `store_dev-20261130T064234Z.dump`, mode 600, 373229 bytes, 64 tables listed, SHA-256 `8f02780c1dbb30724f929a8e4bdf8528f846bcf72d646b16ce53993b33616cf2` |
+| D1 | `db:deploy`; `db:verify-migrations`; `db:check`; `test:db` on `store_dev`; row counts | `OK: 24 migrations, 24 applied`; no difference; 351 passed; users, roles, grants, sessions, OTP, phones, orders and stock movements 0 |
+| K22 | Retention after B1 | `store_dev-20261130T054417Z.dump` (SHA-256 `4f4bc98b…`, as recorded) moved with `mv -n`; `sha256sum -c` OK; 5 active and 22 archived backups |
+
+**Cleanup (owner decision 7):** `docker compose -f compose.yaml -f compose.tooling.yaml down` exited 0 and removed the stopped PostgreSQL container and the `db` and `cache` networks, but left `store-local_egress`, because only the `api` service in profile `tools` uses it. `docker compose --profile tools -f compose.yaml -f compose.tooling.yaml down` then removed it. No volume was removed (`store-local_postgres-data`, `store-local_npm-cache`, `l10-grype-cache` remain). The PostgreSQL container was recreated by the next `up` and is stopped again.
+
+**Limit:** Local synthetic data only; no CI.

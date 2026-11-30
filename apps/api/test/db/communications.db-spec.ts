@@ -375,6 +375,24 @@ describe('message receipt confirmation triggers (db)', () => {
       ]);
     }));
 
+  it('rejects a disabled Finance confirmer', () =>
+    inRollback(owner, async () => {
+      const d = await desk(owner);
+      await owner.query(
+        `UPDATE app.users SET status = 'DISABLED', updated_at = now() WHERE id = $1`,
+        [d.finance],
+      );
+      await actor(owner, d.finance);
+      await owner.query('SAVEPOINT probe');
+      await expect(
+        owner.query(CONFIRM, [d.order, true, d.finance]),
+      ).rejects.toMatchObject({
+        code: INSUFFICIENT_PRIVILEGE,
+        message: 'confirmer lacks an active finance role',
+      });
+      await owner.query('ROLLBACK TO SAVEPOINT probe');
+    }));
+
   it('requires the confirmer to be the session actor', () =>
     inRollback(owner, async () => {
       const d = await desk(owner);
