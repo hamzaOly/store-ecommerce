@@ -2359,10 +2359,10 @@ Approval required before next stage: Owner decision on the security review, Stag
 | SR-M2 | Medium | Owner approval does not reject the refund requester, contrary to the approved refund design | `20261129220000_refunds` | Fixed (`20261130070000_owner_approval_requester`) |
 | SR-M3 | Medium | `orders.status` has no transition guard; a `CLOSED` or `CANCELLED` order can return to `OPEN` | `20261129120000_orders` | Fixed (`20261130040000_order_status_guard`) |
 | SR-M4 | Medium | Manual stock movements (`INITIAL`, `RECEIPT`, `ADJUSTMENT`) have no actor binding, warehouse role or location-grant check | `20261129140100_holds` | Fixed (`20261130080000_stock_movement_authority`) |
-| SR-L1 | Low | A Sales shortage refund request accepts a caller-supplied amount up to verified credits; Q07 requires a system-computed amount | `20261129220000_refunds` | Open |
-| SR-L2 | Low | Refund destination wallet is not checked against the paying wallet | `20261129220000_refunds` | Open |
-| SR-L3 | Low | `reset-app-schema.sh` drops schema `app` for any Compose project name without a guard | `infrastructure/postgres/reset-app-schema.sh` | Open |
-| SR-L4 | Low | Role passwords appear in `ALTER ROLE` statement text and would be logged if statement logging were enabled | `infrastructure/postgres/10-roles.sql` | Open |
+| SR-L1 | Low | A Sales shortage refund request accepts a caller-supplied amount up to verified credits; Q07 requires a system-computed amount | `20261129220000_refunds` | Deferred to Stage 10 |
+| SR-L2 | Low | Refund destination wallet is not checked against the paying wallet | `20261129220000_refunds` | Deferred to Stage 10 |
+| SR-L3 | Low | `reset-app-schema.sh` drops schema `app` for any Compose project name without a guard | `infrastructure/postgres/reset-app-schema.sh` | Deferred to Stage 13 |
+| SR-L4 | Low | Role passwords appear in `ALTER ROLE` statement text and would be logged if statement logging were enabled | `infrastructure/postgres/10-roles.sql` | Deferred to Stage 14 |
 
 **Checked without findings:** all twelve SECURITY DEFINER functions set `search_path = app, pg_temp`, contain no dynamic SQL and have `EXECUTE` revoked from `PUBLIC`; no `DELETE` grant outside carts; financial postings and audit rows are immutable; unique transaction, outbound-reference and reservation-movement keys; row locks on money and stock paths; no `pg_trigger_depth` guard bypass with caller-controlled values was found; containers drop capabilities, use read-only roots, internal networks, no published ports and digest-pinned images.
 
@@ -2712,3 +2712,34 @@ Approval required before next stage: Owner decision on the security review, Stag
 **Not tested:** The Store Owner path (an owner with an explicit location grant) has no positive test, because an owner cannot grant itself and the fixture has one owner; it is covered by review only. Disabled-user rejection is covered by the `u.status` condition but not by a test.
 
 **Limit:** Local synthetic data only; no CI.
+
+## Stage 2 security review — Low finding deferrals (2026-11-30)
+
+**Decision (owner instruction, 2026-11-30):** SR-L1 to SR-L4 are not fixed in Stage 2. Each is deferred with its reason:
+
+| ID | Deferred to | Reason |
+|---|---|---|
+| SR-L1 | Stage 10 (wallet refunds and approval limits) | A system-computed shortage amount needs the CR16 shortage remedy flow (supplier failure quantities priced from the order snapshot), which has no schema or application yet. Until then a Sales request still needs Finance approval and cannot exceed verified credits |
+| SR-L2 | Stage 10 | Checking the destination against the paying wallet, with Store Owner approval and verified-phone confirmation for a different destination, needs refund destination fields and a confirmation flow that Stage 2 does not define |
+| SR-L3 | Stage 13, and before any non-local environment | The script is a local tool for synthetic databases; `store_dev` has backups before every change. A guard (for example refusing the `store-local` project without an explicit flag) belongs with the environment hardening |
+| SR-L4 | Stage 14 (production configuration) | Statement logging is off by default and the role script runs once at volume creation; production roles and secrets will be provisioned by the approved production process |
+
+## Stage 2 security fixes — final status (2026-11-30)
+
+| Item | State | Commit |
+|---|---|---|
+| SR-H1 | Fixed and tested locally | `007140b` |
+| SR-H2 | Fixed and tested locally | `329cfd0` |
+| SR-M1 | Fixed and tested locally | `d18a2ae` |
+| SR-M2 | Fixed and tested locally | `dc993e4` |
+| SR-M3 | Fixed and tested locally | `4dfded4` |
+| SR-M4 | Fixed and tested locally | `3819260` |
+| Last Store Owner guard | Added and tested locally | `bf47845` |
+| SR-L1–SR-L4 | Deferred (table above) | — |
+| Independent review items 1 (disabled owner passes the authority check) and 2 (last-owner guard under REPEATABLE READ) | Open, Medium; owner decision needed | — |
+| Independent review items 3, 6, 8–12 | Open, Low (test quality and a narrow race) | — |
+| Independent review item 13 (migrator secret not in the runtime container) | Open for Stage 3 | — |
+| `npm audit` (all and `--omit=dev`) | `found 0 vulnerabilities`, exit 0 | — |
+| Static checks and tests on `3819260` | `db:verify-migrations`, `db:check`, `tsc`, oxlint, Prettier exit 0; `test:db` 341 passed | — |
+
+**Stage 2 gate:** No Critical or High finding is open. Still required: owner decisions on the open Medium items, owner Stage 2 acceptance, merging `stage-2/security-fixes` into `stage-2/data-model`, review of PR #3 and the merge into `main`. Stage 3 is not authorized.
