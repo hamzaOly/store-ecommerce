@@ -2902,3 +2902,18 @@ Technical decisions taken under the owner's Stage 3 working rules (reviewer reco
 **Limits:** The runtime reuses the toolchain image (S31-2). The concurrency test proves isolation between two pooled connections, not under load. No API endpoint writes data yet.
 
 **Limit:** Local synthetic data only; no CI.
+
+## Stage 3 S3.2 field encryption and keyed hash design decisions — 2026-11-30
+
+Technical decisions under the owner's Stage 3 working rules, building on D7 (AES-256-GCM, key as a local secret file) and S22-1 (blind index: HMAC-SHA-256 with a separate key over the E.164-normalized number):
+
+| # | Decision | Reason |
+|---|---|---|
+| S32-1 | Three local secret files in `.secrets/`, each a keyring `{"active": N, "keys": {"N": "<base64 of 32 random bytes>"}}`: `field_encryption_keys.json` (AES-256-GCM for phone, address, delivery location and wallet payee ciphertext), `phone_index_keys.json` (phone blind index) and `otp_hash_keys.json` (keyed OTP code hash for S3.3). They are created once with the setup-script pattern (exclusive create, never printed), mode 644 inside the mode-700 directory like the other container-read secrets, and are mounted into `api` and `app` only | Separate keys per purpose limit the effect of one leaked key; S22-1 requires the index key to differ from the encryption key; the review noted the OTP hash must be keyed |
+| S32-2 | Ciphertext bytes are `iv (12) ‖ tag (16) ‖ ciphertext`, with a fresh random 96-bit IV per value; the additional authenticated data is the column purpose (for example `user_phones.phone_ciphertext`); the key version goes in the existing `*_key_version` column | Matches the existing `octet_length > 28` checks; the AAD prevents moving a ciphertext into another column undetected |
+| S32-3 | New values use the active key; decryption uses the stored version; an unknown version or a failed tag check is an error and never returns partial plaintext. Re-encryption of old versions is deferred to a later operational task | Allows rotation without rewriting history in Stage 3 |
+| S32-4 | Phone normalization removes spaces, hyphens, dots and parentheses, then requires `^\+[1-9][0-9]{7,14}$`; a leading `00` or a national number without `+` is refused, not guessed | S22-4 accepts any valid E.164 number; guessing a country would change identity matching |
+| S32-5 | Keyrings load at startup and fail closed on a missing file, invalid JSON, a missing active version or a key that is not exactly 32 bytes; key material is never logged or returned | Fail-closed configuration |
+| S32-6 | The OTP hash is HMAC-SHA-256 over the challenge id and the code, so equal codes on different challenges hash differently | Defeats precomputed tables for short numeric codes |
+
+**Business values not decided here:** OTP code length, validity and limits (S3.3, owner).
