@@ -47,3 +47,12 @@ docker compose --profile tools run --rm --no-deps api node -e "fetch('http://app
 - `FakeOtpSender` is the only sender in Stage 3. It keeps messages in memory and never logs them.
 
 Security events from these flows never contain a phone number, code, token or nonce.
+
+## Customer sessions (Stage 3, S3.4)
+
+`src/auth` serves the customer endpoints under `/auth` and manages sessions.
+
+- Session cookie `__Host-store_session`: customer, 30 days absolute and 7 days idle. The staff cookie `__Host-store_staff` (8 hours, 30 minutes idle) is used from S3.5.
+- Every `POST`, `PUT`, `PATCH` and `DELETE` needs an `Origin` listed in `ALLOWED_ORIGINS` (comma-separated) and `Content-Type: application/json`. Without `ALLOWED_ORIGINS`, these requests are refused.
+- Social sign-in: call `POST /auth/social/nonce`, pass the returned hash as the provider nonce, then send the ID token to `POST /auth/social/google` or `/auth/social/apple`.
+- Secure cookies need HTTPS in a browser, except on `localhost`.

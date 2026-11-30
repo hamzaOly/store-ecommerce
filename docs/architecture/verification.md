@@ -3085,3 +3085,82 @@ Technical decisions under the owner's Stage 3 working rules, applying the owner'
 | S34-9 | Session events: `session.created`, `session.rotated` and `session.revoked` in `security_events`, with the user and network fingerprint only | Audit baseline without token data |
 
 **Not decided here:** anonymous cart transfer at sign-in (Stage 3 row). The rule when the signed-in customer already has a cart (add quantities, keep the larger, or replace) is a business decision, so it waits for the owner.
+
+## Stage 3 S3.4 — customer sessions and auth endpoints (2026-11-30)
+
+**Changes:**
+- `apps/api/src/auth`:
+  - `session-policy.ts`: the owner's values.
+  - `session.service.ts`: create, authenticate, rotate, sign out, list and revoke per S34-1 to S34-4 and S34-9.
+  - `cookies.ts`: cookie reading that refuses duplicates, and `__Host-` options.
+  - `origin.guard.ts`: global guard per S34-5.
+  - `body.ts`: hand-written body checks.
+  - `customer-session.guard.ts`.
+  - `auth.controller.ts`: the S34-7 endpoints and the S34-6 nonce.
+  - `auth.module.ts`.
+- `apps/api/src/configure-app.ts` (S34-7 and S34-8: 16 KiB JSON limit, no `x-powered-by`, no proxy trust), used by `main.ts`. `AppModule` imports `AuthModule`.
+- `apps/api/README.md`: session notes.
+- Tests:
+  - unit: `src/auth/auth-helpers.spec.ts` (7);
+  - database over HTTP: `test/db/sessions.db-spec.ts` (14), with the real `AppModule`, the real database and local test keys.
+
+**Database tests over HTTP (`sessions.db-spec.ts`, 14):**
+- Phone sign-in:
+  - cookie `__Host-store_session` with `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, no `Domain` and a `Max-Age` of 30 days;
+  - only the SHA-256 of the token is stored.
+- Refused cookies:
+  - missing, unknown, truncated and duplicated cookies;
+  - a customer token in the staff cookie.
+- Customer expiry:
+  - after 30 days;
+  - after 7 idle days, including a session never used;
+  - still valid after 6 idle days.
+- `last_seen_at` is written once, not on the next request, and again after 6 minutes.
+- Sign-out revokes the session and clears the cookie.
+- A disabled customer's session is revoked by the database and refused.
+- Rotation:
+  - a new sign-in revokes the presented token;
+  - Google sign-in through the nonce cookie, then phone verification, gives a new token with `SOCIAL_AND_PHONE_OTP` and the same expiry.
+- Social sign-in is refused without the nonce cookie, with another nonce, with an unknown provider (404) and with an unconfigured provider.
+- Unsafe requests are refused:
+  - without an `Origin` or with another one (403);
+  - as `text/plain` or a form (415);
+  - no code is sent.
+- Error codes:
+  - `invalid_request`, `try_later`, `invalid_code`;
+  - 413 above 16 KiB;
+  - no `x-powered-by`.
+- Session listing and revocation:
+  - only the customer's own sessions are listed, without token data;
+  - another customer's session id gives 404 and stays valid;
+  - the customer's own other session is revoked.
+- Staff sessions:
+  - 8 hours absolute and 30 minutes idle (29 minutes accepted, 31 refused);
+  - a staff token is refused as a customer token;
+  - a `STAFF` session of a customer user is refused for both audiences.
+- `session.created`, `session.rotated` and `session.revoked` events have empty details.
+
+| # | Check | Result |
+|---|---|---|
+| T1 | First run of the new tests on a fresh disposable database | `tsc` exit 0; 59 unit tests and 14 of 14 session tests passed |
+| N1 | 21 code mutations, each restored byte-identical | Mutations caught by the unit and session tests:<br>• no idle check: 2 failed;<br>• no user kind check: 1;<br>• `last_seen_at` on every request: 1;<br>• rotation keeps the old token: 1;<br>• rotation extends the expiry: 1;<br>• sign-in keeps the presented token: 1;<br>• revoke without the user filter: 1;<br>• sign-out does nothing: 1;<br>• no origin check: 2 unit and 1 session;<br>• no content-type check: 1 unit and 1 session;<br>• duplicate cookie accepted: 1 unit and 1 session;<br>• customer 31 days: 2;<br>• customer idle 8 days: 1;<br>• staff 9 hours: 1;<br>• staff idle 32 minutes: 1;<br>• customer `SameSite=None`: 1;<br>• strength not upgraded: 1;<br>• nonce cookie ignored: 1;<br>• 1 MB body limit: 1;<br>• `x-powered-by` on: 1.<br>One mutation failed no test: removing the session audience check, because the user kind check also refused every case tested |
+| N2 | Gap fix | Added the case of a `STAFF` session belonging to a customer user, presented as a customer cookie. The audience check alone refuses it. Rerun: removing the audience check makes 1 test fail; removing the kind check makes 1 test fail; after the restore, 14 of 14 passed |
+| T2 | Rows left on the disposable database after the mutation runs | 6 staff users and 9 sessions. Cause: the staff test deleted its own user at its end, so a test failed by a mutation skipped the cleanup. The staff users are now removed in `afterAll`. On a fresh disposable database, the two mutation runs that fail this test left 0 users, sessions, events, OTP and phone rows. `store_dev` was not involved |
+| T3 | Fresh disposable database: build; unit; e2e; `test:db`; row counts | Build exit 0. 59, 3 and 398 passed (17 files). Users, sessions, events, OTP, phones and identities: 0 |
+| R1 | `app` container from this build, without `ALLOWED_ORIGINS` | `/health` `200`. `POST /auth/otp/request`: `403 {"error":"forbidden"}` (fail closed). `GET /auth/session`: `401 {"error":"not_signed_in"}`, with no `x-powered-by` header. 0 error lines in the logs |
+| S1 | `db:verify-migrations`; `db:check`; `tsc --noEmit`; oxlint; Prettier | `OK: 25 migrations, 25 applied`; `No difference detected.`; `tsc` exit 0; 0 warnings and 0 errors (61 files); Prettier clean. Prettier was run before T3 this time |
+| C1 | `down -v` of the disposable project | Only `store-reset-test_*` removed |
+| B1 | Backup of `store_dev` (no migration in S3.4) | `store_dev-20261130T113224Z.dump`, mode 600, 374148 bytes, 64 tables listed, SHA-256 `f19dd5abaff55d8b9d5770affffb32fd11570644a89714611fa5f3a940e4832b` |
+| D1 | `db:verify-migrations`; `db:check`; `test:db` on `store_dev`; row counts | `OK: 25 migrations, 25 applied`; no difference; 398 passed (17 files). Users, roles, grants, sessions, OTP, phones, orders and stock movements: 0 |
+| K27 | Retention after B1 | `store_dev-20261130T064234Z.dump` (SHA-256 `8f02780c…`, as recorded) moved with `mv -n`; `sha256sum -c` OK. 5 active and 27 archived backups. PostgreSQL stopped again |
+
+**Closes:** customer sessions with the owner's lifetimes, rotation, sign-out, own-session listing and revocation, origin and content-type checks, and the customer sign-in endpoints.
+
+**Open:**
+- Staff sign-in, staff MFA step-up and a staff strength value (S3.5, after the owner's Q07 decision).
+- The customer fresh-OTP step-up for sensitive account changes, which arrives with the first such endpoint.
+- Anonymous cart transfer (owner decision on the merge rule).
+- Rate limits on the non-OTP endpoints (S3.7).
+- Session retention (Stage 12).
+
+**Limit:** Local synthetic data only; no browser test of the cookies; no CI.
