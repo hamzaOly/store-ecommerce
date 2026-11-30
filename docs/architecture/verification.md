@@ -2990,3 +2990,80 @@ Technical decisions under the owner's Stage 3 working rules, applying the owner'
 | S33-12 | Security events from identity flows carry only the event type, severity, user, network fingerprint, a correlation id and a reason code; never a phone number, code, token or nonce | Matches the `security_events_details_check` rule and the privacy rules |
 
 **Open owner decisions found here (not taken):** account merging when a verified number belongs to another account; relinking an `UNLINKED` Google or Apple identity. Both are refused until decided.
+
+## Stage 3 S3.3 — customer identity and phone OTP (2026-11-30)
+
+**Changes:**
+- `apps/api/src/identity`:
+  - `id-token.ts`: Google and Apple ID token verification per S33-1 and S33-2, plus a JWKS loader that refuses private, non-RSA, non-RS256 and short keys.
+  - `otp-policy.ts`: the owner's values.
+  - `otp.service.ts`: send and check per S33-3 to S33-6.
+  - `otp-sender.ts`: `OtpSender` and `FakeOtpSender`, with a message holding only the store name and the code.
+  - `security-events.ts`: one insert helper, details limited to a reason code.
+  - `customer-identity.service.ts`: phone sign-in, social sign-in and phone verification per S33-8 to S33-10.
+  - `identity.module.ts`: registered in `AppModule`.
+- `apps/api/src/crypto/network.ts`: network fingerprint per S33-11, provided by `CryptoModule`.
+- `apps/api/README.md`: customer identity notes.
+- Tests:
+  - unit: `src/identity/id-token.spec.ts` (10) and `src/crypto/network.spec.ts` (3);
+  - helper: `test/support/test-tokens.ts` (local RSA keys and signed test tokens);
+  - database: `test/db/customer-identity.db-spec.ts` (20). It removes its own rows through `store_migrator` after the run.
+
+**Database tests in `customer-identity.db-spec.ts` (20):**
+- Sending:
+  - keyed hash and a 300-second database expiry;
+  - 6 digits and no link in the message;
+  - 60-second spacing, checked at 0 and 30 seconds and allowed after 66 seconds;
+  - 5 per hour, 10 per day and 20 per network address, with the allowed value and the first refused one;
+  - IPv4-mapped addresses;
+  - the 15-minute pause after 3 failed codes, recent and 10 minutes after expiry, allowed after 20 minutes and with only 2 failures;
+  - a new code invalidates the open one.
+- Checking:
+  - every wrong attempt is committed;
+  - the fifth wrong attempt exhausts the code, and the right code is refused after it;
+  - 8 concurrent wrong guesses leave exactly 5 attempts;
+  - expired and malformed codes.
+- Phone sign-in:
+  - one encrypted verified customer, found again through another spelling;
+  - a used code is refused;
+  - a disabled account and a staff account are refused, with the code still consumed.
+- Social sign-in:
+  - one account per identity;
+  - both Google issuer spellings map to one account;
+  - the same subject at Apple is a separate account;
+  - two simultaneous first sign-ins create one account;
+  - an unlinked identity and a disabled account are refused;
+  - a wrong nonce or audience creates nothing.
+- Phone verification:
+  - a verified phone is added to a Google customer;
+  - a second number is refused;
+  - a code is bound to its user and purpose;
+  - a number verified by another account in the meantime is refused with `auth.phone_conflict`.
+- Security events hold only a `reason` key and no digit runs.
+
+| # | Check | Result |
+|---|---|---|
+| T1 | First database run | 6 of 19 failed with `54000 null character not permitted`: the social advisory-lock key joined issuer and subject with `chr(0)`, which PostgreSQL text cannot hold. The issuer is always one of two fixed canonical values, so the separator is now `\|`. 1 test defect remained: `ORDER BY` on the `identity_provider` enum follows declaration order, so the test now orders by text. Then 19 of 19 passed |
+| N1 | 17 code mutations, each restored byte-identical | Mutations that a test caught:<br>• a wrong code throws inside the transaction, rolling the attempt back: 2 failed;<br>• no phone lock in the check: 1;<br>• no invalidation of the open code: 1;<br>• no user binding: 1;<br>• hour limit 6: 1;<br>• day limit 11: 1;<br>• network limit 21: 1;<br>• pause after 4 failures: 1;<br>• validity 10 minutes: 1;<br>• 6 attempts: 3;<br>• raw Google issuer stored: 1;<br>• no social lock: 6;<br>• no conflict check: 1;<br>• staff allowed: 1;<br>• unlinked identity allowed: 1.<br>Two mutations failed no test: spacing of 1 second and a 4-minute pause |
+| N2 | Gap fix for the two missed mutations | Added the 30-second spacing test and the pause test with the last failure 10 minutes past its expiry. Rerun: spacing of 1 second makes 1 test fail; a 4-minute pause makes 1 test fail; after the restore, 20 of 20 passed |
+| T2 | Fresh disposable database: `db:deploy`; unit; e2e; `test:db`; row counts after the run | 52, 3 and 384 passed (16 files). Users, phones, OTP, identities, security events and sessions: 0 |
+| R1 | `app` container built from this code, without a JWKS file | `/health` `200 {"status":"ok"}`; 0 error lines in the logs; social sign-in disabled by S33-1 |
+| S1 | `db:verify-migrations`; `db:check`; `tsc --noEmit`; oxlint; Prettier | Verify and check: `OK: 25 migrations, 25 applied` and `No difference detected.` `tsc`: exit 0. The first static run found 1 oxlint warning (`require-array-sort-compare` in the new test) and 7 files that Prettier would reformat. Both were fixed. Rerun: 0 warnings, 0 errors (50 files), Prettier clean, `tsc` exit 0, 52 unit tests passed |
+| T3 | After the formatting fix, on a fresh disposable database: e2e; `test:db` | 3 and 384 passed (16 files) |
+| C1 | `down -v` of the disposable project (with the `tools` and `app` profiles) | Only `store-reset-test_*` removed |
+| B1 | Backup of `store_dev` (no migration in S3.3) | `store_dev-20261130T111853Z.dump`, mode 600, 374148 bytes, 64 tables listed, SHA-256 `cd581fa19cc53c7ebdf90fc1be9c75defb8ef1e05f86957b2d905cc993932f07` |
+| D1 | `db:verify-migrations`; `db:check`; `test:db` on `store_dev`; row counts | `OK: 25 migrations, 25 applied`; no difference; 384 passed. The code was the same as in T2; the later Prettier and lint fix changed only formatting and one test assertion, which T3 reran. Users, roles, grants, sessions, OTP, phones, orders and stock movements: 0 |
+| K26 | Retention after B1 | `store_dev-20261130T062902Z.dump` (SHA-256 `1c36ba25…`, as recorded) moved with `mv -n`; `sha256sum -c` OK. 5 active and 26 archived backups. PostgreSQL stopped again |
+
+**Closes:** S3.3 at the service level.
+- Google and Apple sign-in with local test keys.
+- Phone OTP sign-in and phone verification, with the owner's code, validity, attempt and send limits proven by tests.
+
+**Open:**
+- HTTP endpoints, the nonce cookie and sessions (S3.4).
+- Phone change with a fresh OTP step-up (account settings unit).
+- Owner decisions on account merging and on relinking an unlinked identity.
+- A real SMS provider (Stage 8/14).
+- Blind index lookup across rotated keys (S32-3).
+
+**Limit:** Local synthetic data only; no CI.

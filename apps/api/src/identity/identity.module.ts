@@ -1,0 +1,27 @@
+import { Module } from '@nestjs/common';
+import { CryptoModule } from '../crypto/crypto.module.js';
+import { DatabaseModule } from '../database/database.module.js';
+import { CustomerIdentityService } from './customer-identity.service.js';
+import { IdTokenVerifier, loadJwks } from './id-token.js';
+import { FakeOtpSender, OtpSender } from './otp-sender.js';
+import { OtpService } from './otp.service.js';
+
+export function idTokenVerifier(env: NodeJS.ProcessEnv = process.env) {
+  return new IdTokenVerifier({
+    audiences: { GOOGLE: env.GOOGLE_CLIENT_ID, APPLE: env.APPLE_CLIENT_ID },
+    keys: loadJwks(env.IDENTITY_JWKS_FILE),
+  });
+}
+
+@Module({
+  imports: [DatabaseModule, CryptoModule],
+  providers: [
+    FakeOtpSender,
+    { provide: OtpSender, useExisting: FakeOtpSender },
+    { provide: IdTokenVerifier, useFactory: () => idTokenVerifier() },
+    OtpService,
+    CustomerIdentityService,
+  ],
+  exports: [OtpService, CustomerIdentityService, OtpSender, FakeOtpSender],
+})
+export class IdentityModule {}

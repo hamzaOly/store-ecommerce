@@ -35,3 +35,15 @@ docker compose --profile tools run --rm --no-deps api node -e "fetch('http://app
 ## Field encryption and keyed hashes
 
 `CryptoModule` loads three keyrings at startup and refuses to start if any is missing or invalid: `FIELD_ENCRYPTION_KEYS_FILE` (AES-256-GCM for phone, address, delivery location and payee ciphertext), `PHONE_INDEX_KEYS_FILE` (phone blind index) and `OTP_HASH_KEYS_FILE` (OTP code hash), defaulting to `/run/secrets/<name>`. Convert `Buffer` values with `new Uint8Array(value)` when passing them to Prisma `Bytes` fields. Set verification and event times from the database clock: Prisma fills `@default(now())` columns such as `created_at` from the application clock.
+
+## Customer identity (Stage 3, S3.3)
+
+`src/identity` holds the customer sign-in services. They have no HTTP endpoints yet; S3.4 adds them with sessions.
+
+- `CustomerIdentityService.signInWithPhone` and `requestSignInCode`: phone OTP sign-in. A new verified number creates a customer.
+- `signInWithSocial`: Google or Apple ID token verification against a local JWKS file (`IDENTITY_JWKS_FILE`) and client ids (`GOOGLE_CLIENT_ID`, `APPLE_CLIENT_ID`). A provider without both is disabled. No network call is made.
+- `requestPhoneVerifyCode` and `verifyPhone`: add a verified phone to a signed-in customer.
+- OTP values (owner decision, 2026-11-30) are in `src/identity/otp-policy.ts`. Limits are checked in the database, so they hold across restarts.
+- `FakeOtpSender` is the only sender in Stage 3. It keeps messages in memory and never logs them.
+
+Security events from these flows never contain a phone number, code, token or nonce.

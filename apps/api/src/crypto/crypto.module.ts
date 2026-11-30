@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { FieldCipher } from './field-cipher.js';
 import { loadKeyring } from './keyring.js';
+import { NetworkFingerprint } from './network.js';
 import { OtpHasher } from './otp-hash.js';
 import { PhoneIndex } from './phone.js';
 
@@ -34,10 +35,15 @@ export function keyringPath(
       useFactory: () => new PhoneIndex(loadKeyring(keyringPath('phone'))),
     },
     {
+      provide: NetworkFingerprint,
+      useFactory: () =>
+        new NetworkFingerprint(loadKeyring(keyringPath('phone'))),
+    },
+    {
       provide: OtpHasher,
       useFactory: () => new OtpHasher(loadKeyring(keyringPath('otp'))),
     },
   ],
-  exports: [FieldCipher, PhoneIndex, OtpHasher],
+  exports: [FieldCipher, PhoneIndex, OtpHasher, NetworkFingerprint],
 })
 export class CryptoModule {}
