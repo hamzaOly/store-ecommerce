@@ -3164,3 +3164,21 @@ Technical decisions under the owner's Stage 3 working rules, applying the owner'
 - Session retention (Stage 12).
 
 **Limit:** Local synthetic data only; no browser test of the cookies; no CI.
+
+## Owner decision on staff sign-in, MFA and recovery (Q07) — 2026-11-30
+
+**Decision (owner, 2026-11-30):** Option A, with the values proposed on 2026-11-30, and the `argon2` package for password hashing.
+
+| Item | Approved value |
+|---|---|
+| First factor | Password hashed with Argon2id (`argon2` npm package). Passkeys (WebAuthn) are a later addition (Stage 13) |
+| Second factor | TOTP mandatory for every staff member: 6 digits, 30-second step, ±1 step accepted, a code never accepted twice |
+| Account creation | The Store Owner creates a one-time invite valid 24 hours; the staff member sets the password and TOTP |
+| Password | 12 to 128 characters; no composition rules; no periodic change; common passwords refused from a local list |
+| Recovery codes | 10 single-use codes, stored only as hashes |
+| Failed sign-ins | 5 failures within 15 minutes stop sign-in for that account for 15 minutes, with a security event; no permanent lock |
+| Self-service reset | None for any staff member |
+| Recovery | Another Store Owner resets the account: the password, TOTP and all the staff member's sessions are revoked and a new invite is issued, recorded in the audit trail. Nobody resets their own account |
+| Last Store Owner | Recovery only through `store_migrator` on the server, with written steps; no hidden super-admin path in the application (V47) |
+
+**Closes:** the Q07 privileged recovery policy and decision A5 (staff credential, MFA and recovery policy). The detailed grant matrix (before S3.6), the large-refund threshold and cost visibility stay open.
