@@ -85,6 +85,9 @@ services:
     secrets:
       - pg_migrator_password
       - pg_app_password
+      - field_encryption_keys
+      - phone_index_keys
+      - otp_hash_keys
     volumes:
       - ./apps/api:/workspace/apps/api
       - npm-cache:/npm-cache
@@ -110,6 +113,9 @@ services:
       PG_APP_PASSWORD_FILE: /run/secrets/pg_app_password
     secrets:
       - pg_app_password
+      - field_encryption_keys
+      - phone_index_keys
+      - otp_hash_keys
     volumes:
       - ./apps/api:/workspace/apps/api:ro
     tmpfs:
@@ -133,6 +139,12 @@ secrets:
     file: ./.secrets/redis_users.acl
   redis_health_password:
     file: ./.secrets/redis_health_password.txt
+  field_encryption_keys:
+    file: ./.secrets/field_encryption_keys.json
+  phone_index_keys:
+    file: ./.secrets/phone_index_keys.json
+  otp_hash_keys:
+    file: ./.secrets/otp_hash_keys.json
 
 volumes:
   postgres-data:

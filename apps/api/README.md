@@ -31,3 +31,7 @@ docker compose --profile tools run --rm --no-deps api node -e "fetch('http://app
 - Database access goes through `PrismaService` (user `store_app`, schema `app`). Any work that needs an actor runs in `ActorContext.run(actor, work)`, which sets `app.actor_id` for that transaction only.
 - Raw SQL uses Prisma tagged templates only; `$queryRawUnsafe` and `$executeRawUnsafe` are refused by a unit test.
 - After a change to `prisma/schema.prisma`, run `npm run -s prisma:generate`: the generated client in `src/generated` is not committed.
+
+## Field encryption and keyed hashes
+
+`CryptoModule` loads three keyrings at startup and refuses to start if any is missing or invalid: `FIELD_ENCRYPTION_KEYS_FILE` (AES-256-GCM for phone, address, delivery location and payee ciphertext), `PHONE_INDEX_KEYS_FILE` (phone blind index) and `OTP_HASH_KEYS_FILE` (OTP code hash), defaulting to `/run/secrets/<name>`. Convert `Buffer` values with `new Uint8Array(value)` when passing them to Prisma `Bytes` fields. Set verification and event times from the database clock: Prisma fills `@default(now())` columns such as `created_at` from the application clock.

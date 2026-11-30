@@ -65,12 +65,12 @@ git check-ignore -v CLAUDE.local.md
 
 ## 5. Secrets
 
-Run from `~/ecommerce`. It creates six files, never overwrites an existing one, prints no value, and writes Redis ACL hashes instead of the Redis passwords.
+Run from `~/ecommerce`. It creates nine files, never overwrites an existing one, prints no value, and writes Redis ACL hashes instead of the Redis passwords. The three `*_keys.json` files are keyrings of 32 random bytes each (S3.2): field encryption, phone blind index and OTP hash.
 
 ```bash
 mkdir -m 700 .secrets
 python3 -I - <<'EOF'
-import hashlib, os, secrets
+import base64, hashlib, json, os, secrets
 
 def put(name, value, mode):
     path = os.path.join('.secrets', name)
@@ -99,11 +99,14 @@ put('redis_users.acl',
     f"user store_app on #{sha(values['redis_app_password.txt'])} ~* &* +@all -@dangerous -@admin\n"
     f"user healthcheck on #{sha(values['redis_health_password.txt'])} resetkeys resetchannels -@all +ping",
     0o644)
-print('created', len(files) + 1, 'files')
+for name in ['field_encryption_keys.json', 'phone_index_keys.json', 'otp_hash_keys.json']:
+    put(name, json.dumps({'active': 1, 'keys': {'1': base64.b64encode(secrets.token_bytes(32)).decode()}}), 0o644)
+print('created', len(files) + 4, 'files')
 EOF
 ```
 
 - [ ] `ls -la .secrets`: directory 700, `redis_app_password.txt` 600, the others 644 (read inside containers).
+- [ ] For an existing checkout without the three keyrings, run only the keyring loop above; it refuses to overwrite existing files.
 - [ ] `git status --short` shows nothing from `.secrets/`.
 
 ## 6. Toolchain image
