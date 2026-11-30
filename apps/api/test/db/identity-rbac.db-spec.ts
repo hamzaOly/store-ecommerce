@@ -665,3 +665,201 @@ describe('last store owner guard under concurrency (db)', () => {
     expect(after.rows).toEqual([{ user_id: o.owner }]);
   });
 });
+
+const STAFF_SESSION = `INSERT INTO app.user_sessions (user_id, audience, token_hash, auth_strength, expires_at) VALUES ($1, $2, $3, 'SOCIAL_AND_PHONE_OTP', now() + interval '1 hour') RETURNING id`;
+
+async function openSessions(client: pg.Client, id: string): Promise<string[]> {
+  const { rows } = await client.query<{ audience: string }>(
+    'SELECT audience FROM app.user_sessions WHERE user_id = $1 AND revoked_at IS NULL ORDER BY audience',
+    [id],
+  );
+  return rows.map((r) => r.audience);
+}
+
+describe('security state guards (db)', () => {
+  const migrator = connect('store_migrator', 'pg_migrator_password');
+  const app = connect('store_app', 'pg_app_password');
+
+  beforeAll(async () => {
+    await migrator.connect();
+    await app.connect();
+  });
+
+  afterAll(async () => {
+    await app.end();
+    await migrator.end();
+  });
+
+  it('keeps session revocation final', () =>
+    inRollback(app, async () => {
+      const id = await user(app);
+      const session = await one(app, STAFF_SESSION, [
+        id,
+        'CUSTOMER',
+        bytes(32),
+      ]);
+      await app.query(
+        'UPDATE app.user_sessions SET revoked_at = now() WHERE id = $1',
+        [session],
+      );
+      await rejects(
+        app,
+        CHECK,
+        'UPDATE app.user_sessions SET revoked_at = NULL WHERE id = $1',
+        [session],
+      );
+      await rejects(
+        app,
+        CHECK,
+        `UPDATE app.user_sessions SET revoked_at = now() + interval '1 minute' WHERE id = $1`,
+        [session],
+      );
+      await app.query(
+        'UPDATE app.user_sessions SET last_seen_at = now() WHERE id = $1',
+        [session],
+      );
+    }));
+
+  it('keeps OTP consumption final and attempts increasing', () =>
+    inRollback(app, async () => {
+      const otp = await one(app, `${OTP} RETURNING id`, [
+        'SIGN_IN',
+        null,
+        bytes(32),
+        bytes(32),
+        0,
+        '5 minutes',
+      ]);
+      const set = (column: string): string =>
+        `UPDATE app.otp_challenges SET ${column} WHERE id = $1`;
+      await app.query(set('attempt_count = 2'), [otp]);
+      await rejects(app, CHECK, set('attempt_count = 1'), [otp]);
+      await rejects(app, CHECK, set('attempt_count = 0'), [otp]);
+      await app.query(set('consumed_at = now()'), [otp]);
+      await rejects(app, CHECK, set('consumed_at = NULL'), [otp]);
+      await app.query(set('attempt_count = 3'), [otp]);
+    }));
+
+  it('keeps phone verification and removal final', () =>
+    inRollback(app, async () => {
+      const id = await user(app);
+      const phone = await one(app, `${PHONE} RETURNING id`, [
+        id,
+        bytes(40),
+        bytes(32),
+        false,
+      ]);
+      const set = (column: string): string =>
+        `UPDATE app.user_phones SET ${column} WHERE id = $1`;
+      await app.query(set('verified_at = now()'), [phone]);
+      await rejects(app, CHECK, set('verified_at = NULL'), [phone]);
+      await app.query(set('removed_at = now()'), [phone]);
+      await rejects(app, CHECK, set('removed_at = NULL'), [phone]);
+      const other = await one(app, `${PHONE} RETURNING id`, [
+        id,
+        bytes(40),
+        bytes(32),
+        false,
+      ]);
+      await app.query(set('removed_at = now()'), [other]);
+      await rejects(app, CHECK, set('verified_at = now()'), [other]);
+    }));
+
+  it('keeps role and location grant revocation final', () =>
+    inRollback(migrator, async () => {
+      const t = randomBytes(4).toString('hex');
+      const admin = await user(migrator, 'STAFF');
+      const staff = await user(migrator, 'STAFF');
+      const role = await one(
+        migrator,
+        `INSERT INTO app.roles (code, family) VALUES ($1, 'SALES') RETURNING id`,
+        [`fin_${t}`],
+      );
+      const warehouse = await one(
+        migrator,
+        `INSERT INTO app.warehouses (code, name_ar, name_en, updated_at) VALUES ($1, 'ar', 'en', now()) RETURNING id`,
+        [`F-${t.toUpperCase()}`],
+      );
+      const location = await one(
+        migrator,
+        `INSERT INTO app.inventory_locations (warehouse_id, code) VALUES ($1, 'A1') RETURNING id`,
+        [warehouse],
+      );
+      await migrator.query(GRANT, [staff, role, admin, null, null]);
+      await migrator.query(LOCATION, [staff, location, admin]);
+      for (const table of ['user_roles', 'user_location_grants']) {
+        await migrator.query(
+          `UPDATE app.${table} SET revoked_by = $1, revoked_at = now() WHERE user_id = $2`,
+          [admin, staff],
+        );
+        await rejects(
+          migrator,
+          CHECK,
+          `UPDATE app.${table} SET revoked_by = NULL, revoked_at = NULL WHERE user_id = $1`,
+          [staff],
+        );
+        await rejects(
+          migrator,
+          CHECK,
+          `UPDATE app.${table} SET revoked_at = now() + interval '1 minute' WHERE user_id = $1`,
+          [staff],
+        );
+      }
+    }));
+
+  it('revokes staff sessions when a role or location grant is revoked', () =>
+    inRollback(migrator, async () => {
+      const t = randomBytes(4).toString('hex');
+      const admin = await user(migrator, 'STAFF');
+      const staff = await user(migrator, 'STAFF');
+      const role = await one(
+        migrator,
+        `INSERT INTO app.roles (code, family) VALUES ($1, 'SALES') RETURNING id`,
+        [`ses_${t}`],
+      );
+      const warehouse = await one(
+        migrator,
+        `INSERT INTO app.warehouses (code, name_ar, name_en, updated_at) VALUES ($1, 'ar', 'en', now()) RETURNING id`,
+        [`S-${t.toUpperCase()}`],
+      );
+      const location = await one(
+        migrator,
+        `INSERT INTO app.inventory_locations (warehouse_id, code) VALUES ($1, 'A1') RETURNING id`,
+        [warehouse],
+      );
+      await migrator.query(GRANT, [staff, role, admin, null, null]);
+      await migrator.query(LOCATION, [staff, location, admin]);
+      await one(migrator, STAFF_SESSION, [staff, 'STAFF', bytes(32)]);
+      await one(migrator, STAFF_SESSION, [staff, 'CUSTOMER', bytes(32)]);
+      expect(await openSessions(migrator, staff)).toEqual([
+        'CUSTOMER',
+        'STAFF',
+      ]);
+      await migrator.query(
+        'UPDATE app.user_roles SET revoked_by = $1, revoked_at = now() WHERE user_id = $2',
+        [admin, staff],
+      );
+      expect(await openSessions(migrator, staff)).toEqual(['CUSTOMER']);
+      await one(migrator, STAFF_SESSION, [staff, 'STAFF', bytes(32)]);
+      await migrator.query(
+        'UPDATE app.user_location_grants SET revoked_by = $1, revoked_at = now() WHERE user_id = $2',
+        [admin, staff],
+      );
+      expect(await openSessions(migrator, staff)).toEqual(['CUSTOMER']);
+    }));
+
+  it('revokes every session when a user is disabled', () =>
+    inRollback(app, async () => {
+      const id = await user(app, 'STAFF');
+      const other = await user(app, 'STAFF');
+      await one(app, STAFF_SESSION, [id, 'STAFF', bytes(32)]);
+      await one(app, STAFF_SESSION, [id, 'CUSTOMER', bytes(32)]);
+      await one(app, STAFF_SESSION, [other, 'STAFF', bytes(32)]);
+      await app.query(
+        `UPDATE app.users SET status = 'DISABLED', updated_at = now() WHERE id = $1`,
+        [id],
+      );
+      expect(await openSessions(app, id)).toEqual([]);
+      expect(await openSessions(app, other)).toEqual(['STAFF']);
+    }));
+});
