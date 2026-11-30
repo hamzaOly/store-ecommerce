@@ -2460,3 +2460,25 @@ Approval required before next stage: Owner decision on the security review, Stag
 | Not run | Independent review of the fixes; `npm audit`; CI |
 | Stage 2 gate | Pending: owner decisions on the open findings, owner Stage 2 acceptance, merging `stage-2/security-fixes` into `stage-2/data-model`, the pull request and the merge into `main` |
 | Stage 3 | Not authorized |
+
+## Stage 2 security fix — last Store Owner guard (2026-11-30)
+
+**Authorization (owner, 2026-11-30):** Continue on `stage-2/security-fixes` from `4dfded4`: last Store Owner guard, SR-M1, `npm audit` and static checks, an independent review, SR-M2, SR-M4 and SR-L1–SR-L4 decisions, and an update of PR #3 without any merge. Same limits as the earlier authorization; stop on any failure or deviation.
+
+**Rule:** The application cannot revoke the last active `STORE_OWNER` grant or disable the last active Store Owner user. An active owner is an unrevoked `STORE_OWNER` grant of a user with status `ACTIVE`. `store_migrator` sessions are exempt for bootstrap and recovery.
+
+**Changes:** Migration `20261130050000_last_owner_guard`: function `last_owner_check(uuid, uuid)` (takes a transaction advisory lock, then requires another active owner; `EXECUTE` granted to `store_app`); BEFORE UPDATE OF `revoked_at` trigger on `user_roles` (only when an active `STORE_OWNER` grant is being revoked) and BEFORE UPDATE OF `status` trigger on `users` (only when an active user with an active owner grant leaves `ACTIVE`). `identity-rbac.db-spec.ts` gains 5 tests: revoke or disable an owner while another remains (allowed), revoke or disable the last active owner (rejected), revoke the owner role of a disabled user (allowed), migrator removes the last owner (allowed), and two owners revoking each other at once (one succeeds, the other waits and fails).
+
+| # | Check | Result |
+|---|---|---|
+| T1 | Disposable `store-reset-test`: `db:deploy`; `test:db` | 20 migrations applied; 333 passed (12 files) at the first run |
+| N1 | Drop the `user_roles` trigger; drop the `users` trigger; remove the advisory lock | 2, 1 and 1 tests failed (the lock control fails the concurrency test); 30 passed after each restore |
+| S1 | `db:verify-migrations`; `db:check`; `tsc --noEmit`; oxlint; Prettier | `OK: 20 migrations, 20 applied`; `No difference detected.`; all exit 0; 0 lint findings (21 files) |
+| C1 | `down -v` of the disposable project | Only `store-reset-test_*` removed |
+| B1 | Backup of `store_dev` | `store_dev-20261130T060759Z.dump`, mode 600, 358203 bytes, 64 tables listed, SHA-256 `91797a2bad105b91e5a302df5f902c92582e0b22cef7d1d5f7ffff130644b0d2` |
+| D1 | `db:deploy`; `db:verify-migrations`; `db:check`; `test:db` on `store_dev`; row counts | `OK: 20 migrations, 20 applied`; no difference; 333 passed; users, roles, grants, sessions, OTP, phones, orders and stock movements 0 |
+| K18 | Retention after B1 | `store_dev-20261129T103812Z.dump` (SHA-256 `2d35b8ad…`, as recorded) moved with `mv -n`; `sha256sum -c` OK; 5 active and 18 archived backups |
+
+**Not tested:** The `users` guard skips users without an active owner grant, so a non-owner can be disabled when no owner exists. That case needs a database with no active owner, which the application cannot produce; it is covered by review only. The concurrency proof assumes READ COMMITTED; a REPEATABLE READ or SERIALIZABLE caller would need a retry on serialization failure.
+
+**Limit:** Local synthetic data only; no CI.

@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { setTimeout as delay } from 'node:timers/promises';
 import pg from 'pg';
 
 const CHECK = '23514';
@@ -515,4 +516,152 @@ describe('store_app grant authority (db)', () => {
         [b.retired],
       );
     }));
+});
+
+const OWNER_REVOKE = `UPDATE app.user_roles SET revoked_by = $1, revoked_at = now() WHERE user_id = $2 AND role_id = $3 AND revoked_at IS NULL`;
+const OTHER_OWNERS_REVOKE = `UPDATE app.user_roles ur SET revoked_by = $1, revoked_at = now() FROM app.roles r WHERE r.id = ur.role_id AND r.family = 'STORE_OWNER' AND ur.revoked_at IS NULL AND ur.user_id <> $1`;
+const DISABLE = `UPDATE app.users SET status = 'DISABLED', updated_at = now() WHERE id = $1`;
+const ACTIVE_OWNERS = `SELECT ur.user_id FROM app.user_roles ur JOIN app.roles r ON r.id = ur.role_id JOIN app.users u ON u.id = ur.user_id WHERE r.family = 'STORE_OWNER' AND ur.revoked_at IS NULL AND u.status = 'ACTIVE'`;
+
+type Owners = {
+  founder: string;
+  owner: string;
+  partner: string;
+  dormant: string;
+  role: string;
+};
+
+async function owners(client: pg.Client): Promise<Owners> {
+  const founder = await user(client, 'STAFF');
+  const owner = await user(client, 'STAFF');
+  const partner = await user(client, 'STAFF');
+  const dormant = await user(client, 'STAFF');
+  const role = await one(
+    client,
+    `INSERT INTO app.roles (code, family) VALUES ($1, 'STORE_OWNER') RETURNING id`,
+    [`lst_${randomBytes(4).toString('hex')}`],
+  );
+  for (const u of [owner, partner, dormant]) {
+    await client.query(GRANT, [u, role, founder, null, null]);
+  }
+  await client.query(DISABLE, [dormant]);
+  return { founder, owner, partner, dormant, role };
+}
+
+async function removeOwners(client: pg.Client, o: Owners): Promise<void> {
+  await client.query('DELETE FROM app.user_roles WHERE role_id = $1', [o.role]);
+  await client.query('DELETE FROM app.roles WHERE id = $1', [o.role]);
+  await client.query('DELETE FROM app.users WHERE id = ANY($1)', [
+    [o.founder, o.owner, o.partner, o.dormant],
+  ]);
+}
+
+describe('last store owner guard (db)', () => {
+  const migrator = connect('store_migrator', 'pg_migrator_password');
+  const app = connect('store_app', 'pg_app_password');
+  let o: Owners;
+
+  beforeAll(async () => {
+    await migrator.connect();
+    await app.connect();
+    o = await owners(migrator);
+  });
+
+  afterAll(async () => {
+    await removeOwners(migrator, o);
+    await app.end();
+    await migrator.end();
+  });
+
+  it('allows revoking or disabling an owner while another active owner remains', () =>
+    inRollback(app, async () => {
+      await as(app, o.owner);
+      await app.query('SAVEPOINT a');
+      const { rowCount } = await app.query(OWNER_REVOKE, [
+        o.owner,
+        o.partner,
+        o.role,
+      ]);
+      expect(rowCount).toBe(1);
+      await app.query('ROLLBACK TO SAVEPOINT a');
+      await app.query(DISABLE, [o.partner]);
+    }));
+
+  it('rejects revoking or disabling the last active owner', () =>
+    inRollback(app, async () => {
+      await as(app, o.owner);
+      await app.query(OTHER_OWNERS_REVOKE, [o.owner]);
+      const { rows } = await app.query<{ user_id: string }>(ACTIVE_OWNERS);
+      expect(rows).toEqual([{ user_id: o.owner }]);
+      await rejects(app, CHECK, OWNER_REVOKE, [o.owner, o.owner, o.role]);
+      await rejects(app, CHECK, DISABLE, [o.owner]);
+    }));
+
+  it('allows revoking the owner role of a disabled user', () =>
+    inRollback(app, async () => {
+      await as(app, o.owner);
+      await app.query(OWNER_REVOKE, [o.owner, o.partner, o.role]);
+      const { rowCount } = await app.query(OWNER_REVOKE, [
+        o.owner,
+        o.dormant,
+        o.role,
+      ]);
+      expect(rowCount).toBe(1);
+    }));
+
+  it('lets the migrator remove the last active owner', () =>
+    inRollback(migrator, async () => {
+      await as(migrator, null);
+      await migrator.query(
+        `UPDATE app.user_roles SET revoked_by = $1, revoked_at = now() WHERE role_id = $2 AND revoked_at IS NULL`,
+        [o.founder, o.role],
+      );
+      await migrator.query(DISABLE, [o.owner]);
+    }));
+});
+
+describe('last store owner guard under concurrency (db)', () => {
+  const migrator = connect('store_migrator', 'pg_migrator_password');
+  const a = connect('store_app', 'pg_app_password');
+  const b = connect('store_app', 'pg_app_password');
+  let o: Owners;
+
+  beforeAll(async () => {
+    await migrator.connect();
+    await a.connect();
+    await b.connect();
+    o = await owners(migrator);
+  });
+
+  afterAll(async () => {
+    await removeOwners(migrator, o);
+    await b.end();
+    await a.end();
+    await migrator.end();
+  });
+
+  it('lets only one of two owners revoke the other at once', async () => {
+    const { rows } = await migrator.query<{ user_id: string }>(ACTIVE_OWNERS);
+    expect(rows.map((r) => r.user_id).sort()).toEqual(
+      [o.owner, o.partner].sort(),
+    );
+    await a.query('BEGIN');
+    await as(a, o.owner);
+    await a.query(OWNER_REVOKE, [o.owner, o.partner, o.role]);
+    await b.query('BEGIN');
+    await as(b, o.partner);
+    let settled = false;
+    const second = b.query(OWNER_REVOKE, [o.partner, o.owner, o.role]);
+    second.then(
+      () => (settled = true),
+      () => (settled = true),
+    );
+    await delay(300);
+    expect(settled).toBe(false);
+    await a.query('COMMIT');
+    await expect(second).rejects.toMatchObject({ code: CHECK });
+    await b.query('ROLLBACK');
+    const after = await migrator.query<{ user_id: string }>(ACTIVE_OWNERS);
+    expect(after.rows).toEqual([{ user_id: o.owner }]);
+  });
 });
