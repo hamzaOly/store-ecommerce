@@ -2511,3 +2511,163 @@ Approval required before next stage: Owner decision on the security review, Stag
 **Limits:** A session revoked by these triggers takes effect only when Stage 3 checks `revoked_at` on each request. Only the dropped-trigger controls were run; removing a single condition inside a multi-condition guard was not tested separately.
 
 **Limit:** Local synthetic data only; no CI.
+
+## Stage 2 independent review of the security fixes (2026-11-30)
+
+**Method:** A separate agent that had not seen the reviewer's reasoning received only the diff `99b8535..bf47845 -- apps/` (986 lines, SR-H1, SR-H2, SR-M3 and the last Store Owner guard; SR-M1 `d18a2ae` not included) and a description of the original findings, the trust model and the decided rules. It ran no commands. Its report is quoted unchanged below.
+
+> ## Security review of the Stage 2 fixes (findings.md and fixes.diff only)
+>
+> I read only the two files you named. I ran no commands, used no git and connected to no database. Anything that depends on code outside the diff is marked **unverified**: table and column grants to `store_app`, constraints, the earlier migrations, and the SR-M1 commit d18a2ae.
+>
+> ### What is correct
+> - **Who is checked.** All triggers test `session_user`, not `current_user`. A SECURITY DEFINER function owned by `store_migrator` and called by `store_app` therefore stays checked, which is right.
+> - **Actor binding.** `grant_authority_check` uses `IS DISTINCT FROM`, and the cases are handled correctly:
+>   - With no actor and a `NULL` granter, the owner lookup on `NULL` fails and the insert is refused.
+>   - An `app.actor_id` that is not a valid uuid raises an error, so it fails closed.
+> - **Function settings.** The functions are SECURITY INVOKER with `search_path` pinned. They rely on the stated default SELECT for `store_app`. If that SELECT were ever removed, they would fail closed.
+> - **Multi-row statements.** The guard functions are VOLATILE by default. A row-level BEFORE trigger therefore sees the rows already changed earlier in the same statement. A single UPDATE that revokes every owner gets past the first rows and is refused on the last one, so the whole statement is rolled back.
+> - **The last-owner logic** (`last_owner_check`):
+>   - A user with several STORE_OWNER-family grants can lose one grant: `ur.id <> p_grant`.
+>   - Disabling such a user needs another owner user: `ur.user_id <> p_user`.
+>   - Grants of disabled users are not counted.
+>   - Revoking a disabled owner's grant is allowed.
+> - **Concurrency under READ COMMITTED.** The advisory lock is taken first, and every later statement in plpgsql takes a new snapshot, so the check sees the previous holder's committed change.
+> - **Trigger order.** `user_roles_before_revoke` sorts before `user_roles_last_owner_guard`, so a non-owner gets `42501` first.
+> - **SR-M3.** `orders_status_guard` is correct. Same-value updates are allowed. The guard also applies to `store_migrator`, which matches "final".
+> - **SR-H2.** The configuration insert trigger is correct for INSERT, including `INSERT ... ON CONFLICT` and COPY.
+>
+> ### Issues
+>
+> **1. Medium: a disabled Store Owner still passes the authority check (SR-H1, SR-H2)**
+> - **Location:** `20261130020000_grant_authority`, function `grant_authority_check`.
+> - **Cause:** It checks `ur.revoked_at IS NULL` but never checks `users.status = 'ACTIVE'`.
+> - **Scenario:** Owners A and B exist. A is disabled, which the last-owner guard allows because B remains. A's STORE_OWNER grant stays unrevoked. An application bug, such as a stale session, sets `app.actor_id = A` and inserts one of these:
+>   - a `wallet_methods` row with `created_by = A`;
+>   - a `contact_channel_policies` row (new Finance WhatsApp number);
+>   - a STORE_OWNER grant for anyone.
+>
+>   The database accepts all of them, although the decision says "active Store Owner".
+> - **Fix:** Add `JOIN app.users u ON u.id = ur.user_id AND u.status = 'ACTIVE'` to the EXISTS query. Add tests: the `dormant` user acting as granter, revoker and configuration creator must get `42501`.
+> - **Unverified:** whether SR-M1 already revokes roles when a user is disabled.
+>
+> **2. Medium: the last-owner guard can be bypassed under REPEATABLE READ**
+> - **Location:** `20261130050000_last_owner_guard`, function `last_owner_check`.
+> - **Cause:** The advisory lock serialises writers, but under REPEATABLE READ (or a Prisma transaction with `isolationLevel: RepeatableRead`) the snapshot is fixed at the transaction's first statement. After waiting for the lock, the check still reads the old snapshot.
+> - **Scenario:** Only O and P are active owners.
+>   1. Transaction A (acting as O) revokes P and holds the lock.
+>   2. Transaction B starts under REPEATABLE READ, runs any query, then (acting as P) revokes O. It waits for the lock.
+>   3. A commits.
+>   4. B's check still sees P as active, so it succeeds.
+>   5. Result: zero active owners.
+>
+>   SERIALIZABLE would probably catch this as write skew. REPEATABLE READ does not.
+> - **Fix:** In `last_owner_check`, lock the remaining owner rows: `SELECT ... FROM user_roles ur JOIN roles r ... JOIN users u ... FOR UPDATE OF ur, u` (or `FOR SHARE`). Under REPEATABLE READ this raises a serialization failure, and under READ COMMITTED it rechecks the rows. Alternatively, refuse when `current_setting('transaction_isolation') = 'repeatable read'`. Add a REPEATABLE READ concurrency test.
+>
+> **3. Low: the granter's authority is not locked while a grant is made (SR-H1, SR-H2)**
+> - **Location:** `grant_authority_check`.
+> - **Scenario:** Transaction A revokes owner X and has not committed. Transaction B, acting as X, grants STORE_OWNER to Y, or inserts a new wallet method. B's check sees X's old row as still active. Both commit, so Y becomes an owner through a revoked granter.
+> - **Fix:** Add `FOR SHARE OF ur` (and the user row, `FOR SHARE OF u`, together with issue 1) to the EXISTS query. This conflicts with the UPDATE of `revoked_at` and forces ordering.
+>
+> **4. Unverified, High if true: write paths the triggers do not see**
+> The triggers fire only on INSERT, or on `UPDATE OF revoked_by, revoked_at` / `status`. Each item below is a bypass if `store_app` holds the privilege. I cannot see the GRANT statements.
+> - **`user_roles` columns:** UPDATE on `role_id`, `user_id` or `granted_by`. For example, `UPDATE user_roles SET role_id = <owner role> WHERE id = <clerk's sales grant>` escalates with no check. Moving an owner grant to a non-owner role also skips the last-owner guard.
+> - **`user_location_grants`:** UPDATE on `location_id` or `user_id`.
+> - **`roles` table:** UPDATE on `roles.family`. Promoting SALES to STORE_OWNER makes every sales user an owner, and demoting the owner role removes all owners. INSERT on `roles` is less dangerous.
+> - **DELETE:** DELETE on `user_roles` (skips the last-owner guard), on `users`, or on the configuration tables. Deleting the newest version reactivates an older payee or WhatsApp number.
+> - **Configuration tables:** UPDATE on any of them, for example `wallet_methods.active` or `payee_ciphertext`.
+> - **Other "not active" states for a user:** for example `deleted_at`, `locked_until`, or a change of `kind`. The users guard only watches `status`.
+> - **Trigger disabling:** `GRANT SET ON PARAMETER session_replication_role` to `store_app` would turn off all triggers.
+>
+> Fix: confirm the grants are column-level and limited to `revoked_by` and `revoked_at`. Make `roles.family` immutable, or writable by the migrator only. Add negative tests for UPDATE and DELETE.
+>
+> **5. Low: an owner can reinstate a grant or rewrite a revocation**
+> - **Location:** `staff_grants_before_revoke`.
+> - **Cause:** It checks only `NEW.revoked_by = actor`.
+> - **Scenarios** (both possible only if no constraint outside the diff, such as SR-M1, forbids them):
+>   - Acting as an owner: `SET revoked_at = NULL, revoked_by = <actor>` on a revoked row. This reinstates the grant while keeping the original `granted_by`, so the audit trail is wrong.
+>   - Acting as an owner: `SET revoked_by = <self>, revoked_at = now()` on an already revoked row. This rewrites who revoked it and when.
+> - **Test gap:** the test "rejects revocation and reinstatement by a non-owner" covers only `revoked_by = NULL`, and it runs as an owner, so the name is misleading.
+> - **Fix:** In the trigger, refuse when `OLD.revoked_at IS NOT NULL`. Test both variants.
+>
+> **6. Low: a combined disable and revoke in one statement is untested**
+> - **Scenario:** One statement with a data-modifying CTE: `WITH d AS (UPDATE users SET status='DISABLED' WHERE id=A) UPDATE user_roles SET revoked_at=now() ... WHERE user_id=B`, where A and B are the only owners.
+> - **What I expect:** Volatile functions with a new command id should see the sibling's effect, but the execution order of CTE parts is not defined. I believe it is caught, but there is no evidence.
+> - **Fix:** Add a test, or check the final state with an `AFTER ... DEFERRABLE INITIALLY DEFERRED` constraint trigger.
+>
+> **7. Medium (test reliability): the owner tests assume a database with no other owners**
+> - **Location:** `identity-rbac.db-spec.ts`, tests "lets only one of two owners revoke the other at once" and "rejects revoking or disabling the last active owner".
+> - **Cause:** `ACTIVE_OWNERS` and `OTHER_OWNERS_REVOKE` cover the whole database. They are not limited to this test's role.
+> - **What goes wrong:**
+>   - Any other committed owner breaks the exact `toEqual` checks. That includes a seeded or bootstrapped owner in `store_dev`, and the `createStoreOwner` fixtures made in `beforeAll` of holds, orders and payments, if vitest runs files in parallel. With a third owner present, B's revoke would also succeed.
+>   - `OTHER_OWNERS_REVOKE` locks every owner grant in the database and holds the advisory lock. That blocks other files' cleanup DELETEs and revocations.
+> - **Fix:** Filter by `role = o.role`, or run these files serially (for example `fileParallelism: false` or a single-fork pool). Make the database state an explicit precondition.
+>
+> **8. Low (test reliability): the concurrency test can hang**
+> - **Location:** test "lets only one of two owners revoke the other at once".
+> - **Cause:** There is no `try/finally`. If an assertion fails, transactions `a` and/or `b` stay open with row and advisory locks, and `afterAll`'s `removeOwners` DELETE blocks forever.
+> - **Fix:** Roll back both clients in a `finally` block.
+> - **On timing:** the `delay(300)` blocking check is not falsely passing. Without the lock, the later `rejects` check fails anyway. It does not prove that the wait is on the advisory lock; checking `pg_locks` would.
+>
+> **9. Low (weak tests): only SQLSTATE codes are checked**
+> - **Location:** all `rejects(..., CHECK, ...)` calls.
+> - **Cause:** `23514` is raised by the actor-binding check, by the last-owner guard, by the order guard and by any CHECK constraint. A test therefore passes if a different check fires. Example: an owner's self-revoke could fail on actor binding or an SR-M1 rule instead of the last-owner guard.
+> - **Fix:** Also match `message`, for example `/last active store owner/` or `/is final/`.
+>
+> **10. Low (weak test): "allows revoking the owner role of a disabled user" proves nothing**
+> - **Cause:** `o.owner` is still active, so the test passes even if the `users.status = 'ACTIVE'` precondition on `p_user` were removed.
+> - **Fix:** Have the migrator create a zero-active-owner state first, then revoke the dormant grant through `store_app`.
+>
+> **11. Low: negative cases are missing**
+> Tests do not cover:
+> - a disabled owner acting as granter or configuration creator (issue 1);
+> - a user with two STORE_OWNER-family grants (revoke one: allowed; disable the user: refused);
+> - a location-grant revoker that does not match the actor;
+> - a single statement that revokes all owners including the actor;
+> - concurrent disable against revoke, and disable against disable;
+> - REPEATABLE READ (issue 2);
+> - UPDATE or DELETE on the configuration tables;
+> - an owner whose `created_by` names another owner.
+>
+> **12. Low, unverified: orders test fixture now runs as an owner**
+> - **Location:** `orders.db-spec.ts`, `base()` when `creator` is given.
+> - **Cause:** It sets `app.actor_id` to the owner and never sets it back (`holds.db-spec.ts` `shop()` does set it back to `admin`). Later steps in "creates and progresses an order through granted paths only" may now run with owner identity. That could hide role checks that `admin` should fail.
+> - **Fix:** Restore the actor to `b.admin` after the policy insert.
+>
+> **13. Informational**
+> - **Directly callable functions.** `store_app` can call `grant_authority_check`, which only tells it what its existing SELECT already shows. It can also call `last_owner_check` or `pg_advisory_xact_lock(hashtext('app.store_owner'))`, which only lets it block owner management for one transaction. This is acceptable under the trust model.
+> - **Migrator secret.** The tests read `/run/secrets/pg_migrator_password`. Make sure the API runtime container does not mount that secret, or the `session_user` exemption is reachable by the application (unverified).
+> - **Error message.** The configuration trigger raises "grant actor ..." messages; this is cosmetic.
+> - **Function schema.** The functions are created unqualified but called as `app.*`. If the migration's `search_path` were not `app`, calls would fail closed and the tests would catch it.
+> - **Order recovery.** Cancelled and closed orders are final even for `store_migrator`, so recovering one needs a trigger to be disabled. This matches the decision.
+> - **Checksums.** I cannot verify the checksum file.
+>
+> ### Verdict per finding
+>
+> **SR-H1: partly fixed.** Through the grant tables' INSERT and revoke paths, the granter or revoker must now equal `app.actor_id` and hold an unrevoked STORE_OWNER grant, with a correct `store_migrator` bootstrap exemption. Three gaps remain:
+> - A disabled owner still passes (issue 1).
+> - There is a narrow race with concurrent revocation of the granter (issue 3).
+> - Escalation through other columns, `roles.family` or DELETE is unverified (issue 4).
+> - Owner reinstatement or rewriting of revocations may be possible (issue 5).
+>
+> **SR-H2: mostly fixed for INSERT, partly fixed overall.** All five configuration tables bind `created_by` to the actor and require an owner, with the migrator exemption. The disabled-owner gap (issue 1) applies here too. Whether `store_app` can UPDATE or DELETE configuration rows is unverified (issue 4).
+>
+> **SR-M3: fixed.** Only OPEN can change status, same-value updates are harmless, and the test covers all four forbidden transitions. One caveat: it matches only the SQLSTATE code (issue 9). This assumes no later BEFORE trigger rewrites `NEW.status` (unverified, unlikely).
+>
+> **Last Store Owner guard: partly fixed.** The logic is correct under READ COMMITTED: multiple grants per user, disabled users, multi-row statements and migrator recovery are all handled, and the concurrency test meaningfully exercises the advisory lock. Remaining gaps:
+> - It can be bypassed under REPEATABLE READ (issue 2).
+> - It depends on `store_app` having no DELETE, no `role_id` UPDATE and no `roles.family` UPDATE (issue 4, unverified).
+> - Its tests rely on a database with no other owners and can hang on failure (issues 7 and 8).
+
+**Verification of the unverified items (reviewer, 2026-11-30, disposable `store-reset-test` after `db:deploy` of 21 migrations):**
+
+| Report item | Check | Result |
+|---|---|---|
+| 4 (write paths) | `information_schema.role_table_grants` and `column_privileges` for `store_app` on the grant, role, user and five configuration tables | Table privileges INSERT and SELECT only (roles, permissions, role_permissions: SELECT only); column UPDATE only `user_roles` and `user_location_grants` (`revoked_by`, `revoked_at`) and `users` (`status`, `locale`, `contact_name`, `updated_at`); no DELETE; no UPDATE on `roles` or any configuration table. `users` has no other state column. Not a bypass |
+| 4 (trigger disabling) | `has_parameter_privilege('store_app', 'session_replication_role', 'SET')`; role attributes; role memberships | `false`; not superuser, no BYPASSRLS, no CREATEROLE; no member of `store_app` or `store_migrator`. Not a bypass |
+| 5 (reinstate or rewrite a revocation) | SR-M1 `staff_grants_revocation_final` (`d18a2ae`) | Already refused for every session; test "keeps role and location grant revocation final" |
+| 7 (parallel files) | `vitest.config.db.ts` | `fileParallelism: false`: files run one at a time; the precondition remains a clean database without other owners |
+| 12 (orders fixture actor) | `orders.db-spec.ts` `base()` | Confirmed: the actor stays the owner after the policy insert |
+| 13 (migrator secret) | `compose.yaml` | Only the tooling container `api` mounts both secrets (Stage 1 accepted exception); no runtime application container exists yet. Open for Stage 3 |
+
+**Result:** No Critical or High issue is confirmed; item 4 is not a bypass. Under the owner's instruction only Critical and High issues are fixed in this step, so no change was made. Open from this review: items 1 and 2 (Medium), 3, 6 and 8–12 (Low) and item 13 (Stage 3); they are listed in the final security-fix status.
