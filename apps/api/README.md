@@ -56,3 +56,34 @@ Security events from these flows never contain a phone number, code, token or no
 - Every `POST`, `PUT`, `PATCH` and `DELETE` needs an `Origin` listed in `ALLOWED_ORIGINS` (comma-separated) and `Content-Type: application/json`. Without `ALLOWED_ORIGINS`, these requests are refused.
 - Social sign-in: call `POST /auth/social/nonce`, pass the returned hash as the provider nonce, then send the ID token to `POST /auth/social/google` or `/auth/social/apple`.
 - Secure cookies need HTTPS in a browser, except on `localhost`.
+
+## Staff sign-in and MFA (Stage 3, S3.5)
+
+`src/staff` serves `/staff/auth`, `/staff/invites` and `/staff/accounts`.
+
+- **Sign-in:** login name, password and a TOTP code (or one recovery code) in one request. Any failure returns `401 sign_in_failed`.
+- **Pause:** 5 failures within 15 minutes pause the account for 15 minutes.
+- **Accounts:** a Store Owner creates accounts and resets them. This needs a TOTP step-up (`POST /staff/auth/step-up`) within the last 15 minutes. Nobody resets their own account.
+- **Invites:** an invite is valid for 24 hours.
+  1. `POST /staff/invites/start` returns the TOTP secret and an `otpauth://` URI.
+  2. `POST /staff/invites/complete` sets the password and returns 10 recovery codes once.
+
+### Break-glass: first or last Store Owner
+
+Only for an operator on the server; it uses the `store_migrator` secret.
+
+1. Issue an invite for the login name. This creates the staff account if needed, revokes its credential and open invites, and prints the token once:
+
+   ```sh
+   docker compose --profile tools run --rm --no-deps api node scripts/staff-invite.ts owner.name
+   ```
+
+2. Only for a new Store Owner, grant the role as `store_migrator`. `<founder>` is another staff user: a user cannot grant a role to themselves.
+
+   ```sql
+   INSERT INTO app.user_roles (user_id, role_id, granted_by) VALUES ('<user id>', '<STORE_OWNER role id>', '<founder>');
+   ```
+
+3. The owner completes the invite in the staff UI (Stage 9), or with `POST /staff/invites/start` and `POST /staff/invites/complete`.
+
+Every break-glass invite records a `staff.break_glass_invite` security event with severity `HIGH`.

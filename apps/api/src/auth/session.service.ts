@@ -8,6 +8,7 @@ import { recordSecurityEvent } from '../identity/security-events.js';
 import {
   LAST_SEEN_WRITE_SECONDS,
   SESSION_POLICY,
+  STEP_UP_SECONDS,
   type Audience,
   type Strength,
 } from './session-policy.js';
@@ -20,6 +21,7 @@ export type Principal = {
   audience: Audience;
   strength: Strength;
   expiresAt: Date;
+  mfaFresh: boolean;
 };
 
 export type Issued = { token: string; expiresAt: Date };
@@ -61,9 +63,10 @@ export class SessionService {
         }
         const rows = await tx.$queryRaw<{ expires_at: Date }[]>`
           WITH t AS (SELECT clock_timestamp() AS at)
-          INSERT INTO app.user_sessions (user_id, audience, token_hash, auth_strength, created_at, expires_at)
+          INSERT INTO app.user_sessions (user_id, audience, token_hash, auth_strength, created_at, expires_at, mfa_at)
           SELECT ${input.userId}::uuid, ${input.audience}::app.session_audience, ${new Uint8Array(tokenHash(token))},
-                 ${input.strength}::app.auth_strength, t.at, t.at + ${seconds}::int * interval '1 second'
+                 ${input.strength}::app.auth_strength, t.at, t.at + ${seconds}::int * interval '1 second',
+                 CASE WHEN ${input.audience} = 'STAFF' THEN t.at END
             FROM t
           RETURNING expires_at`;
         await this.event(tx, 'session.created', input.userId, input.network);
@@ -89,10 +92,12 @@ export class SessionService {
           auth_strength: Strength;
           expires_at: Date;
           stale: boolean;
+          mfa_fresh: boolean;
         }[]
       >`
         SELECT s.id, s.user_id, s.auth_strength::text AS auth_strength, s.expires_at,
-               s.last_seen_at IS NULL OR s.last_seen_at < clock_timestamp() - ${LAST_SEEN_WRITE_SECONDS}::int * interval '1 second' AS stale
+               s.last_seen_at IS NULL OR s.last_seen_at < clock_timestamp() - ${LAST_SEEN_WRITE_SECONDS}::int * interval '1 second' AS stale,
+               coalesce(s.mfa_at > clock_timestamp() - ${STEP_UP_SECONDS}::int * interval '1 second', false) AS mfa_fresh
           FROM app.user_sessions s JOIN app.users u ON u.id = s.user_id
          WHERE s.token_hash = ${new Uint8Array(tokenHash(token))}
            AND s.audience = ${audience}::app.session_audience
@@ -114,7 +119,18 @@ export class SessionService {
         audience,
         strength: row.auth_strength,
         expiresAt: row.expires_at,
+        mfaFresh: row.mfa_fresh,
       };
+    });
+  }
+
+  async markMfa(principal: Principal): Promise<boolean> {
+    return runAsActor(this.prisma.client, principal.userId, async (tx) => {
+      const count = await tx.$executeRaw`
+        UPDATE app.user_sessions SET mfa_at = clock_timestamp()
+         WHERE id = ${principal.sessionId}::uuid AND user_id = ${principal.userId}::uuid
+           AND audience = 'STAFF' AND revoked_at IS NULL`;
+      return count === 1;
     });
   }
 
@@ -128,14 +144,14 @@ export class SessionService {
       const old = await tx.$queryRaw<{ expires_at: Date }[]>`
         UPDATE app.user_sessions SET revoked_at = clock_timestamp()
          WHERE id = ${principal.sessionId}::uuid AND user_id = ${principal.userId}::uuid
-           AND revoked_at IS NULL AND expires_at > clock_timestamp()
+           AND audience = 'CUSTOMER' AND revoked_at IS NULL AND expires_at > clock_timestamp()
         RETURNING expires_at`;
       if (old.length === 0) {
         return null;
       }
       await tx.$executeRaw`
         INSERT INTO app.user_sessions (user_id, audience, token_hash, auth_strength, created_at, expires_at)
-        VALUES (${principal.userId}::uuid, ${principal.audience}::app.session_audience, ${new Uint8Array(tokenHash(token))},
+        VALUES (${principal.userId}::uuid, 'CUSTOMER', ${new Uint8Array(tokenHash(token))},
                 ${strength}::app.auth_strength, clock_timestamp(), ${old[0].expires_at})`;
       await this.event(tx, 'session.rotated', principal.userId, network);
       return { token, expiresAt: old[0].expires_at };

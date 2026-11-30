@@ -1,6 +1,7 @@
 export type Audience = 'CUSTOMER' | 'STAFF';
 
-export type Strength = 'SOCIAL' | 'PHONE_OTP' | 'SOCIAL_AND_PHONE_OTP';
+export type Strength =
+  'SOCIAL' | 'PHONE_OTP' | 'SOCIAL_AND_PHONE_OTP' | 'PASSWORD_AND_TOTP';
 
 export const SESSION_POLICY: Record<
   Audience,
@@ -26,6 +27,8 @@ export const SESSION_POLICY: Record<
 };
 
 export const LAST_SEEN_WRITE_SECONDS = 5 * 60;
+
+export const STEP_UP_SECONDS = 15 * 60;
 
 export const NONCE_COOKIE = '__Host-store_nonce';
 export const NONCE_SECONDS = 10 * 60;

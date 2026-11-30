@@ -692,7 +692,10 @@ describe('last store owner guard under concurrency (db)', () => {
   });
 });
 
-const STAFF_SESSION = `INSERT INTO app.user_sessions (user_id, audience, token_hash, auth_strength, expires_at) VALUES ($1, $2, $3, 'SOCIAL_AND_PHONE_OTP', now() + interval '1 hour') RETURNING id`;
+const STAFF_SESSION = `INSERT INTO app.user_sessions (user_id, audience, token_hash, auth_strength, mfa_at, expires_at)
+  VALUES ($1, $2::app.session_audience, $3,
+          CASE WHEN $2::text = 'STAFF' THEN 'PASSWORD_AND_TOTP' ELSE 'SOCIAL_AND_PHONE_OTP' END::app.auth_strength,
+          CASE WHEN $2::text = 'STAFF' THEN now() END, now() + interval '1 hour') RETURNING id`;
 
 async function openSessions(client: pg.Client, id: string): Promise<string[]> {
   const { rows } = await client.query<{ audience: string }>(
@@ -874,20 +877,37 @@ describe('security state guards (db)', () => {
       expect(await openSessions(migrator, staff)).toEqual(['CUSTOMER']);
     }));
 
-  it('revokes every session when a user is disabled', () =>
-    inRollback(app, async () => {
-      const id = await user(app, 'STAFF');
-      const other = await user(app, 'STAFF');
-      await one(app, STAFF_SESSION, [id, 'STAFF', bytes(32)]);
-      await one(app, STAFF_SESSION, [id, 'CUSTOMER', bytes(32)]);
-      await one(app, STAFF_SESSION, [other, 'STAFF', bytes(32)]);
-      await app.query(
-        `UPDATE app.users SET status = 'DISABLED', updated_at = now() WHERE id = $1`,
-        [id],
+  it('revokes every session when a user is disabled', async () => {
+    const id = await user(migrator, 'STAFF');
+    const other = await user(migrator, 'STAFF');
+    try {
+      for (const staff of [id, other]) {
+        await migrator.query(
+          `INSERT INTO app.staff_credentials (user_id, password_hash, totp_ciphertext, totp_key_version) VALUES ($1, '$argon2id$v=19$fixture', $2, 1)`,
+          [staff, bytes(40)],
+        );
+      }
+      await inRollback(app, async () => {
+        await one(app, STAFF_SESSION, [id, 'STAFF', bytes(32)]);
+        await one(app, STAFF_SESSION, [id, 'CUSTOMER', bytes(32)]);
+        await one(app, STAFF_SESSION, [other, 'STAFF', bytes(32)]);
+        await app.query(
+          `UPDATE app.users SET status = 'DISABLED', updated_at = now() WHERE id = $1`,
+          [id],
+        );
+        expect(await openSessions(app, id)).toEqual([]);
+        expect(await openSessions(app, other)).toEqual(['STAFF']);
+      });
+    } finally {
+      await migrator.query(
+        'DELETE FROM app.staff_credentials WHERE user_id = ANY($1)',
+        [[id, other]],
       );
-      expect(await openSessions(app, id)).toEqual([]);
-      expect(await openSessions(app, other)).toEqual(['STAFF']);
-    }));
+      await migrator.query('DELETE FROM app.users WHERE id = ANY($1)', [
+        [id, other],
+      ]);
+    }
+  });
 });
 
 describe('last store owner guard under REPEATABLE READ (db)', () => {

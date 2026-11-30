@@ -3199,3 +3199,111 @@ Technical decisions under the owner's Stage 3 working rules, applying the owner'
 | S35-8 | Sign-in is one request: login name, password and either a TOTP code or a recovery code. Every failure returns the same `401 sign_in_failed`, including during the pause. Failures are `staff.sign_in_failed` security events on the account. A sign-in is refused while the 5th failure within 15 minutes is less than 15 minutes old; attempts during the pause are recorded as `staff.sign_in_paused` and do not extend it | Owner values; no account or lock oracle; no permanent lock |
 | S35-9 | Staff endpoints:<br>• `/staff/auth`: `sign-in`, `sign-out`, `session`, `sessions`, `sessions/:id/revoke` and `step-up`;<br>• `/staff/invites`: `start` and `complete`;<br>• `/staff/accounts`: create, and `:userId/reset`.<br>Creating and resetting accounts need a Store Owner whose last MFA is under 15 minutes old; `step-up` sets `mfa_at` after a valid TOTP code | Owner values: account management is a role-grant-level action with step-up |
 | S35-10 | Break-glass: `scripts/staff-invite.ts`, run in the tooling container as `store_migrator`. It creates the staff account if needed, revokes the active credential and open invites, and prints one new invite token. Granting the Store Owner role stays a separate SQL step written in the README | Owner value: the last Store Owner is recovered only through `store_migrator`; there is no hidden application path |
+
+## Stage 3 S3.5 — staff sign-in, MFA and recovery (2026-11-30)
+
+**Changes:**
+- Migrations `20261130110000_staff_auth_strength` and `20261130120000_staff_credentials` per S35-1, S35-3 and S35-4, with `prisma/schema.prisma` and the checksum lock updated.
+- **Amendment to S35-3:** "in the same transaction" is checked with the transaction id, not with time:
+  - the invite guard writes `txid_current()` to `staff_invites.used_xact` when an invite is used;
+  - the credential trigger writes it to `staff_credentials.created_xact`;
+  - the credential and recovery-code triggers require equality;
+  - store_app cannot write either column.
+- `apps/api/src/staff`:
+  - `totp.ts`: RFC 6238 TOTP and RFC 4648 base32;
+  - `credentials-policy.ts`: the owner's values, password rules and recovery codes;
+  - `staff-auth.service.ts`: sign-in, step-up, account creation, reset and invites;
+  - `staff-session.guard.ts`, `staff.controller.ts` and `staff.module.ts`.
+- `apps/api/src/auth/session.service.ts`:
+  - staff sessions start with `mfa_at`;
+  - `mfaFresh` is computed with the database clock;
+  - rotation is limited to customer sessions, so it can never renew a staff member's MFA time.
+- `apps/api/src/crypto/field-cipher.ts`: two TOTP column purposes.
+- `apps/api/scripts/staff-invite.ts`: the S35-10 break-glass script.
+- `apps/api/package.json` and the lockfile: `argon2` 0.45.2 (separate commit).
+- `apps/api/README.md`: staff notes and break-glass steps.
+- Tests:
+  - unit: `src/staff/staff.spec.ts` (6, including the RFC 6238 SHA-1 vectors);
+  - database rules: `test/db/staff-rules.db-spec.ts` (13);
+  - HTTP with a controllable TOTP clock: `test/db/staff.db-spec.ts` (10).
+- Existing fixtures changed by the new rules:
+  - `identity-rbac.db-spec.ts`: staff sessions now use the staff strength and `mfa_at`, and the disabled-user test gives its staff users credentials;
+  - `sessions.db-spec.ts`: the staff user has a credential, and a `STAFF` session for a customer user is now refused by the database (42501), so the audience test inserts it as `store_migrator`.
+
+**Database rules tests (`staff-rules.db-spec.ts`, 13):**
+- Accounts and invites:
+  - only an active Store Owner creates accounts and invites, never for themselves, never for a customer user;
+  - invite times are set by the database (24 hours);
+  - there is one open invite per user;
+  - an invite is used once, only after TOTP setup and only before expiry;
+  - only a Store Owner who is not the invitee revokes an invite.
+- Credentials:
+  - a credential needs an invite consumed in the same transaction (refused for an invite consumed by another transaction);
+  - there is one active credential per user;
+  - at most 10 recovery codes, created only with their credential, and a used code stays used;
+  - the TOTP step only increases;
+  - revocation is final and only by another Store Owner;
+  - a revoked credential revokes staff sessions only.
+- Sessions:
+  - a staff session needs an active credential and the staff strength;
+  - a customer session cannot carry it;
+  - `mfa_at` never moves back and is frozen after revocation.
+
+**HTTP tests (`staff.db-spec.ts`, 10):**
+- Bootstrap and enrollment:
+  - break-glass bootstrap, then TOTP enrollment;
+  - the secret is stored encrypted;
+  - 10 distinct recovery codes;
+  - the Argon2id hash has parameters `m=65536,t=3,p=4`;
+  - the invite cannot be reused;
+  - the staff cookie has `SameSite=Strict` and 8 hours;
+  - the staff token is refused as a customer token.
+- Bad invite steps (no TOTP setup, wrong code, the four weak-password reasons, unknown token) do not use the invite.
+- Sign-in:
+  - one generic failure for a wrong password, wrong code, unknown login or malformed login;
+  - a TOTP code is accepted once, also when three sign-ins race with it (one 200, two 401);
+  - a recovery code is accepted once, in any case and spacing, and never for step-up, through HTTP or the service.
+- Pause:
+  - 5 failures pause sign-in, and paused attempts do not count as failures;
+  - failures 16 to 20 minutes old no longer pause;
+  - failures 10 to 14 minutes old do;
+  - 5 failures spread over 20 minutes do not.
+- Account management:
+  - account management needs a step-up within 15 minutes;
+  - a wrong step-up code counts as a failure;
+  - only a Store Owner creates and resets accounts, and never their own: a non-owner's attempt creates no user, the owner's self-reset gives 403, and an unknown id gives 404;
+  - a reset revokes the staff member's sessions, the password and the old invite, and the new invite works;
+  - a duplicate login name gives 409.
+- Own sessions are listed and revoked; sign-out works; a disabled staff member is refused.
+- Security events hold only a `reason` key, no codes and no password text.
+
+| # | Check | Result |
+|---|---|---|
+| T1 | First runs on a fresh disposable database | `tsc` found a literal type on the TOTP digit parameter in the RFC vector test: fixed. Two fixtures in `identity-rbac.db-spec.ts` failed: the new staff-session constraint refused them, and one parameter had inconsistent types. Fixed as listed above. `staff-rules` failed in setup: two fixture login names came from the time-ordered start of a UUIDv7 and collided, so they now use its random end. Four test expectations were wrong:<br>• an actor that differs from `created_by` or `revoked_by` gives `23514` from `grant_authority_check`, not `42501`;<br>• setting the same TOTP step is no change, not a decrease.<br>Replay is prevented by the conditional update, which T3 tests |
+| T2 | Recovery codes failed with 500 errors | The trigger compared `created_at >= now()`. `TIMESTAMPTZ(3)` rounds to milliseconds, so the stored value could fall below `now()`. A 1 ms margin then made a full run fail: an invite consumed by another transaction less than 1 ms earlier was accepted. The time comparison was replaced by the transaction-id marker (amendment above). On a fresh database, the rules file passed 3 runs in a row and the full suite passed |
+| N1 | 13 database negative controls (drop one trigger, constraint or index, run 4 files, restore), on the final migration | Each control made tests fail:<br>• `staff_accounts_before_insert`: 2;<br>• `staff_invites_before_insert`: 21;<br>• `staff_invites_guard`: 19;<br>• `staff_credentials_before_insert`: 19;<br>• `staff_credentials_guard`: 2;<br>• `staff_credentials_revoke_sessions`: 2;<br>• `staff_recovery_codes_before_insert`: 1;<br>• `staff_recovery_codes_guard`: 1;<br>• `user_sessions_staff_credential`: 2;<br>• `user_sessions_guard`: 2;<br>• `user_sessions_staff_strength_check`: 1;<br>• `staff_invites_open_key`: 1;<br>• `staff_credentials_active_key`: 1.<br>After the restore, 75 of 75 passed |
+| N2 | 17 code mutations, each restored byte-identical | Caught:<br>• password not checked: 2;<br>• TOTP window of 2 steps: 1 unit;<br>• recovery code reuse: 1;<br>• pause after 6: 1;<br>• 10-minute pause: 1;<br>• 25-minute window: 1;<br>• no pause check: 1;<br>• no fresh-MFA check: 1;<br>• 20-minute step-up: 1;<br>• staff cookie `Lax`: 1;<br>• enrollment without the TOTP check: 1;<br>• no password rules: 1;<br>• 11 recovery codes: 9;<br>• 11-character minimum: 1 unit and 1 HTTP;<br>• login name echoed in the failure: 1.<br>Missed: a TOTP replay with the conditional update removed (the sequential replay test is also stopped by the step check in the code), and step-up accepting a recovery code (the controller's 6-character limit also stops it) |
+| N3 | Gap fix | Added a test with three concurrent sign-ins using one TOTP code, and a direct service test for step-up with a recovery code. Rerun: each mutation makes 1 test fail; after the restore, all passed |
+| R1 | Break-glass script from the command line on the disposable database | First run created the user and printed the invite. The token was redacted from this record. Second run reused the user and revoked the first invite (2 invites, 1 open, 2 `HIGH` events). `Bad Name`: `FAIL: login name must match ...`, exit 1 |
+| R2 | `app` container from this build, without `ALLOWED_ORIGINS` | `/health` `200`; `GET /staff/auth/session` `401 {"error":"not_signed_in"}`; `POST /staff/auth/sign-in` `403`; 0 error lines in the logs |
+| T3 | Fresh disposable database: build; unit; e2e; `test:db` | Build exit 0. 65, 3 and 421 passed (19 files) |
+| S1 | `db:verify-migrations`; `db:check`; `tsc --noEmit`; oxlint; Prettier | `OK: 27 migrations, 27 applied`; `No difference detected.`; `tsc` exit 0. Oxlint first reported a spread over the password string. It is now `Array.from`, which keeps the NIST count of Unicode code points. 0 warnings and 0 errors (71 files); Prettier clean. `schema.prisma` without whitespace changes: 76 lines added, none removed |
+| C1 | `down -v` of the disposable project | Only `store-reset-test_*` removed |
+| B1 | Backup of `store_dev` before applying the two migrations | `store_dev-20261130T121912Z.dump`, mode 600, 374148 bytes, 64 tables listed, SHA-256 `e5f0621a94794d273f482c609e81414d1d2c35ef595fdec41f8a4dd2e2160f6a` |
+| D1 | `db:deploy`; `db:verify-migrations`; `db:check`; `test:db` on `store_dev`; row counts | Both migrations applied; `OK: 27 migrations, 27 applied`; no difference; 421 passed (19 files). Users, roles, grants, sessions, OTP, phones, orders, stock movements, staff accounts, invites, credentials and security events: 0 |
+| K28 | Retention after B1 | `store_dev-20261130T064705Z.dump` (SHA-256 `a8a09157…`, as recorded) moved with `mv -n`; `sha256sum -c` OK. 5 active and 28 archived backups. PostgreSQL stopped again |
+
+**Finding (Low, for S3.7):** The older session revocation triggers `users_revoke_sessions` and `staff_grants_revoke_sessions` set `revoked_at = now()`. A session created by a concurrent transaction after this transaction started has a later `created_at`, so `user_sessions_revoked_at_check` would refuse the disabling or revoking statement. The statement fails and nothing is changed, and a retry succeeds. The new staff credential trigger uses `clock_timestamp()`.
+
+**Closes:**
+- Q07 staff sign-in, MFA and recovery, as decided by the owner;
+- A5 (staff credential tables);
+- the T04 and T07 staff MFA controls at the authentication level.
+
+**Open:**
+- The grant matrix and the permission checks on business endpoints (S3.6), which will use `requireFreshMfa` for refund, payment, configuration and role actions.
+- Passkeys (Stage 13).
+- Rate limits by network address for staff sign-in (S3.7).
+- The staff UI (Stage 9).
+
+**Limit:** Local synthetic data only; no authenticator app or browser was used; no CI.

@@ -163,6 +163,10 @@ describe('customer sessions over HTTP (db)', () => {
       [ids],
     );
     await migrator.query(
+      'DELETE FROM app.staff_credentials WHERE user_id = ANY($1)',
+      [ids],
+    );
+    await migrator.query(
       'DELETE FROM app.otp_challenges WHERE phone_blind_index = ANY($1) OR user_id = ANY($2)',
       [indexes, ids],
     );
@@ -488,10 +492,14 @@ describe('customer sessions over HTTP (db)', () => {
     );
     const staffId = staff.rows[0].id;
     staffIds.push(staffId);
+    await migrator.query(
+      `INSERT INTO app.staff_credentials (user_id, password_hash, totp_ciphertext, totp_key_version) VALUES ($1, '$argon2id$v=19$fixture', $2, 1)`,
+      [staffId, randomBytes(40)],
+    );
     const issued = await sessions.create({
       userId: staffId,
       audience: 'STAFF',
-      strength: 'PHONE_OTP',
+      strength: 'PASSWORD_AND_TOTP',
       network: '127.0.0.1',
     });
     expect((await session(issued.token)).lifetime).toBe(8 * 3600);
@@ -511,7 +519,7 @@ describe('customer sessions over HTTP (db)', () => {
     const late = await sessions.create({
       userId: staffId,
       audience: 'STAFF',
-      strength: 'PHONE_OTP',
+      strength: 'PASSWORD_AND_TOTP',
       network: '127.0.0.1',
     });
     await shift(
@@ -520,12 +528,22 @@ describe('customer sessions over HTTP (db)', () => {
     );
     expect(await sessions.authenticate(late.token, 'STAFF')).toBeNull();
     const { user_id: customer } = await session((await phoneSignIn()).token);
-    const wrongKind = await sessions.create({
-      userId: customer,
-      audience: 'STAFF',
-      strength: 'PHONE_OTP',
-      network: '127.0.0.1',
+    await expect(
+      sessions.create({
+        userId: customer,
+        audience: 'STAFF',
+        strength: 'PASSWORD_AND_TOTP',
+        network: '127.0.0.1',
+      }),
+    ).rejects.toMatchObject({
+      meta: { driverAdapterError: { cause: { originalCode: '42501' } } },
     });
+    const wrongKind = { token: randomBytes(32).toString('base64url') };
+    await migrator.query(
+      `INSERT INTO app.user_sessions (user_id, audience, token_hash, auth_strength, mfa_at, expires_at)
+       VALUES ($1, 'STAFF', $2, 'PASSWORD_AND_TOTP', now(), now() + interval '1 hour')`,
+      [customer, createHash('sha256').update(wrongKind.token).digest()],
+    );
     expect(await sessions.authenticate(wrongKind.token, 'STAFF')).toBeNull();
     expect(await sessions.authenticate(wrongKind.token, 'CUSTOMER')).toBeNull();
     await get('/auth/session', `${COOKIE}=${wrongKind.token}`).expect(401);

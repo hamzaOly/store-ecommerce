@@ -4,9 +4,16 @@ import { CryptoModule } from './crypto/crypto.module.js';
 import { DatabaseModule } from './database/database.module.js';
 import { HealthController } from './health/health.controller.js';
 import { IdentityModule } from './identity/identity.module.js';
+import { StaffModule } from './staff/staff.module.js';
 
 @Module({
-  imports: [DatabaseModule, CryptoModule, IdentityModule, AuthModule],
+  imports: [
+    DatabaseModule,
+    CryptoModule,
+    IdentityModule,
+    AuthModule,
+    StaffModule,
+  ],
   controllers: [HealthController],
 })
 export class AppModule {}

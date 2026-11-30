@@ -1,0 +1,1 @@
+ALTER TYPE "auth_strength" ADD VALUE 'PASSWORD_AND_TOTP';

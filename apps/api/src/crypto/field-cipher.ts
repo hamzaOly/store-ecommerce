@@ -8,7 +8,9 @@ export type FieldPurpose =
   | 'user_phones.phone_ciphertext'
   | 'order_versions.address_ciphertext'
   | 'order_delivery_locations.location_ciphertext'
-  | 'wallet_methods.payee_ciphertext';
+  | 'wallet_methods.payee_ciphertext'
+  | 'staff_invites.totp_ciphertext'
+  | 'staff_credentials.totp_ciphertext';
 
 export type Sealed = { ciphertext: Buffer; keyVersion: number };
 
