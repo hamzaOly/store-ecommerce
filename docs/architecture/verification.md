@@ -2737,13 +2737,13 @@ Approval required before next stage: Owner decision on the security review, Stag
 | Last Store Owner guard | Added and tested locally | `bf47845` |
 | SR-L1–SR-L4 | Deferred (table above) | — |
 | Independent review item 1 (disabled owner passes the authority check) | Fixed (`20261130090000_active_user_authority`) | see below |
-| Independent review item 2 (last-owner guard under REPEATABLE READ) | Open, Medium; owner decided to fix now | — |
+| Independent review item 2 (last-owner guard under REPEATABLE READ) | Fixed (`20261130100000_last_owner_row_locks`) | see below |
 | Independent review items 3, 6, 8–12 | Deferred to Stage 13 (owner decision 2026-11-30, see below) | — |
 | Independent review item 13 (migrator secret not in the runtime container) | Open for Stage 3 | — |
 | `npm audit` (all and `--omit=dev`) | `found 0 vulnerabilities`, exit 0 | — |
 | Static checks and tests on `3819260` | `db:verify-migrations`, `db:check`, `tsc`, oxlint, Prettier exit 0; `test:db` 341 passed | — |
 
-**Stage 2 gate:** No Critical or High finding is open. Still required: owner decisions on the open Medium items, owner Stage 2 acceptance, merging `stage-2/security-fixes` into `stage-2/data-model`, review of PR #3 and the merge into `main`. Stage 3 is not authorized.
+**Stage 2 gate:** No Critical or High finding is open. Still required (updated after the follow-up fixes below: no open Medium item remains): owner Stage 2 acceptance, merging `stage-2/security-fixes` into `stage-2/data-model`, review of PR #3 and the merge into `main`. Stage 3 is not authorized.
 
 ## Owner decisions on the security fix follow-up — 2026-11-30
 
@@ -2786,5 +2786,29 @@ Approval required before next stage: Owner decision on the security review, Stag
 | K22 | Retention after B1 | `store_dev-20261130T054417Z.dump` (SHA-256 `4f4bc98b…`, as recorded) moved with `mv -n`; `sha256sum -c` OK; 5 active and 22 archived backups |
 
 **Cleanup (owner decision 7):** `docker compose -f compose.yaml -f compose.tooling.yaml down` exited 0 and removed the stopped PostgreSQL container and the `db` and `cache` networks, but left `store-local_egress`, because only the `api` service in profile `tools` uses it. `docker compose --profile tools -f compose.yaml -f compose.tooling.yaml down` then removed it. No volume was removed (`store-local_postgres-data`, `store-local_npm-cache`, `l10-grype-cache` remain). The PostgreSQL container was recreated by the next `up` and is stopped again.
+
+**Limit:** Local synthetic data only; no CI.
+
+## Stage 2 security fix — last-owner row locks (independent review item 2, 2026-11-30)
+
+**Changes:** Migration `20261130100000_last_owner_row_locks`: `CREATE OR REPLACE` of `last_owner_check`. After the advisory lock it locks every other active owner grant and its user with `SELECT ... FOR UPDATE OF ur, u` and counts them. Under READ COMMITTED a concurrently revoked or disabled owner is rechecked against its latest version and no longer counts; under REPEATABLE READ a row changed after the snapshot raises `40001` instead of passing on stale data.
+
+**Behavior change in an existing test:** In "lets only one of two owners revoke the other at once" (READ COMMITTED), the second revocation now waits on the first transaction's row lock before its triggers run, so after the first commit it is refused by the authority check (`42501`, `grant actor lacks an active store owner role`) instead of the last-owner guard (`23514`). The outcome is unchanged: one owner remains. The expectation was updated to the code and message.
+
+**New test:** "refuses a stale snapshot revoking the last other owner" (own fixture): a REPEATABLE READ transaction takes its snapshot, another transaction revokes the second owner and commits, and the stale transaction's revocation of the remaining owner fails with `40001`; one owner remains. Both clients use `statement_timeout = '5s'` and roll back in `finally`, so the test cannot hang.
+
+| # | Check | Result |
+|---|---|---|
+| T1 | Fresh disposable `store-reset-test`: `db:deploy`; first `test:db` | 25 migrations applied; 1 of 352 failed: the existing READ COMMITTED test, for the reason above; expectation updated; 352 passed on a recreated database |
+| N1 | Restore the previous `last_owner_check` (no row locks) | 2 tests failed (the REPEATABLE READ test and the updated READ COMMITTED test); 38 passed after restore; run time 8 s, no hang |
+| S1 | `db:verify-migrations`; `db:check`; `tsc --noEmit`; oxlint; Prettier | `OK: 25 migrations, 25 applied`; `No difference detected.`; all exit 0; 0 lint findings (22 files) |
+| C1 | `down -v` of the disposable project | Only `store-reset-test_*` removed |
+| B1 | Backup of `store_dev` | `store_dev-20261130T064705Z.dump`, mode 600, 373881 bytes, 64 tables listed, SHA-256 `a8a09157b6e9dff242f593812db086f741601cd76a85540f5342995ab3f7193b` |
+| D1 | `db:deploy`; `db:verify-migrations`; `db:check`; `test:db` on `store_dev`; row counts | `OK: 25 migrations, 25 applied`; no difference; 352 passed; users, roles, grants, sessions, OTP, phones, orders and stock movements 0 |
+| K23 | Retention after B1 | `store_dev-20261130T060759Z.dump` (SHA-256 `91797a2b…`, as recorded) moved with `mv -n`; `sha256sum -c` OK; 5 active and 23 archived backups |
+
+**Known limit:** Two owners that revoke each other at the same instant each hold their own grant row and then wait for the other's; PostgreSQL detects the deadlock and aborts one transaction (`40P01`), which is safe (no owner is lost) but not covered by a test. SERIALIZABLE was not tested.
+
+**Status:** No Critical, High or Medium finding from the security review or the independent review remains open. Open: review item 13 (Stage 3); deferred: SR-L1–SR-L4 and review items 3, 6 and 8–12.
 
 **Limit:** Local synthetic data only; no CI.

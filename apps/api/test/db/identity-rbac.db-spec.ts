@@ -682,7 +682,10 @@ describe('last store owner guard under concurrency (db)', () => {
     await delay(300);
     expect(settled).toBe(false);
     await a.query('COMMIT');
-    await expect(second).rejects.toMatchObject({ code: CHECK });
+    await expect(second).rejects.toMatchObject({
+      code: INSUFFICIENT_PRIVILEGE,
+      message: 'grant actor lacks an active store owner role',
+    });
     await b.query('ROLLBACK');
     const after = await migrator.query<{ user_id: string }>(ACTIVE_OWNERS);
     expect(after.rows).toEqual([{ user_id: o.owner }]);
@@ -885,4 +888,52 @@ describe('security state guards (db)', () => {
       expect(await openSessions(app, id)).toEqual([]);
       expect(await openSessions(app, other)).toEqual(['STAFF']);
     }));
+});
+
+describe('last store owner guard under REPEATABLE READ (db)', () => {
+  const migrator = connect('store_migrator', 'pg_migrator_password');
+  const a = connect('store_app', 'pg_app_password');
+  const b = connect('store_app', 'pg_app_password');
+  let o: Owners;
+
+  beforeAll(async () => {
+    await migrator.connect();
+    await a.connect();
+    await b.connect();
+    for (const client of [a, b]) {
+      await client.query(`SET statement_timeout = '5s'`);
+    }
+    o = await owners(migrator);
+  });
+
+  afterAll(async () => {
+    await removeOwners(migrator, o);
+    await b.end();
+    await a.end();
+    await migrator.end();
+  });
+
+  it('refuses a stale snapshot revoking the last other owner', async () => {
+    const { rows } = await migrator.query<{ user_id: string }>(ACTIVE_OWNERS);
+    expect(rows.map((r) => r.user_id).sort()).toEqual(
+      [o.owner, o.partner].sort(),
+    );
+    try {
+      await b.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
+      await b.query('SELECT count(*) FROM app.user_roles');
+      await a.query('BEGIN');
+      await as(a, o.owner);
+      await a.query(OWNER_REVOKE, [o.owner, o.partner, o.role]);
+      await a.query('COMMIT');
+      await as(b, o.partner);
+      await expect(
+        b.query(OWNER_REVOKE, [o.partner, o.owner, o.role]),
+      ).rejects.toMatchObject({ code: '40001' });
+    } finally {
+      await a.query('ROLLBACK');
+      await b.query('ROLLBACK');
+    }
+    const after = await migrator.query<{ user_id: string }>(ACTIVE_OWNERS);
+    expect(after.rows).toEqual([{ user_id: o.owner }]);
+  });
 });
