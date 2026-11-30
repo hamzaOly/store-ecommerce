@@ -17,3 +17,17 @@ Dependency installation needs the tooling override (`-f compose.yaml -f compose.
 - Every new migration adds one line `<migration_name> <sha256>` at the end of `prisma/migration-checksums.txt` in the same commit; existing lines are never changed.
 - Applied migrations are never edited; every change is a new migration.
 - Do not use `prisma migrate reset` or `prisma migrate dev`: `store_migrator` has no `CREATE` on the database, so a reset drops schema `app` and cannot recreate it. Reset a local synthetic database with `infrastructure/postgres/reset-app-schema.sh <compose-project>` from the repository root.
+
+## Runtime container
+
+The `app` service (profile `app`) runs the built API as the non-root `node` user with only the `pg_app_password` secret, on the internal `db` network, with no published port and a read-only root and source mount:
+
+```bash
+docker compose --profile tools run --rm --no-deps api npm run -s build
+docker compose --profile app up -d app
+docker compose --profile tools run --rm --no-deps api node -e "fetch('http://app:3000/health').then(async r => console.log(r.status, await r.text()))"
+```
+
+- Database access goes through `PrismaService` (user `store_app`, schema `app`). Any work that needs an actor runs in `ActorContext.run(actor, work)`, which sets `app.actor_id` for that transaction only.
+- Raw SQL uses Prisma tagged templates only; `$queryRawUnsafe` and `$executeRawUnsafe` are refused by a unit test.
+- After a change to `prisma/schema.prisma`, run `npm run -s prisma:generate`: the generated client in `src/generated` is not committed.

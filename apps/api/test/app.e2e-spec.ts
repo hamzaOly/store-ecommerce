@@ -3,27 +3,48 @@ import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types.js';
 import { AppModule } from './../src/app.module.js';
+import { PrismaService } from './../src/database/prisma.service.js';
 
-describe('AppController (e2e)', () => {
+async function start(ok: boolean): Promise<INestApplication<App>> {
+  const moduleFixture: TestingModule = await Test.createTestingModule({
+    imports: [AppModule],
+  })
+    .overrideProvider(PrismaService)
+    .useValue({
+      client: {
+        $queryRaw: () =>
+          ok ? Promise.resolve([]) : Promise.reject(new Error('db down')),
+      },
+    })
+    .compile();
+  const app = moduleFixture.createNestApplication<INestApplication<App>>();
+  await app.init();
+  return app;
+}
+
+describe('HealthController (e2e)', () => {
   let app: INestApplication<App>;
-
-  beforeEach(async () => {
-    const moduleFixture: TestingModule = await Test.createTestingModule({
-      imports: [AppModule],
-    }).compile();
-
-    app = moduleFixture.createNestApplication();
-    await app.init();
-  });
-
-  it('/ (GET)', () => {
-    return request(app.getHttpServer())
-      .get('/')
-      .expect(200)
-      .expect('Hello World!');
-  });
 
   afterEach(async () => {
     await app.close();
+  });
+
+  it('/health (GET) reports ok when the database answers', async () => {
+    app = await start(true);
+    await request(app.getHttpServer())
+      .get('/health')
+      .expect(200)
+      .expect({ status: 'ok' });
+  });
+
+  it('/health (GET) returns 503 without detail when the database fails', async () => {
+    app = await start(false);
+    const res = await request(app.getHttpServer()).get('/health').expect(503);
+    expect(JSON.stringify(res.body)).not.toContain('db down');
+  });
+
+  it('/ (GET) is not served', async () => {
+    app = await start(true);
+    await request(app.getHttpServer()).get('/').expect(404);
   });
 });

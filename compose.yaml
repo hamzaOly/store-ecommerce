@@ -96,6 +96,32 @@ services:
     logging: *default-logging
     restart: "no"
 
+  app:
+    image: store-local/api-tools:node24.22.3-npm12.2.3
+    profiles: ["app"]
+    user: "1000:1000"
+    command: ["node", "dist/main.js"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    working_dir: /workspace/apps/api
+    environment:
+      NODE_ENV: development
+      PG_APP_PASSWORD_FILE: /run/secrets/pg_app_password
+    secrets:
+      - pg_app_password
+    volumes:
+      - ./apps/api:/workspace/apps/api:ro
+    tmpfs:
+      - /tmp
+    networks:
+      - db
+    depends_on:
+      postgres:
+        condition: service_healthy
+    logging: *default-logging
+    restart: "no"
+
 secrets:
   postgres_password:
     file: ./.secrets/postgres_password.txt

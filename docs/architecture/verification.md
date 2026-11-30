@@ -2868,3 +2868,37 @@ Technical decisions taken under the owner's Stage 3 working rules (reviewer reco
 | S31-7 | Tests: database tests for the runtime identity, actor scoping across pooled-connection reuse, rollback, invalid actors, concurrent actors and SQL injection payloads through Prisma and tagged raw SQL; unit tests for the secret loader and the raw-SQL scan; a runtime check of the `app` container's mounted secrets and of `/health` from the internal network | Covers A2, B1, C6 and E6 (SQL injection and application use of `app.actor_id`) and item 13 |
 
 **Not decided here (owner):** none needed for S3.1.
+
+## Stage 3 S3.1 — runtime container, database access and SQL injection tests (2026-11-30)
+
+**Changes:**
+- `apps/api/src/database`: `app-secret.ts` (reads the `store_app` password file, at least 32 characters, error messages never contain the value), `prisma.service.ts` (Prisma 7 client with `@prisma/adapter-pg`, user `store_app`, schema `app`, pool size from `PG_POOL_MAX`), `actor-context.ts` (`runAsActor` and `ActorContext`: UUID or `null` actor, interactive transaction, parameterized `set_config('app.actor_id', $1, true)` as the first statement) and `database.module.ts`.
+- `apps/api/src/health/health.controller.ts`: `GET /health` returns `{ "status": "ok" }` after `SELECT 1`, or 503 with no detail. `AppModule` registers only the database module and this controller, so the scaffold `GET /` is no longer served.
+- `compose.yaml`: service `app` as decided in S31-1.
+- `apps/api/README.md`: runtime instructions.
+- Tests:
+  - unit: `app-secret.spec.ts` (3), `actor-context.spec.ts` (6) and `raw-sql.spec.ts` (2);
+  - e2e: `app.e2e-spec.ts` rewritten (3: health ok, 503 without detail, `/` not served);
+  - database: new `test/db/app-runtime.db-spec.ts` (10: runtime identity and `search_path`, actor scope across a reused single connection, actor cleared after a failed transaction, invalid actor refused, two concurrent actors kept apart, four SQL injection payloads stored and matched as data through Prisma and tagged raw SQL with the `users` table intact, and `/health` against the real database).
+
+**Kept:** The scaffold files `app.controller.ts`, `app.service.ts` and `app.controller.spec.ts` stay in place, unregistered, because the owner's rules require asking before deleting anything. Their removal is pending an owner decision.
+
+| # | Check | Result |
+|---|---|---|
+| T1 | First run on a fresh disposable database | `tsc` failed on `tx.user` and 5 of 362 tests failed. Cause: the generated Prisma client in `src/generated` (not committed) dated from S2.1, when the schema had no models. `npm run -s prisma:generate` produced 63 models; `tsc` passed. The remaining failure was a test defect: `$queryRaw` cannot read the `void` result of `pg_sleep`, so `$executeRaw` is now used. Then 10 of 10 passed |
+| N1 | Mutation controls on `actor-context.ts`, each restored byte-identical | `is_local = false`: 3 database tests failed. No UUID check: 4 unit tests and 1 database test failed. `$queryRawUnsafe` with string interpolation: the raw SQL policy test failed, and the database tests still passed because the UUID check already blocks injected text (defense in depth) |
+| R1 | `app` container on the disposable project | Runs as `uid=1000(node)`; `/run/secrets` holds only `pg_app_password`; no migrator secret; root and source mount read-only; no published ports; `CapDrop` `ALL`; only network `store-reset-test_db`; `/health` from the internal network `200 {"status":"ok"}`; `/` `404` |
+| R2 | `app` logs searched for the `store_app` password value (not printed) | 0 occurrences; positive control on the secret file itself finds 1 |
+| R3 | A build exit status of 1 was observed | It came from `grep -v` with no input lines, not from the build; a rerun reported `nest build` exit 0, and the container was recreated from the fresh `dist` before R1 was repeated |
+| T2 | Fresh disposable database: `db:deploy`; unit; e2e; `test:db` | 25 migrations; 12, 3 and 362 passed (14 files) |
+| S1 | `db:verify-migrations`; `db:check`; `tsc --noEmit`; oxlint; Prettier; build | `OK: 25 migrations, 25 applied`; `No difference detected.`; all exit 0; 0 lint findings (31 files) |
+| C1 | `down -v` of the disposable project | Only `store-reset-test_*` removed |
+| B1 | Backup of `store_dev` (no migration in S3.1) | `store_dev-20261130T075743Z.dump`, mode 600, 374148 bytes, 64 tables listed, SHA-256 `4d09e12416f6b82652909a4603e361436ceb0b25d004db7e786b5879b0e55cfa` |
+| D1 | `db:verify-migrations`; `db:check`; `test:db` on `store_dev`; row counts | `OK: 25 migrations, 25 applied`; no difference; 362 passed; users, roles, grants, sessions, OTP, phones, orders and stock movements 0 |
+| K24 | Retention after B1 | `store_dev-20261130T061238Z.dump` (SHA-256 `a04e5e89…`, as recorded) moved with `mv -n`; `sha256sum -c` OK; 5 active and 24 archived backups |
+
+**Closes:** independent review item 13 (no migrator secret in the runtime container), and the database part of A2, B1, C6 and E6 (SQL injection tests and application use of `app.actor_id`). API-level injection tests continue with each endpoint in later units.
+
+**Limits:** The runtime reuses the toolchain image (S31-2). The concurrency test proves isolation between two pooled connections, not under load. No API endpoint writes data yet.
+
+**Limit:** Local synthetic data only; no CI.
