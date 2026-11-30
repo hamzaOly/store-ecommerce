@@ -2,6 +2,11 @@ import { randomBytes, randomInt } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
 import pg from 'pg';
+import {
+  createStoreOwner,
+  removeStoreOwner,
+  type StoreOwner,
+} from './owner-fixture.js';
 
 const CHECK = '23514';
 const UNIQUE = '23505';
@@ -678,19 +683,27 @@ describe('wallet credit verification triggers (db)', () => {
 
 describe('store_app payment privileges (db)', () => {
   const app = connect('store_app', 'pg_app_password');
+  const migrator = connect('store_migrator', 'pg_migrator_password');
+  let boss: StoreOwner;
 
   beforeAll(async () => {
     await app.connect();
+    await migrator.connect();
+    boss = await createStoreOwner(migrator);
   });
 
   afterAll(async () => {
+    await removeStoreOwner(migrator, boss);
+    await migrator.end();
     await app.end();
   });
 
-  it('inserts payment policies', () =>
+  it('inserts payment policies as a store owner', () =>
     inRollback(app, async () => {
-      const admin = await staff(app);
-      await app.query(POLICY, [randomInt(1, 2_000_000_000), 1440, admin]);
+      await app.query(`SELECT set_config('app.actor_id', $1, true)`, [
+        boss.owner,
+      ]);
+      await app.query(POLICY, [randomInt(1, 2_000_000_000), 1440, boss.owner]);
     }));
 
   it.each([

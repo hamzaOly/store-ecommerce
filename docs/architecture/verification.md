@@ -2354,7 +2354,7 @@ Approval required before next stage: Owner decision on the security review, Stag
 | ID | Severity | Finding | Location | State |
 |---|---|---|---|---|
 | SR-H1 | High | `store_app` can insert any `user_roles` and `user_location_grants` row: `granted_by` is not bound to `app.actor_id` and the granter's authority is not checked. Every database role check depends on these rows | `20261128130000_identity_rbac`, `20261129100000_catalog_inventory` | Fixed (`20261130020000_grant_authority`) |
-| SR-H2 | High | `contact_channel_policies`, `wallet_methods`, `refund_policies`, `payment_policies` and `order_policies` accept inserts with no actor binding or role check; the latest version becomes active, so the Finance WhatsApp number, payee wallet or owner-approval threshold can be replaced | `20261129160000_communications`, `20261129220000_refunds`, `20261129170000_payment_evidence`, `20261129120000_orders` | Open |
+| SR-H2 | High | `contact_channel_policies`, `wallet_methods`, `refund_policies`, `payment_policies` and `order_policies` accept inserts with no actor binding or role check; the latest version becomes active, so the Finance WhatsApp number, payee wallet or owner-approval threshold can be replaced | `20261129160000_communications`, `20261129220000_refunds`, `20261129170000_payment_evidence`, `20261129120000_orders` | Fixed (`20261130030000_configuration_authority`) |
 | SR-M1 | Medium | Security states are reversible: session and role revocations, location-grant revocations, phone removal, OTP consumption and OTP attempt counts can be reset through granted UPDATE columns | `20261128130000_identity_rbac`, `20261129100000_catalog_inventory` | Open |
 | SR-M2 | Medium | Owner approval does not reject the refund requester, contrary to the approved refund design | `20261129220000_refunds` | Open |
 | SR-M3 | Medium | `orders.status` has no transition guard; a `CLOSED` or `CANCELLED` order can return to `OPEN` | `20261129120000_orders` | Open |
@@ -2405,3 +2405,29 @@ Approval required before next stage: Owner decision on the security review, Stag
 **Known limits:** The check trusts `app.actor_id` as the application's claim until Stage 3. There is no last-owner protection: an owner can revoke the only active Store Owner role, leaving recovery to `store_migrator`.
 
 **Limit:** Local synthetic data only; SR-H2 not started; no CI.
+
+## Stage 2 security fix SR-H2 — configuration authority (2026-11-30)
+
+**Decisions (reviewer recommendation under the owner's 2026-11-30 authorization):**
+
+| # | Question | Decision | Reason |
+|---|---|---|---|
+| 1 | Who creates `contact_channel_policies`, `wallet_methods`, `refund_policies`, `payment_policies` and `order_policies` rows | Only an active Store Owner acting as `app.actor_id`; `store_migrator` sessions bootstrap | Same rule as SR-H1; release one maps Admin and Owner to Store Owner (Q07 clarification), so "Admin-configurable" values are unchanged and no Stage 0 decision changes |
+| 2 | Restrict backdated `active_from` | Not added | Selection uses the highest version or latest `active_from`, so a backdated row has the same effect as one dated now; the authority check is the control |
+
+**Changes:** Migration `20261130030000_configuration_authority`: trigger function `configuration_before_insert` (calls `grant_authority_check(created_by)` unless `session_user` is `store_migrator`) and five BEFORE INSERT triggers, one per table. No grant, table or `schema.prisma` change. New `test/db/configuration.db-spec.ts` (15 tests: owner insert, rejection of a non-owner, another creator and a missing actor, and migrator bootstrap, for each table) and shared `test/db/owner-fixture.ts` (committed Store Owner). Three `store_app` privilege tests that created policies as a plain staff user now use the committed owner (`holds`, `orders`, `payments`); the communications privilege test now expects wallet and channel inserts by staff without the owner role to fail with `42501`.
+
+| # | Check | Result |
+|---|---|---|
+| T1 | Disposable `store-reset-test`: `db:deploy`; first `test:db` | 18 migrations applied; 3 of 327 failed as expected (`store_app` privilege tests creating policies without the owner role); fixed as above; 327 passed (12 files) |
+| N1 | Drop each of the five triggers in turn, `configuration.db-spec.ts` | 1 test failed for each; 15 passed after each restore |
+| N2 | Remove the `store_migrator` bootstrap exception | 5 tests failed; 15 passed after restore |
+| S1 | `db:verify-migrations`; `db:check`; `tsc --noEmit`; oxlint; Prettier | `OK: 18 migrations, 18 applied`; `No difference detected.`; all exit 0; 0 lint findings (21 files) |
+| C1 | `down -v` of the disposable project; volume list | Only `store-reset-test_*` removed; `store-local_*` and `l10-grype-cache` unchanged |
+| B1 | Backup of `store_dev` | `store_dev-20261130T054017Z.dump`, mode 600, 354082 bytes, 64 tables listed, SHA-256 `9e151d4bbafdaac96b1ad23fefa6ac22c35225b109bfa9d4623372bc1052347c` |
+| D1 | `db:deploy`; `db:verify-migrations`; `db:check`; `test:db` on `store_dev`; row counts | `OK: 18 migrations, 18 applied`; no difference; 327 passed; users, roles, grants, wallet methods, all four policy tables and orders 0 |
+| K16 | Retention after B1 | `store_dev-20261129T101836Z.dump` (SHA-256 `884fed03…`, as recorded) moved with `mv -n`; `sha256sum -c` OK; 5 active and 16 archived backups |
+
+**Known limits:** The check trusts `app.actor_id` until Stage 3. The error text of the shared check names a grant actor, also for configuration rows.
+
+**Limit:** Local synthetic data only; SR-M3 not started; no CI.

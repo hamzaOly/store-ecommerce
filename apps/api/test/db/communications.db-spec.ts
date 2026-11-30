@@ -442,24 +442,23 @@ describe('store_app communication privileges (db)', () => {
     await app.end();
   });
 
-  it('inserts wallet methods, channels and link opens', () =>
+  it('rejects wallet methods and channels from staff without the owner role', () =>
     inRollback(app, async () => {
       const admin = await staff(app);
       await actor(app, admin);
-      await app.query(WALLET, [
-        `w-${tag()}`,
-        1,
-        'ar',
-        randomBytes(60),
-        1,
-        admin,
-      ]);
-      await app.query(CHANNELS, [
-        randomInt(1, 2_000_000_000),
-        '+96550000001',
-        '+96550000002',
-        admin,
-      ]);
+      await app.query('SAVEPOINT probe');
+      await expect(
+        app.query(WALLET, [`w-${tag()}`, 1, 'ar', randomBytes(60), 1, admin]),
+      ).rejects.toMatchObject({ code: INSUFFICIENT_PRIVILEGE });
+      await app.query('ROLLBACK TO SAVEPOINT probe');
+      await expect(
+        app.query(CHANNELS, [
+          randomInt(1, 2_000_000_000),
+          '+96550000001',
+          '+96550000002',
+          admin,
+        ]),
+      ).rejects.toMatchObject({ code: INSUFFICIENT_PRIVILEGE });
     }));
 
   it.each([

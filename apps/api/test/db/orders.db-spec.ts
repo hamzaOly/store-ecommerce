@@ -3,6 +3,11 @@ import { readFileSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
 import pg from 'pg';
 import { verifyPayment } from './payment-fixture.js';
+import {
+  createStoreOwner,
+  removeStoreOwner,
+  type StoreOwner,
+} from './owner-fixture.js';
 
 const CHECK = '23514';
 const UNIQUE = '23505';
@@ -94,6 +99,7 @@ type Base = {
 async function base(
   client: pg.Client,
   maxOpen: number | null = 5,
+  creator?: string,
 ): Promise<Base> {
   const admin = await one(client, USER, ['STAFF']);
   const customer = await one(client, USER, ['CUSTOMER']);
@@ -104,13 +110,18 @@ async function base(
     blindIndex,
     true,
   ]);
+  if (creator !== undefined) {
+    await client.query(`SELECT set_config('app.actor_id', $1, true)`, [
+      creator,
+    ]);
+  }
   const policy =
     maxOpen === null
       ? null
       : await one(client, POLICY, [
           randomInt(1, 2_000_000_000),
           maxOpen,
-          admin,
+          creator ?? admin,
         ]);
   return { admin, customer, phone, blindIndex, policy };
 }
@@ -478,18 +489,24 @@ describe('order constraints and triggers (db)', () => {
 
 describe('store_app order privileges (db)', () => {
   const app = connect('store_app', 'pg_app_password');
+  const migrator = connect('store_migrator', 'pg_migrator_password');
+  let boss: StoreOwner;
 
   beforeAll(async () => {
     await app.connect();
+    await migrator.connect();
+    boss = await createStoreOwner(migrator);
   });
 
   afterAll(async () => {
+    await removeStoreOwner(migrator, boss);
+    await migrator.end();
     await app.end();
   });
 
   it('creates and progresses an order through granted paths only', () =>
     inRollback(app, async () => {
-      const b = await base(app);
+      const b = await base(app, 5, boss.owner);
       const item = await catalogItem(app, b.admin);
       const order = await createOrder(app, b);
       const v = await pickupVersion(app, order, 1, 1500);

@@ -7,6 +7,11 @@ import {
   verifyPayment,
   type Payment,
 } from './payment-fixture.js';
+import {
+  createStoreOwner,
+  removeStoreOwner,
+  type StoreOwner,
+} from './owner-fixture.js';
 
 const CHECK = '23514';
 const UNIQUE = '23505';
@@ -96,18 +101,20 @@ async function shop(
   client: pg.Client,
   onHand: number,
   local = true,
+  creator?: string,
 ): Promise<Shop> {
   const t = tag();
   const admin = await one(
     client,
     `INSERT INTO app.users (kind, locale, updated_at) VALUES ('STAFF', 'en', now()) RETURNING id`,
   );
-  await actor(client, admin, local);
+  await actor(client, creator ?? admin, local);
   const policy = await one(
     client,
     `INSERT INTO app.order_policies (version, reservation_minutes, extension_minutes, max_extensions, max_open_orders_per_user, active_from, created_by) VALUES ($1, 60, 30, 2, 5, now() - interval '1 minute', $2) RETURNING id`,
-    [randomInt(1, 2_000_000_000), admin],
+    [randomInt(1, 2_000_000_000), creator ?? admin],
   );
+  await actor(client, admin, local);
   const category = await one(
     client,
     `INSERT INTO app.categories (slug, name_ar, name_en, updated_at) VALUES ($1, 'ar', 'en', now()) RETURNING id`,
@@ -454,18 +461,24 @@ describe('stock reservation constraints and triggers (db)', () => {
 
 describe('store_app hold privileges (db)', () => {
   const app = connect('store_app', 'pg_app_password');
+  const migrator = connect('store_migrator', 'pg_migrator_password');
+  let boss: StoreOwner;
 
   beforeAll(async () => {
     await app.connect();
+    await migrator.connect();
+    boss = await createStoreOwner(migrator);
   });
 
   afterAll(async () => {
+    await removeStoreOwner(migrator, boss);
+    await migrator.end();
     await app.end();
   });
 
   it('reserves, extends and releases through granted paths only', () =>
     inRollback(app, async () => {
-      const s = await shop(app, 5);
+      const s = await shop(app, 5, true, boss.owner);
       const p = await place(app, s, 2);
       const r = await reserve(app, s, p, 2);
       await app.query(
