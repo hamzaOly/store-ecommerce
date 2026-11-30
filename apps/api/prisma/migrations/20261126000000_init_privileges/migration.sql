@@ -1,0 +1,11 @@
+REVOKE ALL ON SCHEMA app FROM PUBLIC;
+GRANT USAGE ON SCHEMA app TO store_app;
+ALTER DEFAULT PRIVILEGES FOR ROLE store_migrator IN SCHEMA app GRANT SELECT ON TABLES TO store_app;
+ALTER DEFAULT PRIVILEGES FOR ROLE store_migrator REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
+
+DO $$
+BEGIN
+  IF to_regclass('app._prisma_migrations') IS NOT NULL THEN
+    REVOKE ALL ON app._prisma_migrations FROM store_app;
+  END IF;
+END $$;

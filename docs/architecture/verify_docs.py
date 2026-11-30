@@ -761,6 +761,81 @@ V15_OWNING["release-v1.5.md"] += ("Updated 2026-11-26: Stage 1 accepted by the o
 V15_OWNING["verification.md"] += ("Owner Stage 1 acceptance — 2026-11-26",
                                   "for the local development environment with synthetic data only",
                                   "Stage 2 or any later stage")
+# Since the owner Stage 2 authorization (2026-11-26) each banner must also
+# carry the dated superseding note, and verification.md the authorization record.
+V15_STAGE2_AUTHORIZED = "Superseded 2026-11-26: Stage 2 authorized for local synthetic development, not started"
+for _name in V15_OWNING:
+    V15_OWNING[_name] += (V15_STAGE2_AUTHORIZED,)
+V15_OWNING["verification.md"] += ("Owner Stage 2 authorization — 2026-11-26",
+                                  "Stage 3 or any later stage")
+V15_S21_ACCEPTED = "Updated 2026-11-26: Stage 2 in progress; S2.1 accepted by the owner; S2.2 not authorized"
+for _name in V15_OWNING:
+    V15_OWNING[_name] += (V15_S21_ACCEPTED,)
+V15_OWNING["verification.md"] += ("Owner S2.1 acceptance — 2026-11-26",)
+V15_S22_AUTHORIZED = "Superseded 2026-11-28: S2.2 authorized by the owner for local synthetic development, not started"
+for _name in V15_OWNING:
+    V15_OWNING[_name] += (V15_S22_AUTHORIZED,)
+V15_OWNING["verification.md"] += ("Owner S2.2 authorization — 2026-11-28",)
+V15_S22_STARTED = "Updated 2026-11-28: S2.2 in progress; step 1 (O1) implemented and tested locally"
+for _name in V15_OWNING:
+    V15_OWNING[_name] += (V15_S22_STARTED,)
+V15_OWNING["verification.md"] += ("Stage 2 S2.2 step 1 — O1 migration checksum check (2026-11-28)",)
+V15_S22_ACCEPTED = "Updated 2026-11-29: S2.2 accepted by the owner; S2.3 not authorized"
+for _name in V15_OWNING:
+    V15_OWNING[_name] += (V15_S22_ACCEPTED,)
+V15_OWNING["verification.md"] += ("Owner S2.2 acceptance — 2026-11-29",)
+V15_S23_AUTHORIZED = "Superseded 2026-11-29: S2.3 authorized by the owner for local synthetic development, not started"
+for _name in V15_OWNING:
+    V15_OWNING[_name] += (V15_S23_AUTHORIZED,)
+V15_OWNING["verification.md"] += ("Owner S2.3 authorization — 2026-11-29",)
+V15_S23_ACCEPTED = "Updated 2026-11-29: S2.3 accepted by the owner; S2.4 not authorized"
+for _name in V15_OWNING:
+    V15_OWNING[_name] += (V15_S23_ACCEPTED,)
+V15_OWNING["verification.md"] += ("Owner S2.3 acceptance — 2026-11-29",)
+V15_S24_AUTHORIZED = "Superseded 2026-11-29: S2.4 authorized by the owner for local synthetic development, not started"
+for _name in V15_OWNING:
+    V15_OWNING[_name] += (V15_S24_AUTHORIZED,)
+V15_OWNING["verification.md"] += ("Owner S2.4 authorization — 2026-11-29",)
+V15_S24_ACCEPTED = "Updated 2026-11-29: S2.4 accepted by the owner; S2.5 not authorized"
+for _name in V15_OWNING:
+    V15_OWNING[_name] += (V15_S24_ACCEPTED,)
+V15_OWNING["verification.md"] += ("Owner S2.4 acceptance — 2026-11-29",)
+V15_S25_AUTHORIZED = "Superseded 2026-11-29: S2.5 authorized by the owner for local synthetic development, not started"
+for _name in V15_OWNING:
+    V15_OWNING[_name] += (V15_S25_AUTHORIZED,)
+V15_OWNING["verification.md"] += ("Owner S2.5 authorization — 2026-11-29",)
+V15_S25_ACCEPTED = "Updated 2026-11-29: S2.5 accepted by the owner; S2.6 not authorized"
+for _name in V15_OWNING:
+    V15_OWNING[_name] += (V15_S25_ACCEPTED,)
+V15_OWNING["verification.md"] += ("Owner S2.5 acceptance — 2026-11-29",)
+V15_S26_AUTHORIZED = "Superseded 2026-11-29: S2.6 authorized by the owner for local synthetic development, not started"
+for _name in V15_OWNING:
+    V15_OWNING[_name] += (V15_S26_AUTHORIZED,)
+V15_OWNING["verification.md"] += ("Owner S2.6 authorization — 2026-11-29",)
+V15_S26_ACCEPTED = "Updated 2026-11-29: S2.6 accepted by the owner; S2.7 not authorized"
+for _name in V15_OWNING:
+    V15_OWNING[_name] += (V15_S26_ACCEPTED,)
+V15_OWNING["verification.md"] += ("Owner S2.6 acceptance — 2026-11-29",)
+V15_S27_AUTHORIZED = "Superseded 2026-11-29: S2.7 authorized by the owner for local synthetic development, not started"
+for _name in V15_OWNING:
+    V15_OWNING[_name] += (V15_S27_AUTHORIZED,)
+V15_OWNING["verification.md"] += ("Owner S2.7 authorization — 2026-11-29",)
+V15_S27_ACCEPTED = "Updated 2026-11-29: S2.7 accepted by the owner; S2.8 not authorized"
+for _name in V15_OWNING:
+    V15_OWNING[_name] += (V15_S27_ACCEPTED,)
+V15_OWNING["verification.md"] += ("Owner S2.7 acceptance — 2026-11-29",)
+V15_S28_AUTHORIZED = "Superseded 2026-11-29: S2.8 authorized by the owner for local synthetic development, not started"
+for _name in V15_OWNING:
+    V15_OWNING[_name] += (V15_S28_AUTHORIZED,)
+V15_OWNING["verification.md"] += ("Owner S2.8 authorization — 2026-11-29",)
+V15_S28_ACCEPTED = "Updated 2026-11-29: S2.8 accepted by the owner; all Stage 2 units accepted; Stage 2 gate and Stage 3 not authorized"
+for _name in V15_OWNING:
+    V15_OWNING[_name] += (V15_S28_ACCEPTED,)
+V15_OWNING["verification.md"] += ("Owner S2.8 acceptance — 2026-11-29",)
+V15_STAGE2_ACCEPTED = "Updated 2026-11-30: Stage 2 accepted by the owner after the security review and fixes on `stage-2/security-fixes`; merge into `stage-2/data-model` and `main` and Stage 3 not authorized"
+for _name in V15_OWNING:
+    V15_OWNING[_name] += (V15_STAGE2_ACCEPTED,)
+V15_OWNING["verification.md"] += ("Owner Stage 2 acceptance — 2026-11-30",)
 V15_BAD = (
     "Release-one checkout collects USD.",
     "Jordan is enabled for first-release customer checkout.",
@@ -781,8 +856,34 @@ V15_BAD = (
     "Stage 1 is complete.",
     "Docker runs as root in Stage 1.",
     "Stage 1 acceptance authorizes Stage 2.",
-    "Stage 2 is authorized.",
-    "Stage 2 has started.",
+    "S2.1 acceptance authorizes S2.2.",
+    "S2.2 is complete.",
+    "S2.2 authorization authorizes S2.3.",
+    "S2.2 acceptance authorizes S2.3.",
+    "S2.3 has started.",
+    "S2.3 authorization authorizes S2.4.",
+    "S2.3 acceptance authorizes S2.4.",
+    "S2.4 has started.",
+    "S2.4 authorization authorizes S2.5.",
+    "S2.4 acceptance authorizes S2.5.",
+    "S2.5 has started.",
+    "S2.5 authorization authorizes S2.6.",
+    "S2.5 acceptance authorizes S2.6.",
+    "S2.6 has started.",
+    "S2.6 authorization authorizes S2.7.",
+    "S2.6 acceptance authorizes S2.7.",
+    "S2.7 has started.",
+    "S2.7 authorization authorizes S2.8.",
+    "S2.7 acceptance authorizes S2.8.",
+    "S2.8 has started.",
+    "S2.8 authorization authorizes Stage 3.",
+    "S2.8 acceptance authorizes Stage 3.",
+    "Stage 2 acceptance authorizes Stage 3.",
+    "S2.8 acceptance is the Stage 2 acceptance.",
+    "Stage 2 is complete.",
+    "Stage 3 is authorized.",
+    "Live providers are enabled for Stage 2.",
+    "Stage 2 uses real customer data.",
 )
 V15_ROW_TOKENS = {
     "CR01": ("Kuwait only", "no Jordanian", "release one",),

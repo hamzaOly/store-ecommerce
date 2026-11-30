@@ -1,0 +1,8 @@
+services:
+  api:
+    networks:
+      - db
+      - cache
+      - egress
+networks:
+  egress: {}
