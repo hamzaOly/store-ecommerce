@@ -2353,7 +2353,7 @@ Approval required before next stage: Owner decision on the security review, Stag
 
 | ID | Severity | Finding | Location | State |
 |---|---|---|---|---|
-| SR-H1 | High | `store_app` can insert any `user_roles` and `user_location_grants` row: `granted_by` is not bound to `app.actor_id` and the granter's authority is not checked. Every database role check depends on these rows | `20261128130000_identity_rbac`, `20261129100000_catalog_inventory` | Open |
+| SR-H1 | High | `store_app` can insert any `user_roles` and `user_location_grants` row: `granted_by` is not bound to `app.actor_id` and the granter's authority is not checked. Every database role check depends on these rows | `20261128130000_identity_rbac`, `20261129100000_catalog_inventory` | Fixed (`20261130020000_grant_authority`) |
 | SR-H2 | High | `contact_channel_policies`, `wallet_methods`, `refund_policies`, `payment_policies` and `order_policies` accept inserts with no actor binding or role check; the latest version becomes active, so the Finance WhatsApp number, payee wallet or owner-approval threshold can be replaced | `20261129160000_communications`, `20261129220000_refunds`, `20261129170000_payment_evidence`, `20261129120000_orders` | Open |
 | SR-M1 | Medium | Security states are reversible: session and role revocations, location-grant revocations, phone removal, OTP consumption and OTP attempt counts can be reset through granted UPDATE columns | `20261128130000_identity_rbac`, `20261129100000_catalog_inventory` | Open |
 | SR-M2 | Medium | Owner approval does not reject the refund requester, contrary to the approved refund design | `20261129220000_refunds` | Open |
@@ -2371,3 +2371,37 @@ Approval required before next stage: Owner decision on the security review, Stag
 **Result:** Two High findings are open, so `AGENTS.md` rule 12 blocks the Stage 2 gate until they are resolved. Each Medium and Low finding needs an owner decision to fix or defer. Each fix needs a negative database test.
 
 **Limit:** Review record only. It does not fix, test or accept anything and does not authorize a pull request, merge or Stage 3.
+
+## Owner security-fix authorization and SR-H1 decisions — 2026-11-30
+
+**Authorization (owner, 2026-11-30):** Fix SR-H1, then SR-H2, then SR-M3 on branch `stage-2/security-fixes`, applying the reviewer's recommendations without asking at each step, with a commit and push to that branch after each step and every decision recorded here. The owner must still be asked before any change to `main`, any merge, force push or deletion, any decision that changes a Stage 0 decision, or a failing test that cannot be fixed. Stage 3 is not authorized.
+
+**SR-H1 decisions (owner, 2026-11-30):**
+
+| # | Question | Decision |
+|---|---|---|
+| 1 | Who grants and revokes roles | Only an active Store Owner, for every role family |
+| 2 | Bootstrap of the first Store Owner | Only sessions of `store_migrator` may insert or revoke grants without the check (a manual script outside the application) |
+| 3 | Who grants and revokes `user_location_grants` | Only an active Store Owner |
+| — | Actor binding | `granted_by` and `revoked_by` must equal `app.actor_id` |
+
+## Stage 2 security fix SR-H1 — grant authority (2026-11-30)
+
+**Changes:** Migration `20261130020000_grant_authority`: function `grant_authority_check(uuid)` (actor must equal `app.actor_id` and hold an active `STORE_OWNER` role; `EXECUTE` granted to `store_app`); trigger functions `staff_grants_before_insert` and `staff_grants_before_revoke`, skipped only when `session_user` is `store_migrator`; four BEFORE triggers on `user_roles` and `user_location_grants` (INSERT, and UPDATE OF `revoked_by`, `revoked_at`). No grant, table or `schema.prisma` change. `identity-rbac.db-spec.ts` gains 5 tests with committed fixtures: migrator bootstrap, owner grant and revoke, rejection of a non-owner, a revoked owner and a missing actor, a granter or revoker other than the actor, and revocation or reinstatement by a non-owner.
+
+| # | Check | Result |
+|---|---|---|
+| T1 | Disposable `store-reset-test` (fresh volume): `db:deploy`; `test:db` | 17 migrations applied; 312 passed (11 files) |
+| N1 | Drop each of the four triggers in turn, `identity-rbac.db-spec.ts` | First run: dropping `user_location_grants_before_revoke` failed no test (weak control); a non-owner location revocation assertion was added and the database recreated |
+| N2 | Rerun after N1 fix: drop each trigger; replace the check without the role test; replace it without the actor test | 2, 2, 2, 1, 3 and 2 tests failed; 25 passed after each restore |
+| S1 | `db:verify-migrations`; `db:check`; `tsc --noEmit`; oxlint; Prettier | `OK: 17 migrations, 17 applied`; `No difference detected.`; all exit 0; 0 lint findings (19 files) |
+| C1 | `down -v` of the disposable project; volume list | Only `store-reset-test_*` removed; `store-local_postgres-data`, `store-local_npm-cache`, `l10-grype-cache` unchanged |
+| B1 | Backup of `store_dev` | `store_dev-20261130T053232Z.dump`, mode 600, 349627 bytes, 64 tables listed, SHA-256 `538323e58198fa3560e5bc32de5d22a9c54027287d76e3acaa421bcda3d37de9` |
+| D1 | `db:deploy`; `db:verify-migrations`; `db:check`; `test:db` on `store_dev`; row counts | `OK: 17 migrations, 17 applied`; no difference; 312 passed; users, roles, grants, warehouses and orders all 0 |
+| K15 | Retention after B1 | `store_dev-20261129T095650Z.dump` (SHA-256 `bf53a0ab…`, as recorded) moved with `mv -n`; `sha256sum -c` OK; 5 active and 15 archived backups |
+
+**Side effect:** reinstating a revoked role or location grant through `store_app` now fails, because the cleared `revoked_by` no longer equals the actor. The other SR-M1 states (sessions, OTP, phones) remain open.
+
+**Known limits:** The check trusts `app.actor_id` as the application's claim until Stage 3. There is no last-owner protection: an owner can revoke the only active Store Owner role, leaving recovery to `store_migrator`.
+
+**Limit:** Local synthetic data only; SR-H2 not started; no CI.

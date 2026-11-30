@@ -305,3 +305,214 @@ describe('store_app identity and RBAC privileges (db)', () => {
     });
   });
 });
+
+type Board = {
+  founder: string;
+  owner: string;
+  retired: string;
+  clerk: string;
+  staff: string;
+  ownerRole: string;
+  salesRole: string;
+  warehouse: string;
+  location: string;
+};
+
+const LOCATION = `INSERT INTO app.user_location_grants (user_id, location_id, granted_by) VALUES ($1, $2, $3)`;
+
+async function one(
+  client: pg.Client,
+  sql: string,
+  params: unknown[] = [],
+): Promise<string> {
+  const { rows } = await client.query<{ id: string }>(sql, params);
+  return rows[0].id;
+}
+
+async function board(client: pg.Client): Promise<Board> {
+  const t = randomBytes(4).toString('hex');
+  const founder = await user(client, 'STAFF');
+  const owner = await user(client, 'STAFF');
+  const retired = await user(client, 'STAFF');
+  const clerk = await user(client, 'STAFF');
+  const staff = await user(client, 'STAFF');
+  const ownerRole = await one(
+    client,
+    `INSERT INTO app.roles (code, family) VALUES ($1, 'STORE_OWNER') RETURNING id`,
+    [`own_${t}`],
+  );
+  const salesRole = await one(
+    client,
+    `INSERT INTO app.roles (code, family) VALUES ($1, 'SALES') RETURNING id`,
+    [`sal_${t}`],
+  );
+  await client.query(GRANT, [owner, ownerRole, founder, null, null]);
+  await client.query(GRANT, [retired, ownerRole, founder, null, null]);
+  await client.query(
+    'UPDATE app.user_roles SET revoked_by = $1, revoked_at = now() WHERE user_id = $2',
+    [founder, retired],
+  );
+  await client.query(GRANT, [clerk, salesRole, founder, null, null]);
+  const warehouse = await one(
+    client,
+    `INSERT INTO app.warehouses (code, name_ar, name_en, updated_at) VALUES ($1, 'ar', 'en', now()) RETURNING id`,
+    [`G-${t.toUpperCase()}`],
+  );
+  const location = await one(
+    client,
+    `INSERT INTO app.inventory_locations (warehouse_id, code) VALUES ($1, 'A1') RETURNING id`,
+    [warehouse],
+  );
+  await client.query(LOCATION, [clerk, location, founder]);
+  return {
+    founder,
+    owner,
+    retired,
+    clerk,
+    staff,
+    ownerRole,
+    salesRole,
+    warehouse,
+    location,
+  };
+}
+
+async function as(client: pg.Client, actor: string | null): Promise<void> {
+  await client.query(`SELECT set_config('app.actor_id', $1, true)`, [
+    actor ?? '',
+  ]);
+}
+
+describe('store_app grant authority (db)', () => {
+  const owner = connect('store_migrator', 'pg_migrator_password');
+  const app = connect('store_app', 'pg_app_password');
+  let b: Board;
+
+  beforeAll(async () => {
+    await owner.connect();
+    await app.connect();
+    b = await board(owner);
+  });
+
+  afterAll(async () => {
+    const users = [b.founder, b.owner, b.retired, b.clerk, b.staff];
+    await owner.query(
+      'DELETE FROM app.user_location_grants WHERE location_id = $1',
+      [b.location],
+    );
+    await owner.query('DELETE FROM app.user_roles WHERE role_id = ANY($1)', [
+      [b.ownerRole, b.salesRole],
+    ]);
+    await owner.query('DELETE FROM app.roles WHERE id = ANY($1)', [
+      [b.ownerRole, b.salesRole],
+    ]);
+    await owner.query('DELETE FROM app.inventory_locations WHERE id = $1', [
+      b.location,
+    ]);
+    await owner.query('DELETE FROM app.warehouses WHERE id = $1', [
+      b.warehouse,
+    ]);
+    await owner.query('DELETE FROM app.users WHERE id = ANY($1)', [users]);
+    await app.end();
+    await owner.end();
+  });
+
+  it('lets the migrator bootstrap grants without an actor', () =>
+    inRollback(owner, async () => {
+      await as(owner, null);
+      await owner.query(GRANT, [b.staff, b.salesRole, b.founder, null, null]);
+      await owner.query(LOCATION, [b.staff, b.location, b.founder]);
+    }));
+
+  it('lets an active store owner grant and revoke as the actor', () =>
+    inRollback(app, async () => {
+      await as(app, b.owner);
+      await app.query(GRANT, [b.staff, b.salesRole, b.owner, null, null]);
+      await app.query(LOCATION, [b.staff, b.location, b.owner]);
+      await app.query(
+        'UPDATE app.user_roles SET revoked_by = $1, revoked_at = now() WHERE user_id = $2 AND revoked_at IS NULL',
+        [b.owner, b.staff],
+      );
+      await app.query(
+        'UPDATE app.user_location_grants SET revoked_by = $1, revoked_at = now() WHERE user_id = $2 AND revoked_at IS NULL',
+        [b.owner, b.staff],
+      );
+    }));
+
+  it('rejects grants by a non-owner, a revoked owner or no actor', () =>
+    inRollback(app, async () => {
+      await as(app, b.clerk);
+      await rejects(app, INSUFFICIENT_PRIVILEGE, GRANT, [
+        b.staff,
+        b.ownerRole,
+        b.clerk,
+        null,
+        null,
+      ]);
+      await rejects(app, INSUFFICIENT_PRIVILEGE, LOCATION, [
+        b.staff,
+        b.location,
+        b.clerk,
+      ]);
+      await as(app, b.retired);
+      await rejects(app, INSUFFICIENT_PRIVILEGE, GRANT, [
+        b.staff,
+        b.salesRole,
+        b.retired,
+        null,
+        null,
+      ]);
+      await as(app, null);
+      await rejects(app, CHECK, GRANT, [
+        b.staff,
+        b.salesRole,
+        b.owner,
+        null,
+        null,
+      ]);
+      await rejects(app, CHECK, LOCATION, [b.staff, b.location, b.owner]);
+    }));
+
+  it('rejects a granter or revoker other than the actor', () =>
+    inRollback(app, async () => {
+      await as(app, b.clerk);
+      await rejects(app, CHECK, GRANT, [
+        b.staff,
+        b.salesRole,
+        b.owner,
+        null,
+        null,
+      ]);
+      await rejects(app, CHECK, LOCATION, [b.staff, b.location, b.owner]);
+      await rejects(
+        app,
+        CHECK,
+        'UPDATE app.user_roles SET revoked_by = $1, revoked_at = now() WHERE user_id = $2',
+        [b.owner, b.clerk],
+      );
+    }));
+
+  it('rejects revocation and reinstatement by a non-owner', () =>
+    inRollback(app, async () => {
+      await as(app, b.clerk);
+      await rejects(
+        app,
+        INSUFFICIENT_PRIVILEGE,
+        'UPDATE app.user_roles SET revoked_by = $1, revoked_at = now() WHERE user_id = $2',
+        [b.clerk, b.owner],
+      );
+      await rejects(
+        app,
+        INSUFFICIENT_PRIVILEGE,
+        'UPDATE app.user_location_grants SET revoked_by = $1, revoked_at = now() WHERE user_id = $2',
+        [b.clerk, b.clerk],
+      );
+      await as(app, b.owner);
+      await rejects(
+        app,
+        CHECK,
+        'UPDATE app.user_roles SET revoked_by = NULL, revoked_at = NULL WHERE user_id = $1',
+        [b.retired],
+      );
+    }));
+});
