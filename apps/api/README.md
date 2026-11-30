@@ -87,3 +87,12 @@ Only for an operator on the server; it uses the `store_migrator` secret.
 3. The owner completes the invite in the staff UI (Stage 9), or with `POST /staff/invites/start` and `POST /staff/invites/complete`.
 
 Every break-glass invite records a `staff.break_glass_invite` security event with severity `HIGH`.
+
+## Staff permissions (Stage 3, S3.6)
+
+- **Where the matrix lives:** the owner-approved matrix (2026-11-30) is seeded in `role_family_permissions`, and `store_app` can only read it. Permissions come from the active roles of an active staff user.
+- **Protecting a route:** add `@UseGuards(StaffSessionGuard, PermissionGuard)` with `@Requires(...)` (all codes) or `@RequiresAny(...)` (one code). A unit test fails if a staff route other than sign-in, invites and the caller's own session routes has no rule.
+- **Step-up:** `payments:verify`, `refunds:*` approval and execution, `prices:edit`, `config:edit` and `staff:manage` also need a TOTP step-up within 15 minutes.
+- **Out of scope:** an order outside the caller's scope returns the same `404 not_found` as an unknown id.
+- **Contact data:** `GET /staff/orders/:id/contact` writes an `audit_logs` row for every view.
+- **Finance and Sales:** one user cannot hold both roles; the database refuses the second grant.

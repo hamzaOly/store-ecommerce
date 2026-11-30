@@ -3362,3 +3362,79 @@ Technical decisions under the owner's Stage 3 working rules, applying the owner'
 | S36-6 | `GET /staff/orders/:id/contact` decrypts the phone and the address or delivery location only when the matching permission and payment state allow it, and writes an `audit_logs` row (`entity_type` `order`, `action` `contact.view`, the fields shown) in the same transaction. If the audit row cannot be written, nothing is returned | Owner decision 2: every view is recorded |
 | S36-7 | `GET /staff/me/permissions` returns the caller's codes for the staff UI. The account endpoints of S3.5 now use `@Requires('staff:manage')`, with the database triggers unchanged | One mechanism for every staff route |
 | S36-8 | Business write endpoints (payment verification, refunds, stock, catalog, configuration) arrive with their stages. Their permissions and step-up are already in the matrix, and their database triggers exist since Stage 2 | S3.6 delivers the mechanism, the matrix and the read endpoints that expose personal data |
+
+## Stage 3 S3.6 — staff permission matrix, permission guard and IDOR tests (2026-11-30)
+
+**Changes:**
+- Migration `20261130130000_role_family_permissions` (S36-1 to S36-3):
+  - the table `role_family_permissions`;
+  - 20 permission codes;
+  - 31 matrix rows: Store Owner 14, Finance 11, Sales 4, Warehouse Operations 2, the other families none;
+  - the trigger `user_roles_finance_sales_exclusive`.
+- `prisma/schema.prisma` and the checksum lock updated.
+- `apps/api/src/authz`:
+  - `permissions.ts`: codes, step-up set, `@Requires` and `@RequiresAny`;
+  - `authz.service.ts`: permissions from active roles of an active staff user;
+  - `permission.guard.ts`: deny by default, step-up check.
+- `apps/api/src/staff`:
+  - `staff-orders.service.ts` and `staff-orders.controller.ts`: `GET /staff/me/permissions`, `GET /staff/orders/:id` and `GET /staff/orders/:id/contact`, with scope inside the queries, uniform 404s and an audit row per contact view;
+  - account routes now use `@Requires('staff:manage')`.
+- `apps/api/README.md`: permission notes.
+- Tests:
+  - unit: `src/authz/authz.spec.ts` (4: route coverage and guard rules);
+  - database and HTTP: `test/db/staff-permissions.db-spec.ts` (9).
+
+**Database and HTTP tests (`staff-permissions.db-spec.ts`, 9):**
+- **Matrix:**
+  - the seeded matrix equals the approved one, and the inactive families have nothing;
+  - `store_app` cannot change the matrix (the attempts run inside a rolled-back transaction).
+- **Finance and Sales:**
+  - one user cannot hold both, in either order;
+  - after a revocation, the other role can be granted;
+  - two concurrent grants leave one refused.
+- **Permission lists:** each role gets its own list, and a staff member without a role gets none.
+- **Orders:**
+  - Store Owner and Finance see unpaid and paid orders;
+  - Sales sees only paid orders;
+  - Warehouse Operations sees only item quantities of paid orders allocated at its granted location;
+  - everything else gives `404 not_found`, including another warehouse's order, an unknown id and a malformed id;
+  - no role gives 403, and no session gives 401;
+  - no cost, phone or address appears in the order view.
+- **Contact data:**
+  - Store Owner: phone, address and location in both payment states;
+  - Finance: all three before payment, phone only after it;
+  - Sales: nothing before payment, all three after it;
+  - Warehouse Operations: 403;
+  - five views, five `contact.view` audit rows with the actor and the fields shown, and no personal data in the audit details.
+- **Each contact field follows its own permission and the payment state** (direct service test).
+- **A revoked role or a disabled user** loses every permission at once.
+- **Finance, Sales, Warehouse Operations and a staff member without a role** get `403 forbidden` on account creation, and no user is created.
+
+| # | Check | Result |
+|---|---|---|
+| T1 | First runs on a fresh disposable database | **Migration file:** the saved Prisma diff had captured six lines of Docker Compose output, so `db:deploy` failed with a syntax error and recorded the migration as failed on the disposable database. The lines were removed, the checksum was recomputed and a fresh disposable database was used. The migration had not been committed or applied anywhere else.<br>**Fixture errors** (each fixed, and the cleanup now finds orders through the customer):<br>• order rows outside a transaction met the deferred total check;<br>• `verifyPayment` outside a transaction lost its actor;<br>• the cleanup missed `financial_postings`.<br>**Code error:** `GET /staff/orders/:id` returned 500. Boolean parameters in `CASE ... THEN $n` got no type; `::boolean` casts fixed it. N3 confirms the cause: removing the casts makes 2 tests fail |
+| N1 | 6 database controls (drop the trigger, remove or add a matrix row, grant `INSERT` on the matrix to `store_app`) | Each made tests fail:<br>• trigger dropped: 1;<br>• Sales `orders:read_paid` removed: 4;<br>• Sales `refunds:execute` added: 2;<br>• Finance `customers:read_location_paid` added: 3;<br>• Finance `staff:manage` added: 2;<br>• `INSERT` granted: 1 or 2.<br>In the first run, the `INSERT` control let the read-only test commit one matrix row (Sales `refunds:execute`), so 2 tests still failed after the restore. The test now rolls back its attempts. The run was repeated on a fresh disposable database: all 6 controls caught, 56 of 56 passed after the restore, 31 matrix rows |
+| N2 | 15 code mutations, each restored byte-identical | Caught:<br>• route without a rule allowed: 1 unit;<br>• "any" read as "all": 1 unit and 3;<br>• no step-up check: 1 unit and 1;<br>• revoked roles counted: 1;<br>• disabled users counted: 1;<br>• payment scope ignored: 1;<br>• payment scope swapped: 2;<br>• boolean casts removed: 2;<br>• warehouse location grant ignored: 1;<br>• warehouse sees unpaid orders: 1;<br>• Finance location after payment: 1;<br>• contact not audited: 1;<br>• contact route without a rule: 1 unit and 1;<br>• `staff:manage` without step-up: 1 unit and 1.<br>Missed: phone shown for a permission of the other payment state. Under the approved matrix the order scope already returns 404 first |
+| N3 | Gap fix | The direct service test now uses a phone permission for the wrong payment state. Rerun: the mutation makes 1 test fail; after the restore, all passed. The two revocation mutations were also first unobservable through HTTP, because the database revokes the sessions; direct `permissionsFor` checks were added before N2 |
+| T2 | Fresh disposable database: build; unit; e2e; `test:db`; row counts | Build exit 0. 69, 3 and 430 passed (20 files). Users, orders, roles, audit logs and security events: 0; matrix 31, permissions 20 |
+| R1 | `app` container from this build | `/health` `200`; `GET /staff/orders/<id>` without a session `401 {"error":"not_signed_in"}`; `GET /staff/me/permissions` `401`; 0 error lines in the logs |
+| S1 | `db:verify-migrations`; `db:check`; `tsc --noEmit`; oxlint; Prettier | `OK: 28 migrations, 28 applied`; `No difference detected.`; `tsc` exit 0. Oxlint first reported a `sort()` without a comparator; three sorts now pass an explicit code-unit comparator. 0 warnings and 0 errors (78 files); Prettier clean |
+| C1 | `down -v` of the disposable project | Only `store-reset-test_*` removed |
+| B1 | Backup of `store_dev` before applying the migration | `store_dev-20261130T124328Z.dump`, mode 600, 405877 bytes, 68 tables listed, SHA-256 `2c04dbcee688d51e9e6907faab1b96cee9ddf84613e72300e4215ec45ebafe18` |
+| D1 | `db:deploy`; `db:verify-migrations`; `db:check`; `test:db` on `store_dev`; row counts | Migration applied; `OK: 28 migrations, 28 applied`; no difference; 430 passed (20 files). Users, roles, grants, sessions, OTP, phones, orders, stock movements, staff accounts, invites, credentials and security events: 0. Audit logs 0, matrix 31, permissions 20 |
+| K29 | Retention after B1 | `store_dev-20261130T075743Z.dump` (SHA-256 `4d09e124…`, as recorded) moved with `mv -n`; `sha256sum -c` OK. 5 active and 29 archived backups. PostgreSQL stopped again |
+
+**Closes:**
+- The owner's grant matrix in the database and at the API.
+- Deny by default for staff routes.
+- Scoped order and contact reads with IDOR tests.
+- Audited contact decryption.
+- The Finance and Sales exclusion.
+
+**Open:**
+- Business write endpoints (payment verification, refunds, stock, catalog, prices, configuration) arrive with their stages and must use `@Requires` (the route test enforces it).
+- `audit:read_*` and `costs:read` endpoints arrive with their stages.
+- Rate limits (S3.7).
+- Customer order endpoints (Stage 4) need their own ownership tests.
+
+**Limit:** Local synthetic data only; no CI.

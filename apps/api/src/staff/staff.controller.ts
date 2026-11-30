@@ -19,6 +19,11 @@ import type { AuthedRequest } from '../auth/customer-session.guard.js';
 import { SESSION_POLICY } from '../auth/session-policy.js';
 import { SessionService } from '../auth/session.service.js';
 import {
+  PermissionGuard,
+  type AuthorizedRequest,
+} from '../authz/permission.guard.js';
+import { Requires } from '../authz/permissions.js';
+import {
   InviteCodeError,
   InviteError,
   LoginNameError,
@@ -66,12 +71,6 @@ function failure(error: unknown): never {
     throw new NotFoundException({ error: 'not_found' });
   }
   throw error;
-}
-
-function requireFreshMfa(req: AuthedRequest): void {
-  if (!req.principal.mfaFresh) {
-    throw new ForbiddenException({ error: 'step_up_required' });
-  }
 }
 
 @Controller('staff')
@@ -202,9 +201,9 @@ export class StaffController {
 
   @Post('accounts')
   @HttpCode(HttpStatus.CREATED)
-  @UseGuards(StaffSessionGuard)
-  createAccount(@Req() req: AuthedRequest) {
-    requireFreshMfa(req);
+  @UseGuards(StaffSessionGuard, PermissionGuard)
+  @Requires('staff:manage')
+  createAccount(@Req() req: AuthorizedRequest) {
     const body = fields(req.body, ['loginName', 'locale']);
     return this.staff
       .createAccount(req.principal, {
@@ -217,9 +216,9 @@ export class StaffController {
 
   @Post('accounts/:userId/reset')
   @HttpCode(HttpStatus.OK)
-  @UseGuards(StaffSessionGuard)
-  reset(@Param('userId') userId: string, @Req() req: AuthedRequest) {
-    requireFreshMfa(req);
+  @UseGuards(StaffSessionGuard, PermissionGuard)
+  @Requires('staff:manage')
+  reset(@Param('userId') userId: string, @Req() req: AuthorizedRequest) {
     fields(req.body ?? {}, []);
     if (!UUID.test(userId)) {
       throw new NotFoundException({ error: 'not_found' });
