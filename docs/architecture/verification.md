@@ -3307,3 +3307,43 @@ Technical decisions under the owner's Stage 3 working rules, applying the owner'
 - The staff UI (Stage 9).
 
 **Limit:** Local synthetic data only; no authenticator app or browser was used; no CI.
+
+## Owner decision on the staff grant matrix (Q07) — 2026-11-30
+
+**Decision (owner, 2026-11-30):** The matrix proposed on 2026-11-30 is approved with these choices:
+
+| # | Question | Decision |
+|---|---|---|
+| 1 | Active role families in release one | Store Owner, Finance, Sales and Warehouse Operations. Product Management, Supplier Operations, Order Management and Security and Audit stay defined without permissions until needed; Sales covers supplier follow-up as in Q14 |
+| 2 | Customer address and delivery location | Option A: Finance before payment confirmation, Sales after it, the Store Owner always; every view is recorded |
+| 3 | Product costs and profit | Store Owner and Finance only |
+| 4 | Selling prices | Store Owner only, with TOTP step-up, until Product Management is activated |
+| 5 | Refund separation of duties | Option A: whoever requests a refund cannot approve it; the approver may also execute it |
+| 6 | Finance and Sales held by one person | Not allowed; enforced in the database when a role is granted |
+| 7 | Store Owner and daily Finance actions | No automatic Finance rights; the Store Owner needs an explicit Finance grant from another Store Owner |
+
+**Approved matrix:**
+
+| Action | Store Owner | Finance | Sales | Warehouse Operations |
+|---|---|---|---|---|
+| Orders before payment confirmation | Yes | Yes | No | No |
+| Orders after payment confirmation | Yes | Yes | Yes | Allocated items at granted locations only |
+| Customer phone | Yes | Yes | After payment | No |
+| Customer address or location | Yes, recorded | Before payment, recorded | After payment, recorded | No |
+| Payment verification and underpayment notices | Only with a Finance grant | Yes, step-up | No | No |
+| Refund request | No | Yes | Shortage remedy only | No |
+| Refund approval and execution | Large-refund approval, step-up | Yes, step-up | No | No |
+| Stock movements | Granted locations | No | No | Granted locations |
+| Catalog and images | Yes | No | No | No |
+| Selling prices | Yes, step-up | No | No | No |
+| Costs and profit | Yes | Yes | No | No |
+| Configuration | Yes, step-up | No | No | No |
+| Staff accounts and roles | Yes, step-up | No | No | No |
+| Audit read | All | Financial | No | No |
+| Deleting financial or audit history | Nobody | Nobody | Nobody | Nobody |
+
+**Already enforced before this decision:**
+- Decision 5 (`refund_approvals_before_insert`, tested in `refunds.db-spec.ts`).
+- Decision 7: payment verification and refund execution accept only the Finance family, and `user_roles_no_self_grant_check` with SR-H1 stops a user granting their own role.
+
+**Not decided here:** the large-refund threshold (Stage 10).
