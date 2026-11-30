@@ -2737,9 +2737,35 @@ Approval required before next stage: Owner decision on the security review, Stag
 | Last Store Owner guard | Added and tested locally | `bf47845` |
 | SR-L1–SR-L4 | Deferred (table above) | — |
 | Independent review items 1 (disabled owner passes the authority check) and 2 (last-owner guard under REPEATABLE READ) | Open, Medium; owner decision needed | — |
-| Independent review items 3, 6, 8–12 | Open, Low (test quality and a narrow race) | — |
+| Independent review items 3, 6, 8–12 | Deferred to Stage 13 (owner decision 2026-11-30, see below) | — |
 | Independent review item 13 (migrator secret not in the runtime container) | Open for Stage 3 | — |
 | `npm audit` (all and `--omit=dev`) | `found 0 vulnerabilities`, exit 0 | — |
 | Static checks and tests on `3819260` | `db:verify-migrations`, `db:check`, `tsc`, oxlint, Prettier exit 0; `test:db` 341 passed | — |
 
 **Stage 2 gate:** No Critical or High finding is open. Still required: owner decisions on the open Medium items, owner Stage 2 acceptance, merging `stage-2/security-fixes` into `stage-2/data-model`, review of PR #3 and the merge into `main`. Stage 3 is not authorized.
+
+## Owner decisions on the security fix follow-up — 2026-11-30
+
+| # | Question | Decision |
+|---|---|---|
+| 1 | May Finance create wallet methods or other configuration | No. Configuration (`contact_channel_policies`, `wallet_methods`, `refund_policies`, `payment_policies`, `order_policies`) stays Store Owner only for release one (SR-H2 rule unchanged) |
+| 2 | Allow `CANCELLED` to `CLOSED` (financial closure of a cancelled order) | No. `CANCELLED` stays final (SR-M3 rule unchanged). To be revisited with refunds in a later stage (Stage 10) |
+| 3 | Independent review item 1 (a disabled owner passes the authority check) | Fix now: every authority check also requires `users.status = 'ACTIVE'`, with a negative test |
+| 4 | Independent review item 2 (last-owner guard under REPEATABLE READ) | Fix now: lock the remaining owner rows with `FOR UPDATE`, with a concurrency test that cannot hang (`statement_timeout`) |
+| 5 | Independent review Low items 3, 6 and 8–12 | Deferred to Stage 13 |
+| 6 | Independent review item 13 (migrator secret not mounted in the runtime container) | Stays open for Stage 3 |
+| 7 | `store-local_egress` network left by `npm audit` | Remove with `docker compose -f compose.yaml -f compose.tooling.yaml down` (no volumes) |
+
+**Deferred to Stage 13 (independent review numbering):**
+
+| Item | Subject |
+|---|---|
+| 3 | Granter authority is not locked while a grant or configuration row is written (narrow race with a concurrent revocation) |
+| 6 | One statement that disables one owner and revokes another through a data-modifying CTE is untested |
+| 8 | The READ COMMITTED last-owner concurrency test has no `try/finally` and can hang on failure |
+| 9 | Most negative tests match only the SQLSTATE code, not the message |
+| 10 | "allows revoking the owner role of a disabled user" does not isolate the disabled-user condition |
+| 11 | Missing negative cases (two owner grants for one user, location revoker mismatch, concurrent disable cases, configuration UPDATE or DELETE, an owner naming another owner as creator) |
+| 12 | `orders.db-spec.ts` `base()` leaves the owner as the actor after the policy insert |
+
+**Same authorization as before:** commit and push on `stage-2/security-fixes` after each step, back up before each apply to `store_dev`, restore PostgreSQL afterwards; ask before a merge into `stage-2/data-model`, any change to `main`, a force push, a deletion or Stage 3.
