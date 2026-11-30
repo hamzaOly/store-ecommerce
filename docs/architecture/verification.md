@@ -2852,3 +2852,19 @@ Approval required before next stage: Owner decision on the security review, Stag
 **Pending owner decisions before the units that need them:** staff sign-in, MFA and recovery policy (Q07, before S3.5); the detailed grant matrix (before S3.6); OTP code length, validity, attempt and send limits (before S3.3); session lifetime, idle timeout and session and audit retention (before S3.4).
 
 **Limit:** Authorization only; no Stage 3 code exists yet. Branch `stage-3/app-runtime` from `main` at `c78ca8d`.
+
+## Stage 3 S3.1 runtime and database access design decisions — 2026-11-30
+
+Technical decisions taken under the owner's Stage 3 working rules (reviewer recommendation, no business decision involved):
+
+| # | Decision | Reason |
+|---|---|---|
+| S31-1 | New Compose service `app` in profile `app`, separate from the tooling service `api`. It mounts only the `pg_app_password` secret, joins only the internal `db` network, publishes no port, drops all capabilities, sets `no-new-privileges`, uses a read-only root filesystem and a read-only source mount, and runs as the image's non-root `node` user | Closes independent review item 13 for local runtime: the process that serves requests cannot read the `store_migrator` password, so it cannot reach the `session_user = store_migrator` exemptions |
+| S31-2 | The runtime reuses the pinned toolchain image and runs the built `dist`; a dedicated production image is left to Stage 13/14 | Avoids a second image and dependency set before there is production scope |
+| S31-3 | One `PrismaService` uses the generated Prisma 7 client with `@prisma/adapter-pg`, user `store_app`, schema `app`, password read from the file in `PG_APP_PASSWORD_FILE` (default `/run/secrets/pg_app_password`); startup fails if the file is missing or shorter than 32 characters; the password is never logged | Least privilege and fail-closed configuration, matching the Stage 1 secret rules |
+| S31-4 | Every database action that needs an actor runs through `ActorContext.run(actor, work)`: an interactive transaction whose first statement is the parameterized `SELECT set_config('app.actor_id', $1, true)`. The actor must be a UUID or `null`; anything else is refused before any query | `is_local = true` limits the actor to the transaction, so a pooled connection cannot carry one request's identity into the next |
+| S31-5 | No `$queryRawUnsafe` or `$executeRawUnsafe` in `src`; raw SQL only through Prisma tagged templates. A unit test scans `src` and fails on either name | SQL injection prevention by construction, with a regression check |
+| S31-6 | The scaffold `GET /` is replaced by `GET /health`, which runs `SELECT 1` and returns only `{ "status": "ok" }` or HTTP 503; no version, user or error detail | A minimal probe with no information leakage |
+| S31-7 | Tests: database tests for the runtime identity, actor scoping across pooled-connection reuse, rollback, invalid actors, concurrent actors and SQL injection payloads through Prisma and tagged raw SQL; unit tests for the secret loader and the raw-SQL scan; a runtime check of the `app` container's mounted secrets and of `/health` from the internal network | Covers A2, B1, C6 and E6 (SQL injection and application use of `app.actor_id`) and item 13 |
+
+**Not decided here (owner):** none needed for S3.1.
