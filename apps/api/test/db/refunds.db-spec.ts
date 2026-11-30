@@ -464,6 +464,26 @@ describe('refund approvals (db)', () => {
       await actor(owner, c.owner);
       await rejects(owner, CHECK, APPROVE, [request, 'OWNER', c.owner]);
     }));
+
+  it('rejects owner approval by the requester', () =>
+    inRollback(owner, async () => {
+      const c = await till(owner);
+      await grantRole(owner, c.owner, 'FINANCE', c.admin);
+      const request = await requested(owner, c, 500, 'OVERPAYMENT', c.owner);
+      await actor(owner, c.financeB);
+      await owner.query(APPROVE, [request, 'FINANCE', c.financeB]);
+      expect(await status(owner, request)).toBe('OWNER_APPROVAL_REQUIRED');
+      await actor(owner, c.owner);
+      await owner.query('SAVEPOINT probe');
+      await expect(
+        owner.query(APPROVE, [request, 'OWNER', c.owner]),
+      ).rejects.toMatchObject({
+        code: CHECK,
+        message: 'requester cannot approve own refund',
+      });
+      await owner.query('ROLLBACK TO SAVEPOINT probe');
+      expect(await status(owner, request)).toBe('OWNER_APPROVAL_REQUIRED');
+    }));
 });
 
 describe('refund executions (db)', () => {

@@ -2356,7 +2356,7 @@ Approval required before next stage: Owner decision on the security review, Stag
 | SR-H1 | High | `store_app` can insert any `user_roles` and `user_location_grants` row: `granted_by` is not bound to `app.actor_id` and the granter's authority is not checked. Every database role check depends on these rows | `20261128130000_identity_rbac`, `20261129100000_catalog_inventory` | Fixed (`20261130020000_grant_authority`) |
 | SR-H2 | High | `contact_channel_policies`, `wallet_methods`, `refund_policies`, `payment_policies` and `order_policies` accept inserts with no actor binding or role check; the latest version becomes active, so the Finance WhatsApp number, payee wallet or owner-approval threshold can be replaced | `20261129160000_communications`, `20261129220000_refunds`, `20261129170000_payment_evidence`, `20261129120000_orders` | Fixed (`20261130030000_configuration_authority`) |
 | SR-M1 | Medium | Security states are reversible: session and role revocations, location-grant revocations, phone removal, OTP consumption and OTP attempt counts can be reset through granted UPDATE columns | `20261128130000_identity_rbac`, `20261129100000_catalog_inventory` | Fixed (`20261130060000_security_state_guards`) |
-| SR-M2 | Medium | Owner approval does not reject the refund requester, contrary to the approved refund design | `20261129220000_refunds` | Open |
+| SR-M2 | Medium | Owner approval does not reject the refund requester, contrary to the approved refund design | `20261129220000_refunds` | Fixed (`20261130070000_owner_approval_requester`) |
 | SR-M3 | Medium | `orders.status` has no transition guard; a `CLOSED` or `CANCELLED` order can return to `OPEN` | `20261129120000_orders` | Fixed (`20261130040000_order_status_guard`) |
 | SR-M4 | Medium | Manual stock movements (`INITIAL`, `RECEIPT`, `ADJUSTMENT`) have no actor binding, warehouse role or location-grant check | `20261129140100_holds` | Open |
 | SR-L1 | Low | A Sales shortage refund request accepts a caller-supplied amount up to verified credits; Q07 requires a system-computed amount | `20261129220000_refunds` | Open |
@@ -2671,3 +2671,21 @@ Approval required before next stage: Owner decision on the security review, Stag
 | 13 (migrator secret) | `compose.yaml` | Only the tooling container `api` mounts both secrets (Stage 1 accepted exception); no runtime application container exists yet. Open for Stage 3 |
 
 **Result:** No Critical or High issue is confirmed; item 4 is not a bypass. Under the owner's instruction only Critical and High issues are fixed in this step, so no change was made. Open from this review: items 1 and 2 (Medium), 3, 6 and 8–12 (Low) and item 13 (Stage 3); they are listed in the final security-fix status.
+
+## Stage 2 security fix SR-M2 — owner approval by the requester (2026-11-30)
+
+**Assessment:** Small and clear. The approved refund design (requirements.md, "Separation of duties") states that a requester never approves their own request; the database enforced it only for Finance approval. The fix applies the same check to Owner approval and changes no other behavior.
+
+**Changes:** Migration `20261130070000_owner_approval_requester`: `CREATE OR REPLACE` of `refund_approvals_before_insert`, identical to the S2.7 definition except three lines that reject the requester in the Owner branch after the role check, so existing error codes keep their order. `refunds.db-spec.ts` gains 1 test (an owner who also holds a Finance role requests a refund; Finance approves; the owner's own approval fails with `23514` and the message `requester cannot approve own refund`, and the status stays `OWNER_APPROVAL_REQUIRED`).
+
+| # | Check | Result |
+|---|---|---|
+| T1 | Fresh disposable `store-reset-test`: `db:deploy`; `test:db` | 22 migrations applied; 340 passed (12 files) at the first run |
+| N1 | Restore the S2.7 function definition | 1 test failed; 32 passed after restore |
+| S1 | `db:verify-migrations`; `db:check`; `tsc --noEmit`; oxlint; Prettier | `OK: 22 migrations, 22 applied`; `No difference detected.`; all exit 0; 0 lint findings (21 files) |
+| C1 | `down -v` of the disposable project | Only `store-reset-test_*` removed |
+| B1 | Backup of `store_dev` | `store_dev-20261130T062408Z.dump`, mode 600, 370652 bytes, 64 tables listed, SHA-256 `300d3dece7f071051099d1304b70efba21041688b5294d2c0c4289d3f4a7e5e9` |
+| D1 | `db:deploy`; `db:verify-migrations`; `db:check`; `test:db` on `store_dev`; row counts | `OK: 22 migrations, 22 applied`; no difference; 340 passed; users, roles, grants, sessions, OTP, phones, orders and stock movements 0 |
+| K20 | Retention after B1 | `store_dev-20261130T053232Z.dump` (SHA-256 `538323e5…`, as recorded) moved with `mv -n`; `sha256sum -c` OK; 5 active and 20 archived backups |
+
+**Limit:** Local synthetic data only; no CI.
