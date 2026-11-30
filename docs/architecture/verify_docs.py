@@ -836,6 +836,10 @@ V15_STAGE2_ACCEPTED = "Updated 2026-11-30: Stage 2 accepted by the owner after t
 for _name in V15_OWNING:
     V15_OWNING[_name] += (V15_STAGE2_ACCEPTED,)
 V15_OWNING["verification.md"] += ("Owner Stage 2 acceptance — 2026-11-30",)
+V15_STAGE2_MERGED = "Updated 2026-11-30: Stage 2 merged to `main` through PR #3, merge commit `4da13c4`; Stage 3 not authorized"
+for _name in V15_OWNING:
+    V15_OWNING[_name] += (V15_STAGE2_MERGED,)
+V15_OWNING["verification.md"] += ("Stage 2 merge to main — 2026-11-30",)
 V15_BAD = (
     "Release-one checkout collects USD.",
     "Jordan is enabled for first-release customer checkout.",
@@ -879,6 +883,7 @@ V15_BAD = (
     "S2.8 authorization authorizes Stage 3.",
     "S2.8 acceptance authorizes Stage 3.",
     "Stage 2 acceptance authorizes Stage 3.",
+    "The Stage 2 merge authorizes Stage 3.",
     "S2.8 acceptance is the Stage 2 acceptance.",
     "Stage 2 is complete.",
     "Stage 3 is authorized.",
