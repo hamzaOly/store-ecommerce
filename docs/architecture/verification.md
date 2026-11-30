@@ -2344,3 +2344,30 @@ Known issues: Deferred items A1–A6, B1, B2, B5, C1, C2, C4–C6, E1–E6, F1�
 Acceptance gate: Pending — all eight units accepted and O1b closed; AGENTS.md rule 12 still requires a security review of the Stage 2 changes and the owner's Stage 2 acceptance.
 Approval required before next stage: Owner decision on the security review, Stage 2 acceptance, a pull request and a merge into main, and a separate Stage 3 authorization.
 ```
+
+## Stage 2 security review — 2026-11-30
+
+**Scope:** Read-only manual review of the Stage 2 changes (`main...stage-2/data-model` at `6d9247b`) required by `AGENTS.md` rule 12. Reviewed: all 16 migrations, `infrastructure/postgres/10-roles.sql`, `infrastructure/postgres/reset-app-schema.sh`, `compose.yaml`, `compose.tooling.yaml`, `infrastructure/api-tools/Dockerfile` and `.dockerignore`, `apps/api/prisma.config.ts`, `.npmrc`, `package.json`, `scripts/verify-migrations.ts` and `.gitignore`. Fixes are developed on branch `stage-2/security-fixes`.
+
+**Threat model:** `app.actor_id` remains the application's claim until Stage 3, so database controls are judged as protection against application authorization bugs, not against a fully compromised application.
+
+| ID | Severity | Finding | Location | State |
+|---|---|---|---|---|
+| SR-H1 | High | `store_app` can insert any `user_roles` and `user_location_grants` row: `granted_by` is not bound to `app.actor_id` and the granter's authority is not checked. Every database role check depends on these rows | `20261128130000_identity_rbac`, `20261129100000_catalog_inventory` | Open |
+| SR-H2 | High | `contact_channel_policies`, `wallet_methods`, `refund_policies`, `payment_policies` and `order_policies` accept inserts with no actor binding or role check; the latest version becomes active, so the Finance WhatsApp number, payee wallet or owner-approval threshold can be replaced | `20261129160000_communications`, `20261129220000_refunds`, `20261129170000_payment_evidence`, `20261129120000_orders` | Open |
+| SR-M1 | Medium | Security states are reversible: session and role revocations, location-grant revocations, phone removal, OTP consumption and OTP attempt counts can be reset through granted UPDATE columns | `20261128130000_identity_rbac`, `20261129100000_catalog_inventory` | Open |
+| SR-M2 | Medium | Owner approval does not reject the refund requester, contrary to the approved refund design | `20261129220000_refunds` | Open |
+| SR-M3 | Medium | `orders.status` has no transition guard; a `CLOSED` or `CANCELLED` order can return to `OPEN` | `20261129120000_orders` | Open |
+| SR-M4 | Medium | Manual stock movements (`INITIAL`, `RECEIPT`, `ADJUSTMENT`) have no actor binding, warehouse role or location-grant check | `20261129140100_holds` | Open |
+| SR-L1 | Low | A Sales shortage refund request accepts a caller-supplied amount up to verified credits; Q07 requires a system-computed amount | `20261129220000_refunds` | Open |
+| SR-L2 | Low | Refund destination wallet is not checked against the paying wallet | `20261129220000_refunds` | Open |
+| SR-L3 | Low | `reset-app-schema.sh` drops schema `app` for any Compose project name without a guard | `infrastructure/postgres/reset-app-schema.sh` | Open |
+| SR-L4 | Low | Role passwords appear in `ALTER ROLE` statement text and would be logged if statement logging were enabled | `infrastructure/postgres/10-roles.sql` | Open |
+
+**Checked without findings:** all twelve SECURITY DEFINER functions set `search_path = app, pg_temp`, contain no dynamic SQL and have `EXECUTE` revoked from `PUBLIC`; no `DELETE` grant outside carts; financial postings and audit rows are immutable; unique transaction, outbound-reference and reservation-movement keys; row locks on money and stock paths; no `pg_trigger_depth` guard bypass with caller-controlled values was found; containers drop capabilities, use read-only roots, internal networks, no published ports and digest-pinned images.
+
+**Not run:** `schema.prisma`, test files and `package-lock.json` were not reviewed; `npm audit` was not run; no finding is confirmed by a database test. Stage 3 items: OTP `code_hash` must be a keyed HMAC; nested audit-detail redaction remains deferred (H3).
+
+**Result:** Two High findings are open, so `AGENTS.md` rule 12 blocks the Stage 2 gate until they are resolved. Each Medium and Low finding needs an owner decision to fix or defer. Each fix needs a negative database test.
+
+**Limit:** Review record only. It does not fix, test or accept anything and does not authorize a pull request, merge or Stage 3.
