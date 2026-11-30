@@ -2947,3 +2947,25 @@ Technical decisions under the owner's Stage 3 working rules, building on D7 (AES
 **Closes:** A3 (phone encryption and HMAC code with local keys), C2 (address and location encryption code) and E2 (payee encryption code). Re-encryption after a key rotation remains an operational task.
 
 **Limit:** Local synthetic keys only; no key management service; no CI.
+
+## Owner decisions on OTP and session values — 2026-11-30
+
+**Decision (owner, 2026-11-30):** The OTP and session values proposed on 2026-11-30 are approved as proposed, for S3.3 and S3.4. They apply to the fake OTP provider now, so tests prove them before any real SMS provider exists.
+
+| Area | Approved value |
+|---|---|
+| OTP code | 6 decimal digits from `crypto.randomInt` |
+| OTP validity | 5 minutes |
+| Attempts per code | 5; the code is unusable after the fifth wrong attempt |
+| New code | Invalidates any still-usable code for the same number and purpose |
+| Send spacing per number | 60 seconds |
+| Sends per number | 5 per hour and 10 per day |
+| Sends per network address | 20 per hour |
+| Failure pause | 3 failed codes for one number within an hour stop new codes for that number for 15 minutes |
+| OTP message | Code and store name only, no link, in the customer's language; final wording in Stage 4 |
+| Customer session | Absolute 30 days; idle 7 days; new token at sign-in and at phone verification; fresh OTP before sensitive account changes (phone, address, linking Google or Apple); cookie `__Host-`, `HttpOnly`, `Secure`, `SameSite=Lax` |
+| Staff session | Absolute 8 hours; idle 30 minutes; TOTP step-up when the last MFA is older than 15 minutes for refund approval or execution, payment confirmation, configuration changes and role grants; cookie `__Host-`, `HttpOnly`, `Secure`, `SameSite=Strict`; several sessions allowed, listed and revocable by the staff member |
+| Both | 32 random bytes per token, only its SHA-256 stored; `last_seen_at` written at most every 5 minutes; all times from the database clock |
+| Retention (Q09) | No retention period is set and nothing is purged in Stage 3; the decision moves to Stage 12 with the legal review |
+
+**Not decided here:** staff sign-in, MFA and recovery (Q07, before S3.5); the grant matrix (before S3.6); retention periods (Stage 12).
