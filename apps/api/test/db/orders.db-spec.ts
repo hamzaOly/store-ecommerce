@@ -328,6 +328,24 @@ describe('order constraints and triggers (db)', () => {
       await createOrder(owner, b);
     }));
 
+  it('keeps cancelled and closed orders final', () =>
+    inRollback(owner, async () => {
+      const b = await base(owner);
+      const cancelled = await createOrder(owner, b);
+      const closed = await createOrder(owner, b);
+      const set = `UPDATE app.orders SET status = $1 WHERE id = $2`;
+      await owner.query(set, ['CANCELLED', cancelled]);
+      await owner.query(set, ['CLOSED', closed]);
+      await rejects(owner, CHECK, set, ['OPEN', cancelled]);
+      await rejects(owner, CHECK, set, ['CLOSED', cancelled]);
+      await rejects(owner, CHECK, set, ['OPEN', closed]);
+      await rejects(owner, CHECK, set, ['CANCELLED', closed]);
+      await owner.query(
+        `UPDATE app.orders SET status = 'CANCELLED', updated_at = now() WHERE id = $1`,
+        [cancelled],
+      );
+    }));
+
   it('validates references and checkout idempotency', () =>
     inRollback(owner, async () => {
       const b = await base(owner);

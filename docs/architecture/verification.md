@@ -2357,7 +2357,7 @@ Approval required before next stage: Owner decision on the security review, Stag
 | SR-H2 | High | `contact_channel_policies`, `wallet_methods`, `refund_policies`, `payment_policies` and `order_policies` accept inserts with no actor binding or role check; the latest version becomes active, so the Finance WhatsApp number, payee wallet or owner-approval threshold can be replaced | `20261129160000_communications`, `20261129220000_refunds`, `20261129170000_payment_evidence`, `20261129120000_orders` | Fixed (`20261130030000_configuration_authority`) |
 | SR-M1 | Medium | Security states are reversible: session and role revocations, location-grant revocations, phone removal, OTP consumption and OTP attempt counts can be reset through granted UPDATE columns | `20261128130000_identity_rbac`, `20261129100000_catalog_inventory` | Open |
 | SR-M2 | Medium | Owner approval does not reject the refund requester, contrary to the approved refund design | `20261129220000_refunds` | Open |
-| SR-M3 | Medium | `orders.status` has no transition guard; a `CLOSED` or `CANCELLED` order can return to `OPEN` | `20261129120000_orders` | Open |
+| SR-M3 | Medium | `orders.status` has no transition guard; a `CLOSED` or `CANCELLED` order can return to `OPEN` | `20261129120000_orders` | Fixed (`20261130040000_order_status_guard`) |
 | SR-M4 | Medium | Manual stock movements (`INITIAL`, `RECEIPT`, `ADJUSTMENT`) have no actor binding, warehouse role or location-grant check | `20261129140100_holds` | Open |
 | SR-L1 | Low | A Sales shortage refund request accepts a caller-supplied amount up to verified credits; Q07 requires a system-computed amount | `20261129220000_refunds` | Open |
 | SR-L2 | Low | Refund destination wallet is not checked against the paying wallet | `20261129220000_refunds` | Open |
@@ -2431,3 +2431,32 @@ Approval required before next stage: Owner decision on the security review, Stag
 **Known limits:** The check trusts `app.actor_id` until Stage 3. The error text of the shared check names a grant actor, also for configuration rows.
 
 **Limit:** Local synthetic data only; SR-M3 not started; no CI.
+
+## Stage 2 security fix SR-M3 — order status guard (2026-11-30)
+
+**Decision (reviewer recommendation under the owner's 2026-11-30 authorization):** Only an `OPEN` order may change status, to `CANCELLED` or `CLOSED`; `CANCELLED` and `CLOSED` are final, including `CANCELLED` to `CLOSED`. The guard applies to every session, `store_migrator` included, like the other status guards. This follows the CR11 owner decision of 2026-11-25 that a transfer after cancellation never revives the order; no Stage 0 decision changes. A later need for `CANCELLED` to `CLOSED` (for example financial closure) would be a separate decision.
+
+**Changes:** Migration `20261130040000_order_status_guard`: trigger function `orders_status_guard` and a BEFORE UPDATE OF `status` trigger on `orders`; an unchanged status passes. `orders.db-spec.ts` gains 1 test (`keeps cancelled and closed orders final`: four rejected transitions, two allowed ones and a same-status update).
+
+| # | Check | Result |
+|---|---|---|
+| T1 | Disposable `store-reset-test`: `db:deploy`; `test:db` | 19 migrations applied; 328 passed (12 files) at the first run |
+| N1 | Drop the trigger; replace the guard with one that protects only `CLOSED` | 1 test failed in each case; 22 passed after each restore |
+| S1 | `db:verify-migrations`; `db:check`; `tsc --noEmit`; oxlint; Prettier | `OK: 19 migrations, 19 applied`; `No difference detected.`; all exit 0; 0 lint findings (21 files) |
+| C1 | `down -v` of the disposable project; volume list | Only `store-reset-test_*` removed; `store-local_*` and `l10-grype-cache` unchanged |
+| B1 | Backup of `store_dev` | `store_dev-20261130T054417Z.dump`, mode 600, 356990 bytes, 64 tables listed, SHA-256 `4f4bc98b70696cc6c7b37a50fb7deff6ff911159e08598b391358033b31078bf` |
+| D1 | `db:deploy`; `db:verify-migrations`; `db:check`; `test:db` on `store_dev`; row counts | `OK: 19 migrations, 19 applied`; no difference; 328 passed; users, grants, orders and order policies 0 |
+| K17 | Retention after B1 | `store_dev-20261129T102455Z.dump` (SHA-256 `b7687912…`, as recorded) moved with `mv -n`; `sha256sum -c` OK; 5 active and 17 archived backups |
+
+**Limit:** Local synthetic data only; no CI.
+
+## Stage 2 security fixes — status after SR-M3 (2026-11-30)
+
+| Item | State |
+|---|---|
+| SR-H1, SR-H2 (High) | Fixed and tested locally on `stage-2/security-fixes`; no Critical or High finding of the 2026-11-30 review remains open |
+| SR-M3 (Medium) | Fixed and tested locally |
+| SR-M1, SR-M2, SR-M4, SR-L1–SR-L4 | Open; each needs an owner decision to fix or defer |
+| Not run | Independent review of the fixes; `npm audit`; CI |
+| Stage 2 gate | Pending: owner decisions on the open findings, owner Stage 2 acceptance, merging `stage-2/security-fixes` into `stage-2/data-model`, the pull request and the merge into `main` |
+| Stage 3 | Not authorized |
