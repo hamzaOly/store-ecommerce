@@ -2358,7 +2358,7 @@ Approval required before next stage: Owner decision on the security review, Stag
 | SR-M1 | Medium | Security states are reversible: session and role revocations, location-grant revocations, phone removal, OTP consumption and OTP attempt counts can be reset through granted UPDATE columns | `20261128130000_identity_rbac`, `20261129100000_catalog_inventory` | Fixed (`20261130060000_security_state_guards`) |
 | SR-M2 | Medium | Owner approval does not reject the refund requester, contrary to the approved refund design | `20261129220000_refunds` | Fixed (`20261130070000_owner_approval_requester`) |
 | SR-M3 | Medium | `orders.status` has no transition guard; a `CLOSED` or `CANCELLED` order can return to `OPEN` | `20261129120000_orders` | Fixed (`20261130040000_order_status_guard`) |
-| SR-M4 | Medium | Manual stock movements (`INITIAL`, `RECEIPT`, `ADJUSTMENT`) have no actor binding, warehouse role or location-grant check | `20261129140100_holds` | Open |
+| SR-M4 | Medium | Manual stock movements (`INITIAL`, `RECEIPT`, `ADJUSTMENT`) have no actor binding, warehouse role or location-grant check | `20261129140100_holds` | Fixed (`20261130080000_stock_movement_authority`) |
 | SR-L1 | Low | A Sales shortage refund request accepts a caller-supplied amount up to verified credits; Q07 requires a system-computed amount | `20261129220000_refunds` | Open |
 | SR-L2 | Low | Refund destination wallet is not checked against the paying wallet | `20261129220000_refunds` | Open |
 | SR-L3 | Low | `reset-app-schema.sh` drops schema `app` for any Compose project name without a guard | `infrastructure/postgres/reset-app-schema.sh` | Open |
@@ -2687,5 +2687,28 @@ Approval required before next stage: Owner decision on the security review, Stag
 | B1 | Backup of `store_dev` | `store_dev-20261130T062408Z.dump`, mode 600, 370652 bytes, 64 tables listed, SHA-256 `300d3dece7f071051099d1304b70efba21041688b5294d2c0c4289d3f4a7e5e9` |
 | D1 | `db:deploy`; `db:verify-migrations`; `db:check`; `test:db` on `store_dev`; row counts | `OK: 22 migrations, 22 applied`; no difference; 340 passed; users, roles, grants, sessions, OTP, phones, orders and stock movements 0 |
 | K20 | Retention after B1 | `store_dev-20261130T053232Z.dump` (SHA-256 `538323e5…`, as recorded) moved with `mv -n`; `sha256sum -c` OK; 5 active and 20 archived backups |
+
+**Limit:** Local synthetic data only; no CI.
+
+## Stage 2 security fix SR-M4 — manual stock movement authority (2026-11-30)
+
+**Assessment:** Small and clear, with no new behavior. The approved grant matrix in requirements.md ("Warehouse receipt/adjustment/dispatch") gives receipts and adjustments to Warehouse Operations on assigned locations with a reason, and to the Store Owner through explicit location grants. The `reason` enum already records the reason.
+
+**Rule:** A manual movement (`INITIAL`, `RECEIPT`, `ADJUSTMENT`) needs `actor_id` equal to `app.actor_id`, an active user with an unrevoked `WAREHOUSE_OPERATIONS` or `STORE_OWNER` grant, and an unrevoked location grant for the inventory row's location. Reservation movements written by triggers are unchanged. `store_migrator` sessions are exempt for fixtures and recovery.
+
+**Changes:** Migration `20261130080000_stock_movement_authority`: trigger function and BEFORE INSERT trigger `stock_movements_manual_authority`. `test/db/owner-fixture.ts` adds a committed Warehouse Operations user and `actAsKeeper` (the owner grants that user the location, then acts as that user). The `store_app` privilege tests of `catalog-inventory` and `holds` now write initial stock as that user; `catalog-inventory.db-spec.ts` gains 1 test that matches code and message for: actor mismatch, a location without a grant, a user without a warehouse or owner role, and a revoked location grant; the positive test covers all three manual reasons.
+
+| # | Check | Result |
+|---|---|---|
+| T1 | Disposable `store-reset-test`: `db:deploy`; first `test:db` | 23 migrations applied; 2 of 340 failed as expected (`store_app` privilege tests writing initial stock as a plain staff user); fixed as above; 341 passed |
+| N1 | Drop the trigger | 1 test failed; 23 passed after restore |
+| T2 | Fresh disposable database: `db:deploy`; `test:db` | 341 passed (12 files) |
+| S1 | `db:verify-migrations`; `db:check`; `tsc --noEmit`; oxlint; Prettier | `OK: 23 migrations, 23 applied`; `No difference detected.`; all exit 0; 0 lint findings (21 files) |
+| C1 | `down -v` of the disposable project | Only `store-reset-test_*` removed |
+| B1 | Backup of `store_dev` | `store_dev-20261130T062902Z.dump`, mode 600, 370906 bytes, 64 tables listed, SHA-256 `1c36ba25d64d05cff9ae7d4fdabc0811f73cd40380c98db354440be36a67de5f` |
+| D1 | `db:deploy`; `db:verify-migrations`; `db:check`; `test:db` on `store_dev`; row counts | `OK: 23 migrations, 23 applied`; no difference; 341 passed; users, roles, grants, sessions, OTP, phones, orders and stock movements 0 |
+| K21 | Retention after B1 | `store_dev-20261130T054017Z.dump` (SHA-256 `9e151d4b…`, as recorded) moved with `mv -n`; `sha256sum -c` OK; 5 active and 21 archived backups |
+
+**Not tested:** The Store Owner path (an owner with an explicit location grant) has no positive test, because an owner cannot grant itself and the fixture has one owner; it is covered by review only. Disabled-user rejection is covered by the `u.status` condition but not by a test.
 
 **Limit:** Local synthetic data only; no CI.

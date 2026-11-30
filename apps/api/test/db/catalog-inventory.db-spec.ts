@@ -2,6 +2,12 @@ import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
 import pg from 'pg';
+import {
+  actAsKeeper,
+  createStoreOwner,
+  removeStoreOwner,
+  type StoreOwner,
+} from './owner-fixture.js';
 
 const CHECK = '23514';
 const UNIQUE = '23505';
@@ -432,23 +438,93 @@ describe('catalog and inventory constraints (db)', () => {
 
 describe('store_app catalog and inventory privileges (db)', () => {
   const app = connect('store_app', 'pg_app_password');
+  const migrator = connect('store_migrator', 'pg_migrator_password');
+  let boss: StoreOwner;
 
   beforeAll(async () => {
     await app.connect();
+    await migrator.connect();
+    boss = await createStoreOwner(migrator);
   });
 
   afterAll(async () => {
+    await removeStoreOwner(migrator, boss);
+    await migrator.end();
     await app.end();
   });
+
+  async function refused(
+    code: string,
+    message: string,
+    params: unknown[],
+  ): Promise<void> {
+    await app.query('SAVEPOINT probe');
+    await expect(app.query(MOVE, params)).rejects.toMatchObject({
+      code,
+      message,
+    });
+    await app.query('ROLLBACK TO SAVEPOINT probe');
+  }
 
   it('builds catalog and stock through granted paths only', () =>
     inRollback(app, async () => {
       const f = await fixture(app);
-      await app.query(MOVE, [f.inventory, tag(), 'INITIAL', 5, 0, f.user]);
-      expect(await onHand(app, f.inventory)).toBe(5);
+      await actAsKeeper(app, boss, f.location);
+      await app.query(MOVE, [f.inventory, tag(), 'INITIAL', 5, 0, boss.keeper]);
+      await app.query(MOVE, [f.inventory, tag(), 'RECEIPT', 2, 0, boss.keeper]);
+      await app.query(MOVE, [
+        f.inventory,
+        tag(),
+        'ADJUSTMENT',
+        -1,
+        0,
+        boss.keeper,
+      ]);
+      expect(await onHand(app, f.inventory)).toBe(6);
       await app.query(
         `INSERT INTO app.categories (parent_id, slug, name_ar, name_en, updated_at) VALUES ($1, $2, 'ar', 'en', now())`,
         [f.category, `c-${tag()}`],
+      );
+    }));
+
+  it('rejects manual stock movements without warehouse authority', () =>
+    inRollback(app, async () => {
+      const f = await fixture(app);
+      const other = await fixture(app);
+      await actAsKeeper(app, boss, f.location);
+      await refused(CHECK, 'stock movement actor must be app.actor_id', [
+        f.inventory,
+        tag(),
+        'INITIAL',
+        5,
+        0,
+        f.user,
+      ]);
+      await refused(
+        INSUFFICIENT_PRIVILEGE,
+        'stock movement actor lacks a grant for the location',
+        [other.inventory, tag(), 'INITIAL', 5, 0, boss.keeper],
+      );
+      await app.query(`SELECT set_config('app.actor_id', $1, true)`, [f.user]);
+      await refused(
+        INSUFFICIENT_PRIVILEGE,
+        'stock movement actor lacks a warehouse or store owner role',
+        [f.inventory, tag(), 'ADJUSTMENT', 5, 0, f.user],
+      );
+      await app.query(`SELECT set_config('app.actor_id', $1, true)`, [
+        boss.owner,
+      ]);
+      await app.query(
+        'UPDATE app.user_location_grants SET revoked_by = $1, revoked_at = now() WHERE user_id = $2 AND location_id = $3',
+        [boss.owner, boss.keeper, f.location],
+      );
+      await app.query(`SELECT set_config('app.actor_id', $1, true)`, [
+        boss.keeper,
+      ]);
+      await refused(
+        INSUFFICIENT_PRIVILEGE,
+        'stock movement actor lacks a grant for the location',
+        [f.inventory, tag(), 'RECEIPT', 5, 0, boss.keeper],
       );
     }));
 

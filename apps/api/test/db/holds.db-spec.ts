@@ -10,6 +10,7 @@ import {
 import {
   createStoreOwner,
   removeStoreOwner,
+  actAsKeeper,
   type StoreOwner,
 } from './owner-fixture.js';
 
@@ -101,18 +102,18 @@ async function shop(
   client: pg.Client,
   onHand: number,
   local = true,
-  creator?: string,
+  boss?: StoreOwner,
 ): Promise<Shop> {
   const t = tag();
   const admin = await one(
     client,
     `INSERT INTO app.users (kind, locale, updated_at) VALUES ('STAFF', 'en', now()) RETURNING id`,
   );
-  await actor(client, creator ?? admin, local);
+  await actor(client, boss?.owner ?? admin, local);
   const policy = await one(
     client,
     `INSERT INTO app.order_policies (version, reservation_minutes, extension_minutes, max_extensions, max_open_orders_per_user, active_from, created_by) VALUES ($1, 60, 30, 2, 5, now() - interval '1 minute', $2) RETURNING id`,
-    [randomInt(1, 2_000_000_000), creator ?? admin],
+    [randomInt(1, 2_000_000_000), boss?.owner ?? admin],
   );
   await actor(client, admin, local);
   const category = await one(
@@ -151,10 +152,14 @@ async function shop(
     `INSERT INTO app.inventory (variant_id, location_id) VALUES ($1, $2) RETURNING id`,
     [variant, location],
   );
+  if (boss !== undefined) {
+    await actAsKeeper(client, boss, location);
+  }
   await client.query(
     `INSERT INTO app.stock_movements (inventory_id, operation_key, reason, delta_on_hand, delta_reserved, actor_id) VALUES ($1, $2, 'INITIAL', $3, 0, $4)`,
-    [inventory, tag(), onHand, admin],
+    [inventory, tag(), onHand, boss?.keeper ?? admin],
   );
+  await actor(client, admin, local);
   return {
     admin,
     policy,
@@ -478,7 +483,7 @@ describe('store_app hold privileges (db)', () => {
 
   it('reserves, extends and releases through granted paths only', () =>
     inRollback(app, async () => {
-      const s = await shop(app, 5, true, boss.owner);
+      const s = await shop(app, 5, true, boss);
       const p = await place(app, s, 2);
       const r = await reserve(app, s, p, 2);
       await app.query(
