@@ -197,6 +197,43 @@ describe('catalog page', () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole('alert')).toBeNull();
   });
+  it('shows loading, not the previous page, while the next page loads', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    mockApi((url) => {
+      if (url.pathname === '/api/catalog/categories') {
+        return { body: [] };
+      }
+      if (url.pathname === '/api/catalog/products') {
+        const n = Number(url.searchParams.get('page'));
+        return n === 2
+          ? { body: page(30, 2), wait: gate }
+          : { body: page(30, 1) };
+      }
+      return undefined;
+    });
+    renderAt('/');
+    const next = await screen.findByRole('link', { name: 'التالي' });
+    fireEvent.click(next);
+    expect(await screen.findByText('جارٍ التحميل…')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /قهوة عربية/ })).toBeNull();
+    release();
+    expect(await screen.findByText('صفحة 2 من 2')).toBeInTheDocument();
+  });
+
+  it('leaves modifier clicks to the browser', async () => {
+    standardApi();
+    renderAt('/');
+    const coffee = await screen.findByRole('link', { name: /قهوة عربية/ });
+    const plain = fireEvent.click(coffee, { ctrlKey: true });
+    expect(plain).toBe(true);
+    expect(window.location.pathname).toBe('/');
+    expect(fireEvent.click(coffee, { metaKey: true })).toBe(true);
+    expect(fireEvent.click(coffee, { button: 1 })).toBe(true);
+    expect(window.location.pathname).toBe('/');
+  });
 });
 
 describe('product page', () => {

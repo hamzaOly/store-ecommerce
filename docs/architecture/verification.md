@@ -3807,3 +3807,22 @@ The testing, backup and commit rules are unchanged. Local tool permissions now a
 | R1 | Disposable stack: `app` and `storefront` running; `curl` from the host | `/` `200 text/html` with `<html lang="ar" dir="rtl">`; `/api/catalog/products` `200` through the proxy; `/p/some-product` `200` (SPA fallback); `storefront` reaches the internet, `app` does not; then `down -v` with no volume left |
 
 **Not yet:** no browser rendering, axe or performance run (S4.7). No product images (Stage 5).
+
+**S4.3 follow-up (2026-12-01):**
+
+- **Type error:** `vite.config.ts` used `process.env` without Node types. `tsc --noEmit`, and so `npm run build`, failed with TS2591 in commit `92cd556`. The S4.3 check had run `vite build` directly, which skips `tsc`, so the error was not caught. Separate fix: `@types/node` 24.19.4 (as in the API) was added; `npm run build` then passes.
+- **Mutation run:** a mutation run was then done on the UI (U1–U11, each reverted).
+  - U1–U8 and U10 each failed a test. These covered:
+    - no `pushState`;
+    - the category dropped from API calls;
+    - no unavailable badge;
+    - no title focus;
+    - a 404 shown as an error;
+    - a retry that does nothing;
+    - no `popstate` handling;
+    - unbounded page numbers;
+    - the search text dropped from links.
+  - Two survived:
+    - U9: modifier clicks taken over by the router;
+    - U11: the previous page's result shown while the next one loads.
+  - Two tests were added for them, and both mutations then failed 1 test. Total: 19 passed.

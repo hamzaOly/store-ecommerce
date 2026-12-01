@@ -4,7 +4,7 @@ import { LocaleProvider } from '../i18n/locale';
 import type { Locale } from '../i18n/messages';
 import { RouterProvider } from '../router';
 
-export type Reply = { status?: number; body: unknown };
+export type Reply = { status?: number; body: unknown; wait?: Promise<void> };
 
 export function mockApi(routes: (url: URL) => Reply | undefined) {
   const calls: string[] = [];
@@ -13,11 +13,12 @@ export function mockApi(routes: (url: URL) => Reply | undefined) {
     calls.push(`${url.pathname}${url.search}`);
     const reply = routes(url) ?? { status: 404, body: { error: 'not_found' } };
     const status = reply.status ?? 200;
-    return Promise.resolve(
-      new Response(JSON.stringify(reply.body), {
-        status,
-        headers: { 'Content-Type': 'application/json' },
-      }),
+    return (reply.wait ?? Promise.resolve()).then(
+      () =>
+        new Response(JSON.stringify(reply.body), {
+          status,
+          headers: { 'Content-Type': 'application/json' },
+        }),
     );
   });
   vi.stubGlobal('fetch', fetchMock);
