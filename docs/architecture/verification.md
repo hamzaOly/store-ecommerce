@@ -3589,3 +3589,11 @@ Technical decisions under the owner's Stage 3 working rules, applying the owner'
 | K33 | Retention after B1 | `store_dev-20261130T121912Z.dump` (SHA-256 `e5f0621a…`, as recorded) moved with `mv -n`; `sha256sum -c` OK. 5 active and 33 archived backups. PostgreSQL and Redis stopped |
 
 **Limit:** Not an independent review; local synthetic data only; no load test, browser test or CI.
+
+## Owner decision on password check concurrency (Q09, SR2) — 2026-12-01
+
+**Decision (owner, 2026-12-01):** Option A with the proposed values.
+- At most 4 password hash checks or hash creations run at the same time in one API process.
+- Up to 32 more wait in a queue.
+- When the queue is full, the request gets `503 {"error":"try_later"}`.
+- Password checks move out of the database transaction, so a waiting or running check holds no database connection.
