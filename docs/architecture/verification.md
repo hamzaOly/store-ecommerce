@@ -3757,3 +3757,26 @@ The testing, backup and commit rules are unchanged. Local tool permissions now a
 - Only active categories.
 - Archived products and variants are hidden.
 - Supplier-sourced (`DROPSHIPPING` or `HYBRID`) variants are shown like warehouse variants, following the non-disclosure decision.
+
+## S4.2 — Public catalog API — 2026-12-01
+
+**Change:**
+- Migration `20261201120000_catalog_search` adds `app.search_normalize(text)`, with `EXECUTE` granted to `store_app`. It is `IMMUTABLE`, `PARALLEL SAFE`, `STRICT` and has `search_path` set. It lower-cases the text, removes Arabic diacritics (U+064B–U+065F, U+0670) and tatweel (U+0640), maps the alef forms to a bare alef, taa marbuta to haa and alef maqsura to yaa.
+- `CatalogModule` adds the three `GET` routes described in the API README (S4.2 section), following the decisions adopted above. The search text is matched with `LIKE` after escaping `\`, `%` and `_`. The routes are public; the global rate limit applies.
+
+**Note:** the first version of the migration file was found to contain the literal Arabic characters instead of `\u` escapes: they had been converted while the file was being written. The file was rewritten as pure ASCII and checked (0 non-ASCII bytes) before anything was applied.
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Fresh disposable stack: deploy; `tsc`; lint; unit `src/catalog`; `catalog-public.db-spec.ts` | 30 migrations applied; `tsc` exit 0; 0 warnings and 0 errors; 12 passed; 6 passed |
+| C1–C11 | Mutations, each reverted: hybrid needs stock only; any warehouse status; any supplier status; future prices count; archived variants count; archived categories count; no normalization; no LIKE escaping; archived products count; reserved stock ignored; inactive offers count | C1–C10 each failed 1–3 tests. C11 survived because no fixture had an inactive offer; a `drop-idle` product (inactive offer, active supplier) was added, and C11 then failed 1 test |
+| N1 | Database control: `REVOKE EXECUTE` on `search_normalize` from `store_app`; then restored | The search test failed; grant restored |
+| T2 | Fresh disposable stack: deploy; `db:verify-migrations`; `db:check`; `tsc`; lint; Prettier; build; unit; e2e; `test:db`; row counts; `app` container | 30 applied; `No difference detected.`; all clean; 90, 4 and 449 passed (25 files); users, products, categories, events and movements 0. `app` returned `/catalog/categories` `200 []`, `/catalog/products` `200` with an empty page, a bad sort `400`; 0 error lines |
+| C1' | `down -v` of the disposable project | Removed; no `store-reset-test` volume left |
+| B1 | Backup of `store_dev` before applying | `store_dev-20261201T070818Z.dump`, mode 600, 410918 bytes, 69 tables listed, SHA-256 `0b12b73ef776beacab0fcc22ff6556aa7b415c49f58520ed9031ea55bb044273` |
+| D1 | `db:deploy`; `db:verify-migrations`; `db:check`; `test:db` on `store_dev`; row counts | Applied; `OK: 30 migrations, 30 applied`; no difference; 449 passed; users, products, categories and events 0 |
+| K35 | Retention after B1 | `store_dev-20261201T045516Z.dump` (SHA-256 `1a04a30e…`, as recorded) moved with `mv -n`; `sha256sum -c` OK. 5 active and 35 archived backups. PostgreSQL and Redis stopped |
+
+**Not covered:**
+- No currency other than KWD exists to test the currency filter.
+- No index supports the search yet. It scans the active products, which is acceptable for the synthetic catalog size; an expression index on `search_normalize` can follow once there is real data.

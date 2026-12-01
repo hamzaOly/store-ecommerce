@@ -1,0 +1,422 @@
+import { randomBytes } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import type { INestApplication } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { Test } from '@nestjs/testing';
+import pg from 'pg';
+import request from 'supertest';
+import type { App } from 'supertest/types.js';
+import { AppModule } from '../../src/app.module.js';
+import { configureApp } from '../../src/configure-app.js';
+import { RATE_LIMIT_STORE } from '../../src/ratelimit/rate-limits.js';
+import { MemoryRateLimitStore } from '../support/memory-rate-limit.js';
+
+type Card = { slug: string; priceFils: number; available: boolean };
+
+describe('public catalog API (db)', () => {
+  const db = new pg.Client({
+    host: 'postgres',
+    port: 5432,
+    database: 'store_dev',
+    user: 'store_migrator',
+    password: readFileSync('/run/secrets/pg_migrator_password', 'utf8').trim(),
+  });
+  const t = randomBytes(4).toString('hex');
+  const ids = {
+    categories: [] as string[],
+    products: [] as string[],
+    variants: [] as string[],
+    warehouses: [] as string[],
+    locations: [] as string[],
+    inventory: [] as string[],
+    suppliers: [] as string[],
+    user: '',
+  };
+  let app: INestApplication<App>;
+  const get = (path: string) => request(app.getHttpServer()).get(path);
+  const one = async <T>(sql: string, params: unknown[]) =>
+    (await db.query<{ id: T }>(sql, params)).rows[0].id;
+
+  const category = async (
+    slug: string,
+    parent: string | null,
+    status = 'ACTIVE',
+  ) => {
+    const id = await one<string>(
+      `INSERT INTO app.categories (parent_id, slug, name_ar, name_en, status, updated_at)
+       VALUES ($1, $2, $3, $4, $5::app.catalog_status, now()) RETURNING id`,
+      [parent, slug, `صنف ${slug}`, `Category ${slug}`, status],
+    );
+    ids.categories.push(id);
+    return id;
+  };
+  const product = async (
+    slug: string,
+    categoryId: string,
+    nameAr: string,
+    status = 'ACTIVE',
+  ) => {
+    const id = await one<string>(
+      `INSERT INTO app.products (category_id, slug, name_ar, name_en, description_ar, description_en, status, updated_at)
+       VALUES ($1, $2, $3, $4, 'وصف', 'Description', $5::app.catalog_status, now()) RETURNING id`,
+      [categoryId, slug, nameAr, `Product ${slug}`, status],
+    );
+    ids.products.push(id);
+    return id;
+  };
+  const variant = async (productId: string, mode: string, label: string) => {
+    const id = await one<string>(
+      `INSERT INTO app.product_variants (product_id, sku, fulfillment_mode, attributes, updated_at)
+       VALUES ($1, $2, $3::app.fulfillment_mode, $4, now()) RETURNING id`,
+      [
+        productId,
+        `SKU-${t}-${label}`.toUpperCase(),
+        mode,
+        JSON.stringify({ size: label }),
+      ],
+    );
+    ids.variants.push(id);
+    return id;
+  };
+  const price = (variantId: string, amount: number, offset: string) =>
+    db.query(
+      `INSERT INTO app.variant_prices (variant_id, amount_fils, currency, valid_from, created_by)
+       VALUES ($1, $2, 'KWD', now() + $3::interval, $4)`,
+      [variantId, amount, offset, ids.user],
+    );
+  const warehouse = async (code: string, active: boolean) => {
+    const id = await one<string>(
+      `INSERT INTO app.warehouses (code, name_ar, name_en, address_text, contact_phone, contact_email, updated_at)
+       VALUES ($1, 'مستودع', 'Warehouse', 'synthetic', '+96500000000', 'w@example.test', now()) RETURNING id`,
+      [code],
+    );
+    ids.warehouses.push(id);
+    if (active) {
+      await db.query(
+        `UPDATE app.warehouses SET status = 'ACTIVE' WHERE id = $1`,
+        [id],
+      );
+    }
+    const location = await one<string>(
+      `INSERT INTO app.inventory_locations (warehouse_id, code) VALUES ($1, 'A1') RETURNING id`,
+      [id],
+    );
+    ids.locations.push(location);
+    return location;
+  };
+  const stock = async (
+    variantId: string,
+    location: string,
+    quantity: number,
+  ) => {
+    const inv = await one<string>(
+      'INSERT INTO app.inventory (variant_id, location_id) VALUES ($1, $2) RETURNING id',
+      [variantId, location],
+    );
+    ids.inventory.push(inv);
+    if (quantity > 0) {
+      await db.query(
+        `INSERT INTO app.stock_movements (inventory_id, operation_key, reason, delta_on_hand, delta_reserved, actor_id)
+         VALUES ($1, $2, 'INITIAL', $3, 0, $4)`,
+        [inv, `op-${t}-${inv}`, quantity, ids.user],
+      );
+    }
+  };
+  const supplier = async (code: string, status: string) => {
+    const id = await one<string>(
+      `INSERT INTO app.suppliers (code, name_ar, name_en, status, updated_at)
+       VALUES ($1, 'مورد سري', 'Secret Supplier', $2::app.operational_status, now()) RETURNING id`,
+      [code, status],
+    );
+    ids.suppliers.push(id);
+    return id;
+  };
+  const offer = (supplierId: string, variantId: string, active = true) =>
+    db.query(
+      `INSERT INTO app.supplier_offers (supplier_id, variant_id, external_sku, lead_time_days, active, updated_at)
+       VALUES ($1, $2, $3, 9, $4, now())`,
+      [supplierId, variantId, `EXT-${t}-${variantId.slice(-6)}`, active],
+    );
+  const listed = async (query: string) =>
+    (await get(`/catalog/products?${query}`).expect(200)).body as {
+      items: Card[];
+      total: number;
+      page: number;
+      pageSize: number;
+    };
+  const slug = (name: string) => `p-${t}-${name}`;
+
+  beforeAll(async () => {
+    await db.connect();
+    ids.user = await one<string>(
+      `INSERT INTO app.users (kind, locale, updated_at) VALUES ('STAFF', 'en', now()) RETURNING id`,
+      [],
+    );
+    const root = await category(`c-${t}`, null);
+    const kids = await category(`c-${t}-kids`, root);
+    const old = await category(`c-${t}-old`, root, 'ARCHIVED');
+    const live = await warehouse(`W${t}A`.toUpperCase(), true);
+    const idle = await warehouse(`W${t}B`.toUpperCase(), false);
+    const goodSupplier = await supplier(`S${t}A`.toUpperCase(), 'ACTIVE');
+    const offSupplier = await supplier(`S${t}B`.toUpperCase(), 'INACTIVE');
+
+    const coffee = await variant(
+      await product(slug('stock'), root, 'قهوة أصيلة'),
+      'WAREHOUSE',
+      'stock',
+    );
+    await price(coffee, 1250, '-1 day');
+    await stock(coffee, live, 5);
+
+    const empty = await variant(
+      await product(slug('empty'), kids, 'شاي'),
+      'WAREHOUSE',
+      'empty',
+    );
+    await price(empty, 3000, '-1 day');
+    await stock(empty, live, 0);
+    await stock(empty, idle, 7);
+
+    const drop = await variant(
+      await product(slug('drop'), root, 'عسل'),
+      'DROPSHIPPING',
+      'drop',
+    );
+    await price(drop, 500, '-1 day');
+    await offer(goodSupplier, drop);
+
+    const dropOff = await variant(
+      await product(slug('drop-off'), root, 'تمر'),
+      'DROPSHIPPING',
+      'dropoff',
+    );
+    await price(dropOff, 700, '-1 day');
+    await offer(offSupplier, dropOff);
+
+    const dropIdle = await variant(
+      await product(slug('drop-idle'), root, 'زعتر'),
+      'DROPSHIPPING',
+      'dropidle',
+    );
+    await price(dropIdle, 800, '-1 day');
+    await offer(goodSupplier, dropIdle, false);
+
+    const hybrid = await variant(
+      await product(slug('hybrid'), root, 'زيت'),
+      'HYBRID',
+      'hybrid',
+    );
+    await price(hybrid, 900, '-1 day');
+    await stock(hybrid, idle, 3);
+    await offer(goodSupplier, hybrid);
+
+    const archived = await variant(
+      await product(slug('archived'), root, 'مؤرشف', 'ARCHIVED'),
+      'WAREHOUSE',
+      'archived',
+    );
+    await price(archived, 100, '-1 day');
+    await stock(archived, live, 5);
+
+    const noPriceProduct = await product(slug('noprice'), root, 'بلا سعر');
+    await variant(noPriceProduct, 'WAREHOUSE', 'noprice');
+    const future = await variant(noPriceProduct, 'WAREHOUSE', 'future');
+    await price(future, 100, '+1 day');
+
+    const oldCat = await variant(
+      await product(slug('oldcat'), old, 'قديم'),
+      'WAREHOUSE',
+      'oldcat',
+    );
+    await price(oldCat, 100, '-1 day');
+    await stock(oldCat, live, 5);
+
+    const multi = await product(slug('multi'), root, 'هيل');
+    const gone = await variant(multi, 'WAREHOUSE', 'gone');
+    await price(gone, 100, '-1 day');
+    await db.query(
+      `UPDATE app.product_variants SET status = 'ARCHIVED' WHERE id = $1`,
+      [gone],
+    );
+    const big = await variant(multi, 'WAREHOUSE', 'big');
+    await price(big, 2500, '-2 days');
+    await price(big, 2000, '-1 day');
+    await price(big, 1, '+1 day');
+    await stock(big, live, 1);
+
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(RATE_LIMIT_STORE)
+      .useValue(new MemoryRateLimitStore())
+      .compile();
+    const nest = moduleRef.createNestApplication<NestExpressApplication>({
+      bodyParser: false,
+    });
+    configureApp(nest);
+    await nest.init();
+    app = nest;
+  });
+
+  afterAll(async () => {
+    await db.query(
+      'DELETE FROM app.stock_movements WHERE inventory_id = ANY($1)',
+      [ids.inventory],
+    );
+    await db.query('DELETE FROM app.inventory WHERE id = ANY($1)', [
+      ids.inventory,
+    ]);
+    await db.query(
+      'DELETE FROM app.supplier_offers WHERE variant_id = ANY($1)',
+      [ids.variants],
+    );
+    await db.query(
+      'DELETE FROM app.variant_prices WHERE variant_id = ANY($1)',
+      [ids.variants],
+    );
+    await db.query('DELETE FROM app.product_variants WHERE id = ANY($1)', [
+      ids.variants,
+    ]);
+    await db.query('DELETE FROM app.products WHERE id = ANY($1)', [
+      ids.products,
+    ]);
+    await db.query(
+      'DELETE FROM app.categories WHERE id = ANY($1) AND parent_id IS NOT NULL',
+      [ids.categories],
+    );
+    await db.query('DELETE FROM app.categories WHERE id = ANY($1)', [
+      ids.categories,
+    ]);
+    await db.query('DELETE FROM app.inventory_locations WHERE id = ANY($1)', [
+      ids.locations,
+    ]);
+    await db.query('DELETE FROM app.warehouses WHERE id = ANY($1)', [
+      ids.warehouses,
+    ]);
+    await db.query('DELETE FROM app.suppliers WHERE id = ANY($1)', [
+      ids.suppliers,
+    ]);
+    await db.query('DELETE FROM app.users WHERE id = $1', [ids.user]);
+    await db.end();
+    await app.close();
+  });
+
+  it('lists only live categories with their parent', async () => {
+    const res = await get('/catalog/categories').expect(200);
+    const mine = (
+      res.body as { slug: string; parentSlug: string | null }[]
+    ).filter((c) => c.slug.startsWith(`c-${t}`));
+    expect(mine).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ slug: `c-${t}`, parentSlug: null }),
+        expect.objectContaining({ slug: `c-${t}-kids`, parentSlug: `c-${t}` }),
+      ]),
+    );
+    expect(mine).toHaveLength(2);
+  });
+
+  it('lists live products of a category and its children with server availability', async () => {
+    const page = await listed(`category=c-${t}&sort=price_asc`);
+    expect(page.items.map((i) => [i.slug, i.priceFils, i.available])).toEqual([
+      [slug('drop'), 500, true],
+      [slug('drop-off'), 700, false],
+      [slug('drop-idle'), 800, false],
+      [slug('hybrid'), 900, true],
+      [slug('stock'), 1250, true],
+      [slug('multi'), 2000, true],
+      [slug('empty'), 3000, false],
+    ]);
+    expect(page).toMatchObject({ total: 7, page: 1, pageSize: 24 });
+    const desc = await listed(`category=c-${t}&sort=price_desc`);
+    expect(desc.items.map((i) => i.slug)[0]).toBe(slug('empty'));
+    const kids = await listed(`category=c-${t}-kids`);
+    expect(kids.items.map((i) => i.slug)).toEqual([slug('empty')]);
+    expect((await listed(`category=c-${t}-old`)).items).toEqual([]);
+    expect((await listed(`category=c-${t}&page=2`)).items).toEqual([]);
+  });
+
+  it('never reveals the source, stock counts or internal codes', async () => {
+    const page = await get(`/catalog/products?category=c-${t}`).expect(200);
+    const detail = await get(`/catalog/products/${slug('hybrid')}`).expect(200);
+    for (const text of [
+      JSON.stringify(page.body),
+      JSON.stringify(detail.body),
+    ]) {
+      for (const secret of [
+        'DROPSHIPPING',
+        'HYBRID',
+        'WAREHOUSE',
+        'Secret',
+        'SKU-',
+        'EXT-',
+        'lead',
+        'onHand',
+        'reserved',
+        'fulfillment',
+      ]) {
+        expect({ secret, found: text.includes(secret) }).toEqual({
+          secret,
+          found: false,
+        });
+      }
+    }
+    expect(Object.keys(detail.body as object).sort()).toEqual([
+      'category',
+      'descriptionAr',
+      'descriptionEn',
+      'nameAr',
+      'nameEn',
+      'slug',
+      'variants',
+    ]);
+    expect(
+      Object.keys((detail.body as { variants: object[] }).variants[0]).sort(),
+    ).toEqual(['attributes', 'available', 'id', 'priceFils']);
+  });
+
+  it('returns product detail with current prices and hides what is not for sale', async () => {
+    const multi = (await get(`/catalog/products/${slug('multi')}`).expect(200))
+      .body as {
+      variants: { priceFils: number; attributes: { size: string } }[];
+    };
+    expect(multi.variants.map((v) => [v.attributes.size, v.priceFils])).toEqual(
+      [['big', 2000]],
+    );
+    for (const name of ['archived', 'noprice', 'oldcat']) {
+      await get(`/catalog/products/${slug(name)}`)
+        .expect(404)
+        .expect({ error: 'not_found' });
+    }
+    await get('/catalog/products/Not_A_Slug').expect(404);
+  });
+
+  it('searches Arabic text without hamza, taa marbuta or diacritic differences', async () => {
+    const found = await listed(
+      `category=c-${t}&q=${encodeURIComponent('قهوه اصيله')}`,
+    );
+    expect(found.items.map((i) => i.slug)).toEqual([slug('stock')]);
+    const marked = await listed(
+      `category=c-${t}&q=${encodeURIComponent('قَهْوَة')}`,
+    );
+    expect(marked.items.map((i) => i.slug)).toEqual([slug('stock')]);
+    expect((await listed(`category=c-${t}&q=%25`)).items).toEqual([]);
+    expect((await listed(`category=c-${t}&q=_`)).items).toEqual([]);
+    const english = await listed(
+      `category=c-${t}&q=${encodeURIComponent(`PRODUCT P-${t}-HYBRID`)}`,
+    );
+    expect(english.items.map((i) => i.slug)).toEqual([slug('hybrid')]);
+  });
+
+  it('refuses malformed listing queries', async () => {
+    for (const query of [
+      'sort=cheap',
+      'page=0',
+      'page=1001',
+      'q=a&q=b',
+      'extra=1',
+      `q=${'x'.repeat(65)}`,
+    ]) {
+      await get(`/catalog/products?${query}`)
+        .expect(400)
+        .expect({ error: 'invalid_request' });
+    }
+  });
+});

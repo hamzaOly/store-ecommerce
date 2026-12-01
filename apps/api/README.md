@@ -109,3 +109,17 @@ Every break-glass invite records a `staff.break_glass_invite` security event wit
 
 - **Gate:** `PasswordGate` (`src/staff/password-gate.ts`) lets 4 argon2 checks or hashes run at once per process and queues 32 more; a full queue returns `503 {"error":"try_later"}`. Values are the owner's decision of 2026-12-01.
 - **Sign-in order:** read the account, check the password through the gate with no transaction open, then lock the account, check the pause, re-read the credential and check the second factor in one transaction. A credential or status change in between fails the sign-in.
+
+## Public catalog API (Stage 4, S4.2)
+
+| Route | Returns |
+|---|---|
+| `GET /catalog/categories` | Live categories (the category and all its ancestors active): `slug`, `parentSlug`, `nameAr`, `nameEn` |
+| `GET /catalog/products?q=&category=&sort=&page=` | 24 cards per page: `slug`, names, the lowest current price in fils (`priceFils`), and `available`. `sort` is `newest` (default), `price_asc` or `price_desc`. `category` includes subcategories. `q` searches names and descriptions after `app.search_normalize`. `total` counts the matches; a page past the end returns no items and `total: 0` |
+| `GET /catalog/products/:slug` | Names, descriptions, category and variants (`id`, `attributes`, `priceFils`, `available`); otherwise `404 not_found` |
+
+**Rules:**
+- A product is listed only if it and its category tree are active and it has at least one active variant with a current KWD price.
+- `available` is true for a warehouse variant with free stock at an active location of an active warehouse, and for a supplier variant with an active offer from an active supplier. A hybrid variant needs either.
+- The API never returns stock counts, SKUs, fulfilment modes, suppliers or lead times.
+- Unknown query parameters, repeated parameters and out-of-range values return `400 invalid_request`.
