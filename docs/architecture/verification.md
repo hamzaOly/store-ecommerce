@@ -3942,8 +3942,8 @@ The testing, backup and commit rules are unchanged. Local tool permissions now a
 
 | # | Topic | Decision |
 |---|---|---|
-| 1 | Delivery fee notice (legal and financial wording) | Approved, version `owner-2026-12-01`. AR: «يُضاف رسم توصيل رمزي تحدده شركة التوصيل وتحصّله منك عند الاستلام، وهو غير مشمول في مبلغ التحويل.» EN: "A symbolic delivery fee, set by the delivery company, is collected by them on receipt. It is not included in the transfer amount." No amount and no cap are shown (CR14). The Kuwait legal review before launch is still required |
-| 2 | Finance WhatsApp message template | Approved as previewed in S4.6, with a closing line («أرجو تزويدي بتعليمات الدفع.» / "Please send me the payment instructions.") and item labels shortened to 60 characters |
+| 1 | Delivery fee notice (legal and financial wording) | Approved, version `owner-2026-12-01`. The exact Arabic text is `FINANCE_TEXT.ar.fee` in `apps/storefront/src/checkout/message.ts`, and a unit test pins it. EN: "A symbolic delivery fee, set by the delivery company, is collected by them on receipt. It is not included in the transfer amount." No amount and no cap are shown (CR14). The Kuwait legal review before launch is still required |
+| 2 | Finance WhatsApp message template | Approved as previewed in S4.6, with a closing line asking for payment instructions (EN: "Please send me the payment instructions."; the Arabic text is `FINANCE_TEXT.ar.closing` in the same file, pinned by a unit test) and item labels shortened to 60 characters |
 | 3 | The two stray rows in `store_dev` from S4.5 (I2) | Delete them |
 | 4 | Restrict OTP to `+965` numbers in the API | **Refused.** The API keeps accepting any E.164 number; only the storefront limits input to Kuwait. The SMS pumping (toll fraud) risk that Claude raised is accepted for now and is to be reviewed with the OTP vendor choice (Stage 14) |
 | 5 | Google and Apple sign-in | Deferred to Stage 13, when a domain, HTTPS callbacks and provider accounts exist. Apple's paid developer account is a separate owner financial decision |
