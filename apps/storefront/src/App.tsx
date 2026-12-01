@@ -21,13 +21,13 @@ export function App() {
         {t('app.skip')}
       </a>
       <header className="border-b border-line">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
           <Link to="/" className="text-lg font-semibold">
             {t('app.name')}
           </Link>
           <nav
             aria-label={t('app.name')}
-            className="flex items-center gap-1 text-sm"
+            className="flex flex-wrap items-center justify-end gap-1 text-sm"
           >
             <Link
               to="/cart"
@@ -54,7 +54,6 @@ export function App() {
             <button
               type="button"
               lang={locale === 'ar' ? 'en' : 'ar'}
-              aria-label={t('nav.languageLabel')}
               onClick={() => setLocale(locale === 'ar' ? 'en' : 'ar')}
               className="min-h-11 min-w-11 rounded border border-line px-3 text-sm hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >

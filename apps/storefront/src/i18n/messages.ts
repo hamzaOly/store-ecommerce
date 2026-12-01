@@ -5,7 +5,6 @@ const ar = {
   'app.name': 'المتجر',
   'app.skip': 'انتقل إلى المحتوى',
   'nav.language': 'English',
-  'nav.languageLabel': 'تغيير اللغة إلى الإنجليزية',
   'home.notice': 'هذه نسخة تجريبية للتطوير. لا يمكن إتمام أي طلب أو دفع بعد.',
   'home.market':
     'التوصيل والاستلام داخل الكويت فقط، والأسعار بالدينار الكويتي.',
@@ -117,7 +116,6 @@ const en: Record<MessageKey, string> = {
   'app.name': 'Store',
   'app.skip': 'Skip to content',
   'nav.language': 'العربية',
-  'nav.languageLabel': 'Switch language to Arabic',
   'home.notice':
     'This is a development preview. No order or payment can be completed yet.',
   'home.market':

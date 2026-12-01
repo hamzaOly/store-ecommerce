@@ -104,7 +104,7 @@ describe('locale and page shell', () => {
     renderAt('/');
     act(() => {
       fireEvent.click(
-        screen.getByRole('button', { name: MESSAGES.ar['nav.languageLabel'] }),
+        screen.getByRole('button', { name: MESSAGES.ar['nav.language'] }),
       );
     });
     expect(document.documentElement).toHaveAttribute('lang', 'en');
