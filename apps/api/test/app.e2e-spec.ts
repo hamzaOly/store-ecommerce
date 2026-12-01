@@ -1,5 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { configureApp, SECURITY_HEADERS } from '../src/configure-app.js';
 import request from 'supertest';
 import { App } from 'supertest/types.js';
 import { AppModule } from './../src/app.module.js';
@@ -21,9 +23,12 @@ async function start(ok: boolean): Promise<INestApplication<App>> {
       },
     })
     .compile();
-  const app = moduleFixture.createNestApplication<INestApplication<App>>();
+  const app = moduleFixture.createNestApplication<NestExpressApplication>({
+    bodyParser: false,
+  });
+  configureApp(app);
   await app.init();
-  return app;
+  return app as unknown as INestApplication<App>;
 }
 
 describe('HealthController (e2e)', () => {
@@ -50,5 +55,20 @@ describe('HealthController (e2e)', () => {
   it('/ (GET) is not served', async () => {
     app = await start(true);
     await request(app.getHttpServer()).get('/').expect(404);
+  });
+
+  it('sends the security headers on success and error responses', async () => {
+    app = await start(true);
+    for (const path of ['/health', '/missing']) {
+      const res = await request(app.getHttpServer()).get(path);
+      for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
+        expect({ path, name, value: res.headers[name.toLowerCase()] }).toEqual({
+          path,
+          name,
+          value,
+        });
+      }
+      expect(res.headers['x-powered-by']).toBeUndefined();
+    }
   });
 });

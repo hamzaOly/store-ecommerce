@@ -3547,3 +3547,45 @@ Technical decisions under the owner's Stage 3 working rules, applying the owner'
 **Closes:** The Stage 3 audit baseline for authentication, sessions, staff accounts, permissions, contact reads and rate limits.
 
 **Limit:** Local synthetic data only; no CI. Events are not yet shown in any staff UI (Stage 9) and have no retention job (Stage 12).
+
+## S3.7d — Stage 3 security review and final regression — 2026-12-01
+
+**Method:** A checklist review of the Stage 3 code on `stage-3/app-runtime`, done in this session, not by an independent reviewer. Each item was checked in the code or by a test.
+
+| Area | Checked | Result |
+|---|---|---|
+| SQL injection | All raw SQL; unsafe raw APIs | Tagged templates only; no `$queryRawUnsafe`/`$executeRawUnsafe` (a unit test enforces it); the one `eval` is the fixed Redis Lua script with keys and arguments passed separately |
+| Database functions | 95 functions in the migrations | All set `search_path`; the 11 `SECURITY DEFINER` functions are Stage 2 triggers with `search_path = app, pg_temp` |
+| Session tokens | Generation, storage, lookup | 32 random bytes, only the SHA-256 is stored; strict format check before lookup; absolute and idle lifetimes from the database clock |
+| Cookies | Attributes and parsing | `__Host-` prefix, `HttpOnly`, `Secure`, `Path=/`; customer `Lax`, staff `Strict`; a duplicated cookie name is treated as no cookie |
+| CSRF | Unsafe methods | Origin allow-list and JSON content type on every POST; no CORS enabled; GET routes change only `last_seen_at` and write audit rows |
+| Session revocation and IDOR | Revoke routes; staff orders and contact | UUID checked; revoke limited to the caller's own sessions and audience; out-of-scope orders return the same `404` as unknown ids (S3.6 tests) |
+| Staff sign-in | Enumeration, timing, replay | One generic failure; a dummy argon2 verification for unknown, paused and incomplete accounts; per-account lock and pause; TOTP steps used once |
+| Social sign-in | ID token checks | RS256 only, issuer, audience, expiry, not-before, nonce and subject checked (S3.3 tests) |
+| Rate limits | All routes | Per S3.7b; fail closed for the sign-in buckets |
+| Secrets and logs | Logger calls; event details | No password, code, token or raw address in logs or events (S3.5, S3.7c tests); the break-glass script prints the invite token once, by design |
+| Proxy and transport | `trust proxy`; `x-powered-by` | Off; header removed |
+| Containers | `app` service | Read-only root, `cap_drop: ALL`, `no-new-privileges`, uid 1000, no published ports |
+
+**Findings:**
+
+| Id | Severity | Finding | Status |
+|---|---|---|---|
+| SR1 | Low | No `Cache-Control: no-store` or browser security headers on API responses, including responses with contact data and session state | Fixed in this unit: `configureApp` sets `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`, `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'` and `Cross-Origin-Resource-Policy: same-origin` on every response. HSTS belongs to the TLS terminator (Stage 13) |
+| SR2 | Medium (availability) | Staff sign-in runs argon2 (64 MiB, about 0.1–0.5 s) inside a database transaction. The pool has 10 connections, so sign-in requests spread over many addresses can hold every connection and stall other requests. Moving argon2 out of the transaction alone would remove the only bound on its memory use | Open: needs an owner decision on a concurrency cap for password checks |
+| SR3 | Low | Unexpected errors are logged by Nest with their message. A database error message can contain a constraint's key values (for example a login name) | Open: logging review in Stage 12 |
+| SR4 | Low | A malformed JSON body returns the parser's message, which can quote part of the caller's own input | Accepted: the input is the caller's own, the response is JSON with `nosniff` |
+| SR5 | Info | Already open: trusted proxy (Stage 13), broad Redis ACL, `cross-spawn` advisory, customer fresh-OTP step-up (Stage 4) | Unchanged |
+
+| Step | Action | Result |
+|---|---|---|
+| H1 | e2e test for the headers on `200` and `404`; negative control with the `setHeader` call removed | 4 passed; control: 1 failed; file restored |
+| X1 | The first final regression run was interrupted when the session ended; the disposable containers had exited with 255 | Restarted from `down -v` on a fresh volume |
+| T1 | Fresh disposable stack: deploy; `db:verify-migrations`; `db:check`; `tsc`; lint; Prettier; build; unit; e2e; `test:db`; row counts | 29 applied; no difference; `tsc` exit 0; `Found 0 warnings and 0 errors.`; Prettier clean; 76, 4 and 440 passed (23 files); users, sessions, events and audit 0 |
+| R1 | `app` container from this build | `/health` `200` with `no-store`, `nosniff` and the CSP; no `x-powered-by`; 0 error lines |
+| C1 | `down -v` of the disposable project | Removed; no `store-reset-test` volume left |
+| B1 | Backup of `store_dev` (no migration) | `store_dev-20261201T054142Z.dump`, mode 600, 410918 bytes, 69 tables listed, SHA-256 `d00800260f54ba9d435e0d53e6cc8beccc91a697daeb76903dde088bb5c22cbf` |
+| D1 | `db:verify-migrations`; `test:db` on `store_dev`; row counts | `OK: 29 migrations, 29 applied`; 440 passed (23 files); users, sessions, events and audit 0 |
+| K33 | Retention after B1 | `store_dev-20261130T121912Z.dump` (SHA-256 `e5f0621a…`, as recorded) moved with `mv -n`; `sha256sum -c` OK. 5 active and 33 archived backups. PostgreSQL and Redis stopped |
+
+**Limit:** Not an independent review; local synthetic data only; no load test, browser test or CI.
