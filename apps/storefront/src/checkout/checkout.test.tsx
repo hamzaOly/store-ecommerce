@@ -1,0 +1,244 @@
+import { fireEvent, screen, within } from '@testing-library/react';
+import type { Cart, CartLine, Session } from '../api';
+import { addressProblems } from '../pages/CheckoutPage';
+import { mockApi, renderAt } from '../test/render';
+import { DRAFT, financeMessage, whatsappHref } from './message';
+
+function line(i: number, extra: Partial<CartLine> = {}): CartLine {
+  return {
+    variantId: `00000000-0000-0000-0000-00000000000${i}`,
+    productSlug: `p-${i}`,
+    nameAr: `منتج ${i}`,
+    nameEn: `Item ${i}`,
+    attributes: { size: `s${i}` },
+    quantity: i,
+    unitPriceFils: 1000,
+    lineTotalFils: 1000 * i,
+    purchasable: true,
+    ...extra,
+  };
+}
+
+const SEVEN = [1, 2, 3, 4, 5, 6, 7].map((i) => line(i));
+
+describe('finance WhatsApp message', () => {
+  it('lists the first five items, then the rest as a count, with the products total', () => {
+    const text = financeMessage({
+      locale: 'en',
+      reference: 'K7Q-4PM',
+      lines: [
+        ...SEVEN,
+        line(8, {
+          purchasable: false,
+          unitPriceFils: null,
+          lineTotalFils: null,
+        }),
+      ],
+      totalFils: 28000,
+      method: 'PICKUP',
+    });
+    expect(text.split('\n')).toEqual([
+      DRAFT.en.greeting,
+      'Order reference: K7Q-4PM',
+      'Items:',
+      '- Item 1 (s1) × 1',
+      '- Item 2 (s2) × 2',
+      '- Item 3 (s3) × 3',
+      '- Item 4 (s4) × 4',
+      '- Item 5 (s5) × 5',
+      '- and 2 more',
+      expect.stringMatching(/^Products total: KWD\s?28\.000$/),
+      DRAFT.en.pickup,
+    ]);
+    expect(text).not.toContain('0000-');
+    expect(text).not.toContain('Item 8');
+  });
+
+  it('adds the fee notice only for delivery, in the chosen language', () => {
+    const ar = financeMessage({
+      locale: 'ar',
+      reference: 'R',
+      lines: [line(1)],
+      totalFils: 1000,
+      method: 'DELIVERY',
+    });
+    expect(ar).toContain(DRAFT.ar.delivery);
+    expect(ar).toContain(DRAFT.ar.fee);
+    expect(ar).toContain('منتج 1 (s1) × 1');
+    expect(ar).not.toMatch(/[٠-٩]/);
+    const pickup = financeMessage({
+      locale: 'ar',
+      reference: 'R',
+      lines: [line(1)],
+      totalFils: 1000,
+      method: 'PICKUP',
+    });
+    expect(pickup).not.toContain(DRAFT.ar.fee);
+  });
+
+  it('builds a wa.me link only for a valid number', () => {
+    expect(whatsappHref('+96550000000', 'a b&c\nد')).toBe(
+      `https://wa.me/96550000000?text=${encodeURIComponent('a b&c\nد')}`,
+    );
+    for (const bad of [
+      '96550000000',
+      '+0123',
+      '+965 5000 0000',
+      '',
+      'javascript:alert(1)',
+    ]) {
+      expect(whatsappHref(bad, 'x')).toBeNull();
+    }
+  });
+});
+
+describe('address checks', () => {
+  it('requires area, block, street and building and limits lengths', () => {
+    const empty = {
+      area: '',
+      block: '',
+      street: '',
+      avenue: '',
+      building: '',
+      floor: '',
+      apartment: '',
+      notes: '',
+    };
+    expect(addressProblems(empty)).toEqual({
+      area: 'checkout.required',
+      block: 'checkout.required',
+      street: 'checkout.required',
+      building: 'checkout.required',
+    });
+    expect(
+      addressProblems({
+        ...empty,
+        area: 'Salmiya',
+        block: '4',
+        street: '  ',
+        building: '12',
+        notes: 'x'.repeat(201),
+      }),
+    ).toEqual({ street: 'checkout.required', notes: 'checkout.tooLong' });
+  });
+});
+
+function setup(
+  session: Session | null,
+  lines: CartLine[] = [line(1), line(2)],
+) {
+  const cart: Cart = {
+    lines,
+    subtotalFils: lines.reduce((s, l) => s + (l.lineTotalFils ?? 0), 0),
+    itemCount: lines.reduce((s, l) => s + (l.purchasable ? l.quantity : 0), 0),
+  };
+  return mockApi((url) => {
+    if (url.pathname === '/api/auth/session') {
+      return session === null
+        ? { status: 401, body: { error: 'not_signed_in' } }
+        : { body: session };
+    }
+    if (url.pathname === '/api/cart') {
+      return { body: cart };
+    }
+    return undefined;
+  });
+}
+
+const VERIFIED: Session = {
+  audience: 'CUSTOMER',
+  authStrength: 'PHONE_OTP',
+  phoneVerified: true,
+};
+
+describe('checkout page', () => {
+  it('asks to sign in or verify the phone first', async () => {
+    setup(null);
+    renderAt('/checkout', 'en');
+    expect(
+      await screen.findByText(
+        'Sign in and verify your phone number to continue.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Sign in and verify your phone number to continue.'),
+    ).toBeInTheDocument();
+    expect(
+      screen
+        .getAllByRole('link', { name: 'Sign in' })
+        .some((l) => l.getAttribute('href') === '/sign-in?next=%2Fcheckout'),
+    ).toBe(true);
+  });
+
+  it('sends an unverified customer to phone verification', async () => {
+    setup({ ...VERIFIED, authStrength: 'SOCIAL', phoneVerified: false });
+    renderAt('/checkout', 'en');
+    expect(
+      await screen.findByRole('link', { name: 'Verify your phone number' }),
+    ).toHaveAttribute('href', '/verify-phone?next=%2Fcheckout');
+  });
+
+  it('reviews a pickup order without an address or fee notice', async () => {
+    setup(VERIFIED);
+    renderAt('/checkout', 'en');
+    expect(
+      await screen.findByRole('radio', { name: 'Office pickup' }),
+    ).toBeChecked();
+    expect(screen.getByText(/sales team will contact you/)).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'Area' })).toBeNull();
+    expect(screen.queryByText(DRAFT.en.fee)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Review order' }));
+    const preview = await screen.findByTestId('message-preview');
+    expect(preview.textContent).toContain(DRAFT.en.pickup);
+    expect(preview.textContent).toContain(
+      'Order reference: [added on confirmation]',
+    );
+    expect(preview.textContent).not.toContain(DRAFT.en.fee);
+    expect(
+      screen.getByRole('button', { name: 'Confirm order' }),
+    ).toBeDisabled();
+  });
+
+  it('requires the address for delivery and keeps it out of the message and storage', async () => {
+    setup(VERIFIED);
+    renderAt('/checkout', 'en');
+    fireEvent.click(await screen.findByRole('radio', { name: 'Delivery' }));
+    const fee = screen.getByRole('region', { name: 'Delivery fee' });
+    expect(within(fee).getByText(DRAFT.en.fee)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Review order' }));
+    const area = screen.getByRole('textbox', { name: 'Area' });
+    expect(area).toHaveAttribute('aria-invalid', 'true');
+    expect(area).toHaveAccessibleDescription('This field is required.');
+    expect(screen.queryByTestId('message-preview')).toBeNull();
+    const fill = (name: string, value: string) =>
+      fireEvent.change(screen.getByRole('textbox', { name }), {
+        target: { value },
+      });
+    fill('Area', 'Salmiya');
+    fill('Block', '4');
+    fill('Street', 'Secret Street 77');
+    fill('House or building', '12');
+    fireEvent.click(screen.getByRole('button', { name: 'Review order' }));
+    const preview = await screen.findByTestId('message-preview');
+    expect(preview.textContent).toContain(DRAFT.en.delivery);
+    expect(preview.textContent).toContain(DRAFT.en.fee);
+    expect(preview.textContent).not.toContain('Secret Street');
+    expect(preview.textContent).not.toContain('Salmiya');
+    const stored: string[] = [];
+    for (const store of [window.localStorage, window.sessionStorage]) {
+      for (let k = 0; k < store.length; k += 1) {
+        const key = store.key(k) ?? '';
+        stored.push(`${key}=${store.getItem(key) ?? ''}`);
+      }
+    }
+    expect(stored.join('\n')).not.toContain('Secret Street');
+  });
+
+  it('shows the cart link when nothing is for sale', async () => {
+    setup(VERIFIED, [
+      line(1, { purchasable: false, unitPriceFils: null, lineTotalFils: null }),
+    ]);
+    renderAt('/checkout', 'en');
+    expect(await screen.findByText('Your cart is empty.')).toBeInTheDocument();
+  });
+});

@@ -3907,3 +3907,31 @@ The testing, backup and commit rules are unchanged. Local tool permissions now a
 | C1 | `down -v` of the disposable project | Removed; no volume left; 4 `store-local` containers still running |
 
 **Not done:** `test:db` on `store_dev`, because the owner's stack was using it (no database change in this unit). No browser check of the `__Host-` cookies over `http://127.0.0.1` (S4.7).
+
+## S4.6 — Checkout presentation — 2026-12-01
+
+**Scope:** The checkout is shown but no order is created; durable orders, holds and the order reference are Stage 6. The page needs a signed-in customer with a verified phone and at least one line for sale.
+
+**Decisions adopted by Claude, pending owner review:**
+- **Office pickup:** the default choice. Its note says the sales team will contact the customer about the place and time when the order is ready (CR06, CR14).
+- **Delivery address:** delivery asks for a Kuwait address. Area, block, street and house or building are required; avenue, floor, apartment and delivery notes are optional. The limits are 60, 10, 60, 60, 20, 10, 10 and 200 characters. The address stays in page state only: it is not stored in the browser, not sent anywhere yet, and not put in the WhatsApp message (CR09).
+- **Delivery notes:** delivery also shows that the finance team will ask for the map location on WhatsApp after confirmation (CR06), and that the order ships in one delivery once every item is ready (owner decision 2026-11-24 on shipments).
+- **Review step:** "Review order" shows an order summary, the products subtotal and a preview of the Finance WhatsApp message. The "Confirm order" button stays disabled until Stage 6.
+- **Message preview:** the message is built in the customer's language with:
+  - the reference, shown as a placeholder for now;
+  - the first five items for sale, then "and N more";
+  - the products-only KWD total;
+  - the pickup or delivery choice;
+  - for delivery only, the symbolic fee note.
+
+  It holds no name, address, location, wallet details, OTP, tokens or internal ids (CR09). `whatsappHref` builds a `wa.me` link only for an E.164 number. No Finance number is configured (owner decision pending), so no link is shown.
+
+**Pending owner approval — legal and financial wording (draft, `FEE_NOTICE_VERSION = draft-2026-12-01`):** the delivery fee notice and the Finance message template, both in `apps/storefront/src/checkout/message.ts` (`DRAFT`). Until the owner approves them, they must not be treated as final.
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Storefront: `tsc`; lint; Vitest | `tsc` exit 0; lint first reported two spreads of `Storage` objects in a test, replaced with a key loop; 0 warnings; 40 passed |
+| M1–M10 | Mutations, each reverted: seven items listed; no "and N more"; fee note for pickup too; unpurchasable lines listed; no URL encoding; any number accepted; nothing required; review despite problems; no phone-verification guard; fee box for pickup | All 10 failed at least one test |
+| B1 | `npm run build`; `verify_docs.py --scan-arabic` | Build exit 0, see the sizes in the commit; Arabic scan passed |
+
+**Not done:** no browser, axe or performance check (S4.7). No API change in this unit, so no database run.

@@ -80,7 +80,35 @@ const ar = {
   'verify.title': 'توثيق رقم الهاتف',
   'verify.intro': 'يجب توثيق رقم هاتفك قبل تأكيد الطلب.',
   'checkout.title': 'إتمام الطلب',
-  'checkout.soon': 'خطوات الاستلام أو التوصيل تأتي في التحديث القادم.',
+  'checkout.needSignIn': 'سجّل الدخول وتحقق من رقم هاتفك للمتابعة.',
+  'checkout.method': 'طريقة الاستلام',
+  'checkout.pickup': 'استلام من المكتب',
+  'checkout.pickupNote':
+    'يتواصل معك فريق المبيعات لتحديد مكان الاستلام وموعده عندما يجهز طلبك.',
+  'checkout.delivery': 'توصيل',
+  'checkout.deliveryNote':
+    'بعد تأكيد الطلب سيطلب منك فريق المالية مشاركة موقعك على الخريطة عبر واتساب.',
+  'checkout.shipment': 'يُرسل طلبك في شحنة واحدة عندما تجهز كل المنتجات.',
+  'checkout.address': 'عنوان التوصيل',
+  'checkout.field.area': 'المنطقة',
+  'checkout.field.block': 'القطعة',
+  'checkout.field.street': 'الشارع',
+  'checkout.field.avenue': 'الجادة (اختياري)',
+  'checkout.field.building': 'المنزل أو المبنى',
+  'checkout.field.floor': 'الطابق (اختياري)',
+  'checkout.field.apartment': 'الشقة (اختياري)',
+  'checkout.field.notes': 'ملاحظات للتوصيل (اختياري)',
+  'checkout.required': 'هذا الحقل مطلوب.',
+  'checkout.tooLong': 'النص أطول من المسموح.',
+  'checkout.review': 'مراجعة الطلب',
+  'checkout.summary': 'ملخص الطلب',
+  'checkout.messagePreview': 'رسالة واتساب التي ستُرسلها إلى فريق المالية',
+  'checkout.messageNote':
+    'تفتح الرسالة جاهزة في واتساب وترسلها أنت بنفسك. لا تتضمن اسمك أو عنوانك.',
+  'checkout.referencePending': 'يُضاف عند التأكيد',
+  'checkout.confirm': 'تأكيد الطلب',
+  'checkout.confirmSoon': 'تأكيد الطلب والدفع متاحان في تحديث لاحق.',
+  'checkout.feeTitle': 'رسوم التوصيل',
 } as const;
 
 export type MessageKey = keyof typeof ar;
@@ -167,7 +195,37 @@ const en: Record<MessageKey, string> = {
   'verify.intro':
     'Your phone number must be verified before you confirm an order.',
   'checkout.title': 'Checkout',
-  'checkout.soon': 'Pickup and delivery steps come in the next update.',
+  'checkout.needSignIn': 'Sign in and verify your phone number to continue.',
+  'checkout.method': 'Pickup or delivery',
+  'checkout.pickup': 'Office pickup',
+  'checkout.pickupNote':
+    'The sales team will contact you about the pickup place and time when your order is ready.',
+  'checkout.delivery': 'Delivery',
+  'checkout.deliveryNote':
+    'After you confirm, the finance team will ask you to share your map location on WhatsApp.',
+  'checkout.shipment':
+    'Your order ships in one delivery once every item is ready.',
+  'checkout.address': 'Delivery address',
+  'checkout.field.area': 'Area',
+  'checkout.field.block': 'Block',
+  'checkout.field.street': 'Street',
+  'checkout.field.avenue': 'Avenue (optional)',
+  'checkout.field.building': 'House or building',
+  'checkout.field.floor': 'Floor (optional)',
+  'checkout.field.apartment': 'Apartment (optional)',
+  'checkout.field.notes': 'Delivery notes (optional)',
+  'checkout.required': 'This field is required.',
+  'checkout.tooLong': 'This text is too long.',
+  'checkout.review': 'Review order',
+  'checkout.summary': 'Order summary',
+  'checkout.messagePreview':
+    'The WhatsApp message you will send to the finance team',
+  'checkout.messageNote':
+    'The message opens ready in WhatsApp and you send it yourself. It does not include your name or address.',
+  'checkout.referencePending': 'added on confirmation',
+  'checkout.confirm': 'Confirm order',
+  'checkout.confirmSoon': 'Confirming and paying come in a later update.',
+  'checkout.feeTitle': 'Delivery fee',
 };
 
 export const MESSAGES: Record<Locale, Record<MessageKey, string>> = { ar, en };
