@@ -153,6 +153,23 @@ describe('catalog page', () => {
     );
   });
 
+  it('offers a category menu that keeps its place while loading', async () => {
+    const calls = standardApi();
+    renderAt('/');
+    const picker = screen.getByRole('combobox', { name: 'الأصناف' });
+    expect(picker).toBeDisabled();
+    await waitFor(() => expect(picker).toBeEnabled());
+    expect(
+      within(picker).getByRole('option', { name: '— قهوة' }),
+    ).toBeInTheDocument();
+    fireEvent.change(picker, { target: { value: 'coffee' } });
+    await waitFor(() =>
+      expect(productCalls(calls).at(-1)).toBe(
+        '/api/catalog/products?category=coffee&sort=newest&page=1',
+      ),
+    );
+  });
+
   it('pages through results and goes back with the browser', async () => {
     const calls = standardApi(30);
     renderAt('/');
@@ -239,7 +256,13 @@ describe('catalog page', () => {
 describe('product page', () => {
   it('shows variants, prices and availability, and moves focus to the title', async () => {
     standardApi();
-    renderAt('/p/arabic-coffee', 'en');
+    renderAt('/', 'en');
+    const list = await screen.findByRole('heading', {
+      level: 1,
+      name: 'All products',
+    });
+    expect(list).not.toHaveFocus();
+    fireEvent.click(await screen.findByRole('link', { name: /Arabic coffee/ }));
     const title = await screen.findByRole('heading', {
       level: 1,
       name: 'Arabic coffee',

@@ -33,40 +33,80 @@ function ordered(
 
 function Categories({ query }: { query: ListQuery }) {
   const { locale, t } = useLocale();
+  const { navigate } = useRouter();
   const { state } = useLoad((signal) => api.categories(signal), 'categories');
-  if (state.status !== 'ready' || state.data.length === 0) {
-    return null;
+  const list = state.status === 'ready' ? ordered(state.data) : [];
+  const picker = (
+    <div className="flex min-h-11 items-center gap-2 text-sm md:hidden">
+      <label htmlFor="category-picker" className="font-semibold">
+        {t('catalog.categories')}
+      </label>
+      <select
+        id="category-picker"
+        value={query.category ?? ''}
+        disabled={state.status !== 'ready'}
+        onChange={(e) =>
+          navigate(
+            listHref({
+              ...query,
+              category: e.target.value === '' ? undefined : e.target.value,
+              page: 1,
+            }),
+          )
+        }
+        className="min-h-11 min-w-0 flex-1 rounded border border-line bg-surface px-2"
+      >
+        <option value="">{t('catalog.all')}</option>
+        {list.map(({ category, depth }) => (
+          <option key={category.slug} value={category.slug}>
+            {`${'— '.repeat(depth)}${categoryName(category, locale)}`}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+  if (list.length === 0) {
+    return picker;
   }
   const linkClass =
     'block rounded px-2 py-1 hover:bg-muted focus-visible:outline-2 focus-visible:outline-accent';
   return (
-    <nav aria-label={t('catalog.categories')} className="text-sm">
-      <h2 className="mb-2 font-semibold">{t('catalog.categories')}</h2>
-      <ul>
-        <li>
-          <Link
-            to={listHref({ ...query, category: undefined, page: 1 })}
-            className={linkClass}
-            aria-current={query.category === undefined ? 'page' : undefined}
-          >
-            {t('catalog.all')}
-          </Link>
-        </li>
-        {ordered(state.data).map(({ category, depth }) => (
-          <li key={category.slug} style={{ paddingInlineStart: `${depth}rem` }}>
+    <>
+      {picker}
+      <nav
+        aria-label={t('catalog.categories')}
+        className="hidden text-sm md:block"
+      >
+        <h2 className="mb-2 font-semibold">{t('catalog.categories')}</h2>
+        <ul>
+          <li>
             <Link
-              to={listHref({ ...query, category: category.slug, page: 1 })}
+              to={listHref({ ...query, category: undefined, page: 1 })}
               className={linkClass}
-              aria-current={
-                query.category === category.slug ? 'page' : undefined
-              }
+              aria-current={query.category === undefined ? 'page' : undefined}
             >
-              {categoryName(category, locale)}
+              {t('catalog.all')}
             </Link>
           </li>
-        ))}
-      </ul>
-    </nav>
+          {list.map(({ category, depth }) => (
+            <li
+              key={category.slug}
+              style={{ paddingInlineStart: `${depth}rem` }}
+            >
+              <Link
+                to={listHref({ ...query, category: category.slug, page: 1 })}
+                className={linkClass}
+                aria-current={
+                  query.category === category.slug ? 'page' : undefined
+                }
+              >
+                {categoryName(category, locale)}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    </>
   );
 }
 
