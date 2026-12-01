@@ -1,0 +1,433 @@
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import {
+  authApi,
+  type Cart,
+  type CartLine,
+  type ProductDetail,
+  type Session,
+} from '../api';
+import { parseRoute, safeNext } from '../router';
+import { mockApi, renderAt } from '../test/render';
+
+const DETAIL: ProductDetail = {
+  slug: 'arabic-coffee',
+  nameAr: 'قهوة عربية',
+  nameEn: 'Arabic coffee',
+  descriptionAr: 'بن',
+  descriptionEn: 'Beans',
+  category: { slug: 'coffee', nameAr: 'قهوة', nameEn: 'Coffee' },
+  variants: [
+    {
+      id: 'v1',
+      attributes: { size: '250g' },
+      priceFils: 1250,
+      available: true,
+    },
+    {
+      id: 'v2',
+      attributes: { size: '1kg' },
+      priceFils: 4500,
+      available: false,
+    },
+  ],
+};
+
+const PRICES: Record<string, number> = { v1: 1250, v3: 700 };
+
+type World = {
+  session: Session | null;
+  lines: Map<string, number>;
+  dead: Set<string>;
+  refuse?: { status: number; error: string };
+  codeOk: boolean;
+};
+
+function cartOf(world: World): Cart {
+  const lines: CartLine[] = [...world.lines].map(([id, quantity]) => {
+    const dead = world.dead.has(id);
+    const unit = dead ? null : (PRICES[id] ?? 100);
+    return {
+      variantId: id,
+      productSlug: 'arabic-coffee',
+      nameAr: id === 'v3' ? 'هيل' : 'قهوة عربية',
+      nameEn: id === 'v3' ? 'Cardamom' : 'Arabic coffee',
+      attributes: { size: id },
+      quantity,
+      unitPriceFils: unit,
+      lineTotalFils: unit === null ? null : unit * quantity,
+      purchasable: !dead,
+    };
+  });
+  return {
+    lines,
+    subtotalFils: lines.reduce((s, l) => s + (l.lineTotalFils ?? 0), 0),
+    itemCount: lines.reduce((s, l) => s + (l.purchasable ? l.quantity : 0), 0),
+  };
+}
+
+function world(start: Partial<World> = {}) {
+  const w: World = {
+    session: null,
+    lines: new Map(),
+    dead: new Set(),
+    codeOk: true,
+    ...start,
+  };
+  const calls = mockApi((url, method, body) => {
+    const path = url.pathname;
+    if (path === '/api/auth/session') {
+      return w.session === null
+        ? { status: 401, body: { error: 'not_signed_in' } }
+        : { body: w.session };
+    }
+    if (path === '/api/cart' && method === 'GET') {
+      return { body: cartOf(w) };
+    }
+    const item = /^\/api\/cart\/items\/(\w+)$/.exec(path);
+    if (item?.[1] !== undefined) {
+      if (w.refuse !== undefined) {
+        return { status: w.refuse.status, body: { error: w.refuse.error } };
+      }
+      const quantity =
+        method === 'DELETE' ? 0 : (body as { quantity: number }).quantity;
+      if (quantity === 0) {
+        w.lines.delete(item[1]);
+      } else {
+        w.lines.set(item[1], quantity);
+      }
+      return { body: cartOf(w) };
+    }
+    if (path === '/api/catalog/products/arabic-coffee') {
+      return { body: DETAIL };
+    }
+    if (
+      path === '/api/auth/otp/request' ||
+      path === '/api/auth/phone/request'
+    ) {
+      return w.refuse !== undefined
+        ? { status: w.refuse.status, body: { error: w.refuse.error } }
+        : { status: 202, body: { status: 'sent' } };
+    }
+    if (path === '/api/auth/otp/verify' || path === '/api/auth/phone/verify') {
+      if (!w.codeOk) {
+        return { status: 401, body: { error: 'invalid_code' } };
+      }
+      w.session = {
+        audience: 'CUSTOMER',
+        authStrength: 'PHONE_OTP',
+        phoneVerified: true,
+      };
+      return {
+        body: path.endsWith('otp/verify')
+          ? { signedIn: true }
+          : { phoneVerified: true },
+      };
+    }
+    if (path === '/api/auth/sign-out') {
+      w.session = null;
+      w.lines.clear();
+      return { status: 204, body: null };
+    }
+    return undefined;
+  });
+  return { w, calls };
+}
+
+describe('api client', () => {
+  it('accepts an empty 204 answer', async () => {
+    world({
+      session: {
+        audience: 'CUSTOMER',
+        authStrength: 'PHONE_OTP',
+        phoneVerified: true,
+      },
+    });
+    await expect(authApi.signOut()).resolves.toBeUndefined();
+  });
+});
+
+describe('safe next path', () => {
+  it('keeps internal paths and refuses anything that could leave the site', () => {
+    expect(safeNext('/checkout')).toBe('/checkout');
+    for (const bad of [
+      '//evil.test',
+      'https://evil.test',
+      '/\\evil.test',
+      'checkout',
+      null,
+      '/a\u0000b',
+      `/${'x'.repeat(200)}`,
+    ]) {
+      expect(safeNext(bad)).toBe('/');
+    }
+    expect(parseRoute('/sign-in', '?next=%2F%2Fevil.test')).toEqual({
+      name: 'signIn',
+      next: '/',
+    });
+    expect(parseRoute('/verify-phone', '?next=%2Fcheckout')).toEqual({
+      name: 'verifyPhone',
+      next: '/checkout',
+    });
+  });
+});
+
+describe('adding to the cart', () => {
+  it('adds the chosen quantity, caps at 10 and updates the header count', async () => {
+    const { calls } = world();
+    renderAt('/p/arabic-coffee');
+    const add = await screen.findByRole('button', { name: 'أضف إلى السلة' });
+    fireEvent.change(screen.getByRole('combobox', { name: 'الكمية' }), {
+      target: { value: '2' },
+    });
+    fireEvent.click(add);
+    expect(await screen.findByText('أُضيفت إلى السلة.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'السلة (2)' })).toBeInTheDocument();
+    fireEvent.change(screen.getByRole('combobox', { name: 'الكمية' }), {
+      target: { value: '9' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'أضف إلى السلة' }));
+    expect(
+      await screen.findByRole('link', { name: 'السلة (10)' }),
+    ).toBeInTheDocument();
+    const puts = calls.requests.filter((r) => r.method === 'PUT');
+    expect(puts.map((r) => [r.path, r.body])).toEqual([
+      ['/api/cart/items/v1', { quantity: 2 }],
+      ['/api/cart/items/v1', { quantity: 10 }],
+    ]);
+    expect(puts[0]?.init.headers).toMatchObject({
+      'Content-Type': 'application/json',
+    });
+    expect(puts[0]?.init.credentials).toBe('same-origin');
+  });
+
+  it('explains a refusal and offers no button for an unavailable option', async () => {
+    const { w } = world({
+      refuse: { status: 409, error: 'quantity_unavailable' },
+    });
+    renderAt('/p/arabic-coffee');
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'أضف إلى السلة' }),
+    );
+    expect(
+      await screen.findByText('الكمية المطلوبة غير متوفرة.'),
+    ).toBeInTheDocument();
+    w.refuse = undefined;
+    fireEvent.click(screen.getByRole('radio', { name: '1kg' }));
+    expect(screen.queryByRole('button', { name: 'أضف إلى السلة' })).toBeNull();
+  });
+});
+
+describe('cart page', () => {
+  it('shows lines, totals and lines no longer for sale, and changes quantities', async () => {
+    const { calls } = world({
+      lines: new Map([
+        ['v1', 2],
+        ['v3', 1],
+      ]),
+      dead: new Set(['v3']),
+    });
+    renderAt('/cart', 'en');
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Shopping cart' }),
+    ).toBeInTheDocument();
+    expect(await screen.findByText('No longer for sale')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('combobox', { name: 'Quantity of Cardamom' }),
+    ).toBeNull();
+    const subtotal = screen.getByText('Products subtotal')
+      .parentElement as HTMLElement;
+    expect(within(subtotal).getByText(/KWD\s?2\.500/)).toBeInTheDocument();
+    fireEvent.change(
+      screen.getByRole('combobox', { name: 'Quantity of Arabic coffee' }),
+      {
+        target: { value: '3' },
+      },
+    );
+    expect(
+      await within(subtotal).findByText(/KWD\s?3\.750/),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Cardamom' }));
+    await waitFor(() =>
+      expect(screen.queryByText('No longer for sale')).toBeNull(),
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Remove Arabic coffee' }),
+    );
+    expect(await screen.findByText('Your cart is empty.')).toBeInTheDocument();
+    expect(
+      calls.requests
+        .filter((r) => r.method !== 'GET')
+        .map((r) => [r.method, r.path, r.body]),
+    ).toEqual([
+      ['PUT', '/api/cart/items/v1', { quantity: 3 }],
+      ['DELETE', '/api/cart/items/v3', {}],
+      ['DELETE', '/api/cart/items/v1', {}],
+    ]);
+  });
+
+  it.each([
+    [null, '/sign-in?next=%2Fcheckout'],
+    [
+      { audience: 'CUSTOMER', authStrength: 'SOCIAL', phoneVerified: false },
+      '/verify-phone?next=%2Fcheckout',
+    ],
+    [
+      { audience: 'CUSTOMER', authStrength: 'PHONE_OTP', phoneVerified: true },
+      '/checkout',
+    ],
+  ])('continues according to the session %#', async (session, target) => {
+    world({ session, lines: new Map([['v1', 1]]) });
+    renderAt('/cart', 'en');
+    const button = await screen.findByRole('button', { name: 'Continue' });
+    await waitFor(() => expect(button).toBeEnabled());
+    fireEvent.click(button);
+    await waitFor(() =>
+      expect(`${window.location.pathname}${window.location.search}`).toBe(
+        target,
+      ),
+    );
+  });
+});
+
+describe('sign-in', () => {
+  it('checks the number, sends and verifies the code, then returns to the next page', async () => {
+    const { w, calls } = world({ codeOk: false, lines: new Map([['v1', 1]]) });
+    renderAt('/sign-in?next=%2Fcheckout');
+    const phone = await screen.findByRole('textbox', { name: 'رقم الهاتف' });
+    fireEvent.change(phone, { target: { value: '1234' } });
+    fireEvent.click(screen.getByRole('button', { name: 'أرسل الرمز' }));
+    expect(
+      await screen.findByText('أدخل رقماً كويتياً من 8 أرقام.'),
+    ).toBeInTheDocument();
+    expect(calls.requests.some((r) => r.path === '/api/auth/otp/request')).toBe(
+      false,
+    );
+    fireEvent.change(phone, { target: { value: '5000 0000' } });
+    fireEvent.click(screen.getByRole('button', { name: 'أرسل الرمز' }));
+    const code = await screen.findByRole('textbox', { name: 'رمز التحقق' });
+    expect(screen.getByText(/\+96550000000/)).toBeInTheDocument();
+    fireEvent.change(code, { target: { value: '12345' } });
+    fireEvent.click(screen.getByRole('button', { name: 'تحقّق' }));
+    expect(
+      await screen.findByText('أدخل رمزاً من 6 أرقام.'),
+    ).toBeInTheDocument();
+    fireEvent.change(code, { target: { value: '123456' } });
+    fireEvent.click(screen.getByRole('button', { name: 'تحقّق' }));
+    expect(
+      await screen.findByText('الرمز غير صحيح أو منتهي.'),
+    ).toBeInTheDocument();
+    w.codeOk = true;
+    fireEvent.click(screen.getByRole('button', { name: 'تحقّق' }));
+    await waitFor(() => expect(window.location.pathname).toBe('/checkout'));
+    expect(
+      await screen.findByRole('button', { name: 'تسجيل الخروج' }),
+    ).toBeInTheDocument();
+    const posts = calls.requests.filter((r) => r.method === 'POST');
+    expect(posts.map((r) => [r.path, r.body])).toEqual([
+      ['/api/auth/otp/request', { phone: '+96550000000', locale: 'ar' }],
+      [
+        '/api/auth/otp/verify',
+        { phone: '+96550000000', code: '123456', locale: 'ar' },
+      ],
+      [
+        '/api/auth/otp/verify',
+        { phone: '+96550000000', code: '123456', locale: 'ar' },
+      ],
+    ]);
+    const after = calls.requests.findLastIndex(
+      (r) => r.path === '/api/auth/otp/verify',
+    );
+    expect(calls.requests.slice(after).map((r) => r.path)).toEqual(
+      expect.arrayContaining(['/api/auth/session', '/api/cart']),
+    );
+  });
+
+  it('shows the rate limit message and keeps Google and Apple disabled', async () => {
+    world({ refuse: { status: 429, error: 'try_later' } });
+    renderAt('/sign-in', 'en');
+    expect(
+      await screen.findByRole('button', { name: 'Continue with Google' }),
+    ).toBeDisabled();
+    expect(
+      screen.getByRole('button', { name: 'Continue with Apple' }),
+    ).toBeDisabled();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Phone number' }), {
+      target: { value: '60000000' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Send code' }));
+    expect(
+      await screen.findByText('Too many requests. Please try again later.'),
+    ).toBeInTheDocument();
+  });
+
+  it('verifies a phone for a signed-in customer with the phone endpoints', async () => {
+    const { calls } = world({
+      session: {
+        audience: 'CUSTOMER',
+        authStrength: 'SOCIAL',
+        phoneVerified: false,
+      },
+    });
+    renderAt('/verify-phone?next=%2Fcart', 'en');
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: 'Verify your phone number',
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Continue with Google' }),
+    ).toBeNull();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Phone number' }), {
+      target: { value: '90000000' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Send code' }));
+    fireEvent.change(
+      await screen.findByRole('textbox', { name: 'Verification code' }),
+      {
+        target: { value: '654321' },
+      },
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Verify' }));
+    await waitFor(() => expect(window.location.pathname).toBe('/cart'));
+    expect(
+      calls.requests
+        .filter((r) => r.method === 'POST')
+        .map((r) => [r.path, r.body]),
+    ).toEqual([
+      ['/api/auth/phone/request', { phone: '+96590000000', locale: 'en' }],
+      ['/api/auth/phone/verify', { phone: '+96590000000', code: '654321' }],
+    ]);
+  });
+
+  it('signs out from the header', async () => {
+    const { calls } = world({
+      session: {
+        audience: 'CUSTOMER',
+        authStrength: 'PHONE_OTP',
+        phoneVerified: true,
+      },
+      lines: new Map([['v1', 1]]),
+    });
+    renderAt('/', 'en');
+    const out = await screen.findByRole('button', { name: 'Sign out' });
+    await act(async () => {
+      fireEvent.click(out);
+    });
+    expect(
+      await screen.findByRole('link', { name: 'Sign in' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Cart (0)' })).toBeInTheDocument();
+    expect(
+      calls.requests.some(
+        (r) => r.method === 'POST' && r.path === '/api/auth/sign-out',
+      ),
+    ).toBe(true);
+  });
+});

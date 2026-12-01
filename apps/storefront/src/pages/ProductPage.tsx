@@ -1,10 +1,13 @@
 import { useState } from 'react';
-import { api, type Variant } from '../api';
+import { api, cartApi, type Variant } from '../api';
 import { PageHeading } from '../Heading';
 import { useLocale } from '../i18n/locale';
 import { formatKwd } from '../i18n/money';
 import { Link, listHref } from '../router';
+import type { MessageKey } from '../i18n/messages';
+import { useStore } from '../store';
 import { useLoad } from '../useLoad';
+import { cartError } from './CartPage';
 import { NotFoundPage } from './NotFoundPage';
 
 function label(variant: Variant): string {
@@ -18,6 +21,10 @@ export function ProductPage({ slug }: { slug: string }) {
   const { locale, t } = useLocale();
   const { state, retry } = useLoad((signal) => api.product(slug, signal), slug);
   const [chosen, setChosen] = useState<string | null>(null);
+  const [quantity, setQuantity] = useState(1);
+  const [notice, setNotice] = useState<MessageKey | null>(null);
+  const [busy, setBusy] = useState(false);
+  const { cart, setCart } = useStore();
 
   if (state.status === 'error' && state.code === 404) {
     return <NotFoundPage />;
@@ -103,6 +110,53 @@ export function ProductPage({ slug }: { slug: string }) {
             </dd>
           </dl>
         )}
+        {selected?.available === true && (
+          <form
+            className="mt-6 flex flex-wrap items-end gap-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const inCart =
+                cart?.lines.find((l) => l.variantId === selected.id)
+                  ?.quantity ?? 0;
+              setBusy(true);
+              cartApi
+                .set(selected.id, Math.min(10, inCart + quantity))
+                .then(
+                  (next) => {
+                    setCart(next);
+                    setNotice('cart.added');
+                  },
+                  (error: unknown) => setNotice(cartError(error)),
+                )
+                .finally(() => setBusy(false));
+            }}
+          >
+            <label className="text-sm">
+              <span className="block">{t('cart.quantity')}</span>
+              <select
+                value={quantity}
+                onChange={(e) => setQuantity(Number(e.target.value))}
+                className="min-h-11 rounded border border-line bg-surface px-2"
+              >
+                {Array.from({ length: 10 }, (_, i) => i + 1).map((q) => (
+                  <option key={q} value={q}>
+                    {q}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button
+              type="submit"
+              disabled={busy}
+              className="min-h-11 rounded bg-accent px-4 text-surface disabled:opacity-50"
+            >
+              {t('product.add')}
+            </button>
+          </form>
+        )}
+        <p aria-live="polite" className="mt-2 min-h-6 text-sm">
+          {notice !== null && t(notice)}
+        </p>
         <p className="mt-6">
           <Link to="/" className="underline">
             {t('product.back')}

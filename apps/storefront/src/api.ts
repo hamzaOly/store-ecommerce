@@ -91,3 +91,109 @@ export const api = {
       signal,
     ),
 };
+
+export type CartLine = {
+  variantId: string;
+  productSlug: string;
+  nameAr: string;
+  nameEn: string;
+  attributes: Record<string, unknown>;
+  quantity: number;
+  unitPriceFils: number | null;
+  lineTotalFils: number | null;
+  purchasable: boolean;
+};
+
+export type Cart = {
+  lines: CartLine[];
+  subtotalFils: number;
+  itemCount: number;
+};
+
+export type Session = {
+  audience: string;
+  authStrength: string;
+  phoneVerified: boolean;
+};
+
+export class ApiRefusal extends ApiError {
+  constructor(
+    status: number,
+    readonly code: string,
+  ) {
+    super(status);
+  }
+}
+
+async function send<T>(
+  method: string,
+  path: string,
+  body: unknown,
+): Promise<T> {
+  const res = await fetch(`${BASE}${path}`, {
+    method,
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    credentials: 'same-origin',
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    let code = 'error';
+    try {
+      const data = (await res.json()) as { error?: unknown };
+      if (typeof data.error === 'string') {
+        code = data.error;
+      }
+    } catch {
+      code = 'error';
+    }
+    throw new ApiRefusal(res.status, code);
+  }
+  if (res.status === 204) {
+    return undefined as T;
+  }
+  return (await res.json()) as T;
+}
+
+export const cartApi = {
+  get: (signal?: AbortSignal) => getJson<Cart>('/cart', signal),
+  set: (variantId: string, quantity: number) =>
+    send<Cart>('PUT', `/cart/items/${encodeURIComponent(variantId)}`, {
+      quantity,
+    }),
+  remove: (variantId: string) =>
+    send<Cart>('DELETE', `/cart/items/${encodeURIComponent(variantId)}`, {}),
+};
+
+export const authApi = {
+  session: async (): Promise<Session | null> => {
+    try {
+      return await getJson<Session>('/auth/session');
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        return null;
+      }
+      throw error;
+    }
+  },
+  requestCode: (phone: string, locale: string) =>
+    send<{ status: string }>('POST', '/auth/otp/request', { phone, locale }),
+  verifyCode: (phone: string, code: string, locale: string) =>
+    send<{ signedIn: true }>('POST', '/auth/otp/verify', {
+      phone,
+      code,
+      locale,
+    }),
+  requestPhone: (phone: string, locale: string) =>
+    send<{ status: string }>('POST', '/auth/phone/request', { phone, locale }),
+  verifyPhone: (phone: string, code: string) =>
+    send<{ phoneVerified: true }>('POST', '/auth/phone/verify', {
+      phone,
+      code,
+    }),
+  signOut: () => send<unknown>('POST', '/auth/sign-out', {}),
+};
+
+export function kuwaitPhone(local: string): string | null {
+  const digits = local.replace(/[\s-]/g, '');
+  return /^[4569][0-9]{7}$/.test(digits) ? `+965${digits}` : null;
+}

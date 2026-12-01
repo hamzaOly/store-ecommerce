@@ -15,7 +15,35 @@ const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 export type Route =
   | { name: 'list'; query: ListQuery }
   | { name: 'product'; slug: string }
+  | { name: 'cart' }
+  | { name: 'signIn'; next: string }
+  | { name: 'verifyPhone'; next: string }
+  | { name: 'checkout' }
   | { name: 'notFound' };
+
+function hasControl(value: string): boolean {
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i);
+    if (code < 32 || code === 92) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function safeNext(value: string | null): string {
+  if (
+    value === null ||
+    value.length > 200 ||
+    !value.startsWith('/') ||
+    value.startsWith('//') ||
+    value.startsWith('/\\') ||
+    hasControl(value)
+  ) {
+    return '/';
+  }
+  return value;
+}
 
 export function parseList(search: string): ListQuery {
   const params = new URLSearchParams(search);
@@ -37,6 +65,18 @@ export function parseList(search: string): ListQuery {
 export function parseRoute(pathname: string, search: string): Route {
   if (pathname === '/') {
     return { name: 'list', query: parseList(search) };
+  }
+  if (pathname === '/cart') {
+    return { name: 'cart' };
+  }
+  if (pathname === '/checkout') {
+    return { name: 'checkout' };
+  }
+  if (pathname === '/sign-in' || pathname === '/verify-phone') {
+    const next = safeNext(new URLSearchParams(search).get('next'));
+    return pathname === '/sign-in'
+      ? { name: 'signIn', next }
+      : { name: 'verifyPhone', next };
   }
   const product = /^\/p\/([^/]+)$/.exec(pathname);
   if (product !== null && product[1] !== undefined && SLUG.test(product[1])) {

@@ -3865,3 +3865,45 @@ The testing, backup and commit rules are unchanged. Local tool permissions now a
 **Not covered:**
 - No test runs two concurrent changes to the same cart. The row locks are relied on and are not proven here.
 - No clean-up job removes expired anonymous carts; that belongs to retention in Stage 12.
+
+## S4.5 — Cart, sign-in and phone verification UI — 2026-12-01
+
+**Decisions adopted by Claude, pending owner review:**
+- **Add to cart:** the product page adds the chosen quantity (1–10) to what is already in the cart, capped at 10, and only for an available option. The header shows "Cart (n)" with the purchasable item count, and "Sign in" or "Sign out".
+- **Cart page:**
+  - lines with unit price, a quantity menu, line total and Remove;
+  - lines no longer for sale are marked "No longer for sale" and cannot change quantity;
+  - the products subtotal, with a note that pickup or delivery details come next.
+- **Continue from the cart:**
+  - without a session, to `/sign-in?next=/checkout`;
+  - with a session but no verified phone, to `/verify-phone?next=/checkout`;
+  - otherwise, to `/checkout` (a placeholder until S4.6).
+- **Sign-in page:** a phone step (`+965` fixed, 8 digits starting with 4, 5, 6 or 9, checked before any request), then a 6-digit code step with `autocomplete="one-time-code"`. Errors are shown in a `role="alert"` region. After success the session and cart are reloaded (the cart merge happens on that request) and the page goes to `next`.
+- **Google and Apple:** their buttons are shown disabled with "not available yet". They need provider registration and real credentials, which is an owner decision.
+- **Phone verification:** `/verify-phone` uses `/auth/phone/request` and `/auth/phone/verify` for a signed-in customer without a verified phone.
+- **Draft text:** added in both languages for review.
+
+**Technical choices:**
+- `next` accepts only same-site paths: it must start with `/`, must not start with `//` or `/\`, must contain no control characters or backslashes, and is at most 200 characters. Anything else goes to `/` (no open redirect).
+- A `StoreProvider` holds the session and the cart.
+- The API client sends JSON with same-origin credentials and accepts an empty `204`.
+- **Development OTP sender:**
+  - `OTP_SENDER=dev-log` makes the API log OTP messages (last four digits of the number and the message text). It is allowed only with `NODE_ENV=development`; any other `NODE_ENV`, or an unknown value, stops the API at start.
+  - The local `app` service now sets `OTP_SENDER=dev-log` and `ALLOWED_ORIGINS=http://127.0.0.1:5173,http://localhost:5173`.
+  - Tests keep the in-memory sender.
+
+**Open for the owner:**
+- The API accepts any E.164 phone number for OTP; only the UI limits it to Kuwait. Restricting the API to `+965` would change S3.3 behaviour and OTP cost exposure, so it is left for an owner decision.
+- Google and Apple provider registration.
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Storefront: `tsc`; lint; Vitest | Lint first reported a control-character regex in `safeNext` and a synchronous `setState` in the store's effect, then a string spread in the replacement. Fixed with a char-code loop and a `then`-only state update; 0 warnings. 30 passed |
+| S1–S12 | UI mutations, each reverted | 11 failed at least one test. S11 (no `204` handling) survived because sign-out ignores the error and reloads the session; a direct client test was added, then S11 failed 1 test. 31 passed |
+| I1 | A full regression showed 25 db test files instead of 26 | The working tree was in detached HEAD at `3d65085` (`git checkout stage-4/storefront~` at 11:28, not run by Claude), so the S4.4 cart files were missing. No data was lost: the branch and `origin` were still at `d5342aa`. No file overlapped with the uncommitted S4.5 changes, and `git switch stage-4/storefront` carried them over. The result from the wrong tree was discarded |
+| T2 | Fresh disposable stack after the switch: API deploy, `db:verify-migrations`, `db:check`, `tsc`, lint, Prettier, build, unit, e2e, `test:db`; storefront `tsc`, lint, Vitest, build; row counts | 30 applied; no difference; all clean; API 92, 4 and 462 (26 files); storefront 31 passed; build exit 0; users, carts and events 0 |
+| I2 | First live check | Port `127.0.0.1:5173` was already used by the owner's own `store-local` stack (started 11:30 from the detached tree). One OTP request (`+96550001234`) reached that app and `store_dev`, creating an OTP challenge and a security event; a second request was refused `403` (bad origin). The owner's containers were not touched. The rebuilt `apps/*/dist` files are also used by that running stack |
+| L1 | Live check inside the disposable `app` container (no published port) | `POST /auth/otp/request` `202`; the code appeared in the `app` log; verify `200` with `__Host-store_session`; `/auth/session` `200` `{"audience":"CUSTOMER","authStrength":"PHONE_OTP","phoneVerified":true}`; `/cart` `200`; bad origin `403`; 0 error lines. `docker cp` into the read-only `app` container was refused, as intended |
+| C1 | `down -v` of the disposable project | Removed; no volume left; 4 `store-local` containers still running |
+
+**Not done:** `test:db` on `store_dev`, because the owner's stack was using it (no database change in this unit). No browser check of the `__Host-` cookies over `http://127.0.0.1` (S4.7).

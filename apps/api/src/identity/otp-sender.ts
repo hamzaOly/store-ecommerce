@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 
 export type OtpLocale = 'ar' | 'en';
 
@@ -32,4 +32,29 @@ export class FakeOtpSender extends OtpSender {
   count(): number {
     return this.sent.length;
   }
+}
+
+export class DevLogOtpSender extends OtpSender {
+  private readonly logger = new Logger('DevLogOtpSender');
+
+  send(message: OtpMessage): Promise<void> {
+    this.logger.warn(`dev OTP to ...${message.to.slice(-4)}: ${message.text}`);
+    return Promise.resolve();
+  }
+}
+
+export function chooseOtpSender(
+  fake: FakeOtpSender,
+  env: NodeJS.ProcessEnv = process.env,
+): OtpSender {
+  if (env.OTP_SENDER === undefined || env.OTP_SENDER === '') {
+    return fake;
+  }
+  if (env.OTP_SENDER !== 'dev-log') {
+    throw new Error('unknown OTP_SENDER');
+  }
+  if (env.NODE_ENV !== 'development') {
+    throw new Error('OTP_SENDER=dev-log needs NODE_ENV=development');
+  }
+  return new DevLogOtpSender();
 }

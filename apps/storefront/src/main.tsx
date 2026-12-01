@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { LocaleProvider } from './i18n/locale';
 import { RouterProvider } from './router';
+import { StoreProvider } from './store';
 import './styles.css';
 
 const root = document.getElementById('root');
@@ -13,7 +14,9 @@ createRoot(root).render(
   <StrictMode>
     <LocaleProvider>
       <RouterProvider>
-        <App />
+        <StoreProvider>
+          <App />
+        </StoreProvider>
       </RouterProvider>
     </LocaleProvider>
   </StrictMode>,
