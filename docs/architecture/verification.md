@@ -3935,3 +3935,24 @@ The testing, backup and commit rules are unchanged. Local tool permissions now a
 | B1 | `npm run build`; `verify_docs.py --scan-arabic` | Build exit 0: JS 223.88 kB (69.54 kB gzip), CSS 12.81 kB (3.51 kB gzip); Arabic scan passed (17 files) |
 
 **Not done:** no browser, axe or performance check (S4.7). No API change in this unit, so no database run.
+
+## Owner decisions on S4.5 and S4.6 open items — 2026-12-01
+
+**Decisions (owner, 2026-12-01):** the owner accepted Claude's recommendations 1, 2, 3 and 5 and refused recommendation 4.
+
+| # | Topic | Decision |
+|---|---|---|
+| 1 | Delivery fee notice (legal and financial wording) | Approved, version `owner-2026-12-01`. AR: «يُضاف رسم توصيل رمزي تحدده شركة التوصيل وتحصّله منك عند الاستلام، وهو غير مشمول في مبلغ التحويل.» EN: "A symbolic delivery fee, set by the delivery company, is collected by them on receipt. It is not included in the transfer amount." No amount and no cap are shown (CR14). The Kuwait legal review before launch is still required |
+| 2 | Finance WhatsApp message template | Approved as previewed in S4.6, with a closing line («أرجو تزويدي بتعليمات الدفع.» / "Please send me the payment instructions.") and item labels shortened to 60 characters |
+| 3 | The two stray rows in `store_dev` from S4.5 (I2) | Delete them |
+| 4 | Restrict OTP to `+965` numbers in the API | **Refused.** The API keeps accepting any E.164 number; only the storefront limits input to Kuwait. The SMS pumping (toll fraud) risk that Claude raised is accepted for now and is to be reviewed with the OTP vendor choice (Stage 14) |
+| 5 | Google and Apple sign-in | Deferred to Stage 13, when a domain, HTTPS callbacks and provider accounts exist. Apple's paid developer account is a separate owner financial decision |
+
+| Step | Action | Result |
+|---|---|---|
+| B1 | Backup of `store_dev` before the deletion | `store_dev-20261201T093551Z.dump`, mode 600, 412199 bytes, 69 tables listed, SHA-256 `1316eb461a6bc52a60b2a3067a1cbe26759b34a62c616d07359742ad0772e4f4` |
+| X1 | Rows found | Exactly one `otp_challenges` row (`01a230be-1350-…`, `SIGN_IN`, created 08:34:52.881 UTC) and one `security_events` row (`01a230be-1354-…`, `auth.otp_sent`, 08:34:52.86 UTC), matching the S4.5 I2 request; 0 users |
+| X2 | First deletion attempt with a temporary table | Refused (`store_migrator` may not create temporary tables) before any deletion; the transaction rolled back, and counts stayed 1 and 1 |
+| X3 | `DO` block as `store_migrator`: delete both rows by id, with each `ROW_COUNT` required to be 1 | `deleted otp=1 event=1`; both tables at 0 |
+| K37 | Retention after B1 | `store_dev-20261201T052239Z.dump` (SHA-256 `f1c4645e…`, as recorded) moved with `mv -n`; `sha256sum -c` OK. 5 active and 37 archived backups. The owner's own `postgres` and `redis` containers were left running |
+| T1 | Storefront after applying 1 and 2: `tsc`; lint; Vitest; build; two mutations (closing line removed; name shortening removed) | `tsc` exit 0; 0 warnings; 42 passed; build exit 0; each mutation failed 1 test |
