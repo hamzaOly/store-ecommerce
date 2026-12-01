@@ -3457,3 +3457,26 @@ Technical decisions under the owner's Stage 3 working rules, applying the owner'
 | K30 | Retention after B1 | `store_dev-20261130T080858Z.dump` (SHA-256 `ae9d9c82…`, as recorded) moved with `mv -n`; `sha256sum -c` OK. 5 active and 30 archived backups. PostgreSQL stopped again |
 
 **Closes:** The S3.5 Low finding on revocation against concurrent sessions.
+
+## Owner decision on network rate limits (Q08) — 2026-12-01
+
+**Decision (owner, 2026-12-01):** Option A, counters in Redis as decision D03 states, and the proposed values unchanged.
+
+| Bucket | Routes | Limit per network address |
+|---|---|---|
+| Staff sign-in | `POST /staff/auth/sign-in` | 20 requests per 15 minutes |
+| Staff step-up | `POST /staff/auth/step-up` | 10 per 15 minutes |
+| Staff invites | `POST /staff/invites/start`, `POST /staff/invites/complete` (shared) | 10 per hour |
+| Customer social sign-in | `POST /auth/social/nonce`, `POST /auth/social/:provider` (shared) | 30 per 15 minutes |
+| Code verification | `POST /auth/otp/verify`, `POST /auth/phone/verify` (shared) | 30 per 15 minutes |
+| Global | every other route | 300 per minute |
+
+**Behaviour:**
+- A request over a limit gets `429 {"error":"rate_limited"}` with `Retry-After` in seconds.
+- If Redis is unavailable, the sign-in and verification buckets fail closed (`503`).
+- The OTP request limits decided on 2026-11-30 stay in PostgreSQL unchanged.
+- The staff account pause (5 failures in 15 minutes) stays as it is.
+
+**Client:** node-redis (`redis` package), following the Stage 1 Redis note that `ioredis` is maintained best-effort. This replaces the `ioredis` name used in the proposal; the owner's choice of Redis is unchanged.
+
+**Open:** The network address is the direct peer address. A reverse proxy in front of the API would make all clients share one address. Trusted proxy handling is decided with the deployment (Stage 13).
