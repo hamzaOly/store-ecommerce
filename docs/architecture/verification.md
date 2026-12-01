@@ -3438,3 +3438,22 @@ Technical decisions under the owner's Stage 3 working rules, applying the owner'
 - Customer order endpoints (Stage 4) need their own ownership tests.
 
 **Limit:** Local synthetic data only; no CI.
+
+## S3.7a — Session revocation clock fix — 2026-12-01
+
+**Change:** Migration `20261201100000_revocation_clock` replaces `staff_grants_revoke_sessions` and `users_revoke_sessions` so they set `revoked_at = clock_timestamp()` instead of `now()`. This closes the Low finding recorded under S3.5. The function bodies and triggers are otherwise unchanged. The application code already used `clock_timestamp()`.
+
+**Test:** `test/db/revocation-clock.db-spec.ts`. Transaction A starts, a second connection opens a session for the same user and commits about 20 ms later, then A disables the user (or revokes the role). The test expects the statement to succeed and no open session to remain.
+
+| Step | Action | Result |
+|---|---|---|
+| N1 | Disposable `store-reset-test`, fresh volume, 28 migrations (old functions); new test | 2 failed: `violates check constraint "user_sessions_revoked_at_check"` (the finding reproduced) |
+| E1 | Migration deployed on the same database; new test; function bodies | `OK: 29 migrations, 29 applied`; 2 passed; both bodies use `clock_timestamp()` and no `now()` |
+| N2 | Negative control: `DROP TRIGGER users_revoke_sessions` and `user_roles_revoke_sessions`; new test | 2 failed (open session remained) |
+| T1 | Fresh disposable volume: deploy; `db:verify-migrations`; `db:check`; `tsc --noEmit`; lint; Prettier; unit; e2e; `test:db`; row counts | 29 applied; `No difference detected.`; `tsc` exit 0; `Found 0 warnings and 0 errors.` (79 files); Prettier clean; 69, 3 and 432 passed (21 files); users, sessions and roles 0 |
+| C1 | `down -v` of the disposable project | 5 removed; no `store-reset-test` volume left |
+| B1 | Backup of `store_dev` before applying | `store_dev-20261201T045516Z.dump`, mode 600, 410795 bytes, 69 tables listed, SHA-256 `1a04a30eff7b3568ce3b9908e05619bb6c785dad65d3da1ffb5ff1b785a82450` |
+| D1 | `db:deploy`; `db:verify-migrations`; `db:check`; `test:db` on `store_dev`; row counts | `OK: 29 migrations, 29 applied`; no difference; 432 passed (21 files); users, sessions, roles and orders 0 |
+| K30 | Retention after B1 | `store_dev-20261130T080858Z.dump` (SHA-256 `ae9d9c82…`, as recorded) moved with `mv -n`; `sha256sum -c` OK. 5 active and 30 archived backups. PostgreSQL stopped again |
+
+**Closes:** The S3.5 Low finding on revocation against concurrent sessions.
