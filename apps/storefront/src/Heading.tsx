@@ -1,9 +1,14 @@
 import { useEffect, useRef, type ReactNode } from 'react';
+import { useRouter } from './router';
 
 export function PageHeading({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLHeadingElement>(null);
+  const { navigated } = useRouter();
+  const first = useRef(navigated);
   useEffect(() => {
-    ref.current?.focus();
+    if (first.current) {
+      ref.current?.focus();
+    }
   }, []);
   return (
     <h1

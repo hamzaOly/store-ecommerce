@@ -103,7 +103,11 @@ export function listHref(query: ListQuery): string {
   return text === '' ? '/' : `/?${text}`;
 }
 
-type RouterValue = { route: Route; navigate: (to: string) => void };
+type RouterValue = {
+  route: Route;
+  navigate: (to: string) => void;
+  navigated: boolean;
+};
 
 const RouterContext = createContext<RouterValue | null>(null);
 
@@ -113,9 +117,13 @@ function current(): Route {
 
 export function RouterProvider({ children }: { children: ReactNode }) {
   const [route, setRoute] = useState<Route>(current);
+  const [navigated, setNavigated] = useState(false);
 
   useEffect(() => {
-    const onPop = () => setRoute(current());
+    const onPop = () => {
+      setRoute(current());
+      setNavigated(true);
+    };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);
@@ -123,10 +131,14 @@ export function RouterProvider({ children }: { children: ReactNode }) {
   const navigate = useCallback((to: string) => {
     window.history.pushState(null, '', to);
     setRoute(current());
+    setNavigated(true);
     window.scrollTo?.(0, 0);
   }, []);
 
-  const value = useMemo(() => ({ route, navigate }), [route, navigate]);
+  const value = useMemo(
+    () => ({ route, navigate, navigated }),
+    [route, navigate, navigated],
+  );
   return (
     <RouterContext.Provider value={value}>{children}</RouterContext.Provider>
   );
