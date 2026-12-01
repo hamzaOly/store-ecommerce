@@ -4010,3 +4010,20 @@ The testing, backup and commit rules are unchanged. Local tool permissions now a
 ## Owner acceptance of Stage 4 — 2026-12-01
 
 **Decision (owner, 2026-12-01):** Stage 4 accepted, and a pull request from `stage-4/storefront` to `main` requested for review. Merging into `main` needs a separate owner decision. The DESIGN.md (brand style) is still pending from the owner and is not part of Stage 4.
+
+## Branch incident during S4.7 — 2026-12-01
+
+**What happened:**
+- At 13:01, `git checkout stage-4/storefront~` was run in the working copy, not by Claude, as at 11:28.
+- The S4.7 commits and the Stage 4 acceptance record (`680c255` to `d7922ef`) were then made on a detached HEAD based on `8e9e817`.
+- `git push origin stage-4/storefront` pushed nothing new, because the branch was still at `22e522c`.
+- The detached work also lacked `22e522c`'s record section.
+
+**Recovery:**
+- The detached HEAD was saved as branch `rescue/s4-7`, kept until the owner decides about it.
+- The seven commits were cherry-picked onto `stage-4/storefront`. The only conflict was in `verification.md`; both sections were kept.
+- `git diff rescue/s4-7 stage-4/storefront` showed only the restored 21-line record section, so the tested code is identical.
+
+**Found on the way:** `verify_docs.py` failed because `22e522c` had quoted Arabic text in this file, breaking rule V55. The check had not been run after that commit. It was fixed in a separate commit, and all three checks then passed (default, `--self-test` with 2616 checks, `--scan-arabic` with 0 lines).
+
+**Prevention:** Claude now checks `git branch --show-current` before each commit and push, and runs `verify_docs.py` after each documentation change.
