@@ -3826,3 +3826,21 @@ The testing, backup and commit rules are unchanged. Local tool permissions now a
     - U9: modifier clicks taken over by the router;
     - U11: the previous page's result shown while the next one loads.
   - Two tests were added for them, and both mutations then failed 1 test. Total: 19 passed.
+
+## S4.4 decisions — adopted by Claude, pending owner review (2026-12-01)
+
+| # | Topic | Decision |
+|---|---|---|
+| 1 | Anonymous cart lifetime | 30 days, extended on every change. It is kept in an `HttpOnly` `__Host-store_cart` cookie (`SameSite=Lax`); the database stores only its SHA-256 |
+| 2 | Quantity per line | 1 to 10 |
+| 3 | Lines per cart | At most 50 different variants |
+| 4 | Stock cap (owner merge rule "capped by stock") | A warehouse-only variant cannot exceed its free stock at active locations. The refusal (`quantity_unavailable`) carries no number. Supplier and hybrid variants are capped by the line limit only. The binding stock check stays at order confirmation (CR07, Stage 6) |
+| 5 | When the merge happens | On the first cart request made with a customer session while an anonymous cart cookie is present. That request normally follows sign-in straight away. The anonymous cart is then deleted and its cookie cleared |
+| 6 | Merge result | Quantities of the same variant are added and capped (rule 2 and rule 4). New lines beyond 50 are dropped. Lines that are no longer for sale are not carried over |
+| 7 | Lines that stop being for sale | They stay in the cart, marked `purchasable: false`, and are left out of the products subtotal |
+| 8 | Totals | The cart shows only the products subtotal from current server prices. No fees or delivery amounts (financial policy, not decided here) |
+
+**Technical rules:**
+- The client never sends prices; any field other than `quantity` is refused.
+- A cookie token the server did not issue, or one that has expired, never becomes a cart: a new random token is issued instead.
+- Unknown and unpurchasable variants get the same `409 unavailable`.
