@@ -3694,3 +3694,37 @@ The owner merged pull request #5 (`stage-3/app-runtime`, head `f88f4c0`) into `m
 - **Anonymous cart merge at sign-in:** if the customer already has a saved cart, the items are merged and the quantities added. Each line is capped by stock and the quantity limit. The price always comes from the server.
 - **Scaffold files:** `app.controller.ts`, `app.service.ts` and `app.controller.spec.ts` are removed in S4.1.
 - **Merge record:** the Stage 3 merge is recorded as the first commit on `stage-4/storefront` instead of a separate pull request.
+
+## S4.1 — Storefront scaffold — 2026-12-01
+
+**Design decisions:**
+- **App:** `apps/storefront`, separate from the API.
+- **Pinned versions:** React and React DOM 19.1.10, Vite 8.3.8, `@vitejs/plugin-react` 6.3.0, Tailwind CSS and `@tailwindcss/vite` 4.3.5, `@fontsource/ibm-plex-sans-arabic` 5.3.0.
+- **Dev tools:** TypeScript 6.0.3, Vitest 4.1.12, oxlint 1.95.0 with `oxlint-tsgolint` 7.0.2008, and Prettier 3.10.1, all as in the API. Also jsdom 31.0.1 and Testing Library (react 16.3.3, dom 10.4.2, jest-dom 7.0.1).
+- **Version rule:** each package is the newest version published on or before 2026-11-17, two weeks before this unit. TypeScript, Vitest, oxlint and Prettier match the API versions instead.
+- **Install:** with `--ignore-scripts`. The only package with an install script is `fsevents`, which is macOS only and not installed on Linux.
+- **Licences:** MIT for most packages. Also OFL-1.1 (the font), Apache-2.0, ISC, BSD, 0BSD and BlueOak-1.0.0. 12 packages are MPL-2.0 (expected from Tailwind's CSS engine; file-level copyleft, no effect on our code; noted for the Stage 14 licence review).
+- **Container:** a `web` tooling service with the same image and restrictions as `api` (read-only root, `cap_drop: ALL`, `no-new-privileges`) and `network_mode: none`. `compose.tooling.yaml` gives it the `egress` network only for installs.
+- **Locale:** Arabic RTL is the default, with English LTR. The choice is kept in `localStorage` (key `store.locale`). Blocked or bad storage falls back to Arabic. `<html lang dir>` and the page title follow the locale.
+- **Money:** `formatKwd` takes integer fils and refuses anything else. It shows three decimals with Latin digits in both locales. The digit style is a content choice for the owner's review.
+- **Accessibility:**
+  - a skip link to `<main>`;
+  - landmarks;
+  - a 44 px minimum target on the language button;
+  - focus outlines;
+  - colour contrast of at least 6.9:1 for text and accent on white.
+- **Lint:** the `jsx-a11y` and React plugins, `react/button-has-type`, and `--deny-warnings`.
+- **API:** the unused scaffold files `app.controller.ts`, `app.service.ts` and `app.controller.spec.ts` were removed (owner decision).
+
+**Draft text (for owner review):** the store name placeholder, the language switch, the greeting, the Kuwait-only and KWD line, and a notice that no order or payment can be completed yet.
+
+| Step | Action | Result |
+|---|---|---|
+| I1 | `npm install --save-exact --ignore-scripts` (tooling override); `npm audit`; install scripts; licences | 0 vulnerabilities; only `fsevents` has a script; licence counts as above |
+| T1 | Storefront: `tsc --noEmit`; lint; Prettier; `vitest run`; `vite build` | `tsc` exit 0; `Found 0 warnings and 0 errors.` (151 rules); Prettier clean; 8 passed; build: JS 185.91 kB (59.33 kB gzip), CSS 8.38 kB (2.58 kB gzip), font files 43–47 kB each |
+| L1 | First lint: `--type-aware` without `oxlint-tsgolint` | Failed to find the type-aware linter; `oxlint-tsgolint` 7.0.2008 added (as in the API) |
+| L2 | Lint control: an `<img>` without `alt` | Reported only as a warning with exit 0; `--deny-warnings` and `react/button-has-type` added. Then exit 1 with `jsx-a11y(alt-text)`, and exit 1 with `react(button-has-type)` for a button without `type`; clean code exit 0 |
+| W1–W8 | Mutations, each reverted: no `dir`; locale not saved; storage errors not caught; non-integer fils accepted; two decimals; Arabic-Indic digits; skip link target changed; a missing English key | All failed at least one test |
+| A1 | API after the scaffold removal: `tsc`; lint; unit; e2e; build | `tsc` exit 0; 0 warnings and 0 errors; 78 passed (the removed scaffold test was 1); 4 passed (`/` still returns 404); build exit 0 |
+
+**Not yet:** no browser run, no axe run and no performance measurement; these come with Playwright in S4.7. The page has no API calls yet.

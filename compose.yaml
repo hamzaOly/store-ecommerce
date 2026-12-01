@@ -100,6 +100,29 @@ services:
     logging: *default-logging
     restart: "no"
 
+  web:
+    image: store-local/api-tools:node24.22.3-npm12.2.3
+    profiles: ["tools"]
+    # Rootless bind mount
+    user: "0:0"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    working_dir: /workspace/apps/storefront
+    environment:
+      HOME: /tmp
+      NPM_CONFIG_CACHE: /npm-cache
+      NPM_CONFIG_UPDATE_NOTIFIER: "false"
+      NPM_CONFIG_FUND: "false"
+    volumes:
+      - ./apps/storefront:/workspace/apps/storefront
+      - npm-cache:/npm-cache
+    tmpfs:
+      - /tmp
+    network_mode: none
+    logging: *default-logging
+    restart: "no"
+
   app:
     image: store-local/api-tools:node24.22.3-npm12.2.3
     profiles: ["app"]
