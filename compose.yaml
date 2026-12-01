@@ -184,6 +184,30 @@ services:
     logging: *default-logging
     restart: "no"
 
+  e2e:
+    image: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
+    profiles: ["e2e"]
+    user: "1001:1001"
+    command: ["npx", "playwright", "test"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    working_dir: /workspace/apps/storefront
+    environment:
+      HOME: /tmp
+      E2E_BASE_URL: http://localhost:5173
+      NPM_CONFIG_UPDATE_NOTIFIER: "false"
+    volumes:
+      - ./apps/storefront:/workspace/apps/storefront:ro
+    tmpfs:
+      - /tmp
+    shm_size: 512m
+    network_mode: "service:storefront"
+    depends_on:
+      - storefront
+    logging: *default-logging
+    restart: "no"
+
 secrets:
   postgres_password:
     file: ./.secrets/postgres_password.txt
