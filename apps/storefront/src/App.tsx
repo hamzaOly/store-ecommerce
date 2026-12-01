@@ -1,7 +1,12 @@
 import { useLocale } from './i18n/locale';
+import { CatalogPage } from './pages/CatalogPage';
+import { NotFoundPage } from './pages/NotFoundPage';
+import { ProductPage } from './pages/ProductPage';
+import { Link, useRouter } from './router';
 
 export function App() {
   const { locale, setLocale, t } = useLocale();
+  const { route } = useRouter();
   return (
     <div className="min-h-dvh bg-surface text-ink">
       <a
@@ -11,8 +16,10 @@ export function App() {
         {t('app.skip')}
       </a>
       <header className="border-b border-line">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3">
-          <p className="text-lg font-semibold">{t('app.name')}</p>
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
+          <Link to="/" className="text-lg font-semibold">
+            {t('app.name')}
+          </Link>
           <button
             type="button"
             lang={locale === 'ar' ? 'en' : 'ar'}
@@ -23,16 +30,16 @@ export function App() {
             {t('nav.language')}
           </button>
         </div>
-      </header>
-      <main id="main" className="mx-auto max-w-5xl px-4 py-8">
-        <h1 className="text-2xl font-semibold">{t('home.greeting')}</h1>
-        <p className="mt-3 text-subtle">{t('home.market')}</p>
-        <p
-          role="note"
-          className="mt-6 rounded border border-line bg-muted px-4 py-3 text-sm"
-        >
+        <p role="note" className="bg-muted px-4 py-2 text-center text-sm">
           {t('home.notice')}
         </p>
+      </header>
+      <main id="main" className="mx-auto max-w-6xl px-4 py-6">
+        {route.name === 'list' && <CatalogPage query={route.query} />}
+        {route.name === 'product' && (
+          <ProductPage key={route.slug} slug={route.slug} />
+        )}
+        {route.name === 'notFound' && <NotFoundPage />}
       </main>
     </div>
   );

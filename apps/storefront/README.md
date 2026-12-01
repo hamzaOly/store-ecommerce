@@ -13,6 +13,26 @@ docker compose --profile tools run --rm --no-deps web npm run build
 docker compose -f compose.yaml -f compose.tooling.yaml --profile tools run --rm --no-deps web npm install
 ```
 
+## Viewing it locally
+
+Build both apps, then start the API and the preview server. The page is published on `127.0.0.1:5173` only:
+
+```sh
+docker compose --profile tools run --rm --no-deps api npm run build
+docker compose --profile tools run --rm --no-deps web npx vite build
+docker compose --profile app --profile web up -d app storefront
+```
+
+Open http://127.0.0.1:5173. Requests to `/api/...` go through Vite's proxy to the `app` container on the internal `front` network. Stop the containers with `docker compose --profile app --profile web stop app storefront`.
+
+## Pages
+
+- `/`: the catalog. The query parameters `q`, `category`, `sort` and `page` match the API.
+- `/p/<slug>`: a product.
+- Anything else shows the not-found page.
+
+Focus moves to the page title when the page changes.
+
 ## Conventions
 
 - **Text:** every visible string comes from `src/i18n/messages.ts`. Both locales must have the same keys, and a unit test checks this. Arabic is the default. The owner reviews and approves all text.

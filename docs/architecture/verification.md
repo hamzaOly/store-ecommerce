@@ -3780,3 +3780,30 @@ The testing, backup and commit rules are unchanged. Local tool permissions now a
 **Not covered:**
 - No currency other than KWD exists to test the currency filter.
 - No index supports the search yet. It scans the active products, which is acceptable for the synthetic catalog size; an expression index on `search_normalize` can follow once there is real data.
+
+## S4.3 — Catalog UI — 2026-12-01
+
+**Decisions adopted by Claude, pending owner review:**
+- **Pages:** `/` is the catalog. It has a category list (with subcategories indented), a search form, a sort menu, product cards and previous/next pagination. `/p/<slug>` is a product page with a variant choice, the selected price and availability. Any other path shows a not-found page.
+- **Card price:** shown as "From <price>", because a card shows the lowest current variant price.
+- **Images:** grey placeholders until Stage 5.
+- **Draft text:** added in both languages for the owner's review.
+
+**Technical choices:**
+- **Router:** a small in-house router (`history.pushState`, back and forward through `popstate`, links that keep modifier-click behaviour), so no new dependency.
+- **API calls:** same-origin `/api` requests through Vite's proxy, with no credentials beyond same-origin.
+- **Loading:** a `useLoad` hook cancels stale requests and keeps the result per request key.
+- **Accessibility:** focus moves to the page title when the page changes, but not when the sort or filter changes. The result count is announced politely. The search uses the HTML `search` element. Errors use `role="alert"` with a retry button. Targets are at least 44 px.
+- **Compose:**
+  - A `storefront` service (profile `web`) runs `vite preview` read-only as uid 1000, published on `127.0.0.1:5173` only.
+  - The `app` service joins a new internal network `front` shared with `storefront`.
+  - `storefront` also joins `edge`, a non-internal network needed to publish a port, so it has outbound internet access. It serves static files only and holds no secrets. The `app` still has no outbound access.
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | `tsc`; lint; Vitest | `tsc` exit 0; lint first reported 4 warnings (synchronous `setState` in an effect, a missing hook dependency, `role="search"` instead of `<search>`, and `sort()` without a comparator). After `useLoad` was rewritten to derive the loading state from the request key and the other fixes: 0 warnings; 17 passed |
+| T2 | Tests cover | Route parsing and query cleaning; Arabic listing with KWD prices and availability; search, category and sort through the URL with the exact API calls; pagination and the browser back button; the error state with a working retry and the empty state; the product page with variant switching and title focus; not found for an unknown product or path; locale switching and message placeholder parity |
+| B1 | `vite build` | JS 199.22 kB (63.23 kB gzip), CSS 11.32 kB (3.22 kB gzip) |
+| R1 | Disposable stack: `app` and `storefront` running; `curl` from the host | `/` `200 text/html` with `<html lang="ar" dir="rtl">`; `/api/catalog/products` `200` through the proxy; `/p/some-product` `200` (SPA fallback); `storefront` reaches the internet, `app` does not; then `down -v` with no volume left |
+
+**Not yet:** no browser rendering, axe or performance run (S4.7). No product images (Stage 5).

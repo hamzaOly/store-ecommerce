@@ -11,6 +11,7 @@ import {
   DIRECTION,
   LOCALES,
   MESSAGES,
+  interpolate,
   type Locale,
   type MessageKey,
 } from './messages';
@@ -20,7 +21,7 @@ const STORAGE_KEY = 'store.locale';
 type LocaleContextValue = {
   locale: Locale;
   setLocale: (next: Locale) => void;
-  t: (key: MessageKey) => string;
+  t: (key: MessageKey, vars?: Record<string, string | number>) => string;
 };
 
 const LocaleContext = createContext<LocaleContextValue | null>(null);
@@ -69,7 +70,11 @@ export function LocaleProvider({
   }, []);
 
   const value = useMemo<LocaleContextValue>(
-    () => ({ locale, setLocale, t: (key) => MESSAGES[locale][key] }),
+    () => ({
+      locale,
+      setLocale,
+      t: (key, vars) => interpolate(MESSAGES[locale][key], vars),
+    }),
     [locale, setLocale],
   );
 

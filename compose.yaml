@@ -148,11 +148,37 @@ services:
     networks:
       - db
       - cache
+      - front
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
+    logging: *default-logging
+    restart: "no"
+
+  storefront:
+    image: store-local/api-tools:node24.22.3-npm12.2.3
+    profiles: ["web"]
+    user: "1000:1000"
+    command: ["node", "node_modules/vite/bin/vite.js", "preview", "--configLoader", "runner", "--host", "0.0.0.0", "--port", "5173", "--strictPort"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    working_dir: /workspace/apps/storefront
+    environment:
+      HOME: /tmp
+    volumes:
+      - ./apps/storefront:/workspace/apps/storefront:ro
+    tmpfs:
+      - /tmp
+    ports:
+      - "127.0.0.1:5173:5173"
+    networks:
+      - front
+      - edge
+    depends_on:
+      - app
     logging: *default-logging
     restart: "no"
 
@@ -185,3 +211,6 @@ networks:
     internal: true
   cache:
     internal: true
+  front:
+    internal: true
+  edge: {}
