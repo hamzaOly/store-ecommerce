@@ -3641,3 +3641,56 @@ All seven units (S3.1–S3.7) are implemented, tested, committed and pushed on `
 |---|---|---|
 | P1 | `verify_docs.py`: default, `--self-test`, `--scan-arabic` | PASS, exit 0; 2616 self-checks passed; 16 technical files, 0 Arabic lines |
 | P2 | Branch state against `origin/main` | 25 commits ahead, 0 behind |
+
+## Stage 3 merge to `main` — 2026-12-01
+
+The owner merged pull request #5 (`stage-3/app-runtime`, head `f88f4c0`) into `main` on 2026-12-01 at 06:35 UTC. Merge commit `8a1b583`. `gh pr view 5` shows `MERGED`, and `origin/main` contains every branch commit (0 commits ahead after the merge). Stage 3 is accepted and merged.
+
+## Owner decisions for Stage 4 — 2026-12-01
+
+**Authorization (owner, 2026-12-01):** Stage 4 is authorized under the same terms as Stage 3:
+- Work on the branch `stage-4/storefront`, with a commit and push after every step.
+- Record every decision here.
+- Stop and ask only for: `main` or a merge; a force push or a deletion; a change to a Stage 0 decision; a business decision; or a failing test that cannot be fixed.
+
+**Scope (release v1.5, Stage 4 row):**
+- A Kuwait-only storefront and cart.
+- Pickup or delivery, with an address.
+- The symbolic carrier delivery-fee notice.
+- The greeting and the prefilled WhatsApp link.
+- Arabic RTL and English LTR, mobile first, WCAG 2.2 AA target.
+- No durable order (Stage 6) and no claim of live payment (Stage 7).
+
+**Units:**
+
+| Unit | Content |
+|---|---|
+| S4.1 | Storefront scaffold, locales and directions, container, design tokens |
+| S4.2 | Public catalog API |
+| S4.3 | Catalog UI |
+| S4.4 | Anonymous cart API with server prices, and the merge rule |
+| S4.5 | Cart UI, sign-in and phone verification UI |
+| S4.6 | Checkout presentation: fulfilment choice, address, fee notice, split-delivery and supplier-confirmation fixtures, WhatsApp message preview |
+| S4.7 | Accessibility, performance, E2E and security review |
+
+**Q12 answered (owner, 2026-12-01):**
+
+| Item | Decision |
+|---|---|
+| Supported browsers and devices | Last two versions of Safari on iOS and of Chrome on Android; Chrome, Edge, Firefox and Safari on desktop; smallest width 360 px |
+| Performance budget | On a mid-range phone over 4G: LCP under 2.5 s, INP under 200 ms, CLS under 0.1; first-page JavaScript under 200 KB compressed |
+| Accessibility evidence | Automated axe checks on every page, keyboard checks in both directions and contrast checks; screen reader testing by hand in Stage 13 |
+| Content and translation | The owner owns the Arabic and English text; Claude drafts it and the owner reviews and approves it |
+
+**Tools (owner, 2026-12-01):**
+- Vite with React and TypeScript, in a separate app.
+- Tailwind CSS with direction-aware logical utilities.
+- Small in-house translation files, with no i18n library.
+- Playwright for E2E tests.
+
+**Visual identity (owner, 2026-12-01):** A neutral temporary identity, with a self-hosted open-source Arabic and Latin font (IBM Plex Sans Arabic, OFL). The final name, logo and colours must be approved before Stage 13.
+
+**Earlier open items decided (owner, 2026-12-01):**
+- **Anonymous cart merge at sign-in:** if the customer already has a saved cart, the items are merged and the quantities added. Each line is capped by stock and the quantity limit. The price always comes from the server.
+- **Scaffold files:** `app.controller.ts`, `app.service.ts` and `app.controller.spec.ts` are removed in S4.1.
+- **Merge record:** the Stage 3 merge is recorded as the first commit on `stage-4/storefront` instead of a separate pull request.
