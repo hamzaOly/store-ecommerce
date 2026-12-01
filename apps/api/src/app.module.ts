@@ -4,12 +4,14 @@ import { CryptoModule } from './crypto/crypto.module.js';
 import { DatabaseModule } from './database/database.module.js';
 import { HealthController } from './health/health.controller.js';
 import { IdentityModule } from './identity/identity.module.js';
+import { RateLimitModule } from './ratelimit/rate-limit.module.js';
 import { StaffModule } from './staff/staff.module.js';
 
 @Module({
   imports: [
     DatabaseModule,
     CryptoModule,
+    RateLimitModule,
     IdentityModule,
     AuthModule,
     StaffModule,

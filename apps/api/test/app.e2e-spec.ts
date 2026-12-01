@@ -4,11 +4,15 @@ import request from 'supertest';
 import { App } from 'supertest/types.js';
 import { AppModule } from './../src/app.module.js';
 import { PrismaService } from './../src/database/prisma.service.js';
+import { RATE_LIMIT_STORE } from '../src/ratelimit/rate-limits.js';
+import { MemoryRateLimitStore } from './support/memory-rate-limit.js';
 
 async function start(ok: boolean): Promise<INestApplication<App>> {
   const moduleFixture: TestingModule = await Test.createTestingModule({
     imports: [AppModule],
   })
+    .overrideProvider(RATE_LIMIT_STORE)
+    .useValue(new MemoryRateLimitStore())
     .overrideProvider(PrismaService)
     .useValue({
       client: {

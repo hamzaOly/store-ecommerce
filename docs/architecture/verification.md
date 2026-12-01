@@ -3480,3 +3480,34 @@ Technical decisions under the owner's Stage 3 working rules, applying the owner'
 **Client:** node-redis (`redis` package), following the Stage 1 Redis note that `ioredis` is maintained best-effort. This replaces the `ioredis` name used in the proposal; the owner's choice of Redis is unchanged.
 
 **Open:** The network address is the direct peer address. A reverse proxy in front of the API would make all clients share one address. Trusted proxy handling is decided with the deployment (Stage 13).
+
+## S3.7b — Network rate limits in Redis — 2026-12-01
+
+**Design decisions:**
+- **Client:** `@redis/client` 6.3.1, exact version, MIT, no dependencies and no install scripts, published 2026-10-29. Its two peer dependencies are optional and were not installed. The `redis` 6.4.0 bundle was published 2026-11-23 and adds four module packages that are not needed.
+- **Counting:** fixed window per bucket and network fingerprint, done in one Lua script: `INCR`, then `PEXPIRE` when the key has no expiry. Every request counts, not only failures. The key uses the HMAC network fingerprint from S3.3, so Redis never holds a raw address.
+- **Guard:** a global guard (`RateLimitGuard`) runs before the origin check, so rejected-origin requests count too. Calls to Redis time out after 1 second. The client does not queue commands while disconnected and reconnects with backoff.
+- **Failure mode:** the five sign-in and verification buckets fail closed with `503`; the global bucket fails open with a logged warning, so `/health` and read routes stay available while Redis is down.
+- **Compose:** `app` joins the `cache` network, depends on a healthy `redis` and gets the `redis_app_password` secret, as does `api`. `.secrets/redis_app_password.txt` changed from mode 600 to 644, like the other secrets the `app` user (uid 1000 in rootless Docker) reads. The `.secrets` directory stays at mode 700. The value was not printed.
+- **Tests:** tests that build `AppModule` use an in-memory store. `staff.db-spec.ts` also uses raised limits, because its sign-in flows exceed 20 requests from one address. The real limits are tested in `rate-limits.db-spec.ts`.
+
+| Step | Action | Result |
+|---|---|---|
+| I1 | `npm install --save-exact @redis/client@6.3.1` (tooling override); `npm ls`; production `npm audit` | Exit 0; only `@redis/client@6.3.1` added; peers not installed. The audit shows 1 critical, `cross-spawn` 7.0.6 (command injection on Windows), already in the lock file before this install and not related to it |
+| T1 | Fresh disposable stack (PostgreSQL and Redis): `tsc --noEmit`; lint; Prettier; unit; e2e; `test:db` | `tsc` first failed on a type cast in the new unit test (fixed). `test:db` first failed 9 tests in `staff.db-spec.ts` with `429` (the limit working on that file's flows; fixed with raised limits for that file only). Then: `tsc` exit 0; `Found 0 warnings and 0 errors.`; Prettier clean; 75, 3 and 437 passed (22 files) |
+| M1–M10 | Mutations, each reverted: decorator removed; off by one; fail-closed ignored; value 21; key without network; separate verification buckets; no `Retry-After`; global fail-closed; module not registered; expiry removed | All failed at least one test, except the expiry removal: the script set the expiry in two places. The duplicate was removed; the expiry mutation (M4c) then failed 1 test |
+| R1 | `app` container from this build, Redis up, then stopped, then started | Redis up: `/health` `200`, `POST /staff/auth/sign-in` without origin `403` (the rate guard reached Redis first). Redis stopped: `/health` `200`, sign-in `503 {"error":"unavailable"}`, warnings logged for both buckets. Redis started again: sign-in `403` (reconnected) |
+| T2 | Fresh disposable stack: deploy; `db:verify-migrations`; `db:check`; `tsc`; lint; Prettier; build; unit; e2e; `test:db`; row counts | 29 applied; no difference; all clean; 75, 3 and 437 passed; users, sessions, security events, audit and OTP rows 0 |
+| C1 | `down -v` of the disposable project | Removed; no `store-reset-test` volume left |
+| B1 | Backup of `store_dev` (no migration) | `store_dev-20261201T051247Z.dump`, mode 600, 410918 bytes, 69 tables listed, SHA-256 `cc93c883f19696cc4d52df92c9e67ab42a7fe9acb7ffc671021824f86f9f207b` |
+| D1 | `db:verify-migrations`; `test:db` on `store_dev` with Redis; row counts | `OK: 29 migrations, 29 applied`; 437 passed (22 files); users, sessions, security events and audit 0 |
+| K31 | Retention after B1 | `store_dev-20261130T111853Z.dump` (SHA-256 `cd581fa1…`, as recorded) moved with `mv -n`; `sha256sum -c` OK. 5 active and 31 archived backups. PostgreSQL and Redis stopped |
+
+**Closes:** Rate limits by network address on staff sign-in, step-up and invites, customer social sign-in, code verification and all other routes.
+
+**Open:**
+- Trusted proxy handling (Stage 13).
+- The `store_app` Redis ACL allows all non-dangerous commands on all keys. Narrowing it to the `rl:` prefix and the commands used is left for when the cache use is known.
+- `cross-spawn` 7.0.6 advisory (Windows only; the runtime is Linux). Review in the dependency stage.
+
+**Limit:** Local synthetic data only; no load test; no CI.

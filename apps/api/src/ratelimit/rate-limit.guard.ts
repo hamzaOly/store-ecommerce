@@ -1,0 +1,77 @@
+import {
+  CanActivate,
+  ExecutionContext,
+  HttpException,
+  HttpStatus,
+  Inject,
+  Injectable,
+  Logger,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
+import type { Request, Response } from 'express';
+import { NetworkFingerprint } from '../crypto/network.js';
+import {
+  RATE_LIMIT_KEY,
+  RATE_LIMIT_POLICIES,
+  RATE_LIMIT_STORE,
+  type Bucket,
+  type Hit,
+  type Limit,
+  type RateLimitStore,
+} from './rate-limits.js';
+
+@Injectable()
+export class RateLimitGuard implements CanActivate {
+  private readonly logger = new Logger(RateLimitGuard.name);
+
+  constructor(
+    private readonly reflector: Reflector,
+    private readonly fingerprint: NetworkFingerprint,
+    @Inject(RATE_LIMIT_STORE) private readonly store: RateLimitStore,
+    @Inject(RATE_LIMIT_POLICIES)
+    private readonly limits: Readonly<Record<Bucket, Limit>>,
+  ) {}
+
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    const bucket =
+      this.reflector.getAllAndOverride<Bucket | undefined>(RATE_LIMIT_KEY, [
+        context.getHandler(),
+        context.getClass(),
+      ]) ?? 'global';
+    const limit = this.limits[bucket];
+    const http = context.switchToHttp();
+    const req = http.getRequest<Request>();
+    const network = this.fingerprint
+      .of(req.socket.remoteAddress ?? 'unknown')
+      .toString('hex');
+    let hit: Hit;
+    try {
+      hit = await this.store.hit(
+        `rl:${bucket}:${network}`,
+        limit.windowSeconds * 1000,
+      );
+    } catch (err) {
+      this.logger.warn(
+        `rate limit store unavailable (${bucket}): ${(err as Error).message}`,
+      );
+      if (limit.failClosed) {
+        throw new ServiceUnavailableException({ error: 'unavailable' });
+      }
+      return true;
+    }
+    if (hit.count > limit.max) {
+      http
+        .getResponse<Response>()
+        .setHeader(
+          'Retry-After',
+          String(Math.max(1, Math.ceil(hit.ttlMs / 1000))),
+        );
+      throw new HttpException(
+        { error: 'rate_limited' },
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+    return true;
+  }
+}

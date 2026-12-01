@@ -15,6 +15,14 @@ import {
   StaffClock,
 } from '../../src/staff/staff-auth.service.js';
 import { fromBase32, totpAt } from '../../src/staff/totp.js';
+import {
+  RATE_LIMIT_POLICIES,
+  RATE_LIMIT_STORE,
+} from '../../src/ratelimit/rate-limits.js';
+import {
+  MemoryRateLimitStore,
+  RELAXED_LIMITS,
+} from '../support/memory-rate-limit.js';
 
 const ORIGIN = 'https://admin.store.test';
 const COOKIE = '__Host-store_staff';
@@ -169,6 +177,10 @@ describe('staff sign-in, MFA and recovery over HTTP (db)', () => {
     });
     await migrator.connect();
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(RATE_LIMIT_STORE)
+      .useValue(new MemoryRateLimitStore())
+      .overrideProvider(RATE_LIMIT_POLICIES)
+      .useValue(RELAXED_LIMITS)
       .overrideProvider(StaffClock)
       .useValue(clock)
       .compile();

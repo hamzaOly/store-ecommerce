@@ -12,6 +12,8 @@ import {
   databaseOptions,
 } from '../../src/database/prisma.service.js';
 import type { PrismaClient } from '../../src/generated/prisma/client.js';
+import { RATE_LIMIT_STORE } from '../../src/ratelimit/rate-limits.js';
+import { MemoryRateLimitStore } from '../support/memory-rate-limit.js';
 
 const A = '0196f1d2-7c3a-7b2e-8a4f-1c2d3e4f5a6b';
 const B = '0196f1d2-7c3a-7b2e-8a4f-1c2d3e4f5a6c';
@@ -122,7 +124,10 @@ describe('health endpoint with the real database (db)', () => {
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
-    }).compile();
+    })
+      .overrideProvider(RATE_LIMIT_STORE)
+      .useValue(new MemoryRateLimitStore())
+      .compile();
     app = moduleRef.createNestApplication<INestApplication<App>>();
     await app.init();
   });

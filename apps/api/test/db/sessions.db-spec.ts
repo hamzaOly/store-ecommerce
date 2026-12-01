@@ -19,6 +19,8 @@ import {
   TEST_AUDIENCE,
   testKey,
 } from '../support/test-tokens.js';
+import { RATE_LIMIT_STORE } from '../../src/ratelimit/rate-limits.js';
+import { MemoryRateLimitStore } from '../support/memory-rate-limit.js';
 
 const ORIGIN = 'https://store.test';
 const COOKIE = '__Host-store_session';
@@ -125,6 +127,8 @@ describe('customer sessions over HTTP (db)', () => {
     });
     await migrator.connect();
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(RATE_LIMIT_STORE)
+      .useValue(new MemoryRateLimitStore())
       .overrideProvider(IdTokenVerifier)
       .useValue(
         new IdTokenVerifier({

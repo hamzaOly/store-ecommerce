@@ -34,6 +34,7 @@ import {
   WeakPasswordError,
 } from './staff-auth.service.js';
 import { StaffSessionGuard } from './staff-session.guard.js';
+import { RateLimit } from '../ratelimit/rate-limits.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const STAFF = SESSION_POLICY.STAFF;
@@ -81,6 +82,7 @@ export class StaffController {
   ) {}
 
   @Post('auth/sign-in')
+  @RateLimit('staff_sign_in')
   @HttpCode(HttpStatus.OK)
   async signIn(
     @Req() req: Request,
@@ -115,6 +117,7 @@ export class StaffController {
   }
 
   @Post('auth/step-up')
+  @RateLimit('staff_step_up')
   @HttpCode(HttpStatus.OK)
   @UseGuards(StaffSessionGuard)
   async stepUp(@Req() req: AuthedRequest): Promise<{ mfaFresh: true }> {
@@ -178,6 +181,7 @@ export class StaffController {
   }
 
   @Post('invites/start')
+  @RateLimit('staff_invite')
   @HttpCode(HttpStatus.OK)
   start(@Req() req: Request): Promise<{ secret: string; uri: string }> {
     const body = fields(req.body, ['token']);
@@ -185,6 +189,7 @@ export class StaffController {
   }
 
   @Post('invites/complete')
+  @RateLimit('staff_invite')
   @HttpCode(HttpStatus.OK)
   async complete(@Req() req: Request): Promise<{ recoveryCodes: string[] }> {
     const body = fields(req.body, ['token', 'password', 'code']);

@@ -36,6 +36,7 @@ import {
   type Strength,
 } from './session-policy.js';
 import { SessionService, type Issued } from './session.service.js';
+import { RateLimit } from '../ratelimit/rate-limits.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CUSTOMER = SESSION_POLICY.CUSTOMER;
@@ -88,6 +89,7 @@ export class AuthController {
   }
 
   @Post('otp/verify')
+  @RateLimit('code_verify')
   @HttpCode(HttpStatus.OK)
   async verifyCode(
     @Req() req: Request,
@@ -107,6 +109,7 @@ export class AuthController {
   }
 
   @Post('social/nonce')
+  @RateLimit('social_sign_in')
   @HttpCode(HttpStatus.OK)
   nonce(@Res({ passthrough: true }) res: Response): { nonce: string } {
     const raw = randomBytes(32).toString('base64url');
@@ -115,6 +118,7 @@ export class AuthController {
   }
 
   @Post('social/:provider')
+  @RateLimit('social_sign_in')
   @HttpCode(HttpStatus.OK)
   async social(
     @Param('provider') name: string,
@@ -165,6 +169,7 @@ export class AuthController {
   }
 
   @Post('phone/verify')
+  @RateLimit('code_verify')
   @HttpCode(HttpStatus.OK)
   @UseGuards(CustomerSessionGuard)
   async verifyPhone(

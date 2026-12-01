@@ -14,6 +14,8 @@ import { configureApp } from '../../src/configure-app.js';
 import { FieldCipher } from '../../src/crypto/field-cipher.js';
 import { StaffOrdersService } from '../../src/staff/staff-orders.service.js';
 import { verifyPayment, type Payment } from './payment-fixture.js';
+import { RATE_LIMIT_STORE } from '../../src/ratelimit/rate-limits.js';
+import { MemoryRateLimitStore } from '../support/memory-rate-limit.js';
 
 const ORIGIN = 'https://admin.store.test';
 const STAFF = '__Host-store_staff';
@@ -220,7 +222,10 @@ describe('staff permission matrix and IDOR (db)', () => {
     await other.connect();
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
-    }).compile();
+    })
+      .overrideProvider(RATE_LIMIT_STORE)
+      .useValue(new MemoryRateLimitStore())
+      .compile();
     const nest = moduleRef.createNestApplication<NestExpressApplication>({
       bodyParser: false,
     });

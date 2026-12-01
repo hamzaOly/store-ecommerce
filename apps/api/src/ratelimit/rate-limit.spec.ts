@@ -1,0 +1,176 @@
+import { PATH_METADATA, METHOD_METADATA } from '@nestjs/common/constants';
+import { RequestMethod, type ExecutionContext } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
+import { AuthController } from '../auth/auth.controller.js';
+import type { NetworkFingerprint } from '../crypto/network.js';
+import { HealthController } from '../health/health.controller.js';
+import { StaffOrdersController } from '../staff/staff-orders.controller.js';
+import { StaffController } from '../staff/staff.controller.js';
+import { RateLimitGuard } from './rate-limit.guard.js';
+import {
+  RATE_LIMIT_KEY,
+  RATE_LIMITS,
+  type Bucket,
+  type Hit,
+  type RateLimitStore,
+} from './rate-limits.js';
+
+const EXPECTED: Record<string, Bucket> = {
+  'POST staff/auth/sign-in': 'staff_sign_in',
+  'POST staff/auth/step-up': 'staff_step_up',
+  'POST staff/invites/start': 'staff_invite',
+  'POST staff/invites/complete': 'staff_invite',
+  'POST auth/social/nonce': 'social_sign_in',
+  'POST auth/social/:provider': 'social_sign_in',
+  'POST auth/otp/verify': 'code_verify',
+  'POST auth/phone/verify': 'code_verify',
+};
+
+function buckets(): Map<string, Bucket> {
+  const map = new Map<string, Bucket>();
+  for (const controller of [
+    AuthController,
+    StaffController,
+    StaffOrdersController,
+    HealthController,
+  ]) {
+    const base = Reflect.getMetadata(PATH_METADATA, controller) as string;
+    const proto = controller.prototype as unknown as Record<string, object>;
+    for (const name of Object.getOwnPropertyNames(proto)) {
+      const handler = proto[name];
+      const path = Reflect.getMetadata(PATH_METADATA, handler) as
+        string | undefined;
+      if (name === 'constructor' || path === undefined) {
+        continue;
+      }
+      const method =
+        RequestMethod[
+          Reflect.getMetadata(METHOD_METADATA, handler) as RequestMethod
+        ];
+      const bucket =
+        (Reflect.getMetadata(RATE_LIMIT_KEY, handler) as Bucket | undefined) ??
+        'global';
+      map.set(
+        `${method} ${[base, path].filter((p) => p !== '/' && p !== '').join('/')}`,
+        bucket,
+      );
+    }
+  }
+  return map;
+}
+
+describe('rate limit buckets', () => {
+  it('matches the owner decision for every route', () => {
+    const map = buckets();
+    expect(map.size).toBeGreaterThan(20);
+    for (const [route, bucket] of map) {
+      expect({ route, bucket }).toEqual({
+        route,
+        bucket: EXPECTED[route] ?? 'global',
+      });
+    }
+    for (const route of Object.keys(EXPECTED)) {
+      expect(map.has(route)).toBe(true);
+    }
+  });
+
+  it('holds the decided values', () => {
+    expect(RATE_LIMITS).toEqual({
+      staff_sign_in: { max: 20, windowSeconds: 900, failClosed: true },
+      staff_step_up: { max: 10, windowSeconds: 900, failClosed: true },
+      staff_invite: { max: 10, windowSeconds: 3600, failClosed: true },
+      social_sign_in: { max: 30, windowSeconds: 900, failClosed: true },
+      code_verify: { max: 30, windowSeconds: 900, failClosed: true },
+      global: { max: 300, windowSeconds: 60, failClosed: false },
+    });
+  });
+});
+
+describe('RateLimitGuard', () => {
+  const fingerprint = {
+    of: (a: string) => Buffer.from(`fp:${a}`),
+  } as unknown as NetworkFingerprint;
+  const setup = (bucket: Bucket | undefined, store: RateLimitStore) => {
+    const headers = new Map<string, string>();
+    const context = {
+      getHandler: () => ({}),
+      getClass: () => ({}),
+      switchToHttp: () => ({
+        getRequest: () => ({ socket: { remoteAddress: '10.0.0.1' } }),
+        getResponse: () => ({
+          setHeader: (k: string, v: string) => headers.set(k, v),
+        }),
+      }),
+    } as unknown as ExecutionContext;
+    const guard = new RateLimitGuard(
+      { getAllAndOverride: () => bucket } as unknown as Reflector,
+      fingerprint,
+      store,
+      RATE_LIMITS,
+    );
+    return { run: () => guard.canActivate(context), headers };
+  };
+  const fixed = (hit: Hit) => {
+    const keys: string[] = [];
+    const windows: number[] = [];
+    return {
+      keys,
+      windows,
+      hit: (key: string, windowMs: number) => {
+        keys.push(key);
+        windows.push(windowMs);
+        return Promise.resolve(hit);
+      },
+    };
+  };
+  const down: RateLimitStore = {
+    hit: () => Promise.reject(new Error('down')),
+  };
+
+  it('allows up to the limit and keys by bucket and network', async () => {
+    const store = fixed({ count: 20, ttlMs: 1000 });
+    await expect(setup('staff_sign_in', store).run()).resolves.toBe(true);
+    expect(store.keys).toEqual([
+      `rl:staff_sign_in:${Buffer.from('fp:10.0.0.1').toString('hex')}`,
+    ]);
+    expect(store.windows).toEqual([900_000]);
+  });
+
+  it('refuses over the limit with Retry-After', async () => {
+    const { run, headers } = setup(
+      'staff_sign_in',
+      fixed({ count: 21, ttlMs: 1500 }),
+    );
+    await expect(run()).rejects.toMatchObject({
+      status: 429,
+      response: { error: 'rate_limited' },
+    });
+    expect(headers.get('Retry-After')).toBe('2');
+  });
+
+  it('uses the global bucket when a route has none', async () => {
+    const store = fixed({ count: 300, ttlMs: 1 });
+    await expect(setup(undefined, store).run()).resolves.toBe(true);
+    expect(store.keys[0]).toMatch(/^rl:global:/);
+    expect(store.windows).toEqual([60_000]);
+    await expect(
+      setup(undefined, fixed({ count: 301, ttlMs: 1 })).run(),
+    ).rejects.toMatchObject({ status: 429 });
+  });
+
+  it('fails closed for sign-in buckets and open for the global bucket', async () => {
+    for (const bucket of [
+      'staff_sign_in',
+      'staff_step_up',
+      'staff_invite',
+      'social_sign_in',
+      'code_verify',
+    ] as const) {
+      await expect(setup(bucket, down).run()).rejects.toMatchObject({
+        status: 503,
+        response: { error: 'unavailable' },
+      });
+    }
+    await expect(setup(undefined, down).run()).resolves.toBe(true);
+  });
+});

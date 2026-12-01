@@ -96,3 +96,11 @@ Every break-glass invite records a `staff.break_glass_invite` security event wit
 - **Out of scope:** an order outside the caller's scope returns the same `404 not_found` as an unknown id.
 - **Contact data:** `GET /staff/orders/:id/contact` writes an `audit_logs` row for every view.
 - **Finance and Sales:** one user cannot hold both roles; the database refuses the second grant.
+
+## Network rate limits (Stage 3, S3.7)
+
+- **Where counters live:** Redis, as the `store_app` ACL user, with the password in the `redis_app_password` secret. Keys are `rl:<bucket>:<network fingerprint>`; the raw address is never stored.
+- **Buckets:** decided by the owner on 2026-12-01 and listed in `src/ratelimit/rate-limits.ts`. A route uses the global bucket unless it has `@RateLimit(...)`. A unit test checks every route against the decision.
+- **Over the limit:** `429 {"error":"rate_limited"}` with `Retry-After`.
+- **Redis unavailable:** the sign-in, invite and verification buckets return `503 {"error":"unavailable"}`; the global bucket lets the request through and logs a warning.
+- **Tests:** tests that build `AppModule` replace the store with `MemoryRateLimitStore` from `test/support`. `test/db/rate-limits.db-spec.ts` uses the real Redis.
