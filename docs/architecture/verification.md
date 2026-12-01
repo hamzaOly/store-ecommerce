@@ -3632,3 +3632,12 @@ All seven units (S3.1–S3.7) are implemented, tested, committed and pushed on `
 - Owner decisions: anonymous cart merge rule; a verified phone that belongs to another account; relinking an UNLINKED Google or Apple identity; removing the scaffold files.
 - Customer fresh-OTP step-up (Stage 4, first sensitive customer endpoint).
 - Trusted proxy (Stage 13); narrower Redis ACL; `cross-spawn` advisory; error log content (SR3, Stage 12); session and event retention (Stage 12).
+
+## Owner acceptance of Stage 3 — 2026-12-01
+
+**Decision (owner, 2026-12-01):** Stage 3 accepted, and a pull request from `stage-3/app-runtime` to `main` requested for review. Merging into `main` needs a separate owner decision.
+
+| Step | Action | Result |
+|---|---|---|
+| P1 | `verify_docs.py`: default, `--self-test`, `--scan-arabic` | PASS, exit 0; 2616 self-checks passed; 16 technical files, 0 Arabic lines |
+| P2 | Branch state against `origin/main` | 25 commits ahead, 0 behind |
