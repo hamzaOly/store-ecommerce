@@ -3641,3 +3641,389 @@ All seven units (S3.1–S3.7) are implemented, tested, committed and pushed on `
 |---|---|---|
 | P1 | `verify_docs.py`: default, `--self-test`, `--scan-arabic` | PASS, exit 0; 2616 self-checks passed; 16 technical files, 0 Arabic lines |
 | P2 | Branch state against `origin/main` | 25 commits ahead, 0 behind |
+
+## Stage 3 merge to `main` — 2026-12-01
+
+The owner merged pull request #5 (`stage-3/app-runtime`, head `f88f4c0`) into `main` on 2026-12-01 at 06:35 UTC. Merge commit `8a1b583`. `gh pr view 5` shows `MERGED`, and `origin/main` contains every branch commit (0 commits ahead after the merge). Stage 3 is accepted and merged.
+
+## Owner decisions for Stage 4 — 2026-12-01
+
+**Authorization (owner, 2026-12-01):** Stage 4 is authorized under the same terms as Stage 3:
+- Work on the branch `stage-4/storefront`, with a commit and push after every step.
+- Record every decision here.
+- Stop and ask only for: `main` or a merge; a force push or a deletion; a change to a Stage 0 decision; a business decision; or a failing test that cannot be fixed.
+
+**Scope (release v1.5, Stage 4 row):**
+- A Kuwait-only storefront and cart.
+- Pickup or delivery, with an address.
+- The symbolic carrier delivery-fee notice.
+- The greeting and the prefilled WhatsApp link.
+- Arabic RTL and English LTR, mobile first, WCAG 2.2 AA target.
+- No durable order (Stage 6) and no claim of live payment (Stage 7).
+
+**Units:**
+
+| Unit | Content |
+|---|---|
+| S4.1 | Storefront scaffold, locales and directions, container, design tokens |
+| S4.2 | Public catalog API |
+| S4.3 | Catalog UI |
+| S4.4 | Anonymous cart API with server prices, and the merge rule |
+| S4.5 | Cart UI, sign-in and phone verification UI |
+| S4.6 | Checkout presentation: fulfilment choice, address, fee notice, split-delivery and supplier-confirmation fixtures, WhatsApp message preview |
+| S4.7 | Accessibility, performance, E2E and security review |
+
+**Q12 answered (owner, 2026-12-01):**
+
+| Item | Decision |
+|---|---|
+| Supported browsers and devices | Last two versions of Safari on iOS and of Chrome on Android; Chrome, Edge, Firefox and Safari on desktop; smallest width 360 px |
+| Performance budget | On a mid-range phone over 4G: LCP under 2.5 s, INP under 200 ms, CLS under 0.1; first-page JavaScript under 200 KB compressed |
+| Accessibility evidence | Automated axe checks on every page, keyboard checks in both directions and contrast checks; screen reader testing by hand in Stage 13 |
+| Content and translation | The owner owns the Arabic and English text; Claude drafts it and the owner reviews and approves it |
+
+**Tools (owner, 2026-12-01):**
+- Vite with React and TypeScript, in a separate app.
+- Tailwind CSS with direction-aware logical utilities.
+- Small in-house translation files, with no i18n library.
+- Playwright for E2E tests.
+
+**Visual identity (owner, 2026-12-01):** A neutral temporary identity, with a self-hosted open-source Arabic and Latin font (IBM Plex Sans Arabic, OFL). The final name, logo and colours must be approved before Stage 13.
+
+**Earlier open items decided (owner, 2026-12-01):**
+- **Anonymous cart merge at sign-in:** if the customer already has a saved cart, the items are merged and the quantities added. Each line is capped by stock and the quantity limit. The price always comes from the server.
+- **Scaffold files:** `app.controller.ts`, `app.service.ts` and `app.controller.spec.ts` are removed in S4.1.
+- **Merge record:** the Stage 3 merge is recorded as the first commit on `stage-4/storefront` instead of a separate pull request.
+
+## S4.1 — Storefront scaffold — 2026-12-01
+
+**Design decisions:**
+- **App:** `apps/storefront`, separate from the API.
+- **Pinned versions:** React and React DOM 19.1.10, Vite 8.3.8, `@vitejs/plugin-react` 6.3.0, Tailwind CSS and `@tailwindcss/vite` 4.3.5, `@fontsource/ibm-plex-sans-arabic` 5.3.0.
+- **Dev tools:** TypeScript 6.0.3, Vitest 4.1.12, oxlint 1.95.0 with `oxlint-tsgolint` 7.0.2008, and Prettier 3.10.1, all as in the API. Also jsdom 31.0.1 and Testing Library (react 16.3.3, dom 10.4.2, jest-dom 7.0.1).
+- **Version rule:** each package is the newest version published on or before 2026-11-17, two weeks before this unit. TypeScript, Vitest, oxlint and Prettier match the API versions instead.
+- **Install:** with `--ignore-scripts`. The only package with an install script is `fsevents`, which is macOS only and not installed on Linux.
+- **Licences:** MIT for most packages. Also OFL-1.1 (the font), Apache-2.0, ISC, BSD, 0BSD and BlueOak-1.0.0. 12 packages are MPL-2.0 (expected from Tailwind's CSS engine; file-level copyleft, no effect on our code; noted for the Stage 14 licence review).
+- **Container:** a `web` tooling service with the same image and restrictions as `api` (read-only root, `cap_drop: ALL`, `no-new-privileges`) and `network_mode: none`. `compose.tooling.yaml` gives it the `egress` network only for installs.
+- **Locale:** Arabic RTL is the default, with English LTR. The choice is kept in `localStorage` (key `store.locale`). Blocked or bad storage falls back to Arabic. `<html lang dir>` and the page title follow the locale.
+- **Money:** `formatKwd` takes integer fils and refuses anything else. It shows three decimals with Latin digits in both locales. The digit style is a content choice for the owner's review.
+- **Accessibility:**
+  - a skip link to `<main>`;
+  - landmarks;
+  - a 44 px minimum target on the language button;
+  - focus outlines;
+  - colour contrast of at least 6.9:1 for text and accent on white.
+- **Lint:** the `jsx-a11y` and React plugins, `react/button-has-type`, and `--deny-warnings`.
+- **API:** the unused scaffold files `app.controller.ts`, `app.service.ts` and `app.controller.spec.ts` were removed (owner decision).
+
+**Draft text (for owner review):** the store name placeholder, the language switch, the greeting, the Kuwait-only and KWD line, and a notice that no order or payment can be completed yet.
+
+| Step | Action | Result |
+|---|---|---|
+| I1 | `npm install --save-exact --ignore-scripts` (tooling override); `npm audit`; install scripts; licences | 0 vulnerabilities; only `fsevents` has a script; licence counts as above |
+| T1 | Storefront: `tsc --noEmit`; lint; Prettier; `vitest run`; `vite build` | `tsc` exit 0; `Found 0 warnings and 0 errors.` (151 rules); Prettier clean; 8 passed; build: JS 185.91 kB (59.33 kB gzip), CSS 8.38 kB (2.58 kB gzip), font files 43–47 kB each |
+| L1 | First lint: `--type-aware` without `oxlint-tsgolint` | Failed to find the type-aware linter; `oxlint-tsgolint` 7.0.2008 added (as in the API) |
+| L2 | Lint control: an `<img>` without `alt` | Reported only as a warning with exit 0; `--deny-warnings` and `react/button-has-type` added. Then exit 1 with `jsx-a11y(alt-text)`, and exit 1 with `react(button-has-type)` for a button without `type`; clean code exit 0 |
+| W1–W8 | Mutations, each reverted: no `dir`; locale not saved; storage errors not caught; non-integer fils accepted; two decimals; Arabic-Indic digits; skip link target changed; a missing English key | All failed at least one test |
+| A1 | API after the scaffold removal: `tsc`; lint; unit; e2e; build | `tsc` exit 0; 0 warnings and 0 errors; 78 passed (the removed scaffold test was 1); 4 passed (`/` still returns 404); build exit 0 |
+
+**Not yet:** no browser run, no axe run and no performance measurement; these come with Playwright in S4.7. The page has no API calls yet.
+
+## Owner decision on delegation — 2026-12-01
+
+**Decision (owner, 2026-12-01):** Inside an authorized stage, Claude adopts its own recommendations without asking, business decisions included. Each one is recorded here and marked **adopted by Claude, pending owner review**.
+
+Claude still stops for:
+- legal or financial decisions (payment, refunds, price and fee policy, legal, terms, privacy and consent text);
+- `main` or a merge;
+- a force push or a deletion;
+- a change to a Stage 0 decision;
+- a failing test it cannot fix.
+
+The testing, backup and commit rules are unchanged. Local tool permissions now allow commits and pushes to `stage-*` branches, and deny force pushes, pushes to `main`, merges, `reset --hard` and branch deletion.
+
+## S4.2 decisions — adopted by Claude, pending owner review (2026-12-01)
+
+| # | Topic | Decision |
+|---|---|---|
+| 1 | Availability shown to customers | "Available" or "unavailable" only. No counts and no "only N left", so stock levels are not exposed |
+| 2 | Unavailable variants | Listed and viewable, but they cannot be added to the cart |
+| 3 | Delivery estimate on product pages | None. A supplier lead time would reveal the source, against the 2026-11-24 non-disclosure decision. Only general fulfilment text appears at checkout |
+| 4 | Listing | 24 products per page; sort by newest (default), price ascending, or price descending |
+| 5 | Images | A static placeholder in Stage 4. Upload, scanning and serving come in Stage 5, and only `CLEAN` images will be shown |
+
+**Technical choices:**
+- Arabic search normalization (alef forms, taa marbuta, alef maqsura, diacritics and tatweel).
+- Only active categories.
+- Archived products and variants are hidden.
+- Supplier-sourced (`DROPSHIPPING` or `HYBRID`) variants are shown like warehouse variants, following the non-disclosure decision.
+
+## S4.2 — Public catalog API — 2026-12-01
+
+**Change:**
+- Migration `20261201120000_catalog_search` adds `app.search_normalize(text)`, with `EXECUTE` granted to `store_app`. It is `IMMUTABLE`, `PARALLEL SAFE`, `STRICT` and has `search_path` set. It lower-cases the text, removes Arabic diacritics (U+064B–U+065F, U+0670) and tatweel (U+0640), maps the alef forms to a bare alef, taa marbuta to haa and alef maqsura to yaa.
+- `CatalogModule` adds the three `GET` routes described in the API README (S4.2 section), following the decisions adopted above. The search text is matched with `LIKE` after escaping `\`, `%` and `_`. The routes are public; the global rate limit applies.
+
+**Note:** the first version of the migration file was found to contain the literal Arabic characters instead of `\u` escapes: they had been converted while the file was being written. The file was rewritten as pure ASCII and checked (0 non-ASCII bytes) before anything was applied.
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Fresh disposable stack: deploy; `tsc`; lint; unit `src/catalog`; `catalog-public.db-spec.ts` | 30 migrations applied; `tsc` exit 0; 0 warnings and 0 errors; 12 passed; 6 passed |
+| C1–C11 | Mutations, each reverted: hybrid needs stock only; any warehouse status; any supplier status; future prices count; archived variants count; archived categories count; no normalization; no LIKE escaping; archived products count; reserved stock ignored; inactive offers count | C1–C10 each failed 1–3 tests. C11 survived because no fixture had an inactive offer; a `drop-idle` product (inactive offer, active supplier) was added, and C11 then failed 1 test |
+| N1 | Database control: `REVOKE EXECUTE` on `search_normalize` from `store_app`; then restored | The search test failed; grant restored |
+| T2 | Fresh disposable stack: deploy; `db:verify-migrations`; `db:check`; `tsc`; lint; Prettier; build; unit; e2e; `test:db`; row counts; `app` container | 30 applied; `No difference detected.`; all clean; 90, 4 and 449 passed (25 files); users, products, categories, events and movements 0. `app` returned `/catalog/categories` `200 []`, `/catalog/products` `200` with an empty page, a bad sort `400`; 0 error lines |
+| C1' | `down -v` of the disposable project | Removed; no `store-reset-test` volume left |
+| B1 | Backup of `store_dev` before applying | `store_dev-20261201T070818Z.dump`, mode 600, 410918 bytes, 69 tables listed, SHA-256 `0b12b73ef776beacab0fcc22ff6556aa7b415c49f58520ed9031ea55bb044273` |
+| D1 | `db:deploy`; `db:verify-migrations`; `db:check`; `test:db` on `store_dev`; row counts | Applied; `OK: 30 migrations, 30 applied`; no difference; 449 passed; users, products, categories and events 0 |
+| K35 | Retention after B1 | `store_dev-20261201T045516Z.dump` (SHA-256 `1a04a30e…`, as recorded) moved with `mv -n`; `sha256sum -c` OK. 5 active and 35 archived backups. PostgreSQL and Redis stopped |
+
+**Not covered:**
+- No currency other than KWD exists to test the currency filter.
+- No index supports the search yet. It scans the active products, which is acceptable for the synthetic catalog size; an expression index on `search_normalize` can follow once there is real data.
+
+## S4.3 — Catalog UI — 2026-12-01
+
+**Decisions adopted by Claude, pending owner review:**
+- **Pages:** `/` is the catalog. It has a category list (with subcategories indented), a search form, a sort menu, product cards and previous/next pagination. `/p/<slug>` is a product page with a variant choice, the selected price and availability. Any other path shows a not-found page.
+- **Card price:** shown as "From <price>", because a card shows the lowest current variant price.
+- **Images:** grey placeholders until Stage 5.
+- **Draft text:** added in both languages for the owner's review.
+
+**Technical choices:**
+- **Router:** a small in-house router (`history.pushState`, back and forward through `popstate`, links that keep modifier-click behaviour), so no new dependency.
+- **API calls:** same-origin `/api` requests through Vite's proxy, with no credentials beyond same-origin.
+- **Loading:** a `useLoad` hook cancels stale requests and keeps the result per request key.
+- **Accessibility:** focus moves to the page title when the page changes, but not when the sort or filter changes. The result count is announced politely. The search uses the HTML `search` element. Errors use `role="alert"` with a retry button. Targets are at least 44 px.
+- **Compose:**
+  - A `storefront` service (profile `web`) runs `vite preview` read-only as uid 1000, published on `127.0.0.1:5173` only.
+  - The `app` service joins a new internal network `front` shared with `storefront`.
+  - `storefront` also joins `edge`, a non-internal network needed to publish a port, so it has outbound internet access. It serves static files only and holds no secrets. The `app` still has no outbound access.
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | `tsc`; lint; Vitest | `tsc` exit 0; lint first reported 4 warnings (synchronous `setState` in an effect, a missing hook dependency, `role="search"` instead of `<search>`, and `sort()` without a comparator). After `useLoad` was rewritten to derive the loading state from the request key and the other fixes: 0 warnings; 17 passed |
+| T2 | Tests cover | Route parsing and query cleaning; Arabic listing with KWD prices and availability; search, category and sort through the URL with the exact API calls; pagination and the browser back button; the error state with a working retry and the empty state; the product page with variant switching and title focus; not found for an unknown product or path; locale switching and message placeholder parity |
+| B1 | `vite build` | JS 199.22 kB (63.23 kB gzip), CSS 11.32 kB (3.22 kB gzip) |
+| R1 | Disposable stack: `app` and `storefront` running; `curl` from the host | `/` `200 text/html` with `<html lang="ar" dir="rtl">`; `/api/catalog/products` `200` through the proxy; `/p/some-product` `200` (SPA fallback); `storefront` reaches the internet, `app` does not; then `down -v` with no volume left |
+
+**Not yet:** no browser rendering, axe or performance run (S4.7). No product images (Stage 5).
+
+**S4.3 follow-up (2026-12-01):**
+
+- **Type error:** `vite.config.ts` used `process.env` without Node types. `tsc --noEmit`, and so `npm run build`, failed with TS2591 in commit `92cd556`. The S4.3 check had run `vite build` directly, which skips `tsc`, so the error was not caught. Separate fix: `@types/node` 24.19.4 (as in the API) was added; `npm run build` then passes.
+- **Mutation run:** a mutation run was then done on the UI (U1–U11, each reverted).
+  - U1–U8 and U10 each failed a test. These covered:
+    - no `pushState`;
+    - the category dropped from API calls;
+    - no unavailable badge;
+    - no title focus;
+    - a 404 shown as an error;
+    - a retry that does nothing;
+    - no `popstate` handling;
+    - unbounded page numbers;
+    - the search text dropped from links.
+  - Two survived:
+    - U9: modifier clicks taken over by the router;
+    - U11: the previous page's result shown while the next one loads.
+  - Two tests were added for them, and both mutations then failed 1 test. Total: 19 passed.
+
+## S4.4 decisions — adopted by Claude, pending owner review (2026-12-01)
+
+| # | Topic | Decision |
+|---|---|---|
+| 1 | Anonymous cart lifetime | 30 days, extended on every change. It is kept in an `HttpOnly` `__Host-store_cart` cookie (`SameSite=Lax`); the database stores only its SHA-256 |
+| 2 | Quantity per line | 1 to 10 |
+| 3 | Lines per cart | At most 50 different variants |
+| 4 | Stock cap (owner merge rule "capped by stock") | A warehouse-only variant cannot exceed its free stock at active locations. The refusal (`quantity_unavailable`) carries no number. Supplier and hybrid variants are capped by the line limit only. The binding stock check stays at order confirmation (CR07, Stage 6) |
+| 5 | When the merge happens | On the first cart request made with a customer session while an anonymous cart cookie is present. That request normally follows sign-in straight away. The anonymous cart is then deleted and its cookie cleared |
+| 6 | Merge result | Quantities of the same variant are added and capped (rule 2 and rule 4). New lines beyond 50 are dropped. Lines that are no longer for sale are not carried over |
+| 7 | Lines that stop being for sale | They stay in the cart, marked `purchasable: false`, and are left out of the products subtotal |
+| 8 | Totals | The cart shows only the products subtotal from current server prices. No fees or delivery amounts (financial policy, not decided here) |
+
+**Technical rules:**
+- The client never sends prices; any field other than `quantity` is refused.
+- A cookie token the server did not issue, or one that has expired, never becomes a cart: a new random token is issued instead.
+- Unknown and unpurchasable variants get the same `409 unavailable`.
+
+## S4.4 — Cart API — 2026-12-01
+
+**Change:**
+- `CartModule` adds `GET /cart`, `PUT /cart/items/:variantId` and `DELETE /cart/items/:variantId`, following the S4.4 decisions above.
+- No migration: the Stage 2 `carts` and `cart_items` tables, checks and grants are used as they are.
+- The live category and variant view SQL from S4.2 is shared, so the catalog and the cart agree on what is for sale.
+- Cart rows are locked (`FOR UPDATE`) for every change and during the merge. A user cart is created with `ON CONFLICT (user_id) DO NOTHING`.
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Fresh disposable stack: `tsc`; lint; `cart.db-spec.ts` | 10 of 11 passed. The failing assertion was too broad: a case-insensitive `CART-` matched the product slug `cart-…`. The response was correct; the assertion was split into the SKU check and the field-name check, and 11 passed |
+| K1–K11 | Mutations, each reverted | 7 failed at least one test. K4 did not apply (Prettier had reformatted the line) and was re-run with the current text. Three survived: K3 (expired carts reused for changes), K9 (no sliding expiry) and K10 (archived product accepted). Three tests were added: a change with an expired cookie gets a new cart; a change extends the expiry to 30 days; an archived product's variant is refused and marked. Then K3, K4, K9 and K10 each failed 1 test; 13 passed |
+| T2 | Fresh disposable stack: full checks; row counts | All passed (90, 4, 462), but one empty anonymous cart was left: the test cleanup removed only user carts and carts with fixture items. The test now records the hash of every cart cookie it receives and deletes those carts; re-run on a fresh volume: 462 passed, all counts 0 |
+| B1 | Backup of `store_dev` (no migration) | `store_dev-20261201T081224Z.dump`, mode 600, 411867 bytes, 69 tables listed, SHA-256 `53be3da2b05f99fe45dd66e65bcf8471a5e9319fea9b532024ded9c5a0668168` |
+| D1 | `db:verify-migrations`; `test:db` on `store_dev`; row counts | `OK: 30 migrations, 30 applied`; 462 passed (26 files); users, carts, products and events 0 |
+| K36 | Retention after B1 | `store_dev-20261201T051247Z.dump` (SHA-256 `cc93c883…`, as recorded) moved with `mv -n`; `sha256sum -c` OK. 5 active and 36 archived backups. PostgreSQL and Redis stopped |
+
+**Not covered:**
+- No test runs two concurrent changes to the same cart. The row locks are relied on and are not proven here.
+- No clean-up job removes expired anonymous carts; that belongs to retention in Stage 12.
+
+## S4.5 — Cart, sign-in and phone verification UI — 2026-12-01
+
+**Decisions adopted by Claude, pending owner review:**
+- **Add to cart:** the product page adds the chosen quantity (1–10) to what is already in the cart, capped at 10, and only for an available option. The header shows "Cart (n)" with the purchasable item count, and "Sign in" or "Sign out".
+- **Cart page:**
+  - lines with unit price, a quantity menu, line total and Remove;
+  - lines no longer for sale are marked "No longer for sale" and cannot change quantity;
+  - the products subtotal, with a note that pickup or delivery details come next.
+- **Continue from the cart:**
+  - without a session, to `/sign-in?next=/checkout`;
+  - with a session but no verified phone, to `/verify-phone?next=/checkout`;
+  - otherwise, to `/checkout` (a placeholder until S4.6).
+- **Sign-in page:** a phone step (`+965` fixed, 8 digits starting with 4, 5, 6 or 9, checked before any request), then a 6-digit code step with `autocomplete="one-time-code"`. Errors are shown in a `role="alert"` region. After success the session and cart are reloaded (the cart merge happens on that request) and the page goes to `next`.
+- **Google and Apple:** their buttons are shown disabled with "not available yet". They need provider registration and real credentials, which is an owner decision.
+- **Phone verification:** `/verify-phone` uses `/auth/phone/request` and `/auth/phone/verify` for a signed-in customer without a verified phone.
+- **Draft text:** added in both languages for review.
+
+**Technical choices:**
+- `next` accepts only same-site paths: it must start with `/`, must not start with `//` or `/\`, must contain no control characters or backslashes, and is at most 200 characters. Anything else goes to `/` (no open redirect).
+- A `StoreProvider` holds the session and the cart.
+- The API client sends JSON with same-origin credentials and accepts an empty `204`.
+- **Development OTP sender:**
+  - `OTP_SENDER=dev-log` makes the API log OTP messages (last four digits of the number and the message text). It is allowed only with `NODE_ENV=development`; any other `NODE_ENV`, or an unknown value, stops the API at start.
+  - The local `app` service now sets `OTP_SENDER=dev-log` and `ALLOWED_ORIGINS=http://127.0.0.1:5173,http://localhost:5173`.
+  - Tests keep the in-memory sender.
+
+**Open for the owner:**
+- The API accepts any E.164 phone number for OTP; only the UI limits it to Kuwait. Restricting the API to `+965` would change S3.3 behaviour and OTP cost exposure, so it is left for an owner decision.
+- Google and Apple provider registration.
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Storefront: `tsc`; lint; Vitest | Lint first reported a control-character regex in `safeNext` and a synchronous `setState` in the store's effect, then a string spread in the replacement. Fixed with a char-code loop and a `then`-only state update; 0 warnings. 30 passed |
+| S1–S12 | UI mutations, each reverted | 11 failed at least one test. S11 (no `204` handling) survived because sign-out ignores the error and reloads the session; a direct client test was added, then S11 failed 1 test. 31 passed |
+| I1 | A full regression showed 25 db test files instead of 26 | The working tree was in detached HEAD at `3d65085` (`git checkout stage-4/storefront~` at 11:28, not run by Claude), so the S4.4 cart files were missing. No data was lost: the branch and `origin` were still at `d5342aa`. No file overlapped with the uncommitted S4.5 changes, and `git switch stage-4/storefront` carried them over. The result from the wrong tree was discarded |
+| T2 | Fresh disposable stack after the switch: API deploy, `db:verify-migrations`, `db:check`, `tsc`, lint, Prettier, build, unit, e2e, `test:db`; storefront `tsc`, lint, Vitest, build; row counts | 30 applied; no difference; all clean; API 92, 4 and 462 (26 files); storefront 31 passed; build exit 0; users, carts and events 0 |
+| I2 | First live check | Port `127.0.0.1:5173` was already used by the owner's own `store-local` stack (started 11:30 from the detached tree). One OTP request (`+96550001234`) reached that app and `store_dev`, creating an OTP challenge and a security event; a second request was refused `403` (bad origin). The owner's containers were not touched. The rebuilt `apps/*/dist` files are also used by that running stack |
+| L1 | Live check inside the disposable `app` container (no published port) | `POST /auth/otp/request` `202`; the code appeared in the `app` log; verify `200` with `__Host-store_session`; `/auth/session` `200` `{"audience":"CUSTOMER","authStrength":"PHONE_OTP","phoneVerified":true}`; `/cart` `200`; bad origin `403`; 0 error lines. `docker cp` into the read-only `app` container was refused, as intended |
+| C1 | `down -v` of the disposable project | Removed; no volume left; 4 `store-local` containers still running |
+
+**Not done:** `test:db` on `store_dev`, because the owner's stack was using it (no database change in this unit). No browser check of the `__Host-` cookies over `http://127.0.0.1` (S4.7).
+
+## S4.6 — Checkout presentation — 2026-12-01
+
+**Scope:** The checkout is shown but no order is created; durable orders, holds and the order reference are Stage 6. The page needs a signed-in customer with a verified phone and at least one line for sale.
+
+**Decisions adopted by Claude, pending owner review:**
+- **Office pickup:** the default choice. Its note says the sales team will contact the customer about the place and time when the order is ready (CR06, CR14).
+- **Delivery address:** delivery asks for a Kuwait address. Area, block, street and house or building are required; avenue, floor, apartment and delivery notes are optional. The limits are 60, 10, 60, 60, 20, 10, 10 and 200 characters. The address stays in page state only: it is not stored in the browser, not sent anywhere yet, and not put in the WhatsApp message (CR09).
+- **Delivery notes:** delivery also shows that the finance team will ask for the map location on WhatsApp after confirmation (CR06), and that the order ships in one delivery once every item is ready (owner decision 2026-11-24 on shipments).
+- **Review step:** "Review order" shows an order summary, the products subtotal and a preview of the Finance WhatsApp message. The "Confirm order" button stays disabled until Stage 6.
+- **Message preview:** the message is built in the customer's language with:
+  - the reference, shown as a placeholder for now;
+  - the first five items for sale, then "and N more";
+  - the products-only KWD total;
+  - the pickup or delivery choice;
+  - for delivery only, the symbolic fee note.
+
+  It holds no name, address, location, wallet details, OTP, tokens or internal ids (CR09). `whatsappHref` builds a `wa.me` link only for an E.164 number. No Finance number is configured (owner decision pending), so no link is shown.
+
+**Pending owner approval — legal and financial wording (draft, `FEE_NOTICE_VERSION = draft-2026-12-01`):** the delivery fee notice and the Finance message template, both in `apps/storefront/src/checkout/message.ts` (`DRAFT`). Until the owner approves them, they must not be treated as final.
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Storefront: `tsc`; lint; Vitest | `tsc` exit 0; lint first reported two spreads of `Storage` objects in a test, replaced with a key loop; 0 warnings; 40 passed |
+| M1–M10 | Mutations, each reverted: seven items listed; no "and N more"; fee note for pickup too; unpurchasable lines listed; no URL encoding; any number accepted; nothing required; review despite problems; no phone-verification guard; fee box for pickup | All 10 failed at least one test |
+| B1 | `npm run build`; `verify_docs.py --scan-arabic` | Build exit 0: JS 223.88 kB (69.54 kB gzip), CSS 12.81 kB (3.51 kB gzip); Arabic scan passed (17 files) |
+
+**Not done:** no browser, axe or performance check (S4.7). No API change in this unit, so no database run.
+
+## Owner decisions on S4.5 and S4.6 open items — 2026-12-01
+
+**Decisions (owner, 2026-12-01):** the owner accepted Claude's recommendations 1, 2, 3 and 5 and refused recommendation 4.
+
+| # | Topic | Decision |
+|---|---|---|
+| 1 | Delivery fee notice (legal and financial wording) | Approved, version `owner-2026-12-01`. The exact Arabic text is `FINANCE_TEXT.ar.fee` in `apps/storefront/src/checkout/message.ts`, and a unit test pins it. EN: "A symbolic delivery fee, set by the delivery company, is collected by them on receipt. It is not included in the transfer amount." No amount and no cap are shown (CR14). The Kuwait legal review before launch is still required |
+| 2 | Finance WhatsApp message template | Approved as previewed in S4.6, with a closing line asking for payment instructions (EN: "Please send me the payment instructions."; the Arabic text is `FINANCE_TEXT.ar.closing` in the same file, pinned by a unit test) and item labels shortened to 60 characters |
+| 3 | The two stray rows in `store_dev` from S4.5 (I2) | Delete them |
+| 4 | Restrict OTP to `+965` numbers in the API | **Refused.** The API keeps accepting any E.164 number; only the storefront limits input to Kuwait. The SMS pumping (toll fraud) risk that Claude raised is accepted for now and is to be reviewed with the OTP vendor choice (Stage 14) |
+| 5 | Google and Apple sign-in | Deferred to Stage 13, when a domain, HTTPS callbacks and provider accounts exist. Apple's paid developer account is a separate owner financial decision |
+
+| Step | Action | Result |
+|---|---|---|
+| B1 | Backup of `store_dev` before the deletion | `store_dev-20261201T093551Z.dump`, mode 600, 412199 bytes, 69 tables listed, SHA-256 `1316eb461a6bc52a60b2a3067a1cbe26759b34a62c616d07359742ad0772e4f4` |
+| X1 | Rows found | Exactly one `otp_challenges` row (`01a230be-1350-…`, `SIGN_IN`, created 08:34:52.881 UTC) and one `security_events` row (`01a230be-1354-…`, `auth.otp_sent`, 08:34:52.86 UTC), matching the S4.5 I2 request; 0 users |
+| X2 | First deletion attempt with a temporary table | Refused (`store_migrator` may not create temporary tables) before any deletion; the transaction rolled back, and counts stayed 1 and 1 |
+| X3 | `DO` block as `store_migrator`: delete both rows by id, with each `ROW_COUNT` required to be 1 | `deleted otp=1 event=1`; both tables at 0 |
+| K37 | Retention after B1 | `store_dev-20261201T052239Z.dump` (SHA-256 `f1c4645e…`, as recorded) moved with `mv -n`; `sha256sum -c` OK. 5 active and 37 archived backups. The owner's own `postgres` and `redis` containers were left running |
+| T1 | Storefront after applying 1 and 2: `tsc`; lint; Vitest; build; two mutations (closing line removed; name shortening removed) | `tsc` exit 0; 0 warnings; 42 passed; build exit 0; each mutation failed 1 test |
+
+## S4.7 — Browser tests, accessibility, performance and the Stage 4 security review — 2026-12-01
+
+**Owner instruction (2026-12-01, during this unit):** Visual styling is paused. Storefront work covers structure and behaviour only, with the neutral temporary tokens. The owner will provide a DESIGN.md with the brand style, to be applied only after the owner approves it. No colour, token or brand change was made in S4.7. The font, wrap, picker and label changes below are accessibility, performance and correctness fixes; the font itself can change with the DESIGN.md.
+
+**Design decisions:**
+- **Playwright image:** Playwright 1.65.1 (`@playwright/test`, published 2026-11-13) with the official image `mcr.microsoft.com/playwright:v1.65.1-noble`, pinned by digest `sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579` (about 1 GB).
+- **Accessibility tooling:** `@axe-core/playwright` 4.14.0 with `axe-core` 4.14.1.
+- **Container:** the `e2e` service runs as `pwuser` (uid 1001), read-only, `cap_drop: ALL`, `no-new-privileges`, with a 512 MB `/dev/shm`.
+- **Network:** the service shares the `storefront` network namespace, so the browser uses `http://localhost:5173`, a secure context in which `__Host-`/`Secure` cookies work, and the API sees the allowed origin. This also gives the test container the outbound access of `storefront`.
+- **Scope:** browse to cart in a real browser. OTP sign-in stays covered by the S4.5 component tests and the S4.5 live API check, because the browser cannot read the development OTP log.
+- **Seed script:** `scripts/seed-synthetic-catalog.ts` (`npm run db:seed-demo -- --synthetic`) adds 30 `demo-` products in 4 categories, with a warehouse, a supplier, prices, stock, unavailable variants and a supplier-sourced item. It refuses to run without `--synthetic` and does nothing if `demo-` products exist. It is not run on `store_dev`.
+- **JS size budget:** `npm run budget` (200 KiB of gzipped JS).
+
+**Findings from the real browser, and their fixes (one commit each, except where two fixes touched the same files):**
+
+| # | Finding | Cause | Fix |
+|---|---|---|---|
+| F1 | 69 px sideways scroll at 360 px on the catalog | Most likely F3: Arabic text in a wider fallback font. With the font fixed, a cached-font check found no overflow even without the header wrap or with the sidebar shown on phones | The header row may wrap (defensive). A permanent test reloads each page with the font cached, checks that IBM Plex Sans Arabic is used and that there is no overflow |
+| F2 | The first Tab did not reach the skip link | The page title took focus on first load | Focus moves to the title only after a navigation (`05dc6b5`) |
+| F3 | CLS about 0.24 in the worst one-second session window: 0.097 when the category list arrived on phones, then 0.111 and 0.030 from the font swap | The `@fontsource` subset files carry no `unicode-range`, so the latin face replaced the Arabic one; the font loaded with `swap` | Own `@font-face` rules for Arabic and Latin, 400 and 600, woff2 only, with `unicode-range` and `font-display: optional` (`680c255`). On phones, a category `select` whose space is kept while loading (`923a41c`) |
+| F4 | axe `label-content-name-mismatch` (WCAG 2.5.3) | The language button showed "English" but was named "Change language to English" in Arabic | The visible text is the name (`915efc2`) |
+| F5 | First INP figure 224 ms | The test counted hover events during page load, not interactions | INP now uses event entries with an `interactionId`, and the test makes two real interactions (next page, language switch) |
+
+| Step | Action | Result |
+|---|---|---|
+| E1 | Final browser run (disposable stack, seeded) | 10 passed, 2 skipped (by project). Mobile: LCP 964 ms, CLS 0.000, INP 40 ms over 2 interactions. axe: no violations on the catalog (Arabic and English), product, cart, sign-in, checkout and not-found pages. The cart cookie had `HttpOnly`, `Secure`, `SameSite=Lax` and `Path=/` |
+| E2 | Faults put back one at a time, each followed by a rebuild and a run | Label mismatch: 5 failed. Focus on load: 2 failed. Header without wrap (one or both rows): 9 passed (see F1). Category list removed while loading: 9 passed. The reserved picker is a safeguard whose effect could not be shown here, because the categories answer arrived before the results were drawn |
+| T1 | Final checks: API `db:verify-migrations`, `db:check`, `tsc`, lint, Prettier, unit, e2e, `test:db`; storefront `tsc`, lint, format, Vitest, build, budget | 30 migrations; no difference; all clean; API 92, 4 and 462 (26 files); storefront 43 passed; 67.5 KiB gzipped JS |
+| C1 | `down -v` of the disposable project | 10 removed; no volume left. Before removal: 30 demo products, 1 seed user and 44 anonymous carts from the browser runs. The owner's running `store-local` containers were not touched |
+
+**Stage 4 security review (checklist, same session, not independent):**
+
+| Area | Result |
+|---|---|
+| XSS | React escapes all text; no `dangerouslySetInnerHTML`, `innerHTML`, `eval` or `new Function` in the storefront |
+| Secrets in the bundle | None: the only matches for sensitive words are React's input type names. Only `https://react.dev` and `http://www.w3.org` appear as URLs |
+| Browser storage | Only the language choice (`store.locale`). The address and phone stay in page state |
+| Open redirect | `next` accepts same-site paths only (S4.5 tests) |
+| Catalog API | Parameterised SQL with LIKE escaping; unknown parameters refused; no stock counts, SKUs, suppliers, fulfilment modes or lead times in responses (S4.2 tests) |
+| Cart API | Server prices only. The cart token is a 32-byte random value stored as SHA-256 and never taken from the client. Row locks; the same answer for unknown and unpurchasable variants; the same origin and JSON rules as other changes (S4.4 tests) |
+| Development OTP sender | Refused unless `NODE_ENV=development` (S4.5 tests) |
+| Containers | `storefront` and `e2e` are read-only with `cap_drop: ALL`. Both reach the internet through `edge`; the `app` does not |
+| Transport and headers | The storefront preview sends no security headers of its own (no CSP, HSTS or frame protection). This is acceptable for local preview only; the production web server or CDN must set them (Stage 13). Recorded as an open item |
+
+**Open items carried forward:**
+- **Stage 13:** storefront security headers at the real host; Google and Apple sign-in.
+- **Stage 14:** Kuwait legal review of the fee notice; OTP vendor and SMS pumping exposure.
+- **Owner:** DESIGN.md (brand style).
+- **Stage 6:** durable checkout, order reference and Finance number (Finance number pending owner).
+
+## Owner acceptance of Stage 4 — 2026-12-01
+
+**Decision (owner, 2026-12-01):** Stage 4 accepted, and a pull request from `stage-4/storefront` to `main` requested for review. Merging into `main` needs a separate owner decision. The DESIGN.md (brand style) is still pending from the owner and is not part of Stage 4.
+
+## Branch incident during S4.7 — 2026-12-01
+
+**What happened:**
+- At 13:01, `git checkout stage-4/storefront~` was run in the working copy, not by Claude, as at 11:28.
+- The S4.7 commits and the Stage 4 acceptance record (`680c255` to `d7922ef`) were then made on a detached HEAD based on `8e9e817`.
+- `git push origin stage-4/storefront` pushed nothing new, because the branch was still at `22e522c`.
+- The detached work also lacked `22e522c`'s record section.
+
+**Recovery:**
+- The detached HEAD was saved as branch `rescue/s4-7`, kept until the owner decides about it.
+- The seven commits were cherry-picked onto `stage-4/storefront`. The only conflict was in `verification.md`; both sections were kept.
+- `git diff rescue/s4-7 stage-4/storefront` showed only the restored 21-line record section, so the tested code is identical.
+
+**Found on the way:** `verify_docs.py` failed because `22e522c` had quoted Arabic text in this file, breaking rule V55. The check had not been run after that commit. It was fixed in a separate commit, and all three checks then passed (default, `--self-test` with 2616 checks, `--scan-arabic` with 0 lines).
+
+**Prevention:** Claude now checks `git branch --show-current` before each commit and push, and runs `verify_docs.py` after each documentation change.

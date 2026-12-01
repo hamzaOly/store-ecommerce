@@ -1,0 +1,267 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+
+const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+
+async function noViolations(page: Page) {
+  const result = await new AxeBuilder({ page }).withTags(TAGS).analyze();
+  expect(result.violations.map((v) => `${v.id} (${v.nodes.length})`)).toEqual(
+    [],
+  );
+}
+
+async function noSideScroll(page: Page) {
+  const overflow = await page.evaluate(
+    () =>
+      document.documentElement.scrollWidth -
+      document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+}
+
+async function english(page: Page) {
+  await page.getByRole('button', { name: 'English' }).click();
+  await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+}
+
+test.beforeEach(async ({ context }) => {
+  await context.clearCookies();
+});
+
+test('catalog in Arabic and English with search and pages', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'كل المنتجات' }),
+  ).toBeVisible();
+  await expect(page.getByText('30 منتج')).toBeVisible();
+  await expect(page.locator('main ul li a[href^="/p/"]')).toHaveCount(24);
+  await noViolations(page);
+  await noSideScroll(page);
+  await page.getByRole('link', { name: 'التالي' }).click();
+  await expect(page.getByText('صفحة 2 من 2')).toBeVisible();
+  await expect(page.locator('main ul li a[href^="/p/"]')).toHaveCount(6);
+  await page.getByRole('searchbox', { name: 'ابحث عن منتج' }).fill('قهوه');
+  await page.getByRole('button', { name: 'بحث' }).click();
+  await expect(page.getByRole('link', { name: /قهوة عربية/ })).toBeVisible();
+  await expect(page.getByText('1 منتج')).toBeVisible();
+  await english(page);
+  await expect(page.getByRole('link', { name: /Arabic coffee/ })).toBeVisible();
+  await noViolations(page);
+});
+
+test('browse to cart with a secure cart cookie', async ({ page, context }) => {
+  await page.goto('/p/demo-arabic-coffee');
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'قهوة عربية' }),
+  ).toBeVisible();
+  await noViolations(page);
+  await noSideScroll(page);
+  await page.getByRole('combobox', { name: 'الكمية' }).selectOption('2');
+  await page.getByRole('button', { name: 'أضف إلى السلة' }).click();
+  await expect(page.getByText('أُضيفت إلى السلة.')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'السلة (2)' })).toBeVisible();
+  const cookie = (await context.cookies()).find(
+    (c) => c.name === '__Host-store_cart',
+  );
+  expect(cookie).toMatchObject({
+    httpOnly: true,
+    secure: true,
+    sameSite: 'Lax',
+    path: '/',
+  });
+  await page.getByRole('radio', { name: '1kg' }).check();
+  await expect(page.getByText('غير متوفر')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'أضف إلى السلة' })).toHaveCount(
+    0,
+  );
+  await page.getByRole('link', { name: 'السلة (2)' }).click();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'سلة التسوق' }),
+  ).toBeVisible();
+  await page
+    .getByRole('combobox', { name: 'كمية قهوة عربية' })
+    .selectOption('3');
+  await expect(page.getByText('تم تحديث السلة.')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'السلة (3)' })).toBeVisible();
+  await noViolations(page);
+  await noSideScroll(page);
+  await page.reload();
+  await expect(page.getByRole('link', { name: 'السلة (3)' })).toBeVisible();
+  await page.getByRole('button', { name: 'متابعة' }).click();
+  await expect(page).toHaveURL(/\/sign-in\?next=%2Fcheckout$/);
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'تسجيل الدخول' }),
+  ).toBeVisible();
+  await noViolations(page);
+  await noSideScroll(page);
+});
+
+test('keyboard use in both directions', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByText('30 منتج')).toBeVisible();
+  await page.keyboard.press('Tab');
+  await expect(
+    page.getByRole('link', { name: 'انتقل إلى المحتوى' }),
+  ).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/#main$/);
+  const card = page.locator('main a[href^="/p/"]').first();
+  await card.focus();
+  await page.keyboard.press('Enter');
+  const title = page.getByRole('heading', { level: 1 });
+  await expect(title).toBeFocused();
+  await page.getByRole('button', { name: 'أضف إلى السلة' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('link', { name: 'السلة (1)' })).toBeVisible();
+  await english(page);
+  await page.goto('/');
+  await expect(page.getByText('30 products')).toBeVisible();
+  await page.keyboard.press('Tab');
+  await expect(
+    page.getByRole('link', { name: 'Skip to content' }),
+  ).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: 'Store' })).toBeFocused();
+});
+
+test('checkout, not found and accessibility of other pages', async ({
+  page,
+}) => {
+  await page.goto('/checkout');
+  await expect(
+    page.getByText('سجّل الدخول وتحقق من رقم هاتفك للمتابعة.'),
+  ).toBeVisible();
+  await noViolations(page);
+  await page.goto('/nowhere');
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'الصفحة غير موجودة' }),
+  ).toBeVisible();
+  await noViolations(page);
+  await noSideScroll(page);
+});
+
+test('performance budget on a throttled phone', async ({
+  page,
+  browserName,
+}, info) => {
+  test.skip(info.project.name !== 'mobile' || browserName !== 'chromium');
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Network.enable');
+  await cdp.send('Network.emulateNetworkConditions', {
+    offline: false,
+    latency: 150,
+    downloadThroughput: (1.6 * 1024 * 1024) / 8,
+    uploadThroughput: (750 * 1024) / 8,
+  });
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+  await page.addInitScript(() => {
+    const w = window as unknown as {
+      __lcp: number;
+      __shifts: { t: number; v: number }[];
+      __inp: Map<number, number>;
+    };
+    w.__lcp = 0;
+    w.__shifts = [];
+    w.__inp = new Map();
+    new PerformanceObserver((list) => {
+      for (const e of list.getEntries()) {
+        w.__lcp = Math.max(w.__lcp, e.startTime);
+      }
+    }).observe({ type: 'largest-contentful-paint', buffered: true });
+    new PerformanceObserver((list) => {
+      for (const e of list.getEntries() as (PerformanceEntry & {
+        value: number;
+        hadRecentInput: boolean;
+      })[]) {
+        if (!e.hadRecentInput) {
+          w.__shifts.push({ t: e.startTime, v: e.value });
+        }
+      }
+    }).observe({ type: 'layout-shift', buffered: true });
+    new PerformanceObserver((list) => {
+      for (const e of list.getEntries() as (PerformanceEntry & {
+        interactionId: number;
+      })[]) {
+        if (e.interactionId > 0) {
+          w.__inp.set(
+            e.interactionId,
+            Math.max(w.__inp.get(e.interactionId) ?? 0, e.duration),
+          );
+        }
+      }
+    }).observe({
+      type: 'event',
+      buffered: true,
+      durationThreshold: 16,
+    } as PerformanceObserverInit);
+  });
+  await page.goto('/', { waitUntil: 'load' });
+  await expect(page.getByText('30 منتج')).toBeVisible();
+  await page.waitForTimeout(500);
+  await page.getByRole('link', { name: 'التالي' }).click();
+  await expect(page.getByText('صفحة 2 من 2')).toBeVisible();
+  await page.getByRole('button', { name: 'English' }).click();
+  await page.waitForTimeout(500);
+  const m = await page.evaluate(() => {
+    const w = window as unknown as {
+      __lcp: number;
+      __shifts: { t: number; v: number }[];
+      __inp: Map<number, number>;
+    };
+    let cls = 0;
+    let windowValue = 0;
+    let start = -Infinity;
+    let last = -Infinity;
+    for (const s of w.__shifts) {
+      if (s.t - last > 1000 || s.t - start > 5000) {
+        windowValue = 0;
+        start = s.t;
+      }
+      windowValue += s.v;
+      last = s.t;
+      cls = Math.max(cls, windowValue);
+    }
+    return {
+      lcp: w.__lcp,
+      cls,
+      inp: Math.max(0, ...w.__inp.values()),
+      interactions: w.__inp.size,
+    };
+  });
+  console.log(
+    `LCP ${m.lcp.toFixed(0)} ms, CLS ${m.cls.toFixed(3)}, INP ${m.inp.toFixed(0)} ms over ${m.interactions} interactions`,
+  );
+  expect(m.lcp).toBeGreaterThan(0);
+  expect(m.interactions).toBeGreaterThanOrEqual(2);
+  expect(m.lcp).toBeLessThan(2500);
+  expect(m.cls).toBeLessThan(0.1);
+  expect(m.inp).toBeLessThan(200);
+});
+
+test('no sideways scroll at 360 px with the real font cached', async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== 'mobile');
+  for (const path of [
+    '/',
+    '/p/demo-arabic-coffee',
+    '/cart',
+    '/sign-in',
+    '/checkout',
+    '/nowhere',
+  ]) {
+    await page.goto(path);
+    await page.waitForTimeout(800);
+    await page.reload();
+    await page.waitForTimeout(800);
+    const usesFont = await page.evaluate(async () => {
+      await document.fonts.ready;
+      return document.fonts.check('16px "IBM Plex Sans Arabic"', 'ع');
+    });
+    expect({ path, usesFont }).toEqual({ path, usesFont: true });
+    await noSideScroll(page);
+  }
+});

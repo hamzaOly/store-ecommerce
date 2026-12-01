@@ -4,5 +4,9 @@ services:
       - db
       - cache
       - egress
+  web:
+    network_mode: !reset null
+    networks:
+      - egress
 networks:
   egress: {}
