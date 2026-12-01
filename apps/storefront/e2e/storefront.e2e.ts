@@ -44,7 +44,7 @@ test('catalog in Arabic and English with search and pages', async ({
   await expect(page.getByText('صفحة 2 من 2')).toBeVisible();
   await expect(page.locator('main ul li a[href^="/p/"]')).toHaveCount(6);
   await page.getByRole('searchbox', { name: 'ابحث عن منتج' }).fill('قهوه');
-  await page.getByRole('button', { name: 'بحث' }).click();
+  await page.getByRole('button', { name: 'بحث', exact: true }).click();
   await expect(page.getByRole('link', { name: /قهوة عربية/ })).toBeVisible();
   await expect(page.getByText('1 منتج')).toBeVisible();
   await english(page);

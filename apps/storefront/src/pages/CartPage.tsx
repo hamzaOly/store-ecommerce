@@ -144,7 +144,7 @@ export function CartPage() {
             type="button"
             onClick={proceed}
             disabled={cart.itemCount === 0 || session.status === 'loading'}
-            className="mt-6 min-h-11 w-full rounded bg-accent px-4 text-surface disabled:opacity-50 sm:w-auto"
+            className="mt-6 min-h-11 w-full rounded bg-reef px-4 text-surface disabled:opacity-50 sm:w-auto"
           >
             {t('cart.continue')}
           </button>

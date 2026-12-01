@@ -82,7 +82,7 @@ export function ProductPage({ slug }: { slug: string }) {
               {product.variants.map((v) => (
                 <label
                   key={v.id}
-                  className="flex min-h-11 cursor-pointer items-center gap-2 rounded border border-line px-3 has-[:checked]:border-accent"
+                  className="flex min-h-11 cursor-pointer items-center gap-2 rounded border border-line px-3 has-[:checked]:border-reef"
                 >
                   <input
                     type="radio"
@@ -148,7 +148,7 @@ export function ProductPage({ slug }: { slug: string }) {
             <button
               type="submit"
               disabled={busy}
-              className="min-h-11 rounded bg-accent px-4 text-surface disabled:opacity-50"
+              className="min-h-11 rounded bg-reef px-4 text-surface disabled:opacity-50"
             >
               {t('product.add')}
             </button>

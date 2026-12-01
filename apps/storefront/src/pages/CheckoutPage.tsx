@@ -193,7 +193,7 @@ export function CheckoutPage() {
         )}
         <button
           type="submit"
-          className="mt-6 min-h-11 w-full rounded bg-accent px-4 text-surface sm:w-auto"
+          className="mt-6 min-h-11 w-full rounded bg-reef px-4 text-surface sm:w-auto"
         >
           {t('checkout.review')}
         </button>
@@ -239,7 +239,7 @@ export function CheckoutPage() {
             type="button"
             disabled
             aria-describedby="confirm-soon"
-            className="mt-6 min-h-11 w-full rounded bg-accent px-4 text-surface opacity-50 sm:w-auto"
+            className="mt-6 min-h-11 w-full rounded bg-reef px-4 text-surface opacity-50 sm:w-auto"
           >
             {t('checkout.confirm')}
           </button>

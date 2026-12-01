@@ -1,4 +1,3 @@
-import { useState, type FormEvent } from 'react';
 import { api, SORTS, type Category, type ListQuery, type Sort } from '../api';
 import { PageHeading } from '../Heading';
 import { useLocale } from '../i18n/locale';
@@ -69,7 +68,7 @@ function Categories({ query }: { query: ListQuery }) {
     return picker;
   }
   const linkClass =
-    'block rounded px-2 py-1 hover:bg-muted focus-visible:outline-2 focus-visible:outline-accent';
+    'block rounded px-2 py-1 hover:bg-muted focus-visible:outline-2 focus-visible:outline-reef';
   return (
     <>
       {picker}
@@ -110,41 +109,6 @@ function Categories({ query }: { query: ListQuery }) {
   );
 }
 
-function SearchForm({ query }: { query: ListQuery }) {
-  const { t } = useLocale();
-  const { navigate } = useRouter();
-  const [text, setText] = useState(query.q ?? '');
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    const q = text.trim();
-    navigate(listHref({ ...query, q: q === '' ? undefined : q, page: 1 }));
-  };
-  return (
-    <search>
-      <form onSubmit={submit} className="flex gap-2">
-        <label htmlFor="search" className="sr-only">
-          {t('catalog.searchLabel')}
-        </label>
-        <input
-          id="search"
-          type="search"
-          maxLength={64}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          placeholder={t('catalog.searchLabel')}
-          className="min-h-11 flex-1 rounded border border-line px-3"
-        />
-        <button
-          type="submit"
-          className="min-h-11 rounded bg-accent px-4 text-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-        >
-          {t('catalog.searchButton')}
-        </button>
-      </form>
-    </search>
-  );
-}
-
 export function CatalogPage({ query }: { query: ListQuery }) {
   const { locale, t } = useLocale();
   const { navigate } = useRouter();
@@ -165,7 +129,6 @@ export function CatalogPage({ query }: { query: ListQuery }) {
       </aside>
       <section aria-labelledby="results-title" className="min-w-0">
         <p className="mb-4 text-sm text-subtle">{t('home.market')}</p>
-        <SearchForm key={query.q ?? ''} query={query} />
         <div className="mt-6 flex flex-wrap items-end justify-between gap-3">
           <div id="results-title">
             <PageHeading>{title}</PageHeading>
@@ -220,7 +183,7 @@ export function CatalogPage({ query }: { query: ListQuery }) {
                 <li key={item.slug}>
                   <Link
                     to={`/p/${item.slug}`}
-                    className="block rounded border border-line p-3 hover:border-accent focus-visible:outline-2 focus-visible:outline-accent"
+                    className="block rounded border border-line p-3 hover:border-reef focus-visible:outline-2 focus-visible:outline-reef"
                   >
                     <div
                       aria-hidden="true"
@@ -270,7 +233,7 @@ function Pagination({
     return null;
   }
   const linkClass =
-    'min-h-11 rounded border border-line px-3 py-2 focus-visible:outline-2 focus-visible:outline-accent';
+    'min-h-11 rounded border border-line px-3 py-2 focus-visible:outline-2 focus-visible:outline-reef';
   return (
     <nav
       aria-label={t('catalog.pages')}

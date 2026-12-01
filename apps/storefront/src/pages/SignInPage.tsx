@@ -82,7 +82,7 @@ export function SignInPage({
 
   const inputClass = 'min-h-11 w-full rounded border border-line px-3';
   const buttonClass =
-    'mt-4 min-h-11 w-full rounded bg-accent px-4 text-surface disabled:opacity-50';
+    'mt-4 min-h-11 w-full rounded bg-reef px-4 text-surface disabled:opacity-50';
 
   return (
     <div className="mx-auto max-w-md">

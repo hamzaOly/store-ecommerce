@@ -188,6 +188,7 @@ describe('adding to the cart', () => {
     fireEvent.click(add);
     expect(await screen.findByText('أُضيفت إلى السلة.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'السلة (2)' })).toBeInTheDocument();
+    expect(screen.getByTestId('cart-count')).toHaveTextContent('2');
     fireEvent.change(screen.getByRole('combobox', { name: 'الكمية' }), {
       target: { value: '9' },
     });

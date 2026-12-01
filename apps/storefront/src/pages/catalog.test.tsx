@@ -293,3 +293,56 @@ describe('product page', () => {
     ).toBeGreaterThan(0);
   });
 });
+
+describe('site header search', () => {
+  it('searches from any page and starts a fresh list', async () => {
+    const calls = standardApi();
+    renderAt('/p/arabic-coffee');
+    await screen.findByRole('heading', { level: 1, name: 'قهوة عربية' });
+    expect(screen.queryByTestId('cart-count')).toBeNull();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'ابحث عن منتج' }), {
+      target: { value: ' شاي ' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'بحث' }));
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: 'نتائج البحث عن «شاي»',
+      }),
+    ).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/');
+    expect(window.location.search).toBe(`?q=${encodeURIComponent('شاي')}`);
+    expect(productCalls(calls).at(-1)).toBe(
+      `/api/catalog/products?q=${encodeURIComponent('شاي')}&sort=newest&page=1`,
+    );
+  });
+
+  it('keeps category and sort when searching the list', async () => {
+    standardApi();
+    renderAt('/?category=coffee&sort=price_asc&page=2');
+    await screen.findByRole('link', { name: /قهوة عربية/ });
+    fireEvent.change(screen.getByRole('searchbox', { name: 'ابحث عن منتج' }), {
+      target: { value: 'بن' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'بحث' }));
+    await waitFor(() =>
+      expect(window.location.search).toBe(
+        `?q=${encodeURIComponent('بن')}&category=coffee&sort=price_asc`,
+      ),
+    );
+  });
+
+  it('clears the text without leaving the page', async () => {
+    standardApi();
+    renderAt('/?q=tea');
+    const box = screen.getByRole('searchbox', { name: 'ابحث عن منتج' });
+    expect(box).toHaveValue('tea');
+    fireEvent.click(screen.getByRole('button', { name: 'امسح البحث' }));
+    expect(box).toHaveValue('');
+    expect(box).toHaveFocus();
+    expect(window.location.search).toBe('?q=tea');
+    expect(
+      screen.queryByRole('button', { name: 'امسح البحث' }),
+    ).not.toBeInTheDocument();
+  });
+});
