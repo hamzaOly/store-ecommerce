@@ -6,9 +6,11 @@ export type Method = 'PICKUP' | 'DELIVERY';
 
 export const MESSAGE_ITEMS = 5;
 
-export const FEE_NOTICE_VERSION = 'draft-2026-12-01';
+export const FEE_NOTICE_VERSION = 'owner-2026-12-01';
 
-export const DRAFT = {
+export const NAME_MAX = 60;
+
+export const FINANCE_TEXT = {
   ar: {
     greeting: 'مرحباً، أود إتمام طلبي.',
     reference: 'رقم الطلب: {ref}',
@@ -17,7 +19,8 @@ export const DRAFT = {
     total: 'مجموع المنتجات: {total}',
     pickup: 'طريقة الاستلام: استلام من المكتب',
     delivery: 'طريقة الاستلام: توصيل',
-    fee: 'رسوم التوصيل رمزية تدفعها لشركة التوصيل عند الاستلام، ولا تدخل في مبلغ التحويل.',
+    fee: 'يُضاف رسم توصيل رمزي تحدده شركة التوصيل وتحصّله منك عند الاستلام، وهو غير مشمول في مبلغ التحويل.',
+    closing: 'أرجو تزويدي بتعليمات الدفع.',
   },
   en: {
     greeting: 'Hello, I would like to complete my order.',
@@ -27,7 +30,8 @@ export const DRAFT = {
     total: 'Products total: {total}',
     pickup: 'Fulfilment: office pickup',
     delivery: 'Fulfilment: delivery',
-    fee: 'Delivery carries a symbolic fee that you pay to the delivery company on receipt; it is not part of the transfer amount.',
+    fee: 'A symbolic delivery fee, set by the delivery company, is collected by them on receipt. It is not included in the transfer amount.',
+    closing: 'Please send me the payment instructions.',
   },
 } as const;
 
@@ -43,7 +47,8 @@ function itemLabel(line: CartLine, locale: Locale): string {
     .filter((v) => typeof v === 'string' || typeof v === 'number')
     .map(String)
     .join(' · ');
-  return extra === '' ? name : `${name} (${extra})`;
+  const label = extra === '' ? name : `${name} (${extra})`;
+  return label.length > NAME_MAX ? `${label.slice(0, NAME_MAX - 1)}…` : label;
 }
 
 export function financeMessage(input: {
@@ -53,7 +58,7 @@ export function financeMessage(input: {
   totalFils: number;
   method: Method;
 }): string {
-  const d = DRAFT[input.locale];
+  const d = FINANCE_TEXT[input.locale];
   const sellable = input.lines.filter((l) => l.purchasable);
   const shown = sellable.slice(0, MESSAGE_ITEMS);
   const rest = sellable.length - shown.length;
@@ -66,6 +71,7 @@ export function financeMessage(input: {
     fill(d.total, { total: formatKwd(input.totalFils, input.locale) }),
     input.method === 'PICKUP' ? d.pickup : d.delivery,
     ...(input.method === 'DELIVERY' ? [d.fee] : []),
+    d.closing,
   ];
   return parts.join('\n');
 }

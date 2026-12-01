@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { DRAFT, financeMessage, type Method } from '../checkout/message';
+import { FINANCE_TEXT, financeMessage, type Method } from '../checkout/message';
 import { PageHeading } from '../Heading';
 import { useLocale } from '../i18n/locale';
 import type { MessageKey } from '../i18n/messages';
@@ -185,7 +185,7 @@ export function CheckoutPage() {
               <h2 id="fee-title" className="font-semibold">
                 {t('checkout.feeTitle')}
               </h2>
-              <p className="mt-1">{DRAFT[locale].fee}</p>
+              <p className="mt-1">{FINANCE_TEXT[locale].fee}</p>
               <p className="mt-2">{t('checkout.deliveryNote')}</p>
               <p className="mt-2">{t('checkout.shipment')}</p>
             </section>

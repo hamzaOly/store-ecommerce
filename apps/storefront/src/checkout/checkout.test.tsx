@@ -2,7 +2,12 @@ import { fireEvent, screen, within } from '@testing-library/react';
 import type { Cart, CartLine, Session } from '../api';
 import { addressProblems } from '../pages/CheckoutPage';
 import { mockApi, renderAt } from '../test/render';
-import { DRAFT, financeMessage, whatsappHref } from './message';
+import {
+  FEE_NOTICE_VERSION,
+  FINANCE_TEXT,
+  financeMessage,
+  whatsappHref,
+} from './message';
 
 function line(i: number, extra: Partial<CartLine> = {}): CartLine {
   return {
@@ -38,7 +43,7 @@ describe('finance WhatsApp message', () => {
       method: 'PICKUP',
     });
     expect(text.split('\n')).toEqual([
-      DRAFT.en.greeting,
+      FINANCE_TEXT.en.greeting,
       'Order reference: K7Q-4PM',
       'Items:',
       '- Item 1 (s1) × 1',
@@ -48,7 +53,8 @@ describe('finance WhatsApp message', () => {
       '- Item 5 (s5) × 5',
       '- and 2 more',
       expect.stringMatching(/^Products total: KWD\s?28\.000$/),
-      DRAFT.en.pickup,
+      FINANCE_TEXT.en.pickup,
+      FINANCE_TEXT.en.closing,
     ]);
     expect(text).not.toContain('0000-');
     expect(text).not.toContain('Item 8');
@@ -62,8 +68,8 @@ describe('finance WhatsApp message', () => {
       totalFils: 1000,
       method: 'DELIVERY',
     });
-    expect(ar).toContain(DRAFT.ar.delivery);
-    expect(ar).toContain(DRAFT.ar.fee);
+    expect(ar).toContain(FINANCE_TEXT.ar.delivery);
+    expect(ar).toContain(FINANCE_TEXT.ar.fee);
     expect(ar).toContain('منتج 1 (s1) × 1');
     expect(ar).not.toMatch(/[٠-٩]/);
     const pickup = financeMessage({
@@ -73,7 +79,7 @@ describe('finance WhatsApp message', () => {
       totalFils: 1000,
       method: 'PICKUP',
     });
-    expect(pickup).not.toContain(DRAFT.ar.fee);
+    expect(pickup).not.toContain(FINANCE_TEXT.ar.fee);
   });
 
   it('builds a wa.me link only for a valid number', () => {
@@ -89,6 +95,34 @@ describe('finance WhatsApp message', () => {
     ]) {
       expect(whatsappHref(bad, 'x')).toBeNull();
     }
+  });
+});
+
+describe('approved wording', () => {
+  it('uses the owner-approved fee notice and closing line', () => {
+    expect(FEE_NOTICE_VERSION).toBe('owner-2026-12-01');
+    expect(FINANCE_TEXT.ar.fee).toBe(
+      'يُضاف رسم توصيل رمزي تحدده شركة التوصيل وتحصّله منك عند الاستلام، وهو غير مشمول في مبلغ التحويل.',
+    );
+    expect(FINANCE_TEXT.en.fee).toBe(
+      'A symbolic delivery fee, set by the delivery company, is collected by them on receipt. It is not included in the transfer amount.',
+    );
+    expect(FINANCE_TEXT.ar.closing).toBe('أرجو تزويدي بتعليمات الدفع.');
+    expect(FINANCE_TEXT.en.closing).toBe(
+      'Please send me the payment instructions.',
+    );
+  });
+
+  it('shortens long item names to 60 characters', () => {
+    const long = line(1, { nameEn: 'X'.repeat(80), attributes: {} });
+    const text = financeMessage({
+      locale: 'en',
+      reference: 'R',
+      lines: [long],
+      totalFils: 1000,
+      method: 'PICKUP',
+    });
+    expect(text).toContain(`- ${'X'.repeat(59)}… × 1`);
   });
 });
 
@@ -186,14 +220,14 @@ describe('checkout page', () => {
     ).toBeChecked();
     expect(screen.getByText(/sales team will contact you/)).toBeInTheDocument();
     expect(screen.queryByRole('textbox', { name: 'Area' })).toBeNull();
-    expect(screen.queryByText(DRAFT.en.fee)).toBeNull();
+    expect(screen.queryByText(FINANCE_TEXT.en.fee)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Review order' }));
     const preview = await screen.findByTestId('message-preview');
-    expect(preview.textContent).toContain(DRAFT.en.pickup);
+    expect(preview.textContent).toContain(FINANCE_TEXT.en.pickup);
     expect(preview.textContent).toContain(
       'Order reference: [added on confirmation]',
     );
-    expect(preview.textContent).not.toContain(DRAFT.en.fee);
+    expect(preview.textContent).not.toContain(FINANCE_TEXT.en.fee);
     expect(
       screen.getByRole('button', { name: 'Confirm order' }),
     ).toBeDisabled();
@@ -204,7 +238,7 @@ describe('checkout page', () => {
     renderAt('/checkout', 'en');
     fireEvent.click(await screen.findByRole('radio', { name: 'Delivery' }));
     const fee = screen.getByRole('region', { name: 'Delivery fee' });
-    expect(within(fee).getByText(DRAFT.en.fee)).toBeInTheDocument();
+    expect(within(fee).getByText(FINANCE_TEXT.en.fee)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Review order' }));
     const area = screen.getByRole('textbox', { name: 'Area' });
     expect(area).toHaveAttribute('aria-invalid', 'true');
@@ -220,8 +254,8 @@ describe('checkout page', () => {
     fill('House or building', '12');
     fireEvent.click(screen.getByRole('button', { name: 'Review order' }));
     const preview = await screen.findByTestId('message-preview');
-    expect(preview.textContent).toContain(DRAFT.en.delivery);
-    expect(preview.textContent).toContain(DRAFT.en.fee);
+    expect(preview.textContent).toContain(FINANCE_TEXT.en.delivery);
+    expect(preview.textContent).toContain(FINANCE_TEXT.en.fee);
     expect(preview.textContent).not.toContain('Secret Street');
     expect(preview.textContent).not.toContain('Salmiya');
     const stored: string[] = [];
