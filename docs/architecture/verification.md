@@ -3932,6 +3932,6 @@ The testing, backup and commit rules are unchanged. Local tool permissions now a
 |---|---|---|
 | T1 | Storefront: `tsc`; lint; Vitest | `tsc` exit 0; lint first reported two spreads of `Storage` objects in a test, replaced with a key loop; 0 warnings; 40 passed |
 | M1–M10 | Mutations, each reverted: seven items listed; no "and N more"; fee note for pickup too; unpurchasable lines listed; no URL encoding; any number accepted; nothing required; review despite problems; no phone-verification guard; fee box for pickup | All 10 failed at least one test |
-| B1 | `npm run build`; `verify_docs.py --scan-arabic` | Build exit 0, see the sizes in the commit; Arabic scan passed |
+| B1 | `npm run build`; `verify_docs.py --scan-arabic` | Build exit 0: JS 223.88 kB (69.54 kB gzip), CSS 12.81 kB (3.51 kB gzip); Arabic scan passed (17 files) |
 
 **Not done:** no browser, axe or performance check (S4.7). No API change in this unit, so no database run.
