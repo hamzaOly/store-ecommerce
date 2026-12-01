@@ -1,4 +1,5 @@
 import { useLocale } from './i18n/locale';
+import { CategoryBar } from './CategoryBar';
 import { CartPage } from './pages/CartPage';
 import { CatalogPage } from './pages/CatalogPage';
 import { CheckoutPage } from './pages/CheckoutPage';
@@ -92,6 +93,7 @@ export function App() {
           </nav>
         </div>
       </header>
+      <CategoryBar />
       <p role="note" className="bg-muted px-4 py-1.5 text-center text-sm">
         {t('home.notice')}
       </p>

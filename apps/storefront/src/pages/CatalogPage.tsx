@@ -1,113 +1,10 @@
-import { api, SORTS, type Category, type ListQuery, type Sort } from '../api';
+import { api, SORTS, type ListQuery, type Sort } from '../api';
 import { PageHeading } from '../Heading';
 import { useLocale } from '../i18n/locale';
 import type { MessageKey } from '../i18n/messages';
 import { formatKwd } from '../i18n/money';
 import { Link, listHref, useRouter } from '../router';
 import { useLoad } from '../useLoad';
-
-function categoryName(c: { nameAr: string; nameEn: string }, locale: string) {
-  return locale === 'ar' ? c.nameAr : c.nameEn;
-}
-
-function ordered(
-  categories: Category[],
-): { category: Category; depth: number }[] {
-  const children = new Map<string | null, Category[]>();
-  for (const c of categories) {
-    const list = children.get(c.parentSlug) ?? [];
-    list.push(c);
-    children.set(c.parentSlug, list);
-  }
-  const out: { category: Category; depth: number }[] = [];
-  const walk = (parent: string | null, depth: number) => {
-    for (const c of children.get(parent) ?? []) {
-      out.push({ category: c, depth });
-      walk(c.slug, depth + 1);
-    }
-  };
-  walk(null, 0);
-  return out;
-}
-
-function Categories({ query }: { query: ListQuery }) {
-  const { locale, t } = useLocale();
-  const { navigate } = useRouter();
-  const { state } = useLoad((signal) => api.categories(signal), 'categories');
-  const list = state.status === 'ready' ? ordered(state.data) : [];
-  const picker = (
-    <div className="flex min-h-11 items-center gap-2 text-sm md:hidden">
-      <label htmlFor="category-picker" className="font-semibold">
-        {t('catalog.categories')}
-      </label>
-      <select
-        id="category-picker"
-        value={query.category ?? ''}
-        disabled={state.status !== 'ready'}
-        onChange={(e) =>
-          navigate(
-            listHref({
-              ...query,
-              category: e.target.value === '' ? undefined : e.target.value,
-              page: 1,
-            }),
-          )
-        }
-        className="min-h-11 min-w-0 flex-1 rounded border border-line bg-surface px-2"
-      >
-        <option value="">{t('catalog.all')}</option>
-        {list.map(({ category, depth }) => (
-          <option key={category.slug} value={category.slug}>
-            {`${'— '.repeat(depth)}${categoryName(category, locale)}`}
-          </option>
-        ))}
-      </select>
-    </div>
-  );
-  if (list.length === 0) {
-    return picker;
-  }
-  const linkClass =
-    'block rounded px-2 py-1 hover:bg-muted focus-visible:outline-2 focus-visible:outline-reef';
-  return (
-    <>
-      {picker}
-      <nav
-        aria-label={t('catalog.categories')}
-        className="hidden text-sm md:block"
-      >
-        <h2 className="mb-2 font-semibold">{t('catalog.categories')}</h2>
-        <ul>
-          <li>
-            <Link
-              to={listHref({ ...query, category: undefined, page: 1 })}
-              className={linkClass}
-              aria-current={query.category === undefined ? 'page' : undefined}
-            >
-              {t('catalog.all')}
-            </Link>
-          </li>
-          {list.map(({ category, depth }) => (
-            <li
-              key={category.slug}
-              style={{ paddingInlineStart: `${depth}rem` }}
-            >
-              <Link
-                to={listHref({ ...query, category: category.slug, page: 1 })}
-                className={linkClass}
-                aria-current={
-                  query.category === category.slug ? 'page' : undefined
-                }
-              >
-                {categoryName(category, locale)}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
-    </>
-  );
-}
 
 export function CatalogPage({ query }: { query: ListQuery }) {
   const { locale, t } = useLocale();
@@ -123,10 +20,7 @@ export function CatalogPage({ query }: { query: ListQuery }) {
       : t('catalog.all');
 
   return (
-    <div className="grid gap-6 md:grid-cols-[14rem_1fr]">
-      <aside>
-        <Categories query={query} />
-      </aside>
+    <div>
       <section aria-labelledby="results-title" className="min-w-0">
         <p className="mb-4 text-sm text-subtle">{t('home.market')}</p>
         <div className="mt-6 flex flex-wrap items-end justify-between gap-3">

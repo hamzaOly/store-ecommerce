@@ -132,6 +132,7 @@ describe('catalog page', () => {
       }),
     ).toBeInTheDocument();
     const nav = screen.getByRole('navigation', { name: 'الأصناف' });
+    fireEvent.click(await within(nav).findByRole('link', { name: 'مشروبات' }));
     fireEvent.click(await within(nav).findByRole('link', { name: 'قهوة' }));
     await waitFor(() =>
       expect(window.location.search).toContain('category=coffee'),
@@ -153,21 +154,75 @@ describe('catalog page', () => {
     );
   });
 
-  it('offers a category menu that keeps its place while loading', async () => {
-    const calls = standardApi();
-    renderAt('/');
-    const picker = screen.getByRole('combobox', { name: 'الأصناف' });
-    expect(picker).toBeDisabled();
-    await waitFor(() => expect(picker).toBeEnabled());
+  it('shows the category bar on other pages with fresh links', async () => {
+    standardApi();
+    renderAt('/p/arabic-coffee');
+    const nav = screen.getByRole('navigation', { name: 'الأصناف' });
+    const drinks = await within(nav).findByRole('link', { name: 'مشروبات' });
+    expect(drinks).toHaveAttribute('href', '/?category=drinks');
     expect(
-      within(picker).getByRole('option', { name: '— قهوة' }),
-    ).toBeInTheDocument();
-    fireEvent.change(picker, { target: { value: 'coffee' } });
-    await waitFor(() =>
-      expect(productCalls(calls).at(-1)).toBe(
-        '/api/catalog/products?category=coffee&sort=newest&page=1',
-      ),
+      within(nav).getByRole('link', { name: 'كل المنتجات' }),
+    ).toHaveAttribute('href', '/');
+    for (const link of within(nav).getAllByRole('link')) {
+      expect(link).not.toHaveAttribute('aria-current');
+    }
+    expect(screen.queryByTestId('subcategories')).toBeNull();
+  });
+
+  it('opens a second row for a parent and marks the path', async () => {
+    standardApi();
+    renderAt('/?q=x&category=coffee&sort=price_asc');
+    const nav = screen.getByRole('navigation', { name: 'الأصناف' });
+    const coffee = await within(nav).findByRole('link', { name: 'قهوة' });
+    expect(coffee).toHaveAttribute('aria-current', 'page');
+    expect(within(nav).getByRole('link', { name: 'مشروبات' })).toHaveAttribute(
+      'aria-current',
+      'true',
     );
+    const allDrinks = within(nav).getByRole('link', { name: 'كل مشروبات' });
+    expect(allDrinks).not.toHaveAttribute('aria-current');
+    expect(allDrinks).toHaveAttribute(
+      'href',
+      '/?q=x&category=drinks&sort=price_asc',
+    );
+    expect(
+      within(nav).getByRole('link', { name: 'كل المنتجات' }),
+    ).toHaveAttribute('href', '/?q=x&sort=price_asc');
+    fireEvent.click(allDrinks);
+    await waitFor(() =>
+      expect(
+        within(nav).getByRole('link', { name: 'كل مشروبات' }),
+      ).toHaveAttribute('aria-current', 'page'),
+    );
+    expect(within(nav).getByRole('link', { name: 'قهوة' })).not.toHaveAttribute(
+      'aria-current',
+    );
+  });
+
+  it('hides the second row when nothing below is chosen', async () => {
+    standardApi();
+    renderAt('/');
+    const nav = screen.getByRole('navigation', { name: 'الأصناف' });
+    await within(nav).findByRole('link', { name: 'مشروبات' });
+    expect(screen.queryByTestId('subcategories')).toBeNull();
+    expect(
+      within(nav).getByRole('link', { name: 'كل المنتجات' }),
+    ).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('keeps the bar in place while categories load', () => {
+    mockApi((url) =>
+      url.pathname === '/api/catalog/categories'
+        ? { body: CATEGORIES, wait: new Promise<void>(() => undefined) }
+        : undefined,
+    );
+    renderAt('/');
+    const nav = screen.getByRole('navigation', { name: 'الأصناف' });
+    expect(
+      within(nav)
+        .getAllByRole('link')
+        .map((l) => l.textContent),
+    ).toEqual(['كل المنتجات']);
   });
 
   it('pages through results and goes back with the browser', async () => {

@@ -161,7 +161,7 @@ export function Link({
   to: string;
   children: ReactNode;
   className?: string;
-  'aria-current'?: 'page';
+  'aria-current'?: 'page' | 'true';
 }) {
   const { navigate } = useRouter();
   const onClick = (event: MouseEvent<HTMLAnchorElement>) => {
