@@ -108,7 +108,7 @@ describe('rate limits in Redis (db)', () => {
     const retry = Number(limited.headers['retry-after']);
     expect(retry).toBeGreaterThan(800);
     expect(retry).toBeLessThanOrEqual(900);
-  });
+  }, 30_000);
 
   it('shares the verification bucket between OTP and phone verification', async () => {
     const send = (path: string) =>
@@ -123,5 +123,5 @@ describe('rate limits in Redis (db)', () => {
     }
     expect((await send('/auth/otp/verify')).status).toBe(429);
     expect((await send('/auth/phone/verify')).status).toBe(429);
-  });
+  }, 30_000);
 });

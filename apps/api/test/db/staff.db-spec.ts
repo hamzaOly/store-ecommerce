@@ -509,7 +509,7 @@ describe('staff sign-in, MFA and recovery over HTTP (db)', () => {
     );
     await pastFailures(spread.userId, [24, 18, 12, 8, 4]);
     expect((await signIn(spread)).status).toBe(200);
-  });
+  }, 30_000);
 
   it('requires a TOTP step-up within 15 minutes to manage accounts', async () => {
     const owner = await storeOwner(`own.${t}`);

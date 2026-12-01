@@ -139,12 +139,8 @@ describe('audit baseline for denials and rejections (db)', () => {
   });
 
   it('records the first request over a limit once per window', async () => {
-    for (let i = 0; i < 22; i += 1) {
-      await post('/staff/auth/sign-in', {
-        login: 'nobody_audit',
-        password: 'pw-must-not-appear',
-        code: '000000',
-      });
+    for (let i = 0; i < 32; i += 1) {
+      await post('/auth/social/nonce', {});
     }
     const rows = await events('rate_limit.exceeded');
     expect(rows).toHaveLength(1);
@@ -152,7 +148,7 @@ describe('audit baseline for denials and rejections (db)', () => {
       severity: 'WARNING',
       subject_user_id: null,
       network: true,
-      details: { reason: 'staff_sign_in' },
+      details: { reason: 'social_sign_in' },
     });
     expect(rows[0].correlation_id).not.toBeNull();
   });
