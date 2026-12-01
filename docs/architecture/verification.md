@@ -1,6 +1,6 @@
 # Stage 0 revision verification and report
 
-> **CURRENT v1.5 CHANGE-REQUEST REVIEW:** [Current Kuwait release authority](release-v1.5.md) supersedes conflicting old test-policy assumptions. Earlier test results are historical, not v1.5 proof. Stage 0 was accepted by the owner on 2026-11-25; see "Owner Stage 0 acceptance statement — 2026-11-25" at the end. Stage 1 authorized 2026-11-25 and started (local environment setup only). Stage 1 accepted by the owner on 2026-11-26 (local, synthetic data only; see verification.md); Stage 2 not authorized. (Superseded 2026-11-26: Stage 2 authorized for local synthetic development, not started; see verification.md.) (Updated 2026-11-26: Stage 2 in progress; S2.1 accepted by the owner; S2.2 not authorized; see verification.md.) (Superseded 2026-11-28: S2.2 authorized by the owner for local synthetic development, not started; see verification.md.) (Updated 2026-11-28: S2.2 in progress; step 1 (O1) implemented and tested locally; see verification.md.) (Updated 2026-11-29: S2.2 accepted by the owner; S2.3 not authorized; see verification.md.) (Superseded 2026-11-29: S2.3 authorized by the owner for local synthetic development, not started; see verification.md.) (Updated 2026-11-29: S2.3 accepted by the owner; S2.4 not authorized; see verification.md.) (Superseded 2026-11-29: S2.4 authorized by the owner for local synthetic development, not started; see verification.md.) (Updated 2026-11-29: S2.4 accepted by the owner; S2.5 not authorized; see verification.md.) (Superseded 2026-11-29: S2.5 authorized by the owner for local synthetic development, not started; see verification.md.) (Updated 2026-11-29: S2.5 accepted by the owner; S2.6 not authorized; see verification.md.) (Superseded 2026-11-29: S2.6 authorized by the owner for local synthetic development, not started; see verification.md.) (Updated 2026-11-29: S2.6 accepted by the owner; S2.7 not authorized; see verification.md.) (Superseded 2026-11-29: S2.7 authorized by the owner for local synthetic development, not started; see verification.md.) (Updated 2026-11-29: S2.7 accepted by the owner; S2.8 not authorized; see verification.md.) (Superseded 2026-11-29: S2.8 authorized by the owner for local synthetic development, not started; see verification.md.) (Updated 2026-11-29: S2.8 accepted by the owner; all Stage 2 units accepted; Stage 2 gate and Stage 3 not authorized; see verification.md.) (Updated 2026-11-30: Stage 2 accepted by the owner after the security review and fixes on `stage-2/security-fixes`; merge into `stage-2/data-model` and `main` and Stage 3 not authorized; see verification.md.) (Updated 2026-11-30: Stage 2 merged to `main` through PR #3, merge commit `4da13c4`; Stage 3 not authorized; see verification.md.)
+> **CURRENT v1.5 CHANGE-REQUEST REVIEW:** [Current Kuwait release authority](release-v1.5.md) supersedes conflicting old test-policy assumptions. Earlier test results are historical, not v1.5 proof. Stage 0 was accepted by the owner on 2026-11-25; see "Owner Stage 0 acceptance statement — 2026-11-25" at the end. Stage 1 authorized 2026-11-25 and started (local environment setup only). Stage 1 accepted by the owner on 2026-11-26 (local, synthetic data only; see verification.md); Stage 2 not authorized. (Superseded 2026-11-26: Stage 2 authorized for local synthetic development, not started; see verification.md.) (Updated 2026-11-26: Stage 2 in progress; S2.1 accepted by the owner; S2.2 not authorized; see verification.md.) (Superseded 2026-11-28: S2.2 authorized by the owner for local synthetic development, not started; see verification.md.) (Updated 2026-11-28: S2.2 in progress; step 1 (O1) implemented and tested locally; see verification.md.) (Updated 2026-11-29: S2.2 accepted by the owner; S2.3 not authorized; see verification.md.) (Superseded 2026-11-29: S2.3 authorized by the owner for local synthetic development, not started; see verification.md.) (Updated 2026-11-29: S2.3 accepted by the owner; S2.4 not authorized; see verification.md.) (Superseded 2026-11-29: S2.4 authorized by the owner for local synthetic development, not started; see verification.md.) (Updated 2026-11-29: S2.4 accepted by the owner; S2.5 not authorized; see verification.md.) (Superseded 2026-11-29: S2.5 authorized by the owner for local synthetic development, not started; see verification.md.) (Updated 2026-11-29: S2.5 accepted by the owner; S2.6 not authorized; see verification.md.) (Superseded 2026-11-29: S2.6 authorized by the owner for local synthetic development, not started; see verification.md.) (Updated 2026-11-29: S2.6 accepted by the owner; S2.7 not authorized; see verification.md.) (Superseded 2026-11-29: S2.7 authorized by the owner for local synthetic development, not started; see verification.md.) (Updated 2026-11-29: S2.7 accepted by the owner; S2.8 not authorized; see verification.md.) (Superseded 2026-11-29: S2.8 authorized by the owner for local synthetic development, not started; see verification.md.) (Updated 2026-11-29: S2.8 accepted by the owner; all Stage 2 units accepted; Stage 2 gate and Stage 3 not authorized; see verification.md.) (Updated 2026-11-30: Stage 2 accepted by the owner after the security review and fixes on `stage-2/security-fixes`; merge into `stage-2/data-model` and `main` and Stage 3 not authorized; see verification.md.) (Updated 2026-11-30: Stage 2 merged to `main` through PR #3, merge commit `4da13c4`; Stage 3 not authorized; see verification.md.) (Superseded 2026-11-30: Stage 3 authorized by the owner for local synthetic development; S3.1 in progress; see verification.md.)
 
 Date: 2026-11-22 (Asia/Amman). Branch: `docs/stage-0-revision`. This v1.4 report supersedes previous run results. Documentation-only revision; Stage 1 has not started.
 
@@ -2835,3 +2835,809 @@ Approval required before next stage: Owner decision on the security review, Stag
 | G4 | Branches | `stage-2/data-model` and `stage-2/security-fixes` kept locally and on `origin`, both at `4ca0b0b` |
 
 **Limit:** No tests were rerun on `4da13c4`, because its tree is identical to `4ca0b0b`. Stage 3 is not authorized.
+
+## Owner Stage 3 authorization — 2026-11-30
+
+**Decision (owner, 2026-11-30):** Stage 3 (identity, sessions, staff scoped RBAC and protected finance actions; `release-v1.5.md` Stage 3 row) is authorized for local synthetic development, with the scope recommended on 2026-11-30:
+
+| Item | Scope |
+|---|---|
+| Data and environment | Local only, synthetic data only, as in Stage 2 |
+| External providers | None. Google and Apple ID tokens are verified against local test keys (issuer, audience, signature, nonce, expiry); OTP uses a fake provider that writes codes to a test sink; no OAuth client registration, SMS or other network provider |
+| Units | S3.1 runtime application container and database access as `store_app`, per-transaction `app.actor_id`, SQL injection tests; S3.2 encryption and HMAC keys; S3.3 customer identity (Google/Apple, phone OTP); S3.4 sessions; S3.5 staff sign-in and MFA; S3.6 API permissions and IDOR tests; S3.7 rate limits, audit baseline, regression and security review |
+| Out of scope | Customer UI (Stage 4), any live provider, any non-local environment |
+
+**Working rules (owner):** Work on a branch `stage-3/<name>` from `main`, with a commit and push after every step, and every decision recorded here. The assistant applies its recommendations without asking, but stops and asks before touching `main` or merging, a force push or deletion, a change to a Stage 0 decision, a business decision (who sees what, OTP timings, limits), or a failing test it cannot fix.
+
+**Pending owner decisions before the units that need them:** staff sign-in, MFA and recovery policy (Q07, before S3.5); the detailed grant matrix (before S3.6); OTP code length, validity, attempt and send limits (before S3.3); session lifetime, idle timeout and session and audit retention (before S3.4).
+
+**Limit:** Authorization only; no Stage 3 code exists yet. Branch `stage-3/app-runtime` from `main` at `c78ca8d`.
+
+## Stage 3 S3.1 runtime and database access design decisions — 2026-11-30
+
+Technical decisions taken under the owner's Stage 3 working rules (reviewer recommendation, no business decision involved):
+
+| # | Decision | Reason |
+|---|---|---|
+| S31-1 | New Compose service `app` in profile `app`, separate from the tooling service `api`. It mounts only the `pg_app_password` secret, joins only the internal `db` network, publishes no port, drops all capabilities, sets `no-new-privileges`, uses a read-only root filesystem and a read-only source mount, and runs as the image's non-root `node` user | Closes independent review item 13 for local runtime: the process that serves requests cannot read the `store_migrator` password, so it cannot reach the `session_user = store_migrator` exemptions |
+| S31-2 | The runtime reuses the pinned toolchain image and runs the built `dist`; a dedicated production image is left to Stage 13/14 | Avoids a second image and dependency set before there is production scope |
+| S31-3 | One `PrismaService` uses the generated Prisma 7 client with `@prisma/adapter-pg`, user `store_app`, schema `app`, password read from the file in `PG_APP_PASSWORD_FILE` (default `/run/secrets/pg_app_password`); startup fails if the file is missing or shorter than 32 characters; the password is never logged | Least privilege and fail-closed configuration, matching the Stage 1 secret rules |
+| S31-4 | Every database action that needs an actor runs through `ActorContext.run(actor, work)`: an interactive transaction whose first statement is the parameterized `SELECT set_config('app.actor_id', $1, true)`. The actor must be a UUID or `null`; anything else is refused before any query | `is_local = true` limits the actor to the transaction, so a pooled connection cannot carry one request's identity into the next |
+| S31-5 | No `$queryRawUnsafe` or `$executeRawUnsafe` in `src`; raw SQL only through Prisma tagged templates. A unit test scans `src` and fails on either name | SQL injection prevention by construction, with a regression check |
+| S31-6 | The scaffold `GET /` is replaced by `GET /health`, which runs `SELECT 1` and returns only `{ "status": "ok" }` or HTTP 503; no version, user or error detail | A minimal probe with no information leakage |
+| S31-7 | Tests: database tests for the runtime identity, actor scoping across pooled-connection reuse, rollback, invalid actors, concurrent actors and SQL injection payloads through Prisma and tagged raw SQL; unit tests for the secret loader and the raw-SQL scan; a runtime check of the `app` container's mounted secrets and of `/health` from the internal network | Covers A2, B1, C6 and E6 (SQL injection and application use of `app.actor_id`) and item 13 |
+
+**Not decided here (owner):** none needed for S3.1.
+
+## Stage 3 S3.1 — runtime container, database access and SQL injection tests (2026-11-30)
+
+**Changes:**
+- `apps/api/src/database`: `app-secret.ts` (reads the `store_app` password file, at least 32 characters, error messages never contain the value), `prisma.service.ts` (Prisma 7 client with `@prisma/adapter-pg`, user `store_app`, schema `app`, pool size from `PG_POOL_MAX`), `actor-context.ts` (`runAsActor` and `ActorContext`: UUID or `null` actor, interactive transaction, parameterized `set_config('app.actor_id', $1, true)` as the first statement) and `database.module.ts`.
+- `apps/api/src/health/health.controller.ts`: `GET /health` returns `{ "status": "ok" }` after `SELECT 1`, or 503 with no detail. `AppModule` registers only the database module and this controller, so the scaffold `GET /` is no longer served.
+- `compose.yaml`: service `app` as decided in S31-1.
+- `apps/api/README.md`: runtime instructions.
+- Tests:
+  - unit: `app-secret.spec.ts` (3), `actor-context.spec.ts` (6) and `raw-sql.spec.ts` (2);
+  - e2e: `app.e2e-spec.ts` rewritten (3: health ok, 503 without detail, `/` not served);
+  - database: new `test/db/app-runtime.db-spec.ts` (10: runtime identity and `search_path`, actor scope across a reused single connection, actor cleared after a failed transaction, invalid actor refused, two concurrent actors kept apart, four SQL injection payloads stored and matched as data through Prisma and tagged raw SQL with the `users` table intact, and `/health` against the real database).
+
+**Kept:** The scaffold files `app.controller.ts`, `app.service.ts` and `app.controller.spec.ts` stay in place, unregistered, because the owner's rules require asking before deleting anything. Their removal is pending an owner decision.
+
+| # | Check | Result |
+|---|---|---|
+| T1 | First run on a fresh disposable database | `tsc` failed on `tx.user` and 5 of 362 tests failed. Cause: the generated Prisma client in `src/generated` (not committed) dated from S2.1, when the schema had no models. `npm run -s prisma:generate` produced 63 models; `tsc` passed. The remaining failure was a test defect: `$queryRaw` cannot read the `void` result of `pg_sleep`, so `$executeRaw` is now used. Then 10 of 10 passed |
+| N1 | Mutation controls on `actor-context.ts`, each restored byte-identical | `is_local = false`: 3 database tests failed. No UUID check: 4 unit tests and 1 database test failed. `$queryRawUnsafe` with string interpolation: the raw SQL policy test failed, and the database tests still passed because the UUID check already blocks injected text (defense in depth) |
+| R1 | `app` container on the disposable project | Runs as `uid=1000(node)`; `/run/secrets` holds only `pg_app_password`; no migrator secret; root and source mount read-only; no published ports; `CapDrop` `ALL`; only network `store-reset-test_db`; `/health` from the internal network `200 {"status":"ok"}`; `/` `404` |
+| R2 | `app` logs searched for the `store_app` password value (not printed) | 0 occurrences; positive control on the secret file itself finds 1 |
+| R3 | A build exit status of 1 was observed | It came from `grep -v` with no input lines, not from the build; a rerun reported `nest build` exit 0, and the container was recreated from the fresh `dist` before R1 was repeated |
+| T2 | Fresh disposable database: `db:deploy`; unit; e2e; `test:db` | 25 migrations; 12, 3 and 362 passed (14 files) |
+| S1 | `db:verify-migrations`; `db:check`; `tsc --noEmit`; oxlint; Prettier; build | `OK: 25 migrations, 25 applied`; `No difference detected.`; all exit 0; 0 lint findings (31 files) |
+| C1 | `down -v` of the disposable project | Only `store-reset-test_*` removed |
+| B1 | Backup of `store_dev` (no migration in S3.1) | `store_dev-20261130T075743Z.dump`, mode 600, 374148 bytes, 64 tables listed, SHA-256 `4d09e12416f6b82652909a4603e361436ceb0b25d004db7e786b5879b0e55cfa` |
+| D1 | `db:verify-migrations`; `db:check`; `test:db` on `store_dev`; row counts | `OK: 25 migrations, 25 applied`; no difference; 362 passed; users, roles, grants, sessions, OTP, phones, orders and stock movements 0 |
+| K24 | Retention after B1 | `store_dev-20261130T061238Z.dump` (SHA-256 `a04e5e89…`, as recorded) moved with `mv -n`; `sha256sum -c` OK; 5 active and 24 archived backups |
+
+**Closes:** independent review item 13 (no migrator secret in the runtime container), and the database part of A2, B1, C6 and E6 (SQL injection tests and application use of `app.actor_id`). API-level injection tests continue with each endpoint in later units.
+
+**Limits:** The runtime reuses the toolchain image (S31-2). The concurrency test proves isolation between two pooled connections, not under load. No API endpoint writes data yet.
+
+**Limit:** Local synthetic data only; no CI.
+
+## Stage 3 S3.2 field encryption and keyed hash design decisions — 2026-11-30
+
+Technical decisions under the owner's Stage 3 working rules, building on D7 (AES-256-GCM, key as a local secret file) and S22-1 (blind index: HMAC-SHA-256 with a separate key over the E.164-normalized number):
+
+| # | Decision | Reason |
+|---|---|---|
+| S32-1 | Three local secret files in `.secrets/`, each a keyring `{"active": N, "keys": {"N": "<base64 of 32 random bytes>"}}`: `field_encryption_keys.json` (AES-256-GCM for phone, address, delivery location and wallet payee ciphertext), `phone_index_keys.json` (phone blind index) and `otp_hash_keys.json` (keyed OTP code hash for S3.3). They are created once with the setup-script pattern (exclusive create, never printed), mode 644 inside the mode-700 directory like the other container-read secrets, and are mounted into `api` and `app` only | Separate keys per purpose limit the effect of one leaked key; S22-1 requires the index key to differ from the encryption key; the review noted the OTP hash must be keyed |
+| S32-2 | Ciphertext bytes are `iv (12) ‖ tag (16) ‖ ciphertext`, with a fresh random 96-bit IV per value; the additional authenticated data is the column purpose (for example `user_phones.phone_ciphertext`); the key version goes in the existing `*_key_version` column | Matches the existing `octet_length > 28` checks; the AAD prevents moving a ciphertext into another column undetected |
+| S32-3 | New values use the active key; decryption uses the stored version; an unknown version or a failed tag check is an error and never returns partial plaintext. Re-encryption of old versions is deferred to a later operational task | Allows rotation without rewriting history in Stage 3 |
+| S32-4 | Phone normalization removes spaces, hyphens, dots and parentheses, then requires `^\+[1-9][0-9]{7,14}$`; a leading `00` or a national number without `+` is refused, not guessed | S22-4 accepts any valid E.164 number; guessing a country would change identity matching |
+| S32-5 | Keyrings load at startup and fail closed on a missing file, invalid JSON, a missing active version or a key that is not exactly 32 bytes; key material is never logged or returned | Fail-closed configuration |
+| S32-6 | The OTP hash is HMAC-SHA-256 over the challenge id and the code, so equal codes on different challenges hash differently | Defeats precomputed tables for short numeric codes |
+
+**Business values not decided here:** OTP code length, validity and limits (S3.3, owner).
+
+## Stage 3 S3.2 — field encryption, phone blind index and OTP hash (2026-11-30)
+
+**Decision amendment (S32-6):** `otp_challenges` has no key-version column for `code_hash`, and its id is generated by the database at insert. The OTP hash is therefore HMAC-SHA-256 with the active OTP key over the purpose, the phone blind index and the code (separated by zero bytes), not over the challenge id. Rotating the OTP key invalidates only open challenges, which expire within minutes.
+
+**Changes:**
+- `apps/api/src/crypto`: `keyring.ts` (parse and load, fail closed), `field-cipher.ts` (AES-256-GCM, `iv ‖ tag ‖ ciphertext`, column-purpose AAD, versioned keys), `phone.ts` (strict E.164 normalization and HMAC-SHA-256 blind index), `otp-hash.ts` (keyed hash and constant-time comparison) and `crypto.module.ts` (keyring paths from `FIELD_ENCRYPTION_KEYS_FILE`, `PHONE_INDEX_KEYS_FILE` and `OTP_HASH_KEYS_FILE`). `AppModule` imports `CryptoModule`, so the API refuses to start without valid keyrings.
+- `compose.yaml`: three new secrets mounted into `api` and `app`.
+- Three local keyrings created in `.secrets/` with exclusive create, never printed (mode 644, directory 700, ignored by Git). `docs/setup/new-machine.md`: the secret script now creates them too.
+- `apps/api/README.md`: crypto usage notes.
+- Tests: `src/crypto/crypto.spec.ts` (27 unit tests) and `test/db/field-crypto.db-spec.ts` (2 database tests: an encrypted verified phone accepted by the schema checks and decrypted, with no plaintext digits in the stored bytes; two spellings of one number hit `user_phones_verified_blind_index_key`).
+
+| # | Check | Result |
+|---|---|---|
+| T1 | First database run | 1 of 364 failed: `user_phones_verified_at_check` (`verified_at >= created_at`) refused a `verifiedAt` taken from the test's clock. A measurement after `pg_sleep(0.3)` showed `created_at` 0.374 s later than `now()` in the same transaction: Prisma fills `@default(now())` from the application clock. The tests now set `verified_at = clock_timestamp()` in the database; the duplicate is asserted by `P2010` with original code `23505` and the index name |
+| N1 | Seven mutations of the crypto code, each restored byte-identical | Fixed IV: 1 failed; no AAD on open: 2; no AAD on seal: 2; unkeyed SHA-256 index: 1; accepting a `00` prefix: 2; purpose not hashed in the OTP hash: 1; any key length: 1 |
+| R1 | `app` container with keyrings | `/run/secrets`: `field_encryption_keys`, `otp_hash_keys`, `pg_app_password`, `phone_index_keys`; `/health` `200`; 0 key values in the logs |
+| R2 | `app` with `PHONE_INDEX_KEYS_FILE` pointing to a missing file | Exit 1, `KeyringError: keyring file is missing or unreadable`, no key value printed |
+| T2 | Fresh disposable database: `db:deploy`; unit; e2e; `test:db` | 39, 3 and 364 passed (15 files) |
+| S1 | `db:verify-migrations`; `db:check`; `tsc --noEmit`; oxlint; Prettier; build | `OK: 25 migrations, 25 applied`; `No difference detected.`; all exit 0; 0 lint findings (38 files) |
+| C1 | `down -v` of the disposable project | Only `store-reset-test_*` removed |
+| B1 | Backup of `store_dev` (no migration in S3.2) | `store_dev-20261130T080858Z.dump`, mode 600, 374148 bytes, 64 tables listed, SHA-256 `ae9d9c826961aecae34d898e4b3c2406e51f06627f1d07f00775591d3f905bdd` |
+| D1 | `db:verify-migrations`; `db:check`; `test:db` on `store_dev`; row counts | `OK: 25 migrations, 25 applied`; no difference; 364 passed; users, roles, grants, sessions, OTP, phones, orders and stock movements 0 |
+| K25 | Retention after B1 | `store_dev-20261130T062408Z.dump` (SHA-256 `300d3dec…`, as recorded) moved with `mv -n`; `sha256sum -c` OK; 5 active and 25 archived backups |
+
+**Finding for later units:** Times that the schema compares with `created_at` (for example `verified_at`, `consumed_at`, `revoked_at`) must come from the database clock (`clock_timestamp()` or a trigger), not from `new Date()`.
+
+**Closes:** A3 (phone encryption and HMAC code with local keys), C2 (address and location encryption code) and E2 (payee encryption code). Re-encryption after a key rotation remains an operational task.
+
+**Limit:** Local synthetic keys only; no key management service; no CI.
+
+## Owner decisions on OTP and session values — 2026-11-30
+
+**Decision (owner, 2026-11-30):** The OTP and session values proposed on 2026-11-30 are approved as proposed, for S3.3 and S3.4. They apply to the fake OTP provider now, so tests prove them before any real SMS provider exists.
+
+| Area | Approved value |
+|---|---|
+| OTP code | 6 decimal digits from `crypto.randomInt` |
+| OTP validity | 5 minutes |
+| Attempts per code | 5; the code is unusable after the fifth wrong attempt |
+| New code | Invalidates any still-usable code for the same number and purpose |
+| Send spacing per number | 60 seconds |
+| Sends per number | 5 per hour and 10 per day |
+| Sends per network address | 20 per hour |
+| Failure pause | 3 failed codes for one number within an hour stop new codes for that number for 15 minutes |
+| OTP message | Code and store name only, no link, in the customer's language; final wording in Stage 4 |
+| Customer session | Absolute 30 days; idle 7 days; new token at sign-in and at phone verification; fresh OTP before sensitive account changes (phone, address, linking Google or Apple); cookie `__Host-`, `HttpOnly`, `Secure`, `SameSite=Lax` |
+| Staff session | Absolute 8 hours; idle 30 minutes; TOTP step-up when the last MFA is older than 15 minutes for refund approval or execution, payment confirmation, configuration changes and role grants; cookie `__Host-`, `HttpOnly`, `Secure`, `SameSite=Strict`; several sessions allowed, listed and revocable by the staff member |
+| Both | 32 random bytes per token, only its SHA-256 stored; `last_seen_at` written at most every 5 minutes; all times from the database clock |
+| Retention (Q09) | No retention period is set and nothing is purged in Stage 3; the decision moves to Stage 12 with the legal review |
+
+**Not decided here:** staff sign-in, MFA and recovery (Q07, before S3.5); the grant matrix (before S3.6); retention periods (Stage 12).
+
+## Stage 3 S3.3 customer identity design decisions — 2026-11-30
+
+Technical decisions under the owner's Stage 3 working rules, applying the owner's OTP values of 2026-11-30. S3.3 delivers the identity services and their database tests; the HTTP endpoints, cookies and sessions that use them come in S3.4.
+
+| # | Decision | Reason |
+|---|---|---|
+| S33-1 | Google and Apple ID tokens are verified with `node:crypto` only (no new dependency): compact JWS, `alg` exactly `RS256`, `kid` looked up only among that provider's keys from a local JWKS file (`IDENTITY_JWKS_FILE`, keys of at least 2048 bits), signature, issuer per provider, audience equal to the configured client id (`GOOGLE_CLIENT_ID`, `APPLE_CLIENT_ID`), `exp` and `iat` with 60 seconds of clock skew, `sub` of 1 to 255 characters, token at most 8 KiB. The token's `nonce` must equal the SHA-256 hex of the server-issued nonce. A provider without a client id or keys is disabled and refuses every token | Stage 3 uses local test keys only; pinning the algorithm and the key set per provider blocks `none`, HMAC key confusion and cross-provider key use |
+| S33-2 | Google's two issuer spellings are stored as `https://accounts.google.com`; no e-mail or name from the token is stored | `external_identities` is unique on `(issuer, subject)`, so two spellings would otherwise create two accounts; data minimization |
+| S33-3 | An OTP request normalizes the number (S32-4), takes transaction advisory locks on the phone blind index and then on the network fingerprint, and checks the owner's limits in the database: last code for the number less than 60 seconds ago; 5 codes in the last hour; 10 in the last day; 20 `auth.otp_sent` events for the network fingerprint in the last hour; the failure pause. Limits count per number across both purposes. A refused request records `auth.otp_limited` and creates no code | Database-backed limits survive restarts and hold across API instances; a fixed lock order (phone, then network) cannot deadlock |
+| S33-4 | A failed code is a challenge with 5 attempts and no consumption. Three failed codes created in the last hour pause new codes until 15 minutes after the latest failed code's expiry. The expiry is at most 5 minutes after the failure, so the pause is never shorter than 15 minutes | The schema records no failure time; measuring from the expiry never shortens the owner's pause |
+| S33-5 | A new code marks every still-usable code for the same number and purpose as consumed. Codes are 6 digits from `crypto.randomInt`, stored only as the S3.2 keyed hash, with `created_at` and `expires_at` (`+ 5 minutes`) from one `clock_timestamp()` | Owner values; database clock (S3.2 finding) |
+| S33-6 | Verification takes the phone lock, picks the newest usable challenge for the number, purpose and user, increments `attempt_count` before comparing (constant time), and on a match sets `consumed_at` and runs the identity step in the same transaction. A wrong code commits the increment and records `auth.otp_failed`, or `auth.otp_exhausted` at the fifth attempt. Every failure gives the same error | The attempt cannot be rolled back by the caller; concurrent guesses are serialized, so a code never gets more than 5 attempts; no oracle for unknown, expired or exhausted codes |
+| S33-7 | Codes leave through an `OtpSender` after the transaction commits. Stage 3 has only `FakeOtpSender`, which keeps messages in memory for tests and never logs them. The message is the store name and the code only, in Arabic or English; the store name is a placeholder until Stage 4 | No network provider in Stage 3; sending never happens while database locks are held |
+| S33-8 | Phone sign-in: a verified, not removed phone with the same blind index identifies the account. An active customer signs in; a disabled account or a staff account is refused with the generic error. With no match, a new `CUSTOMER` user and its verified encrypted phone are created in the verification transaction | One verified number maps to at most one account (S22 unique index); staff sign-in is S3.5 |
+| S33-9 | Social sign-in: an active identity of an active customer signs in; an `UNLINKED` identity, a disabled account or a staff account is refused; an unknown identity creates a new `CUSTOMER` user and its identity under an advisory lock on issuer and subject | Deny by default; relinking needs a later decision |
+| S33-10 | Phone verification for a signed-in user (`PHONE_VERIFY`, bound to the user): adds the verified encrypted phone. The same number again succeeds without change. A different number while one is verified is refused, because a phone change needs the fresh OTP step-up of the account settings unit. A number verified by another account is refused with the generic error and `auth.phone_conflict` | Account merging is a business decision not taken; refusing is the safe default |
+| S33-11 | The network address is never stored. Rate limits use a network fingerprint: HMAC-SHA-256 with the phone index key over `network`, a zero byte and the address (IPv4-mapped IPv6 reduced to IPv4) | Privacy; the label separates it from phone indexes, which always start with `+` |
+| S33-12 | Security events from identity flows carry only the event type, severity, user, network fingerprint, a correlation id and a reason code; never a phone number, code, token or nonce | Matches the `security_events_details_check` rule and the privacy rules |
+
+**Open owner decisions found here (not taken):** account merging when a verified number belongs to another account; relinking an `UNLINKED` Google or Apple identity. Both are refused until decided.
+
+## Stage 3 S3.3 — customer identity and phone OTP (2026-11-30)
+
+**Changes:**
+- `apps/api/src/identity`:
+  - `id-token.ts`: Google and Apple ID token verification per S33-1 and S33-2, plus a JWKS loader that refuses private, non-RSA, non-RS256 and short keys.
+  - `otp-policy.ts`: the owner's values.
+  - `otp.service.ts`: send and check per S33-3 to S33-6.
+  - `otp-sender.ts`: `OtpSender` and `FakeOtpSender`, with a message holding only the store name and the code.
+  - `security-events.ts`: one insert helper, details limited to a reason code.
+  - `customer-identity.service.ts`: phone sign-in, social sign-in and phone verification per S33-8 to S33-10.
+  - `identity.module.ts`: registered in `AppModule`.
+- `apps/api/src/crypto/network.ts`: network fingerprint per S33-11, provided by `CryptoModule`.
+- `apps/api/README.md`: customer identity notes.
+- Tests:
+  - unit: `src/identity/id-token.spec.ts` (10) and `src/crypto/network.spec.ts` (3);
+  - helper: `test/support/test-tokens.ts` (local RSA keys and signed test tokens);
+  - database: `test/db/customer-identity.db-spec.ts` (20). It removes its own rows through `store_migrator` after the run.
+
+**Database tests in `customer-identity.db-spec.ts` (20):**
+- Sending:
+  - keyed hash and a 300-second database expiry;
+  - 6 digits and no link in the message;
+  - 60-second spacing, checked at 0 and 30 seconds and allowed after 66 seconds;
+  - 5 per hour, 10 per day and 20 per network address, with the allowed value and the first refused one;
+  - IPv4-mapped addresses;
+  - the 15-minute pause after 3 failed codes, recent and 10 minutes after expiry, allowed after 20 minutes and with only 2 failures;
+  - a new code invalidates the open one.
+- Checking:
+  - every wrong attempt is committed;
+  - the fifth wrong attempt exhausts the code, and the right code is refused after it;
+  - 8 concurrent wrong guesses leave exactly 5 attempts;
+  - expired and malformed codes.
+- Phone sign-in:
+  - one encrypted verified customer, found again through another spelling;
+  - a used code is refused;
+  - a disabled account and a staff account are refused, with the code still consumed.
+- Social sign-in:
+  - one account per identity;
+  - both Google issuer spellings map to one account;
+  - the same subject at Apple is a separate account;
+  - two simultaneous first sign-ins create one account;
+  - an unlinked identity and a disabled account are refused;
+  - a wrong nonce or audience creates nothing.
+- Phone verification:
+  - a verified phone is added to a Google customer;
+  - a second number is refused;
+  - a code is bound to its user and purpose;
+  - a number verified by another account in the meantime is refused with `auth.phone_conflict`.
+- Security events hold only a `reason` key and no digit runs.
+
+| # | Check | Result |
+|---|---|---|
+| T1 | First database run | 6 of 19 failed with `54000 null character not permitted`: the social advisory-lock key joined issuer and subject with `chr(0)`, which PostgreSQL text cannot hold. The issuer is always one of two fixed canonical values, so the separator is now `\|`. 1 test defect remained: `ORDER BY` on the `identity_provider` enum follows declaration order, so the test now orders by text. Then 19 of 19 passed |
+| N1 | 17 code mutations, each restored byte-identical | Mutations that a test caught:<br>• a wrong code throws inside the transaction, rolling the attempt back: 2 failed;<br>• no phone lock in the check: 1;<br>• no invalidation of the open code: 1;<br>• no user binding: 1;<br>• hour limit 6: 1;<br>• day limit 11: 1;<br>• network limit 21: 1;<br>• pause after 4 failures: 1;<br>• validity 10 minutes: 1;<br>• 6 attempts: 3;<br>• raw Google issuer stored: 1;<br>• no social lock: 6;<br>• no conflict check: 1;<br>• staff allowed: 1;<br>• unlinked identity allowed: 1.<br>Two mutations failed no test: spacing of 1 second and a 4-minute pause |
+| N2 | Gap fix for the two missed mutations | Added the 30-second spacing test and the pause test with the last failure 10 minutes past its expiry. Rerun: spacing of 1 second makes 1 test fail; a 4-minute pause makes 1 test fail; after the restore, 20 of 20 passed |
+| T2 | Fresh disposable database: `db:deploy`; unit; e2e; `test:db`; row counts after the run | 52, 3 and 384 passed (16 files). Users, phones, OTP, identities, security events and sessions: 0 |
+| R1 | `app` container built from this code, without a JWKS file | `/health` `200 {"status":"ok"}`; 0 error lines in the logs; social sign-in disabled by S33-1 |
+| S1 | `db:verify-migrations`; `db:check`; `tsc --noEmit`; oxlint; Prettier | Verify and check: `OK: 25 migrations, 25 applied` and `No difference detected.` `tsc`: exit 0. The first static run found 1 oxlint warning (`require-array-sort-compare` in the new test) and 7 files that Prettier would reformat. Both were fixed. Rerun: 0 warnings, 0 errors (50 files), Prettier clean, `tsc` exit 0, 52 unit tests passed |
+| T3 | After the formatting fix, on a fresh disposable database: e2e; `test:db` | 3 and 384 passed (16 files) |
+| C1 | `down -v` of the disposable project (with the `tools` and `app` profiles) | Only `store-reset-test_*` removed |
+| B1 | Backup of `store_dev` (no migration in S3.3) | `store_dev-20261130T111853Z.dump`, mode 600, 374148 bytes, 64 tables listed, SHA-256 `cd581fa19cc53c7ebdf90fc1be9c75defb8ef1e05f86957b2d905cc993932f07` |
+| D1 | `db:verify-migrations`; `db:check`; `test:db` on `store_dev`; row counts | `OK: 25 migrations, 25 applied`; no difference; 384 passed. The code was the same as in T2; the later Prettier and lint fix changed only formatting and one test assertion, which T3 reran. Users, roles, grants, sessions, OTP, phones, orders and stock movements: 0 |
+| K26 | Retention after B1 | `store_dev-20261130T062902Z.dump` (SHA-256 `1c36ba25…`, as recorded) moved with `mv -n`; `sha256sum -c` OK. 5 active and 26 archived backups. PostgreSQL stopped again |
+
+**Closes:** S3.3 at the service level.
+- Google and Apple sign-in with local test keys.
+- Phone OTP sign-in and phone verification, with the owner's code, validity, attempt and send limits proven by tests.
+
+**Open:**
+- HTTP endpoints, the nonce cookie and sessions (S3.4).
+- Phone change with a fresh OTP step-up (account settings unit).
+- Owner decisions on account merging and on relinking an unlinked identity.
+- A real SMS provider (Stage 8/14).
+- Blind index lookup across rotated keys (S32-3).
+
+**Limit:** Local synthetic data only; no CI.
+
+## Stage 3 S3.4 session design decisions — 2026-11-30
+
+Technical decisions under the owner's Stage 3 working rules, applying the owner's session values of 2026-11-30. S3.4 adds the customer HTTP endpoints for the S3.3 services. Staff sign-in and staff MFA step-up remain S3.5.
+
+| # | Decision | Reason |
+|---|---|---|
+| S34-1 | A session token is 32 random bytes, sent base64url-encoded in a cookie; the database keeps only its SHA-256 (`user_sessions.token_hash`). Cookies: `__Host-store_session` (customer, `SameSite=Lax`) and `__Host-store_staff` (staff, `SameSite=Strict`), both `HttpOnly`, `Secure`, `Path=/`, no `Domain`, `Max-Age` equal to the remaining absolute lifetime | Owner values; a database leak does not reveal usable tokens; the `__Host-` prefix blocks cookies set by subdomains |
+| S34-2 | `created_at` and `expires_at` come from one `clock_timestamp()`: customer + 30 days, staff + 8 hours. A request is accepted only if the session is not revoked, `expires_at` is later than `clock_timestamp()`, the last activity (`last_seen_at`, or `created_at` before the first use) is within the idle limit (customer 7 days, staff 30 minutes), the cookie audience matches the session audience and the user's kind, and the user is `ACTIVE`. `last_seen_at` is written only when it is empty or older than 5 minutes | Owner values; database clock (S3.2 finding); a staff token is never accepted as a customer token or the reverse |
+| S34-3 | Rotation: a successful sign-in revokes the session presented in the request's cookie, if any, and issues a new token. Phone verification revokes the current session and issues a new token in one transaction, with strength `SOCIAL_AND_PHONE_OTP` after a social sign-in, and the same `expires_at` as the session it replaces | Prevents session fixation; keeping the original absolute expiry means rotation never extends a session |
+| S34-4 | Sign-out revokes the current session and clears the cookie. A user lists only their own sessions of the same audience (id, created, last seen, expiry, current flag) and revokes one by id; the update is limited to `user_id` = the signed-in user, and another user's id gives the same 404 as an unknown id | IDOR protection; owner value that sessions are listable and revocable |
+| S34-5 | Cross-site request protection, in addition to `SameSite`: every `POST`, `PUT`, `PATCH` or `DELETE` needs an `Origin` header equal to one of `ALLOWED_ORIGINS` and a `Content-Type` of `application/json`; without `ALLOWED_ORIGINS` every such request is refused. A request carrying the same cookie name twice is treated as having no session | OWASP origin verification; a JSON content type forces a CORS preflight for other sites; refuses cookie tossing |
+| S34-6 | Social sign-in nonce: `POST /auth/social/nonce` stores 32 random bytes in `__Host-store_nonce` (`HttpOnly`, `Secure`, `SameSite=Lax`, 10 minutes) and returns only its SHA-256 hex, which the browser passes to Google or Apple. The sign-in request clears the cookie whatever the result | The nonce binds an ID token to the browser that started the sign-in, so a token taken from another browser is refused; the raw nonce never reaches page scripts |
+| S34-7 | Customer endpoints under `/auth`: `otp/request`, `otp/verify`, `social/nonce`, `social/google`, `social/apple`, `phone/request`, `phone/verify`, `session` (GET), `sign-out`, `sessions` (GET) and `sessions/:id/revoke`. Bodies are checked by hand (object, expected keys only, string lengths, locale `ar` or `en`), with a 16 KiB JSON limit. Errors carry only a code: `invalid_request` 400, `invalid_code` and `sign_in_failed` 401, `sign_in_refused` 403, `try_later` 429 | Small surface without a new dependency; no internal detail in responses |
+| S34-8 | The client address is the socket address; `X-Forwarded-For` is not trusted until a reverse proxy exists (Stage 13/14). `x-powered-by` is disabled | A forged header must not move a client into another rate-limit bucket |
+| S34-9 | Session events: `session.created`, `session.rotated` and `session.revoked` in `security_events`, with the user and network fingerprint only | Audit baseline without token data |
+
+**Not decided here:** anonymous cart transfer at sign-in (Stage 3 row). The rule when the signed-in customer already has a cart (add quantities, keep the larger, or replace) is a business decision, so it waits for the owner.
+
+## Stage 3 S3.4 — customer sessions and auth endpoints (2026-11-30)
+
+**Changes:**
+- `apps/api/src/auth`:
+  - `session-policy.ts`: the owner's values.
+  - `session.service.ts`: create, authenticate, rotate, sign out, list and revoke per S34-1 to S34-4 and S34-9.
+  - `cookies.ts`: cookie reading that refuses duplicates, and `__Host-` options.
+  - `origin.guard.ts`: global guard per S34-5.
+  - `body.ts`: hand-written body checks.
+  - `customer-session.guard.ts`.
+  - `auth.controller.ts`: the S34-7 endpoints and the S34-6 nonce.
+  - `auth.module.ts`.
+- `apps/api/src/configure-app.ts` (S34-7 and S34-8: 16 KiB JSON limit, no `x-powered-by`, no proxy trust), used by `main.ts`. `AppModule` imports `AuthModule`.
+- `apps/api/README.md`: session notes.
+- Tests:
+  - unit: `src/auth/auth-helpers.spec.ts` (7);
+  - database over HTTP: `test/db/sessions.db-spec.ts` (14), with the real `AppModule`, the real database and local test keys.
+
+**Database tests over HTTP (`sessions.db-spec.ts`, 14):**
+- Phone sign-in:
+  - cookie `__Host-store_session` with `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, no `Domain` and a `Max-Age` of 30 days;
+  - only the SHA-256 of the token is stored.
+- Refused cookies:
+  - missing, unknown, truncated and duplicated cookies;
+  - a customer token in the staff cookie.
+- Customer expiry:
+  - after 30 days;
+  - after 7 idle days, including a session never used;
+  - still valid after 6 idle days.
+- `last_seen_at` is written once, not on the next request, and again after 6 minutes.
+- Sign-out revokes the session and clears the cookie.
+- A disabled customer's session is revoked by the database and refused.
+- Rotation:
+  - a new sign-in revokes the presented token;
+  - Google sign-in through the nonce cookie, then phone verification, gives a new token with `SOCIAL_AND_PHONE_OTP` and the same expiry.
+- Social sign-in is refused without the nonce cookie, with another nonce, with an unknown provider (404) and with an unconfigured provider.
+- Unsafe requests are refused:
+  - without an `Origin` or with another one (403);
+  - as `text/plain` or a form (415);
+  - no code is sent.
+- Error codes:
+  - `invalid_request`, `try_later`, `invalid_code`;
+  - 413 above 16 KiB;
+  - no `x-powered-by`.
+- Session listing and revocation:
+  - only the customer's own sessions are listed, without token data;
+  - another customer's session id gives 404 and stays valid;
+  - the customer's own other session is revoked.
+- Staff sessions:
+  - 8 hours absolute and 30 minutes idle (29 minutes accepted, 31 refused);
+  - a staff token is refused as a customer token;
+  - a `STAFF` session of a customer user is refused for both audiences.
+- `session.created`, `session.rotated` and `session.revoked` events have empty details.
+
+| # | Check | Result |
+|---|---|---|
+| T1 | First run of the new tests on a fresh disposable database | `tsc` exit 0; 59 unit tests and 14 of 14 session tests passed |
+| N1 | 21 code mutations, each restored byte-identical | Mutations caught by the unit and session tests:<br>• no idle check: 2 failed;<br>• no user kind check: 1;<br>• `last_seen_at` on every request: 1;<br>• rotation keeps the old token: 1;<br>• rotation extends the expiry: 1;<br>• sign-in keeps the presented token: 1;<br>• revoke without the user filter: 1;<br>• sign-out does nothing: 1;<br>• no origin check: 2 unit and 1 session;<br>• no content-type check: 1 unit and 1 session;<br>• duplicate cookie accepted: 1 unit and 1 session;<br>• customer 31 days: 2;<br>• customer idle 8 days: 1;<br>• staff 9 hours: 1;<br>• staff idle 32 minutes: 1;<br>• customer `SameSite=None`: 1;<br>• strength not upgraded: 1;<br>• nonce cookie ignored: 1;<br>• 1 MB body limit: 1;<br>• `x-powered-by` on: 1.<br>One mutation failed no test: removing the session audience check, because the user kind check also refused every case tested |
+| N2 | Gap fix | Added the case of a `STAFF` session belonging to a customer user, presented as a customer cookie. The audience check alone refuses it. Rerun: removing the audience check makes 1 test fail; removing the kind check makes 1 test fail; after the restore, 14 of 14 passed |
+| T2 | Rows left on the disposable database after the mutation runs | 6 staff users and 9 sessions. Cause: the staff test deleted its own user at its end, so a test failed by a mutation skipped the cleanup. The staff users are now removed in `afterAll`. On a fresh disposable database, the two mutation runs that fail this test left 0 users, sessions, events, OTP and phone rows. `store_dev` was not involved |
+| T3 | Fresh disposable database: build; unit; e2e; `test:db`; row counts | Build exit 0. 59, 3 and 398 passed (17 files). Users, sessions, events, OTP, phones and identities: 0 |
+| R1 | `app` container from this build, without `ALLOWED_ORIGINS` | `/health` `200`. `POST /auth/otp/request`: `403 {"error":"forbidden"}` (fail closed). `GET /auth/session`: `401 {"error":"not_signed_in"}`, with no `x-powered-by` header. 0 error lines in the logs |
+| S1 | `db:verify-migrations`; `db:check`; `tsc --noEmit`; oxlint; Prettier | `OK: 25 migrations, 25 applied`; `No difference detected.`; `tsc` exit 0; 0 warnings and 0 errors (61 files); Prettier clean. Prettier was run before T3 this time |
+| C1 | `down -v` of the disposable project | Only `store-reset-test_*` removed |
+| B1 | Backup of `store_dev` (no migration in S3.4) | `store_dev-20261130T113224Z.dump`, mode 600, 374148 bytes, 64 tables listed, SHA-256 `f19dd5abaff55d8b9d5770affffb32fd11570644a89714611fa5f3a940e4832b` |
+| D1 | `db:verify-migrations`; `db:check`; `test:db` on `store_dev`; row counts | `OK: 25 migrations, 25 applied`; no difference; 398 passed (17 files). Users, roles, grants, sessions, OTP, phones, orders and stock movements: 0 |
+| K27 | Retention after B1 | `store_dev-20261130T064234Z.dump` (SHA-256 `8f02780c…`, as recorded) moved with `mv -n`; `sha256sum -c` OK. 5 active and 27 archived backups. PostgreSQL stopped again |
+
+**Closes:** customer sessions with the owner's lifetimes, rotation, sign-out, own-session listing and revocation, origin and content-type checks, and the customer sign-in endpoints.
+
+**Open:**
+- Staff sign-in, staff MFA step-up and a staff strength value (S3.5, after the owner's Q07 decision).
+- The customer fresh-OTP step-up for sensitive account changes, which arrives with the first such endpoint.
+- Anonymous cart transfer (owner decision on the merge rule).
+- Rate limits on the non-OTP endpoints (S3.7).
+- Session retention (Stage 12).
+
+**Limit:** Local synthetic data only; no browser test of the cookies; no CI.
+
+## Owner decision on staff sign-in, MFA and recovery (Q07) — 2026-11-30
+
+**Decision (owner, 2026-11-30):** Option A, with the values proposed on 2026-11-30, and the `argon2` package for password hashing.
+
+| Item | Approved value |
+|---|---|
+| First factor | Password hashed with Argon2id (`argon2` npm package). Passkeys (WebAuthn) are a later addition (Stage 13) |
+| Second factor | TOTP mandatory for every staff member: 6 digits, 30-second step, ±1 step accepted, a code never accepted twice |
+| Account creation | The Store Owner creates a one-time invite valid 24 hours; the staff member sets the password and TOTP |
+| Password | 12 to 128 characters; no composition rules; no periodic change; common passwords refused from a local list |
+| Recovery codes | 10 single-use codes, stored only as hashes |
+| Failed sign-ins | 5 failures within 15 minutes stop sign-in for that account for 15 minutes, with a security event; no permanent lock |
+| Self-service reset | None for any staff member |
+| Recovery | Another Store Owner resets the account: the password, TOTP and all the staff member's sessions are revoked and a new invite is issued, recorded in the audit trail. Nobody resets their own account |
+| Last Store Owner | Recovery only through `store_migrator` on the server, with written steps; no hidden super-admin path in the application (V47) |
+
+**Closes:** the Q07 privileged recovery policy and decision A5 (staff credential, MFA and recovery policy). The detailed grant matrix (before S3.6), the large-refund threshold and cost visibility stay open.
+
+## Stage 3 S3.5 staff sign-in and MFA design decisions — 2026-11-30
+
+Technical decisions under the owner's Stage 3 working rules, applying the owner's Q07 decision of 2026-11-30.
+
+| # | Decision | Reason |
+|---|---|---|
+| S35-1 | Two migrations: the first adds `PASSWORD_AND_TOTP` to `auth_strength`. The second adds:<br>• `staff_accounts`: one per staff user, with a login name;<br>• `staff_invites`;<br>• `staff_credentials`: password hash, encrypted TOTP secret, last accepted TOTP step;<br>• `staff_recovery_codes`;<br>• the column `user_sessions.mfa_at` | A new enum value cannot be used in the transaction that adds it; credentials are separate from `users` so a reset revokes them without touching the user |
+| S35-2 | The staff login name is chosen by the Store Owner (`^[a-z][a-z0-9._-]{2,31}$`), unique and never changed; it is not an e-mail address | `users` has no login identifier; avoids storing staff e-mail addresses |
+| S35-3 | Database rules, skipped only for `session_user = 'store_migrator'` (break-glass):<br>• an account or invite needs an active Store Owner actor (`grant_authority_check`), who is not the target, and an active staff target;<br>• the database sets `created_at` and the 24-hour `expires_at`;<br>• one open invite per user;<br>• a credential can be inserted only in the transaction that consumes a valid invite for that user;<br>• recovery codes can be inserted only in the transaction that created their credential, at most 10;<br>• revoking a credential needs an active Store Owner actor who is not the credential's user, and is final;<br>• the TOTP step only increases;<br>• a used recovery code stays used;<br>• a revoked credential revokes the user's staff sessions | The owner's rules hold even if the application is wrong: no self-reset, no credential without an invite, no replay |
+| S35-4 | `user_sessions`:<br>• a `STAFF` session has strength `PASSWORD_AND_TOTP` and an `mfa_at`;<br>• a customer session has neither;<br>• a `STAFF` session needs an active credential;<br>• `mfa_at` only moves forward and is fixed after revocation | A customer sign-in path cannot mint a staff session; the step-up time cannot be rolled back |
+| S35-5 | Passwords use Argon2id with the library defaults (64 MiB, 3 passes, 4 lanes) and are checked for 12 to 128 characters, a short local list of common passwords, a single repeated character and the login name. A sign-in for an unknown login name still verifies against a fixed dummy hash | Owner values; equal timing does not reveal which login names exist |
+| S35-6 | TOTP follows RFC 6238: HMAC-SHA-1, a 20-byte secret, 6 digits, 30-second steps, ±1 step. The secret is encrypted with the S3.2 field keyring (column-purpose AAD). The accepted step is stored with a conditional update, so a code is never accepted twice, even concurrently | Owner values; standard authenticator apps support only this profile |
+| S35-7 | Enrollment has two calls with the invite token:<br>• `start` creates the TOTP secret, stores it encrypted on the invite and returns it once;<br>• `complete` checks the password rules and a current TOTP code, then in one transaction consumes the invite, creates the credential and 10 recovery codes (16 base32 characters, SHA-256 bound to the credential id) and returns the codes once.<br>The invite token is 32 random bytes; only its SHA-256 is stored | The staff member proves the authenticator works before the account is usable |
+| S35-8 | Sign-in is one request: login name, password and either a TOTP code or a recovery code. Every failure returns the same `401 sign_in_failed`, including during the pause. Failures are `staff.sign_in_failed` security events on the account. A sign-in is refused while the 5th failure within 15 minutes is less than 15 minutes old; attempts during the pause are recorded as `staff.sign_in_paused` and do not extend it | Owner values; no account or lock oracle; no permanent lock |
+| S35-9 | Staff endpoints:<br>• `/staff/auth`: `sign-in`, `sign-out`, `session`, `sessions`, `sessions/:id/revoke` and `step-up`;<br>• `/staff/invites`: `start` and `complete`;<br>• `/staff/accounts`: create, and `:userId/reset`.<br>Creating and resetting accounts need a Store Owner whose last MFA is under 15 minutes old; `step-up` sets `mfa_at` after a valid TOTP code | Owner values: account management is a role-grant-level action with step-up |
+| S35-10 | Break-glass: `scripts/staff-invite.ts`, run in the tooling container as `store_migrator`. It creates the staff account if needed, revokes the active credential and open invites, and prints one new invite token. Granting the Store Owner role stays a separate SQL step written in the README | Owner value: the last Store Owner is recovered only through `store_migrator`; there is no hidden application path |
+
+## Stage 3 S3.5 — staff sign-in, MFA and recovery (2026-11-30)
+
+**Changes:**
+- Migrations `20261130110000_staff_auth_strength` and `20261130120000_staff_credentials` per S35-1, S35-3 and S35-4, with `prisma/schema.prisma` and the checksum lock updated.
+- **Amendment to S35-3:** "in the same transaction" is checked with the transaction id, not with time:
+  - the invite guard writes `txid_current()` to `staff_invites.used_xact` when an invite is used;
+  - the credential trigger writes it to `staff_credentials.created_xact`;
+  - the credential and recovery-code triggers require equality;
+  - store_app cannot write either column.
+- `apps/api/src/staff`:
+  - `totp.ts`: RFC 6238 TOTP and RFC 4648 base32;
+  - `credentials-policy.ts`: the owner's values, password rules and recovery codes;
+  - `staff-auth.service.ts`: sign-in, step-up, account creation, reset and invites;
+  - `staff-session.guard.ts`, `staff.controller.ts` and `staff.module.ts`.
+- `apps/api/src/auth/session.service.ts`:
+  - staff sessions start with `mfa_at`;
+  - `mfaFresh` is computed with the database clock;
+  - rotation is limited to customer sessions, so it can never renew a staff member's MFA time.
+- `apps/api/src/crypto/field-cipher.ts`: two TOTP column purposes.
+- `apps/api/scripts/staff-invite.ts`: the S35-10 break-glass script.
+- `apps/api/package.json` and the lockfile: `argon2` 0.45.2 (separate commit).
+- `apps/api/README.md`: staff notes and break-glass steps.
+- Tests:
+  - unit: `src/staff/staff.spec.ts` (6, including the RFC 6238 SHA-1 vectors);
+  - database rules: `test/db/staff-rules.db-spec.ts` (13);
+  - HTTP with a controllable TOTP clock: `test/db/staff.db-spec.ts` (10).
+- Existing fixtures changed by the new rules:
+  - `identity-rbac.db-spec.ts`: staff sessions now use the staff strength and `mfa_at`, and the disabled-user test gives its staff users credentials;
+  - `sessions.db-spec.ts`: the staff user has a credential, and a `STAFF` session for a customer user is now refused by the database (42501), so the audience test inserts it as `store_migrator`.
+
+**Database rules tests (`staff-rules.db-spec.ts`, 13):**
+- Accounts and invites:
+  - only an active Store Owner creates accounts and invites, never for themselves, never for a customer user;
+  - invite times are set by the database (24 hours);
+  - there is one open invite per user;
+  - an invite is used once, only after TOTP setup and only before expiry;
+  - only a Store Owner who is not the invitee revokes an invite.
+- Credentials:
+  - a credential needs an invite consumed in the same transaction (refused for an invite consumed by another transaction);
+  - there is one active credential per user;
+  - at most 10 recovery codes, created only with their credential, and a used code stays used;
+  - the TOTP step only increases;
+  - revocation is final and only by another Store Owner;
+  - a revoked credential revokes staff sessions only.
+- Sessions:
+  - a staff session needs an active credential and the staff strength;
+  - a customer session cannot carry it;
+  - `mfa_at` never moves back and is frozen after revocation.
+
+**HTTP tests (`staff.db-spec.ts`, 10):**
+- Bootstrap and enrollment:
+  - break-glass bootstrap, then TOTP enrollment;
+  - the secret is stored encrypted;
+  - 10 distinct recovery codes;
+  - the Argon2id hash has parameters `m=65536,t=3,p=4`;
+  - the invite cannot be reused;
+  - the staff cookie has `SameSite=Strict` and 8 hours;
+  - the staff token is refused as a customer token.
+- Bad invite steps (no TOTP setup, wrong code, the four weak-password reasons, unknown token) do not use the invite.
+- Sign-in:
+  - one generic failure for a wrong password, wrong code, unknown login or malformed login;
+  - a TOTP code is accepted once, also when three sign-ins race with it (one 200, two 401);
+  - a recovery code is accepted once, in any case and spacing, and never for step-up, through HTTP or the service.
+- Pause:
+  - 5 failures pause sign-in, and paused attempts do not count as failures;
+  - failures 16 to 20 minutes old no longer pause;
+  - failures 10 to 14 minutes old do;
+  - 5 failures spread over 20 minutes do not.
+- Account management:
+  - account management needs a step-up within 15 minutes;
+  - a wrong step-up code counts as a failure;
+  - only a Store Owner creates and resets accounts, and never their own: a non-owner's attempt creates no user, the owner's self-reset gives 403, and an unknown id gives 404;
+  - a reset revokes the staff member's sessions, the password and the old invite, and the new invite works;
+  - a duplicate login name gives 409.
+- Own sessions are listed and revoked; sign-out works; a disabled staff member is refused.
+- Security events hold only a `reason` key, no codes and no password text.
+
+| # | Check | Result |
+|---|---|---|
+| T1 | First runs on a fresh disposable database | `tsc` found a literal type on the TOTP digit parameter in the RFC vector test: fixed. Two fixtures in `identity-rbac.db-spec.ts` failed: the new staff-session constraint refused them, and one parameter had inconsistent types. Fixed as listed above. `staff-rules` failed in setup: two fixture login names came from the time-ordered start of a UUIDv7 and collided, so they now use its random end. Four test expectations were wrong:<br>• an actor that differs from `created_by` or `revoked_by` gives `23514` from `grant_authority_check`, not `42501`;<br>• setting the same TOTP step is no change, not a decrease.<br>Replay is prevented by the conditional update, which T3 tests |
+| T2 | Recovery codes failed with 500 errors | The trigger compared `created_at >= now()`. `TIMESTAMPTZ(3)` rounds to milliseconds, so the stored value could fall below `now()`. A 1 ms margin then made a full run fail: an invite consumed by another transaction less than 1 ms earlier was accepted. The time comparison was replaced by the transaction-id marker (amendment above). On a fresh database, the rules file passed 3 runs in a row and the full suite passed |
+| N1 | 13 database negative controls (drop one trigger, constraint or index, run 4 files, restore), on the final migration | Each control made tests fail:<br>• `staff_accounts_before_insert`: 2;<br>• `staff_invites_before_insert`: 21;<br>• `staff_invites_guard`: 19;<br>• `staff_credentials_before_insert`: 19;<br>• `staff_credentials_guard`: 2;<br>• `staff_credentials_revoke_sessions`: 2;<br>• `staff_recovery_codes_before_insert`: 1;<br>• `staff_recovery_codes_guard`: 1;<br>• `user_sessions_staff_credential`: 2;<br>• `user_sessions_guard`: 2;<br>• `user_sessions_staff_strength_check`: 1;<br>• `staff_invites_open_key`: 1;<br>• `staff_credentials_active_key`: 1.<br>After the restore, 75 of 75 passed |
+| N2 | 17 code mutations, each restored byte-identical | Caught:<br>• password not checked: 2;<br>• TOTP window of 2 steps: 1 unit;<br>• recovery code reuse: 1;<br>• pause after 6: 1;<br>• 10-minute pause: 1;<br>• 25-minute window: 1;<br>• no pause check: 1;<br>• no fresh-MFA check: 1;<br>• 20-minute step-up: 1;<br>• staff cookie `Lax`: 1;<br>• enrollment without the TOTP check: 1;<br>• no password rules: 1;<br>• 11 recovery codes: 9;<br>• 11-character minimum: 1 unit and 1 HTTP;<br>• login name echoed in the failure: 1.<br>Missed: a TOTP replay with the conditional update removed (the sequential replay test is also stopped by the step check in the code), and step-up accepting a recovery code (the controller's 6-character limit also stops it) |
+| N3 | Gap fix | Added a test with three concurrent sign-ins using one TOTP code, and a direct service test for step-up with a recovery code. Rerun: each mutation makes 1 test fail; after the restore, all passed |
+| R1 | Break-glass script from the command line on the disposable database | First run created the user and printed the invite. The token was redacted from this record. Second run reused the user and revoked the first invite (2 invites, 1 open, 2 `HIGH` events). `Bad Name`: `FAIL: login name must match ...`, exit 1 |
+| R2 | `app` container from this build, without `ALLOWED_ORIGINS` | `/health` `200`; `GET /staff/auth/session` `401 {"error":"not_signed_in"}`; `POST /staff/auth/sign-in` `403`; 0 error lines in the logs |
+| T3 | Fresh disposable database: build; unit; e2e; `test:db` | Build exit 0. 65, 3 and 421 passed (19 files) |
+| S1 | `db:verify-migrations`; `db:check`; `tsc --noEmit`; oxlint; Prettier | `OK: 27 migrations, 27 applied`; `No difference detected.`; `tsc` exit 0. Oxlint first reported a spread over the password string. It is now `Array.from`, which keeps the NIST count of Unicode code points. 0 warnings and 0 errors (71 files); Prettier clean. `schema.prisma` without whitespace changes: 76 lines added, none removed |
+| C1 | `down -v` of the disposable project | Only `store-reset-test_*` removed |
+| B1 | Backup of `store_dev` before applying the two migrations | `store_dev-20261130T121912Z.dump`, mode 600, 374148 bytes, 64 tables listed, SHA-256 `e5f0621a94794d273f482c609e81414d1d2c35ef595fdec41f8a4dd2e2160f6a` |
+| D1 | `db:deploy`; `db:verify-migrations`; `db:check`; `test:db` on `store_dev`; row counts | Both migrations applied; `OK: 27 migrations, 27 applied`; no difference; 421 passed (19 files). Users, roles, grants, sessions, OTP, phones, orders, stock movements, staff accounts, invites, credentials and security events: 0 |
+| K28 | Retention after B1 | `store_dev-20261130T064705Z.dump` (SHA-256 `a8a09157…`, as recorded) moved with `mv -n`; `sha256sum -c` OK. 5 active and 28 archived backups. PostgreSQL stopped again |
+
+**Finding (Low, for S3.7):** The older session revocation triggers `users_revoke_sessions` and `staff_grants_revoke_sessions` set `revoked_at = now()`. A session created by a concurrent transaction after this transaction started has a later `created_at`, so `user_sessions_revoked_at_check` would refuse the disabling or revoking statement. The statement fails and nothing is changed, and a retry succeeds. The new staff credential trigger uses `clock_timestamp()`.
+
+**Closes:**
+- Q07 staff sign-in, MFA and recovery, as decided by the owner;
+- A5 (staff credential tables);
+- the T04 and T07 staff MFA controls at the authentication level.
+
+**Open:**
+- The grant matrix and the permission checks on business endpoints (S3.6), which will use `requireFreshMfa` for refund, payment, configuration and role actions.
+- Passkeys (Stage 13).
+- Rate limits by network address for staff sign-in (S3.7).
+- The staff UI (Stage 9).
+
+**Limit:** Local synthetic data only; no authenticator app or browser was used; no CI.
+
+## Owner decision on the staff grant matrix (Q07) — 2026-11-30
+
+**Decision (owner, 2026-11-30):** The matrix proposed on 2026-11-30 is approved with these choices:
+
+| # | Question | Decision |
+|---|---|---|
+| 1 | Active role families in release one | Store Owner, Finance, Sales and Warehouse Operations. Product Management, Supplier Operations, Order Management and Security and Audit stay defined without permissions until needed; Sales covers supplier follow-up as in Q14 |
+| 2 | Customer address and delivery location | Option A: Finance before payment confirmation, Sales after it, the Store Owner always; every view is recorded |
+| 3 | Product costs and profit | Store Owner and Finance only |
+| 4 | Selling prices | Store Owner only, with TOTP step-up, until Product Management is activated |
+| 5 | Refund separation of duties | Option A: whoever requests a refund cannot approve it; the approver may also execute it |
+| 6 | Finance and Sales held by one person | Not allowed; enforced in the database when a role is granted |
+| 7 | Store Owner and daily Finance actions | No automatic Finance rights; the Store Owner needs an explicit Finance grant from another Store Owner |
+
+**Approved matrix:**
+
+| Action | Store Owner | Finance | Sales | Warehouse Operations |
+|---|---|---|---|---|
+| Orders before payment confirmation | Yes | Yes | No | No |
+| Orders after payment confirmation | Yes | Yes | Yes | Allocated items at granted locations only |
+| Customer phone | Yes | Yes | After payment | No |
+| Customer address or location | Yes, recorded | Before payment, recorded | After payment, recorded | No |
+| Payment verification and underpayment notices | Only with a Finance grant | Yes, step-up | No | No |
+| Refund request | No | Yes | Shortage remedy only | No |
+| Refund approval and execution | Large-refund approval, step-up | Yes, step-up | No | No |
+| Stock movements | Granted locations | No | No | Granted locations |
+| Catalog and images | Yes | No | No | No |
+| Selling prices | Yes, step-up | No | No | No |
+| Costs and profit | Yes | Yes | No | No |
+| Configuration | Yes, step-up | No | No | No |
+| Staff accounts and roles | Yes, step-up | No | No | No |
+| Audit read | All | Financial | No | No |
+| Deleting financial or audit history | Nobody | Nobody | Nobody | Nobody |
+
+**Already enforced before this decision:**
+- Decision 5 (`refund_approvals_before_insert`, tested in `refunds.db-spec.ts`).
+- Decision 7: payment verification and refund execution accept only the Finance family, and `user_roles_no_self_grant_check` with SR-H1 stops a user granting their own role.
+
+**Not decided here:** the large-refund threshold (Stage 10).
+
+## Stage 3 S3.6 API permission and IDOR design decisions — 2026-11-30
+
+Technical decisions under the owner's Stage 3 working rules, applying the owner's grant matrix of 2026-11-30.
+
+| # | Decision | Reason |
+|---|---|---|
+| S36-1 | A migration seeds `permissions` with `resource:action` codes and adds the read-only table `role_family_permissions (family, permission_id)`, seeded with the approved matrix. Roles are created per store, so permissions follow the role family; the Stage 2 table `role_permissions` stays unused. `store_app` can only read both tables | One source of truth for the matrix in the database; nobody can widen it at runtime |
+| S36-2 | Codes:<br>• `orders:read_unpaid`, `orders:read_paid`, `orders:read_fulfilment`;<br>• `customers:read_phone_unpaid`, `customers:read_phone_paid`, `customers:read_location_unpaid`, `customers:read_location_paid`;<br>• `payments:verify`;<br>• `refunds:request`, `refunds:approve`, `refunds:approve_large`, `refunds:execute`;<br>• `stock:move`, `catalog:edit`, `prices:edit`, `costs:read`, `config:edit`, `staff:manage`;<br>• `audit:read_all`, `audit:read_finance`.<br>"Paid" means the order has a Sales handoff, which is created only after Finance confirms payment | Matches the approved rows; the handoff is the existing durable marker of payment confirmation |
+| S36-3 | A new trigger on `user_roles` refuses a Finance grant to a user with an active Sales grant, and the reverse, for every session including `store_migrator`. It takes an advisory lock per user | Owner decision 6; the lock stops two concurrent grants from both passing |
+| S36-4 | API checks:<br>• a route declares `@Requires(...)` codes;<br>• `PermissionGuard`, after the staff session guard, loads the user's permissions from active roles of an active user and refuses with `403 forbidden`;<br>• `payments:verify`, `refunds:approve`, `refunds:approve_large`, `refunds:execute`, `prices:edit`, `config:edit` and `staff:manage` also need a step-up within 15 minutes (`403 step_up_required`);<br>• a test fails if any staff route other than sign-in, invites and the caller's own session routes lacks `@Requires` | Deny by default; owner step-up values; the database triggers remain the last check |
+| S36-5 | Resource scope is checked in the query, not after loading:<br>• an order outside the caller's scope gives the same `404 not_found` as an unknown id;<br>• Warehouse Operations sees only active allocations whose inventory is at a location granted to them, and only reference and item quantities | IDOR protection without revealing existence |
+| S36-6 | `GET /staff/orders/:id/contact` decrypts the phone and the address or delivery location only when the matching permission and payment state allow it, and writes an `audit_logs` row (`entity_type` `order`, `action` `contact.view`, the fields shown) in the same transaction. If the audit row cannot be written, nothing is returned | Owner decision 2: every view is recorded |
+| S36-7 | `GET /staff/me/permissions` returns the caller's codes for the staff UI. The account endpoints of S3.5 now use `@Requires('staff:manage')`, with the database triggers unchanged | One mechanism for every staff route |
+| S36-8 | Business write endpoints (payment verification, refunds, stock, catalog, configuration) arrive with their stages. Their permissions and step-up are already in the matrix, and their database triggers exist since Stage 2 | S3.6 delivers the mechanism, the matrix and the read endpoints that expose personal data |
+
+## Stage 3 S3.6 — staff permission matrix, permission guard and IDOR tests (2026-11-30)
+
+**Changes:**
+- Migration `20261130130000_role_family_permissions` (S36-1 to S36-3):
+  - the table `role_family_permissions`;
+  - 20 permission codes;
+  - 31 matrix rows: Store Owner 14, Finance 11, Sales 4, Warehouse Operations 2, the other families none;
+  - the trigger `user_roles_finance_sales_exclusive`.
+- `prisma/schema.prisma` and the checksum lock updated.
+- `apps/api/src/authz`:
+  - `permissions.ts`: codes, step-up set, `@Requires` and `@RequiresAny`;
+  - `authz.service.ts`: permissions from active roles of an active staff user;
+  - `permission.guard.ts`: deny by default, step-up check.
+- `apps/api/src/staff`:
+  - `staff-orders.service.ts` and `staff-orders.controller.ts`: `GET /staff/me/permissions`, `GET /staff/orders/:id` and `GET /staff/orders/:id/contact`, with scope inside the queries, uniform 404s and an audit row per contact view;
+  - account routes now use `@Requires('staff:manage')`.
+- `apps/api/README.md`: permission notes.
+- Tests:
+  - unit: `src/authz/authz.spec.ts` (4: route coverage and guard rules);
+  - database and HTTP: `test/db/staff-permissions.db-spec.ts` (9).
+
+**Database and HTTP tests (`staff-permissions.db-spec.ts`, 9):**
+- **Matrix:**
+  - the seeded matrix equals the approved one, and the inactive families have nothing;
+  - `store_app` cannot change the matrix (the attempts run inside a rolled-back transaction).
+- **Finance and Sales:**
+  - one user cannot hold both, in either order;
+  - after a revocation, the other role can be granted;
+  - two concurrent grants leave one refused.
+- **Permission lists:** each role gets its own list, and a staff member without a role gets none.
+- **Orders:**
+  - Store Owner and Finance see unpaid and paid orders;
+  - Sales sees only paid orders;
+  - Warehouse Operations sees only item quantities of paid orders allocated at its granted location;
+  - everything else gives `404 not_found`, including another warehouse's order, an unknown id and a malformed id;
+  - no role gives 403, and no session gives 401;
+  - no cost, phone or address appears in the order view.
+- **Contact data:**
+  - Store Owner: phone, address and location in both payment states;
+  - Finance: all three before payment, phone only after it;
+  - Sales: nothing before payment, all three after it;
+  - Warehouse Operations: 403;
+  - five views, five `contact.view` audit rows with the actor and the fields shown, and no personal data in the audit details.
+- **Each contact field follows its own permission and the payment state** (direct service test).
+- **A revoked role or a disabled user** loses every permission at once.
+- **Finance, Sales, Warehouse Operations and a staff member without a role** get `403 forbidden` on account creation, and no user is created.
+
+| # | Check | Result |
+|---|---|---|
+| T1 | First runs on a fresh disposable database | **Migration file:** the saved Prisma diff had captured six lines of Docker Compose output, so `db:deploy` failed with a syntax error and recorded the migration as failed on the disposable database. The lines were removed, the checksum was recomputed and a fresh disposable database was used. The migration had not been committed or applied anywhere else.<br>**Fixture errors** (each fixed, and the cleanup now finds orders through the customer):<br>• order rows outside a transaction met the deferred total check;<br>• `verifyPayment` outside a transaction lost its actor;<br>• the cleanup missed `financial_postings`.<br>**Code error:** `GET /staff/orders/:id` returned 500. Boolean parameters in `CASE ... THEN $n` got no type; `::boolean` casts fixed it. N3 confirms the cause: removing the casts makes 2 tests fail |
+| N1 | 6 database controls (drop the trigger, remove or add a matrix row, grant `INSERT` on the matrix to `store_app`) | Each made tests fail:<br>• trigger dropped: 1;<br>• Sales `orders:read_paid` removed: 4;<br>• Sales `refunds:execute` added: 2;<br>• Finance `customers:read_location_paid` added: 3;<br>• Finance `staff:manage` added: 2;<br>• `INSERT` granted: 1 or 2.<br>In the first run, the `INSERT` control let the read-only test commit one matrix row (Sales `refunds:execute`), so 2 tests still failed after the restore. The test now rolls back its attempts. The run was repeated on a fresh disposable database: all 6 controls caught, 56 of 56 passed after the restore, 31 matrix rows |
+| N2 | 15 code mutations, each restored byte-identical | Caught:<br>• route without a rule allowed: 1 unit;<br>• "any" read as "all": 1 unit and 3;<br>• no step-up check: 1 unit and 1;<br>• revoked roles counted: 1;<br>• disabled users counted: 1;<br>• payment scope ignored: 1;<br>• payment scope swapped: 2;<br>• boolean casts removed: 2;<br>• warehouse location grant ignored: 1;<br>• warehouse sees unpaid orders: 1;<br>• Finance location after payment: 1;<br>• contact not audited: 1;<br>• contact route without a rule: 1 unit and 1;<br>• `staff:manage` without step-up: 1 unit and 1.<br>Missed: phone shown for a permission of the other payment state. Under the approved matrix the order scope already returns 404 first |
+| N3 | Gap fix | The direct service test now uses a phone permission for the wrong payment state. Rerun: the mutation makes 1 test fail; after the restore, all passed. The two revocation mutations were also first unobservable through HTTP, because the database revokes the sessions; direct `permissionsFor` checks were added before N2 |
+| T2 | Fresh disposable database: build; unit; e2e; `test:db`; row counts | Build exit 0. 69, 3 and 430 passed (20 files). Users, orders, roles, audit logs and security events: 0; matrix 31, permissions 20 |
+| R1 | `app` container from this build | `/health` `200`; `GET /staff/orders/<id>` without a session `401 {"error":"not_signed_in"}`; `GET /staff/me/permissions` `401`; 0 error lines in the logs |
+| S1 | `db:verify-migrations`; `db:check`; `tsc --noEmit`; oxlint; Prettier | `OK: 28 migrations, 28 applied`; `No difference detected.`; `tsc` exit 0. Oxlint first reported a `sort()` without a comparator; three sorts now pass an explicit code-unit comparator. 0 warnings and 0 errors (78 files); Prettier clean |
+| C1 | `down -v` of the disposable project | Only `store-reset-test_*` removed |
+| B1 | Backup of `store_dev` before applying the migration | `store_dev-20261130T124328Z.dump`, mode 600, 405877 bytes, 68 tables listed, SHA-256 `2c04dbcee688d51e9e6907faab1b96cee9ddf84613e72300e4215ec45ebafe18` |
+| D1 | `db:deploy`; `db:verify-migrations`; `db:check`; `test:db` on `store_dev`; row counts | Migration applied; `OK: 28 migrations, 28 applied`; no difference; 430 passed (20 files). Users, roles, grants, sessions, OTP, phones, orders, stock movements, staff accounts, invites, credentials and security events: 0. Audit logs 0, matrix 31, permissions 20 |
+| K29 | Retention after B1 | `store_dev-20261130T075743Z.dump` (SHA-256 `4d09e124…`, as recorded) moved with `mv -n`; `sha256sum -c` OK. 5 active and 29 archived backups. PostgreSQL stopped again |
+
+**Closes:**
+- The owner's grant matrix in the database and at the API.
+- Deny by default for staff routes.
+- Scoped order and contact reads with IDOR tests.
+- Audited contact decryption.
+- The Finance and Sales exclusion.
+
+**Open:**
+- Business write endpoints (payment verification, refunds, stock, catalog, prices, configuration) arrive with their stages and must use `@Requires` (the route test enforces it).
+- `audit:read_*` and `costs:read` endpoints arrive with their stages.
+- Rate limits (S3.7).
+- Customer order endpoints (Stage 4) need their own ownership tests.
+
+**Limit:** Local synthetic data only; no CI.
+
+## S3.7a — Session revocation clock fix — 2026-12-01
+
+**Change:** Migration `20261201100000_revocation_clock` replaces `staff_grants_revoke_sessions` and `users_revoke_sessions` so they set `revoked_at = clock_timestamp()` instead of `now()`. This closes the Low finding recorded under S3.5. The function bodies and triggers are otherwise unchanged. The application code already used `clock_timestamp()`.
+
+**Test:** `test/db/revocation-clock.db-spec.ts`. Transaction A starts, a second connection opens a session for the same user and commits about 20 ms later, then A disables the user (or revokes the role). The test expects the statement to succeed and no open session to remain.
+
+| Step | Action | Result |
+|---|---|---|
+| N1 | Disposable `store-reset-test`, fresh volume, 28 migrations (old functions); new test | 2 failed: `violates check constraint "user_sessions_revoked_at_check"` (the finding reproduced) |
+| E1 | Migration deployed on the same database; new test; function bodies | `OK: 29 migrations, 29 applied`; 2 passed; both bodies use `clock_timestamp()` and no `now()` |
+| N2 | Negative control: `DROP TRIGGER users_revoke_sessions` and `user_roles_revoke_sessions`; new test | 2 failed (open session remained) |
+| T1 | Fresh disposable volume: deploy; `db:verify-migrations`; `db:check`; `tsc --noEmit`; lint; Prettier; unit; e2e; `test:db`; row counts | 29 applied; `No difference detected.`; `tsc` exit 0; `Found 0 warnings and 0 errors.` (79 files); Prettier clean; 69, 3 and 432 passed (21 files); users, sessions and roles 0 |
+| C1 | `down -v` of the disposable project | 5 removed; no `store-reset-test` volume left |
+| B1 | Backup of `store_dev` before applying | `store_dev-20261201T045516Z.dump`, mode 600, 410795 bytes, 69 tables listed, SHA-256 `1a04a30eff7b3568ce3b9908e05619bb6c785dad65d3da1ffb5ff1b785a82450` |
+| D1 | `db:deploy`; `db:verify-migrations`; `db:check`; `test:db` on `store_dev`; row counts | `OK: 29 migrations, 29 applied`; no difference; 432 passed (21 files); users, sessions, roles and orders 0 |
+| K30 | Retention after B1 | `store_dev-20261130T080858Z.dump` (SHA-256 `ae9d9c82…`, as recorded) moved with `mv -n`; `sha256sum -c` OK. 5 active and 30 archived backups. PostgreSQL stopped again |
+
+**Closes:** The S3.5 Low finding on revocation against concurrent sessions.
+
+## Owner decision on network rate limits (Q08) — 2026-12-01
+
+**Decision (owner, 2026-12-01):** Option A, counters in Redis as decision D03 states, and the proposed values unchanged.
+
+| Bucket | Routes | Limit per network address |
+|---|---|---|
+| Staff sign-in | `POST /staff/auth/sign-in` | 20 requests per 15 minutes |
+| Staff step-up | `POST /staff/auth/step-up` | 10 per 15 minutes |
+| Staff invites | `POST /staff/invites/start`, `POST /staff/invites/complete` (shared) | 10 per hour |
+| Customer social sign-in | `POST /auth/social/nonce`, `POST /auth/social/:provider` (shared) | 30 per 15 minutes |
+| Code verification | `POST /auth/otp/verify`, `POST /auth/phone/verify` (shared) | 30 per 15 minutes |
+| Global | every other route | 300 per minute |
+
+**Behaviour:**
+- A request over a limit gets `429 {"error":"rate_limited"}` with `Retry-After` in seconds.
+- If Redis is unavailable, the sign-in and verification buckets fail closed (`503`).
+- The OTP request limits decided on 2026-11-30 stay in PostgreSQL unchanged.
+- The staff account pause (5 failures in 15 minutes) stays as it is.
+
+**Client:** node-redis (`redis` package), following the Stage 1 Redis note that `ioredis` is maintained best-effort. This replaces the `ioredis` name used in the proposal; the owner's choice of Redis is unchanged.
+
+**Open:** The network address is the direct peer address. A reverse proxy in front of the API would make all clients share one address. Trusted proxy handling is decided with the deployment (Stage 13).
+
+## S3.7b — Network rate limits in Redis — 2026-12-01
+
+**Design decisions:**
+- **Client:** `@redis/client` 6.3.1, exact version, MIT, no dependencies and no install scripts, published 2026-10-29. Its two peer dependencies are optional and were not installed. The `redis` 6.4.0 bundle was published 2026-11-23 and adds four module packages that are not needed.
+- **Counting:** fixed window per bucket and network fingerprint, done in one Lua script: `INCR`, then `PEXPIRE` when the key has no expiry. Every request counts, not only failures. The key uses the HMAC network fingerprint from S3.3, so Redis never holds a raw address.
+- **Guard:** a global guard (`RateLimitGuard`) runs before the origin check, so rejected-origin requests count too. Calls to Redis time out after 1 second. The client does not queue commands while disconnected and reconnects with backoff.
+- **Failure mode:** the five sign-in and verification buckets fail closed with `503`; the global bucket fails open with a logged warning, so `/health` and read routes stay available while Redis is down.
+- **Compose:** `app` joins the `cache` network, depends on a healthy `redis` and gets the `redis_app_password` secret, as does `api`. `.secrets/redis_app_password.txt` changed from mode 600 to 644, like the other secrets the `app` user (uid 1000 in rootless Docker) reads. The `.secrets` directory stays at mode 700. The value was not printed.
+- **Tests:** tests that build `AppModule` use an in-memory store. `staff.db-spec.ts` also uses raised limits, because its sign-in flows exceed 20 requests from one address. The real limits are tested in `rate-limits.db-spec.ts`.
+
+| Step | Action | Result |
+|---|---|---|
+| I1 | `npm install --save-exact @redis/client@6.3.1` (tooling override); `npm ls`; production `npm audit` | Exit 0; only `@redis/client@6.3.1` added; peers not installed. The audit shows 1 critical, `cross-spawn` 7.0.6 (command injection on Windows), already in the lock file before this install and not related to it |
+| T1 | Fresh disposable stack (PostgreSQL and Redis): `tsc --noEmit`; lint; Prettier; unit; e2e; `test:db` | `tsc` first failed on a type cast in the new unit test (fixed). `test:db` first failed 9 tests in `staff.db-spec.ts` with `429` (the limit working on that file's flows; fixed with raised limits for that file only). Then: `tsc` exit 0; `Found 0 warnings and 0 errors.`; Prettier clean; 75, 3 and 437 passed (22 files) |
+| M1–M10 | Mutations, each reverted: decorator removed; off by one; fail-closed ignored; value 21; key without network; separate verification buckets; no `Retry-After`; global fail-closed; module not registered; expiry removed | All failed at least one test, except the expiry removal: the script set the expiry in two places. The duplicate was removed; the expiry mutation (M4c) then failed 1 test |
+| R1 | `app` container from this build, Redis up, then stopped, then started | Redis up: `/health` `200`, `POST /staff/auth/sign-in` without origin `403` (the rate guard reached Redis first). Redis stopped: `/health` `200`, sign-in `503 {"error":"unavailable"}`, warnings logged for both buckets. Redis started again: sign-in `403` (reconnected) |
+| T2 | Fresh disposable stack: deploy; `db:verify-migrations`; `db:check`; `tsc`; lint; Prettier; build; unit; e2e; `test:db`; row counts | 29 applied; no difference; all clean; 75, 3 and 437 passed; users, sessions, security events, audit and OTP rows 0 |
+| C1 | `down -v` of the disposable project | Removed; no `store-reset-test` volume left |
+| B1 | Backup of `store_dev` (no migration) | `store_dev-20261201T051247Z.dump`, mode 600, 410918 bytes, 69 tables listed, SHA-256 `cc93c883f19696cc4d52df92c9e67ab42a7fe9acb7ffc671021824f86f9f207b` |
+| D1 | `db:verify-migrations`; `test:db` on `store_dev` with Redis; row counts | `OK: 29 migrations, 29 applied`; 437 passed (22 files); users, sessions, security events and audit 0 |
+| K31 | Retention after B1 | `store_dev-20261130T111853Z.dump` (SHA-256 `cd581fa1…`, as recorded) moved with `mv -n`; `sha256sum -c` OK. 5 active and 31 archived backups. PostgreSQL and Redis stopped |
+
+**Closes:** Rate limits by network address on staff sign-in, step-up and invites, customer social sign-in, code verification and all other routes.
+
+**Open:**
+- Trusted proxy handling (Stage 13).
+- The `store_app` Redis ACL allows all non-dangerous commands on all keys. Narrowing it to the `rl:` prefix and the commands used is left for when the cache use is known.
+- `cross-spawn` 7.0.6 advisory (Windows only; the runtime is Linux). Review in the dependency stage.
+
+**Limit:** Local synthetic data only; no load test; no CI.
+
+## S3.7c — Audit baseline — 2026-12-01
+
+**Scope:** Requirement R11 (sensitive actions and login and security events are attributable, with actor, time, result and correlation, and hold no password, session token or card data), for the endpoints that exist at the end of Stage 3.
+
+**Event catalogue after this unit:**
+
+| Event | Written by | Severity |
+|---|---|---|
+| `auth.otp_sent`, `auth.otp_failed`, `auth.otp_limited` | OTP service (S3.3) | INFO, WARNING |
+| `auth.customer_created`, `auth.signed_in`, `auth.sign_in_refused`, `auth.phone_verified` | Customer identity (S3.3) | INFO, WARNING |
+| `auth.token_rejected` (new) | Social sign-in: missing nonce cookie or rejected ID token; the reason is the provider and the fixed error text | WARNING |
+| `session.created`, `session.rotated`, `session.revoked` | Sessions (S3.4) | INFO |
+| `staff.signed_in`, `staff.sign_in_failed`, `staff.sign_in_paused`, `staff.step_up`, `staff.account_created`, `staff.credential_reset`, `staff.enrolled` | Staff sign-in and accounts (S3.5) | INFO, WARNING |
+| Break-glass invite | `scripts/staff-invite.ts` (S3.5) | as recorded in S3.5 |
+| `authz.denied` (new) | `PermissionGuard`: no rule or not staff, missing permission, or missing step-up; with the staff user | WARNING |
+| `rate_limit.exceeded` (new) | `RateLimitGuard`: the first request over a limit in each window only, so a flood writes one row per bucket, address and window | WARNING |
+| `audit_logs` `contact.view` | Staff contact reads (S3.6) | — |
+
+**Gaps found and closed:** before this unit, rejected social tokens, permission and step-up denials and rate limit refusals left no record. The three new events use a shared `SecurityEventService` that writes in its own transaction. If the write fails, the response does not change and a warning is logged.
+
+**Not in scope:** business write actions (payment verification, refunds, stock, catalog, prices, configuration) arrive with their stages and must add their own audit rows. Database-level changes by `store_migrator` are covered by the existing triggers and the break-glass script. Retention is Stage 12.
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Fresh disposable stack: `tsc`; lint; Prettier; unit; e2e; `test:db`; event counts by type | All passed (75, 3 and 440). 20 `staff.sign_in_failed` rows without a user were left by the new test's sign-in requests; cleanup added for them; then 0 |
+| M1–M10 | Mutations, each reverted: each of the three denial records removed; record on every 429; wrong event type; token event removed; nonce event removed; ID token added to the reason; actor dropped; write failure not caught | All 10 failed at least one test |
+| T2 | Fresh disposable stack: deploy; `db:verify-migrations`; `db:check`; `tsc`; lint; Prettier; build; unit; e2e; `test:db`; row counts; `app` container | 29 applied; no difference; all clean; 76, 3 and 440 passed (23 files); users, sessions, events and audit 0; `/health` `200`, staff order `401`, session `401`; 0 error lines |
+| C1 | `down -v` of the disposable project | Removed; no `store-reset-test` volume left |
+| B1 | Backup of `store_dev` (no migration) | `store_dev-20261201T052239Z.dump`, mode 600, 410918 bytes, 69 tables listed, SHA-256 `f1c4645e773a5c461292d90a2d318750a73abbe20ae7f76ef76d81889454c8df` |
+| D1 | `db:verify-migrations`; `test:db` on `store_dev` with Redis; row counts | `OK: 29 migrations, 29 applied`; 440 passed (23 files); users, sessions, events and audit 0 |
+| K32 | Retention after B1 | `store_dev-20261130T113224Z.dump` (SHA-256 `f19dd5ab…`, as recorded) moved with `mv -n`; `sha256sum -c` OK. 5 active and 32 archived backups. PostgreSQL and Redis stopped |
+
+**Closes:** The Stage 3 audit baseline for authentication, sessions, staff accounts, permissions, contact reads and rate limits.
+
+**Limit:** Local synthetic data only; no CI. Events are not yet shown in any staff UI (Stage 9) and have no retention job (Stage 12).
+
+## S3.7d — Stage 3 security review and final regression — 2026-12-01
+
+**Method:** A checklist review of the Stage 3 code on `stage-3/app-runtime`, done in this session, not by an independent reviewer. Each item was checked in the code or by a test.
+
+| Area | Checked | Result |
+|---|---|---|
+| SQL injection | All raw SQL; unsafe raw APIs | Tagged templates only; no `$queryRawUnsafe`/`$executeRawUnsafe` (a unit test enforces it); the one `eval` is the fixed Redis Lua script with keys and arguments passed separately |
+| Database functions | 95 functions in the migrations | All set `search_path`; the 11 `SECURITY DEFINER` functions are Stage 2 triggers with `search_path = app, pg_temp` |
+| Session tokens | Generation, storage, lookup | 32 random bytes, only the SHA-256 is stored; strict format check before lookup; absolute and idle lifetimes from the database clock |
+| Cookies | Attributes and parsing | `__Host-` prefix, `HttpOnly`, `Secure`, `Path=/`; customer `Lax`, staff `Strict`; a duplicated cookie name is treated as no cookie |
+| CSRF | Unsafe methods | Origin allow-list and JSON content type on every POST; no CORS enabled; GET routes change only `last_seen_at` and write audit rows |
+| Session revocation and IDOR | Revoke routes; staff orders and contact | UUID checked; revoke limited to the caller's own sessions and audience; out-of-scope orders return the same `404` as unknown ids (S3.6 tests) |
+| Staff sign-in | Enumeration, timing, replay | One generic failure; a dummy argon2 verification for unknown, paused and incomplete accounts; per-account lock and pause; TOTP steps used once |
+| Social sign-in | ID token checks | RS256 only, issuer, audience, expiry, not-before, nonce and subject checked (S3.3 tests) |
+| Rate limits | All routes | Per S3.7b; fail closed for the sign-in buckets |
+| Secrets and logs | Logger calls; event details | No password, code, token or raw address in logs or events (S3.5, S3.7c tests); the break-glass script prints the invite token once, by design |
+| Proxy and transport | `trust proxy`; `x-powered-by` | Off; header removed |
+| Containers | `app` service | Read-only root, `cap_drop: ALL`, `no-new-privileges`, uid 1000, no published ports |
+
+**Findings:**
+
+| Id | Severity | Finding | Status |
+|---|---|---|---|
+| SR1 | Low | No `Cache-Control: no-store` or browser security headers on API responses, including responses with contact data and session state | Fixed in this unit: `configureApp` sets `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`, `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'` and `Cross-Origin-Resource-Policy: same-origin` on every response. HSTS belongs to the TLS terminator (Stage 13) |
+| SR2 | Medium (availability) | Staff sign-in runs argon2 (64 MiB, about 0.1–0.5 s) inside a database transaction. The pool has 10 connections, so sign-in requests spread over many addresses can hold every connection and stall other requests. Moving argon2 out of the transaction alone would remove the only bound on its memory use | Open: needs an owner decision on a concurrency cap for password checks |
+| SR3 | Low | Unexpected errors are logged by Nest with their message. A database error message can contain a constraint's key values (for example a login name) | Open: logging review in Stage 12 |
+| SR4 | Low | A malformed JSON body returns the parser's message, which can quote part of the caller's own input | Accepted: the input is the caller's own, the response is JSON with `nosniff` |
+| SR5 | Info | Already open: trusted proxy (Stage 13), broad Redis ACL, `cross-spawn` advisory, customer fresh-OTP step-up (Stage 4) | Unchanged |
+
+| Step | Action | Result |
+|---|---|---|
+| H1 | e2e test for the headers on `200` and `404`; negative control with the `setHeader` call removed | 4 passed; control: 1 failed; file restored |
+| X1 | The first final regression run was interrupted when the session ended; the disposable containers had exited with 255 | Restarted from `down -v` on a fresh volume |
+| T1 | Fresh disposable stack: deploy; `db:verify-migrations`; `db:check`; `tsc`; lint; Prettier; build; unit; e2e; `test:db`; row counts | 29 applied; no difference; `tsc` exit 0; `Found 0 warnings and 0 errors.`; Prettier clean; 76, 4 and 440 passed (23 files); users, sessions, events and audit 0 |
+| R1 | `app` container from this build | `/health` `200` with `no-store`, `nosniff` and the CSP; no `x-powered-by`; 0 error lines |
+| C1 | `down -v` of the disposable project | Removed; no `store-reset-test` volume left |
+| B1 | Backup of `store_dev` (no migration) | `store_dev-20261201T054142Z.dump`, mode 600, 410918 bytes, 69 tables listed, SHA-256 `d00800260f54ba9d435e0d53e6cc8beccc91a697daeb76903dde088bb5c22cbf` |
+| D1 | `db:verify-migrations`; `test:db` on `store_dev`; row counts | `OK: 29 migrations, 29 applied`; 440 passed (23 files); users, sessions, events and audit 0 |
+| K33 | Retention after B1 | `store_dev-20261130T121912Z.dump` (SHA-256 `e5f0621a…`, as recorded) moved with `mv -n`; `sha256sum -c` OK. 5 active and 33 archived backups. PostgreSQL and Redis stopped |
+
+**Limit:** Not an independent review; local synthetic data only; no load test, browser test or CI.
+
+## Owner decision on password check concurrency (Q09, SR2) — 2026-12-01
+
+**Decision (owner, 2026-12-01):** Option A with the proposed values.
+- At most 4 password hash checks or hash creations run at the same time in one API process.
+- Up to 32 more wait in a queue.
+- When the queue is full, the request gets `503 {"error":"try_later"}`.
+- Password checks move out of the database transaction, so a waiting or running check holds no database connection.
+
+## SR2 fix — password checks outside the transaction, with a gate — 2026-12-01
+
+**Change:**
+- `PasswordGate` runs at most 4 argon2 operations at once and queues up to 32; when the queue is full it throws `PasswordBusyError`, which the staff controller maps to `503 {"error":"try_later"}`. A refused request records no sign-in failure.
+- `signIn` now reads the account in a short transaction, runs the password check (or the dummy check for unknown or incomplete accounts) through the gate with no transaction open, then in a second transaction locks the account, checks the pause, re-reads the account and credential, and refuses with `no_credential` if the user is no longer active or the credential changed. The TOTP check uses the re-read values.
+- `completeInvite` hashes the new password through the gate but still inside its transaction, because it holds the invite row lock and needs a valid invite token to reach the hash.
+
+**Test flake found during the final regression:** A second `test:db` run failed one test in `audit-baseline.db-spec.ts` with a 5 s timeout. The test made 22 staff sign-ins with real argon2 checks and took between 2.8 s and over 5 s (2 of 3 repeated runs failed). It was not a product fault. The test now uses the social nonce endpoint (about 0.1 s); the staff sign-in limit test (about 3 s) and the staff pause test (about 2.3 s) got an explicit 30 s timeout. Separate commit.
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Fresh disposable stack: `tsc`; lint; Prettier; unit; e2e; `test:db`; row counts | `tsc` exit 0; 0 warnings and 0 errors; Prettier clean; 79, 4 and 443 passed (24 files); users, sessions and events 0 |
+| G1–G8 | Mutations, each reverted: sign-in bypasses the gate; no re-read check; running limit off by one; queue limit off by one; slot not freed on failure; busy error not mapped; value 5 instead of 4; pause check skipped | All 8 failed at least one test |
+| F1 | Second `test:db` run on the same database | 1 failed (timeout, see above) |
+| F2 | The audit test 10 times alone; then 3 times with the verbose reporter | 10 passed; then 5003 ms (failed), 5017 ms (failed), 2789 ms (passed) |
+| F3 | After the test fix: both rate limit files 5 times; full suite with durations; A4 mutation again | 5 × 8 passed (audit test 90–229 ms, sign-in limit test 2.4–3.1 s); slowest test 3166 ms; A4 still fails 1 test |
+| T2 | Fresh disposable stack: deploy; `db:verify-migrations`; `db:check`; `tsc`; lint; Prettier; build; unit; e2e; `test:db` twice; row counts; `app` container | 29 applied; no difference; all clean; 79, 4 and 443 passed on both runs; all counts 0; `/health` `200` with `no-store`; 0 error lines |
+| C1 | `down -v` of the disposable project | Removed; no `store-reset-test` volume left |
+| B1 | Backup of `store_dev` (no migration) | `store_dev-20261201T055854Z.dump`, mode 600, 410918 bytes, 69 tables listed, SHA-256 `25e3e15eea4724e5f657ec7ff297a70265206da4c5d39f8720bb9a1c4a13c2fc` |
+| D1 | `db:verify-migrations`; `test:db` on `store_dev`; row counts | `OK: 29 migrations, 29 applied`; 443 passed (24 files); users, sessions, events and audit 0 |
+| K34 | Retention after B1 | `store_dev-20261130T124328Z.dump` (SHA-256 `2c04dbce…`, as recorded) moved with `mv -n`; `sha256sum -c` OK. 5 active and 34 archived backups. PostgreSQL and Redis stopped |
+
+**Closes:** SR2.
+
+**Limit:** No load test of the gate under real concurrent traffic; the bound on database connections follows from the code order and is not measured. Local synthetic data only; no CI.
+
+## Stage 3 status — 2026-12-01
+
+All seven units (S3.1–S3.7) are implemented, tested, committed and pushed on `stage-3/app-runtime`. Not merged to `main`. Stage 3 acceptance is the owner's decision.
+
+**Still open and carried forward:**
+- Owner decisions: anonymous cart merge rule; a verified phone that belongs to another account; relinking an UNLINKED Google or Apple identity; removing the scaffold files.
+- Customer fresh-OTP step-up (Stage 4, first sensitive customer endpoint).
+- Trusted proxy (Stage 13); narrower Redis ACL; `cross-spawn` advisory; error log content (SR3, Stage 12); session and event retention (Stage 12).
+
+## Owner acceptance of Stage 3 — 2026-12-01
+
+**Decision (owner, 2026-12-01):** Stage 3 accepted, and a pull request from `stage-3/app-runtime` to `main` requested for review. Merging into `main` needs a separate owner decision.
+
+| Step | Action | Result |
+|---|---|---|
+| P1 | `verify_docs.py`: default, `--self-test`, `--scan-arabic` | PASS, exit 0; 2616 self-checks passed; 16 technical files, 0 Arabic lines |
+| P2 | Branch state against `origin/main` | 25 commits ahead, 0 behind |

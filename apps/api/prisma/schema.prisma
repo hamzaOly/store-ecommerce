@@ -62,6 +62,7 @@ enum AuthStrength {
   SOCIAL
   PHONE_OTP
   SOCIAL_AND_PHONE_OTP
+  PASSWORD_AND_TOTP
 
   @@map("auth_strength")
 }
@@ -88,49 +89,123 @@ model User {
   createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  externalIdentities     ExternalIdentity[]
-  phones                 UserPhone[]
-  otpChallenges          OtpChallenge[]
-  sessions               UserSession[]
-  roles                  UserRole[]                   @relation("UserRoleUser")
-  grantedRoles           UserRole[]                   @relation("UserRoleGrantedBy")
-  revokedRoles           UserRole[]                   @relation("UserRoleRevokedBy")
-  prices                 VariantPrice[]
-  stockMovements         StockMovement[]
-  locationGrants         UserLocationGrant[]          @relation("LocationGrantUser")
-  grantedLocationGrants  UserLocationGrant[]          @relation("LocationGrantGrantedBy")
-  revokedLocationGrants  UserLocationGrant[]          @relation("LocationGrantRevokedBy")
-  carts                  Cart[]
-  orders                 Order[]
-  orderPolicies          OrderPolicy[]
-  deliveryLocations      OrderDeliveryLocation[]
-  statusEvents           OrderStatusEvent[]
-  walletMethods          WalletMethod[]
-  contactChannelPolicies ContactChannelPolicy[]
-  receiptConfirmations   MessageReceiptConfirmation[]
-  paymentPolicies        PaymentPolicy[]
-  transferClaims         TransferClaim[]
-  creditVerifications    WalletCreditVerification[]
-  underpaymentNotices    UnderpaymentNotice[]
-  salesLinkEvents        SalesLinkEvent[]
-  supplierOfferCosts     SupplierOfferCost[]
-  availabilityChecks     SupplierAvailabilityCheck[]
-  purchaseOrders         SupplierPurchaseOrder[]
-  supplierConfirmations  SupplierConfirmation[]
-  supplierFailures       SupplierFailure[]
-  supplierReceipts       SupplierReceipt[]
-  shipments              Shipment[]
-  trackingEvents         TrackingEvent[]
-  refundPolicies         RefundPolicy[]
-  refundRequests         RefundRequest[]
-  refundApprovals        RefundApproval[]
-  refundExecutions       RefundExecution[]
-  financialPostings      FinancialPosting[]
-  productCosts           ProductCost[]
-  auditLogs              AuditLog[]
-  securityEvents         SecurityEvent[]
+  externalIdentities      ExternalIdentity[]
+  phones                  UserPhone[]
+  otpChallenges           OtpChallenge[]
+  sessions                UserSession[]
+  roles                   UserRole[]                   @relation("UserRoleUser")
+  grantedRoles            UserRole[]                   @relation("UserRoleGrantedBy")
+  revokedRoles            UserRole[]                   @relation("UserRoleRevokedBy")
+  prices                  VariantPrice[]
+  stockMovements          StockMovement[]
+  locationGrants          UserLocationGrant[]          @relation("LocationGrantUser")
+  grantedLocationGrants   UserLocationGrant[]          @relation("LocationGrantGrantedBy")
+  revokedLocationGrants   UserLocationGrant[]          @relation("LocationGrantRevokedBy")
+  carts                   Cart[]
+  orders                  Order[]
+  orderPolicies           OrderPolicy[]
+  deliveryLocations       OrderDeliveryLocation[]
+  statusEvents            OrderStatusEvent[]
+  walletMethods           WalletMethod[]
+  contactChannelPolicies  ContactChannelPolicy[]
+  receiptConfirmations    MessageReceiptConfirmation[]
+  paymentPolicies         PaymentPolicy[]
+  transferClaims          TransferClaim[]
+  creditVerifications     WalletCreditVerification[]
+  underpaymentNotices     UnderpaymentNotice[]
+  salesLinkEvents         SalesLinkEvent[]
+  supplierOfferCosts      SupplierOfferCost[]
+  availabilityChecks      SupplierAvailabilityCheck[]
+  purchaseOrders          SupplierPurchaseOrder[]
+  supplierConfirmations   SupplierConfirmation[]
+  supplierFailures        SupplierFailure[]
+  supplierReceipts        SupplierReceipt[]
+  shipments               Shipment[]
+  trackingEvents          TrackingEvent[]
+  refundPolicies          RefundPolicy[]
+  refundRequests          RefundRequest[]
+  refundApprovals         RefundApproval[]
+  refundExecutions        RefundExecution[]
+  financialPostings       FinancialPosting[]
+  productCosts            ProductCost[]
+  auditLogs               AuditLog[]
+  securityEvents          SecurityEvent[]
+  staffAccount            StaffAccount?                @relation("StaffAccountUser")
+  createdStaffAccounts    StaffAccount[]               @relation("StaffAccountCreatedBy")
+  staffInvites            StaffInvite[]                @relation("StaffInviteUser")
+  createdStaffInvites     StaffInvite[]                @relation("StaffInviteCreatedBy")
+  staffCredentials        StaffCredential[]            @relation("StaffCredentialUser")
+  revokedStaffCredentials StaffCredential[]            @relation("StaffCredentialRevokedBy")
 
   @@map("users")
+}
+
+model StaffAccount {
+  userId    String   @id @map("user_id") @db.Uuid
+  loginName String   @unique @map("login_name")
+  createdBy String   @map("created_by") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user    User @relation("StaffAccountUser", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  creator User @relation("StaffAccountCreatedBy", fields: [createdBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([createdBy])
+  @@map("staff_accounts")
+}
+
+model StaffInvite {
+  id             String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
+  tokenHash      Bytes     @unique @map("token_hash")
+  createdBy      String    @map("created_by") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt      DateTime  @map("expires_at") @db.Timestamptz(3)
+  totpCiphertext Bytes?    @map("totp_ciphertext")
+  totpKeyVersion Int?      @map("totp_key_version") @db.SmallInt
+  usedAt         DateTime? @map("used_at") @db.Timestamptz(3)
+  revokedAt      DateTime? @map("revoked_at") @db.Timestamptz(3)
+  usedXact       BigInt?   @map("used_xact")
+
+  user    User @relation("StaffInviteUser", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  creator User @relation("StaffInviteCreatedBy", fields: [createdBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([userId])
+  @@index([createdBy])
+  @@map("staff_invites")
+}
+
+model StaffCredential {
+  id             String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
+  passwordHash   String    @map("password_hash")
+  totpCiphertext Bytes     @map("totp_ciphertext")
+  totpKeyVersion Int       @map("totp_key_version") @db.SmallInt
+  totpLastStep   BigInt?   @map("totp_last_step")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  revokedAt      DateTime? @map("revoked_at") @db.Timestamptz(3)
+  revokedBy      String?   @map("revoked_by") @db.Uuid
+  createdXact    BigInt    @map("created_xact")
+
+  user          User                @relation("StaffCredentialUser", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  revoker       User?               @relation("StaffCredentialRevokedBy", fields: [revokedBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  recoveryCodes StaffRecoveryCode[]
+
+  @@index([userId])
+  @@index([revokedBy])
+  @@map("staff_credentials")
+}
+
+model StaffRecoveryCode {
+  id           String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  credentialId String    @map("credential_id") @db.Uuid
+  codeHash     Bytes     @map("code_hash")
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  usedAt       DateTime? @map("used_at") @db.Timestamptz(3)
+
+  credential StaffCredential @relation(fields: [credentialId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([credentialId, codeHash])
+  @@map("staff_recovery_codes")
 }
 
 model ExternalIdentity {
@@ -197,6 +272,7 @@ model UserSession {
   expiresAt    DateTime        @map("expires_at") @db.Timestamptz(3)
   lastSeenAt   DateTime?       @map("last_seen_at") @db.Timestamptz(3)
   revokedAt    DateTime?       @map("revoked_at") @db.Timestamptz(3)
+  mfaAt        DateTime?       @map("mfa_at") @db.Timestamptz(3)
 
   user User @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
@@ -221,9 +297,21 @@ model Permission {
   code      String   @unique
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  roles RolePermission[]
+  roles        RolePermission[]
+  familyGrants RoleFamilyPermission[]
 
   @@map("permissions")
+}
+
+model RoleFamilyPermission {
+  family       RoleFamily
+  permissionId String     @map("permission_id") @db.Uuid
+
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([family, permissionId])
+  @@index([permissionId])
+  @@map("role_family_permissions")
 }
 
 model RolePermission {

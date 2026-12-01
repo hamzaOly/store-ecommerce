@@ -85,6 +85,10 @@ services:
     secrets:
       - pg_migrator_password
       - pg_app_password
+      - field_encryption_keys
+      - phone_index_keys
+      - otp_hash_keys
+      - redis_app_password
     volumes:
       - ./apps/api:/workspace/apps/api
       - npm-cache:/npm-cache
@@ -93,6 +97,39 @@ services:
     networks:
       - db
       - cache
+    logging: *default-logging
+    restart: "no"
+
+  app:
+    image: store-local/api-tools:node24.22.3-npm12.2.3
+    profiles: ["app"]
+    user: "1000:1000"
+    command: ["node", "dist/main.js"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    working_dir: /workspace/apps/api
+    environment:
+      NODE_ENV: development
+      PG_APP_PASSWORD_FILE: /run/secrets/pg_app_password
+    secrets:
+      - pg_app_password
+      - field_encryption_keys
+      - phone_index_keys
+      - otp_hash_keys
+      - redis_app_password
+    volumes:
+      - ./apps/api:/workspace/apps/api:ro
+    tmpfs:
+      - /tmp
+    networks:
+      - db
+      - cache
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
     logging: *default-logging
     restart: "no"
 
@@ -107,6 +144,14 @@ secrets:
     file: ./.secrets/redis_users.acl
   redis_health_password:
     file: ./.secrets/redis_health_password.txt
+  redis_app_password:
+    file: ./.secrets/redis_app_password.txt
+  field_encryption_keys:
+    file: ./.secrets/field_encryption_keys.json
+  phone_index_keys:
+    file: ./.secrets/phone_index_keys.json
+  otp_hash_keys:
+    file: ./.secrets/otp_hash_keys.json
 
 volumes:
   postgres-data:
