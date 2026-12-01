@@ -3956,3 +3956,53 @@ The testing, backup and commit rules are unchanged. Local tool permissions now a
 | X3 | `DO` block as `store_migrator`: delete both rows by id, with each `ROW_COUNT` required to be 1 | `deleted otp=1 event=1`; both tables at 0 |
 | K37 | Retention after B1 | `store_dev-20261201T052239Z.dump` (SHA-256 `f1c4645e…`, as recorded) moved with `mv -n`; `sha256sum -c` OK. 5 active and 37 archived backups. The owner's own `postgres` and `redis` containers were left running |
 | T1 | Storefront after applying 1 and 2: `tsc`; lint; Vitest; build; two mutations (closing line removed; name shortening removed) | `tsc` exit 0; 0 warnings; 42 passed; build exit 0; each mutation failed 1 test |
+
+## S4.7 — Browser tests, accessibility, performance and the Stage 4 security review — 2026-12-01
+
+**Owner instruction (2026-12-01, during this unit):** Visual styling is paused. Storefront work covers structure and behaviour only, with the neutral temporary tokens. The owner will provide a DESIGN.md with the brand style, to be applied only after the owner approves it. No colour, token or brand change was made in S4.7. The font, wrap, picker and label changes below are accessibility, performance and correctness fixes; the font itself can change with the DESIGN.md.
+
+**Design decisions:**
+- **Playwright image:** Playwright 1.65.1 (`@playwright/test`, published 2026-11-13) with the official image `mcr.microsoft.com/playwright:v1.65.1-noble`, pinned by digest `sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579` (about 1 GB).
+- **Accessibility tooling:** `@axe-core/playwright` 4.14.0 with `axe-core` 4.14.1.
+- **Container:** the `e2e` service runs as `pwuser` (uid 1001), read-only, `cap_drop: ALL`, `no-new-privileges`, with a 512 MB `/dev/shm`.
+- **Network:** the service shares the `storefront` network namespace, so the browser uses `http://localhost:5173`, a secure context in which `__Host-`/`Secure` cookies work, and the API sees the allowed origin. This also gives the test container the outbound access of `storefront`.
+- **Scope:** browse to cart in a real browser. OTP sign-in stays covered by the S4.5 component tests and the S4.5 live API check, because the browser cannot read the development OTP log.
+- **Seed script:** `scripts/seed-synthetic-catalog.ts` (`npm run db:seed-demo -- --synthetic`) adds 30 `demo-` products in 4 categories, with a warehouse, a supplier, prices, stock, unavailable variants and a supplier-sourced item. It refuses to run without `--synthetic` and does nothing if `demo-` products exist. It is not run on `store_dev`.
+- **JS size budget:** `npm run budget` (200 KiB of gzipped JS).
+
+**Findings from the real browser, and their fixes (one commit each, except where two fixes touched the same files):**
+
+| # | Finding | Cause | Fix |
+|---|---|---|---|
+| F1 | 69 px sideways scroll at 360 px on the catalog | Most likely F3: Arabic text in a wider fallback font. With the font fixed, a cached-font check found no overflow even without the header wrap or with the sidebar shown on phones | The header row may wrap (defensive). A permanent test reloads each page with the font cached, checks that IBM Plex Sans Arabic is used and that there is no overflow |
+| F2 | The first Tab did not reach the skip link | The page title took focus on first load | Focus moves to the title only after a navigation (`05dc6b5`) |
+| F3 | CLS about 0.24 in the worst one-second session window: 0.097 when the category list arrived on phones, then 0.111 and 0.030 from the font swap | The `@fontsource` subset files carry no `unicode-range`, so the latin face replaced the Arabic one; the font loaded with `swap` | Own `@font-face` rules for Arabic and Latin, 400 and 600, woff2 only, with `unicode-range` and `font-display: optional` (`680c255`). On phones, a category `select` whose space is kept while loading (`923a41c`) |
+| F4 | axe `label-content-name-mismatch` (WCAG 2.5.3) | The language button showed "English" but was named "Change language to English" in Arabic | The visible text is the name (`915efc2`) |
+| F5 | First INP figure 224 ms | The test counted hover events during page load, not interactions | INP now uses event entries with an `interactionId`, and the test makes two real interactions (next page, language switch) |
+
+| Step | Action | Result |
+|---|---|---|
+| E1 | Final browser run (disposable stack, seeded) | 10 passed, 2 skipped (by project). Mobile: LCP 964 ms, CLS 0.000, INP 40 ms over 2 interactions. axe: no violations on the catalog (Arabic and English), product, cart, sign-in, checkout and not-found pages. The cart cookie had `HttpOnly`, `Secure`, `SameSite=Lax` and `Path=/` |
+| E2 | Faults put back one at a time, each followed by a rebuild and a run | Label mismatch: 5 failed. Focus on load: 2 failed. Header without wrap (one or both rows): 9 passed (see F1). Category list removed while loading: 9 passed. The reserved picker is a safeguard whose effect could not be shown here, because the categories answer arrived before the results were drawn |
+| T1 | Final checks: API `db:verify-migrations`, `db:check`, `tsc`, lint, Prettier, unit, e2e, `test:db`; storefront `tsc`, lint, format, Vitest, build, budget | 30 migrations; no difference; all clean; API 92, 4 and 462 (26 files); storefront 43 passed; 67.5 KiB gzipped JS |
+| C1 | `down -v` of the disposable project | 10 removed; no volume left. Before removal: 30 demo products, 1 seed user and 44 anonymous carts from the browser runs. The owner's running `store-local` containers were not touched |
+
+**Stage 4 security review (checklist, same session, not independent):**
+
+| Area | Result |
+|---|---|
+| XSS | React escapes all text; no `dangerouslySetInnerHTML`, `innerHTML`, `eval` or `new Function` in the storefront |
+| Secrets in the bundle | None: the only matches for sensitive words are React's input type names. Only `https://react.dev` and `http://www.w3.org` appear as URLs |
+| Browser storage | Only the language choice (`store.locale`). The address and phone stay in page state |
+| Open redirect | `next` accepts same-site paths only (S4.5 tests) |
+| Catalog API | Parameterised SQL with LIKE escaping; unknown parameters refused; no stock counts, SKUs, suppliers, fulfilment modes or lead times in responses (S4.2 tests) |
+| Cart API | Server prices only. The cart token is a 32-byte random value stored as SHA-256 and never taken from the client. Row locks; the same answer for unknown and unpurchasable variants; the same origin and JSON rules as other changes (S4.4 tests) |
+| Development OTP sender | Refused unless `NODE_ENV=development` (S4.5 tests) |
+| Containers | `storefront` and `e2e` are read-only with `cap_drop: ALL`. Both reach the internet through `edge`; the `app` does not |
+| Transport and headers | The storefront preview sends no security headers of its own (no CSP, HSTS or frame protection). This is acceptable for local preview only; the production web server or CDN must set them (Stage 13). Recorded as an open item |
+
+**Open items carried forward:**
+- **Stage 13:** storefront security headers at the real host; Google and Apple sign-in.
+- **Stage 14:** Kuwait legal review of the fee notice; OTP vendor and SMS pumping exposure.
+- **Owner:** DESIGN.md (brand style).
+- **Stage 6:** durable checkout, order reference and Finance number (Finance number pending owner).
