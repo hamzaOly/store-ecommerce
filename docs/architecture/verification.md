@@ -3728,3 +3728,32 @@ The owner merged pull request #5 (`stage-3/app-runtime`, head `f88f4c0`) into `m
 | A1 | API after the scaffold removal: `tsc`; lint; unit; e2e; build | `tsc` exit 0; 0 warnings and 0 errors; 78 passed (the removed scaffold test was 1); 4 passed (`/` still returns 404); build exit 0 |
 
 **Not yet:** no browser run, no axe run and no performance measurement; these come with Playwright in S4.7. The page has no API calls yet.
+
+## Owner decision on delegation — 2026-12-01
+
+**Decision (owner, 2026-12-01):** Inside an authorized stage, Claude adopts its own recommendations without asking, business decisions included. Each one is recorded here and marked **adopted by Claude, pending owner review**.
+
+Claude still stops for:
+- legal or financial decisions (payment, refunds, price and fee policy, legal, terms, privacy and consent text);
+- `main` or a merge;
+- a force push or a deletion;
+- a change to a Stage 0 decision;
+- a failing test it cannot fix.
+
+The testing, backup and commit rules are unchanged. Local tool permissions now allow commits and pushes to `stage-*` branches, and deny force pushes, pushes to `main`, merges, `reset --hard` and branch deletion.
+
+## S4.2 decisions — adopted by Claude, pending owner review (2026-12-01)
+
+| # | Topic | Decision |
+|---|---|---|
+| 1 | Availability shown to customers | "Available" or "unavailable" only. No counts and no "only N left", so stock levels are not exposed |
+| 2 | Unavailable variants | Listed and viewable, but they cannot be added to the cart |
+| 3 | Delivery estimate on product pages | None. A supplier lead time would reveal the source, against the 2026-11-24 non-disclosure decision. Only general fulfilment text appears at checkout |
+| 4 | Listing | 24 products per page; sort by newest (default), price ascending, or price descending |
+| 5 | Images | A static placeholder in Stage 4. Upload, scanning and serving come in Stage 5, and only `CLEAN` images will be shown |
+
+**Technical choices:**
+- Arabic search normalization (alef forms, taa marbuta, alef maqsura, diacritics and tatweel).
+- Only active categories.
+- Archived products and variants are hidden.
+- Supplier-sourced (`DROPSHIPPING` or `HYBRID`) variants are shown like warehouse variants, following the non-disclosure decision.
