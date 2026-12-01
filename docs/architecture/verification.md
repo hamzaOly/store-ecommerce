@@ -4006,3 +4006,7 @@ The testing, backup and commit rules are unchanged. Local tool permissions now a
 - **Stage 14:** Kuwait legal review of the fee notice; OTP vendor and SMS pumping exposure.
 - **Owner:** DESIGN.md (brand style).
 - **Stage 6:** durable checkout, order reference and Finance number (Finance number pending owner).
+
+## Owner acceptance of Stage 4 — 2026-12-01
+
+**Decision (owner, 2026-12-01):** Stage 4 accepted, and a pull request from `stage-4/storefront` to `main` requested for review. Merging into `main` needs a separate owner decision. The DESIGN.md (brand style) is still pending from the owner and is not part of Stage 4.
