@@ -13,6 +13,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
+import { SecurityEventService } from '../audit/security-event.service.js';
 import { PhoneFormatError } from '../crypto/phone.js';
 import { runAsActor } from '../database/actor-context.js';
 import { PrismaService } from '../database/prisma.service.js';
@@ -76,6 +77,7 @@ export class AuthController {
     private readonly identity: CustomerIdentityService,
     private readonly sessions: SessionService,
     private readonly prisma: PrismaService,
+    private readonly events: SecurityEventService,
   ) {}
 
   @Post('otp/request')
@@ -133,7 +135,15 @@ export class AuthController {
     const nonce = readCookie(req, NONCE_COOKIE);
     res.clearCookie(NONCE_COOKIE, clearOptions('lax'));
     const body = fields(req.body, ['idToken', 'locale']);
+    const rejected = (reason: string) =>
+      this.events.record({
+        type: 'auth.token_rejected',
+        severity: 'WARNING',
+        network: network(req),
+        reason: `${name}: ${reason}`,
+      });
     if (nonce === undefined) {
+      await rejected('nonce is missing');
       throw new HttpException(
         { error: 'sign_in_failed' },
         HttpStatus.UNAUTHORIZED,
@@ -147,7 +157,12 @@ export class AuthController {
         network: network(req),
         locale: locale(body),
       })
-      .catch(failure);
+      .catch(async (error: unknown) => {
+        if (error instanceof IdTokenError) {
+          await rejected(error.message);
+        }
+        return failure(error);
+      });
     await this.start(req, res, signed, 'SOCIAL');
     return { signedIn: true };
   }

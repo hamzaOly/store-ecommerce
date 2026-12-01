@@ -3511,3 +3511,39 @@ Technical decisions under the owner's Stage 3 working rules, applying the owner'
 - `cross-spawn` 7.0.6 advisory (Windows only; the runtime is Linux). Review in the dependency stage.
 
 **Limit:** Local synthetic data only; no load test; no CI.
+
+## S3.7c — Audit baseline — 2026-12-01
+
+**Scope:** Requirement R11 (sensitive actions and login and security events are attributable, with actor, time, result and correlation, and hold no password, session token or card data), for the endpoints that exist at the end of Stage 3.
+
+**Event catalogue after this unit:**
+
+| Event | Written by | Severity |
+|---|---|---|
+| `auth.otp_sent`, `auth.otp_failed`, `auth.otp_limited` | OTP service (S3.3) | INFO, WARNING |
+| `auth.customer_created`, `auth.signed_in`, `auth.sign_in_refused`, `auth.phone_verified` | Customer identity (S3.3) | INFO, WARNING |
+| `auth.token_rejected` (new) | Social sign-in: missing nonce cookie or rejected ID token; the reason is the provider and the fixed error text | WARNING |
+| `session.created`, `session.rotated`, `session.revoked` | Sessions (S3.4) | INFO |
+| `staff.signed_in`, `staff.sign_in_failed`, `staff.sign_in_paused`, `staff.step_up`, `staff.account_created`, `staff.credential_reset`, `staff.enrolled` | Staff sign-in and accounts (S3.5) | INFO, WARNING |
+| Break-glass invite | `scripts/staff-invite.ts` (S3.5) | as recorded in S3.5 |
+| `authz.denied` (new) | `PermissionGuard`: no rule or not staff, missing permission, or missing step-up; with the staff user | WARNING |
+| `rate_limit.exceeded` (new) | `RateLimitGuard`: the first request over a limit in each window only, so a flood writes one row per bucket, address and window | WARNING |
+| `audit_logs` `contact.view` | Staff contact reads (S3.6) | — |
+
+**Gaps found and closed:** before this unit, rejected social tokens, permission and step-up denials and rate limit refusals left no record. The three new events use a shared `SecurityEventService` that writes in its own transaction. If the write fails, the response does not change and a warning is logged.
+
+**Not in scope:** business write actions (payment verification, refunds, stock, catalog, prices, configuration) arrive with their stages and must add their own audit rows. Database-level changes by `store_migrator` are covered by the existing triggers and the break-glass script. Retention is Stage 12.
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Fresh disposable stack: `tsc`; lint; Prettier; unit; e2e; `test:db`; event counts by type | All passed (75, 3 and 440). 20 `staff.sign_in_failed` rows without a user were left by the new test's sign-in requests; cleanup added for them; then 0 |
+| M1–M10 | Mutations, each reverted: each of the three denial records removed; record on every 429; wrong event type; token event removed; nonce event removed; ID token added to the reason; actor dropped; write failure not caught | All 10 failed at least one test |
+| T2 | Fresh disposable stack: deploy; `db:verify-migrations`; `db:check`; `tsc`; lint; Prettier; build; unit; e2e; `test:db`; row counts; `app` container | 29 applied; no difference; all clean; 76, 3 and 440 passed (23 files); users, sessions, events and audit 0; `/health` `200`, staff order `401`, session `401`; 0 error lines |
+| C1 | `down -v` of the disposable project | Removed; no `store-reset-test` volume left |
+| B1 | Backup of `store_dev` (no migration) | `store_dev-20261201T052239Z.dump`, mode 600, 410918 bytes, 69 tables listed, SHA-256 `f1c4645e773a5c461292d90a2d318750a73abbe20ae7f76ef76d81889454c8df` |
+| D1 | `db:verify-migrations`; `test:db` on `store_dev` with Redis; row counts | `OK: 29 migrations, 29 applied`; 440 passed (23 files); users, sessions, events and audit 0 |
+| K32 | Retention after B1 | `store_dev-20261130T113224Z.dump` (SHA-256 `f19dd5ab…`, as recorded) moved with `mv -n`; `sha256sum -c` OK. 5 active and 32 archived backups. PostgreSQL and Redis stopped |
+
+**Closes:** The Stage 3 audit baseline for authentication, sessions, staff accounts, permissions, contact reads and rate limits.
+
+**Limit:** Local synthetic data only; no CI. Events are not yet shown in any staff UI (Stage 9) and have no retention job (Stage 12).

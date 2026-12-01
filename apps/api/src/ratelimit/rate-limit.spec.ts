@@ -2,6 +2,10 @@ import { PATH_METADATA, METHOD_METADATA } from '@nestjs/common/constants';
 import { RequestMethod, type ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { AuthController } from '../auth/auth.controller.js';
+import type {
+  DetachedEvent,
+  SecurityEventService,
+} from '../audit/security-event.service.js';
 import type { NetworkFingerprint } from '../crypto/network.js';
 import { HealthController } from '../health/health.controller.js';
 import { StaffOrdersController } from '../staff/staff-orders.controller.js';
@@ -87,6 +91,10 @@ describe('rate limit buckets', () => {
 });
 
 describe('RateLimitGuard', () => {
+  let recorded: DetachedEvent[] = [];
+  beforeEach(() => {
+    recorded = [];
+  });
   const fingerprint = {
     of: (a: string) => Buffer.from(`fp:${a}`),
   } as unknown as NetworkFingerprint;
@@ -107,6 +115,12 @@ describe('RateLimitGuard', () => {
       fingerprint,
       store,
       RATE_LIMITS,
+      {
+        record: (e: DetachedEvent) => {
+          recorded.push(e);
+          return Promise.resolve();
+        },
+      } as unknown as SecurityEventService,
     );
     return { run: () => guard.canActivate(context), headers };
   };
@@ -134,6 +148,7 @@ describe('RateLimitGuard', () => {
       `rl:staff_sign_in:${Buffer.from('fp:10.0.0.1').toString('hex')}`,
     ]);
     expect(store.windows).toEqual([900_000]);
+    expect(recorded).toEqual([]);
   });
 
   it('refuses over the limit with Retry-After', async () => {
@@ -146,6 +161,18 @@ describe('RateLimitGuard', () => {
       response: { error: 'rate_limited' },
     });
     expect(headers.get('Retry-After')).toBe('2');
+    expect(recorded).toEqual([
+      {
+        type: 'rate_limit.exceeded',
+        severity: 'WARNING',
+        network: '10.0.0.1',
+        reason: 'staff_sign_in',
+      },
+    ]);
+    await expect(
+      setup('staff_sign_in', fixed({ count: 22, ttlMs: 1500 })).run(),
+    ).rejects.toMatchObject({ status: 429 });
+    expect(recorded).toHaveLength(1);
   });
 
   it('uses the global bucket when a route has none', async () => {

@@ -3,6 +3,10 @@ import type { ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { StaffOrdersController } from '../staff/staff-orders.controller.js';
 import { StaffController } from '../staff/staff.controller.js';
+import type {
+  DetachedEvent,
+  SecurityEventService,
+} from '../audit/security-event.service.js';
 import type { AuthzService } from './authz.service.js';
 import { PermissionGuard } from './permission.guard.js';
 import { AUTHZ_KEY, type Permission } from './permissions.js';
@@ -55,6 +59,10 @@ describe('staff route permissions', () => {
 });
 
 describe('PermissionGuard', () => {
+  let recorded: DetachedEvent[] = [];
+  beforeEach(() => {
+    recorded = [];
+  });
   const context = (rule: unknown, req: object) =>
     ({
       getHandler: () => ({}),
@@ -67,9 +75,16 @@ describe('PermissionGuard', () => {
       {
         permissionsFor: () => Promise.resolve(new Set(held)),
       } as unknown as AuthzService,
+      {
+        record: (e: DetachedEvent) => {
+          recorded.push(e);
+          return Promise.resolve();
+        },
+      } as unknown as SecurityEventService,
     );
   const staff = (mfaFresh = true) => ({
     principal: { userId: 'u', audience: 'STAFF', mfaFresh },
+    socket: { remoteAddress: '10.0.0.9' },
   });
 
   it('denies a route without a rule and a non-staff principal', async () => {
@@ -83,9 +98,20 @@ describe('PermissionGuard', () => {
       guard(rule, ['orders:read_paid']).canActivate(
         context(rule, {
           principal: { userId: 'u', audience: 'CUSTOMER', mfaFresh: true },
+          socket: { remoteAddress: '10.0.0.9' },
         }),
       ),
     ).rejects.toThrow('Forbidden');
+    expect(recorded.map((e) => e.reason)).toEqual([
+      'no_rule_or_not_staff',
+      'no_rule_or_not_staff',
+    ]);
+    expect(recorded[0]).toMatchObject({
+      type: 'authz.denied',
+      severity: 'WARNING',
+      userId: 'u',
+      network: '10.0.0.9',
+    });
   });
 
   it('applies all and any rules', async () => {
@@ -115,6 +141,7 @@ describe('PermissionGuard', () => {
     await expect(
       guard(any, ['stock:move']).canActivate(context(any, staff())),
     ).rejects.toThrow('Forbidden');
+    expect(recorded.map((e) => e.reason)).toEqual(['permission', 'permission']);
   });
 
   it('requires a fresh step-up for the protected permissions', async () => {
@@ -124,6 +151,7 @@ describe('PermissionGuard', () => {
     ).rejects.toMatchObject({
       response: { error: 'step_up_required' },
     });
+    expect(recorded.map((e) => e.reason)).toEqual(['step_up_required']);
     await expect(
       guard(rule, ['staff:manage']).canActivate(context(rule, staff(true))),
     ).resolves.toBe(true);
@@ -133,5 +161,6 @@ describe('PermissionGuard', () => {
         context(read, staff(false)),
       ),
     ).resolves.toBe(true);
+    expect(recorded).toHaveLength(1);
   });
 });

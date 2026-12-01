@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
+import { AuditModule } from '../audit/audit.module.js';
 import { CryptoModule } from '../crypto/crypto.module.js';
 import { RateLimitGuard } from './rate-limit.guard.js';
 import {
@@ -10,7 +11,7 @@ import {
 import { RedisRateLimitStore, redisSettings } from './redis-store.js';
 
 @Module({
-  imports: [CryptoModule],
+  imports: [CryptoModule, AuditModule],
   providers: [
     { provide: RATE_LIMIT_POLICIES, useValue: RATE_LIMITS },
     {

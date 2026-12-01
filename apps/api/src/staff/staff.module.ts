@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AuditModule } from '../audit/audit.module.js';
 import { AuthModule } from '../auth/auth.module.js';
 import { CryptoModule } from '../crypto/crypto.module.js';
 import { DatabaseModule } from '../database/database.module.js';
@@ -11,7 +12,7 @@ import { StaffController } from './staff.controller.js';
 import { StaffSessionGuard } from './staff-session.guard.js';
 
 @Module({
-  imports: [DatabaseModule, CryptoModule, AuthModule],
+  imports: [DatabaseModule, CryptoModule, AuthModule, AuditModule],
   controllers: [StaffController, StaffOrdersController],
   providers: [
     StaffClock,
