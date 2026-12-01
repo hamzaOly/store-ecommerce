@@ -65,7 +65,7 @@ export function likePattern(q: string): string {
   return `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 }
 
-const LIVE_CATEGORIES = Prisma.sql`
+export const LIVE_CATEGORIES = Prisma.sql`
   live_categories AS (
     SELECT c.id, c.slug, c.parent_id FROM app.categories c
      WHERE c.parent_id IS NULL AND c.status = 'ACTIVE'
@@ -75,7 +75,7 @@ const LIVE_CATEGORIES = Prisma.sql`
      WHERE c.status = 'ACTIVE'
   )`;
 
-const VARIANT_VIEW = Prisma.sql`
+export const VARIANT_VIEW = Prisma.sql`
   variant_view AS (
     SELECT v.id, v.product_id, v.attributes, v.created_at, price.amount_fils,
            CASE v.fulfillment_mode

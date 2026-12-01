@@ -123,3 +123,22 @@ Every break-glass invite records a `staff.break_glass_invite` security event wit
 - `available` is true for a warehouse variant with free stock at an active location of an active warehouse, and for a supplier variant with an active offer from an active supplier. A hybrid variant needs either.
 - The API never returns stock counts, SKUs, fulfilment modes, suppliers or lead times.
 - Unknown query parameters, repeated parameters and out-of-range values return `400 invalid_request`.
+
+## Cart API (Stage 4, S4.4)
+
+| Route | Effect |
+|---|---|
+| `GET /cart` | The caller's cart: lines with names, attributes, quantity, current unit price, line total and `purchasable`, the products `subtotalFils` and `itemCount` |
+| `PUT /cart/items/:variantId` with `{"quantity": n}` | Sets the quantity (0 removes the line). Changes need the allowed `Origin` and JSON, like every other change |
+| `DELETE /cart/items/:variantId` | Removes the line |
+
+**Owner of the cart:**
+- Without a customer session, the cart belongs to the `__Host-store_cart` cookie (random, stored as SHA-256, 30 days and extended on change).
+- With a customer session, the cart belongs to the user.
+- When both are present, the anonymous cart is merged into the user's cart, then deleted, and the cookie is cleared.
+
+**Refusals:**
+- `409 unavailable` for unknown or unpurchasable variants;
+- `409 quantity_unavailable` above free stock for warehouse-only variants (no number given);
+- `409 cart_full` above 50 lines;
+- `400 invalid_request` for bad input or any field other than `quantity`.

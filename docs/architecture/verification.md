@@ -3844,3 +3844,24 @@ The testing, backup and commit rules are unchanged. Local tool permissions now a
 - The client never sends prices; any field other than `quantity` is refused.
 - A cookie token the server did not issue, or one that has expired, never becomes a cart: a new random token is issued instead.
 - Unknown and unpurchasable variants get the same `409 unavailable`.
+
+## S4.4 — Cart API — 2026-12-01
+
+**Change:**
+- `CartModule` adds `GET /cart`, `PUT /cart/items/:variantId` and `DELETE /cart/items/:variantId`, following the S4.4 decisions above.
+- No migration: the Stage 2 `carts` and `cart_items` tables, checks and grants are used as they are.
+- The live category and variant view SQL from S4.2 is shared, so the catalog and the cart agree on what is for sale.
+- Cart rows are locked (`FOR UPDATE`) for every change and during the merge. A user cart is created with `ON CONFLICT (user_id) DO NOTHING`.
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Fresh disposable stack: `tsc`; lint; `cart.db-spec.ts` | 10 of 11 passed. The failing assertion was too broad: a case-insensitive `CART-` matched the product slug `cart-…`. The response was correct; the assertion was split into the SKU check and the field-name check, and 11 passed |
+| K1–K11 | Mutations, each reverted | 7 failed at least one test. K4 did not apply (Prettier had reformatted the line) and was re-run with the current text. Three survived: K3 (expired carts reused for changes), K9 (no sliding expiry) and K10 (archived product accepted). Three tests were added: a change with an expired cookie gets a new cart; a change extends the expiry to 30 days; an archived product's variant is refused and marked. Then K3, K4, K9 and K10 each failed 1 test; 13 passed |
+| T2 | Fresh disposable stack: full checks; row counts | All passed (90, 4, 462), but one empty anonymous cart was left: the test cleanup removed only user carts and carts with fixture items. The test now records the hash of every cart cookie it receives and deletes those carts; re-run on a fresh volume: 462 passed, all counts 0 |
+| B1 | Backup of `store_dev` (no migration) | `store_dev-20261201T081224Z.dump`, mode 600, 411867 bytes, 69 tables listed, SHA-256 `53be3da2b05f99fe45dd66e65bcf8471a5e9319fea9b532024ded9c5a0668168` |
+| D1 | `db:verify-migrations`; `test:db` on `store_dev`; row counts | `OK: 30 migrations, 30 applied`; 462 passed (26 files); users, carts, products and events 0 |
+| K36 | Retention after B1 | `store_dev-20261201T051247Z.dump` (SHA-256 `cc93c883…`, as recorded) moved with `mv -n`; `sha256sum -c` OK. 5 active and 36 archived backups. PostgreSQL and Redis stopped |
+
+**Not covered:**
+- No test runs two concurrent changes to the same cart. The row locks are relied on and are not proven here.
+- No clean-up job removes expired anonymous carts; that belongs to retention in Stage 12.
