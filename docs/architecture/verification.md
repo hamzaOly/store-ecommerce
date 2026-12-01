@@ -3597,3 +3597,38 @@ Technical decisions under the owner's Stage 3 working rules, applying the owner'
 - Up to 32 more wait in a queue.
 - When the queue is full, the request gets `503 {"error":"try_later"}`.
 - Password checks move out of the database transaction, so a waiting or running check holds no database connection.
+
+## SR2 fix — password checks outside the transaction, with a gate — 2026-12-01
+
+**Change:**
+- `PasswordGate` runs at most 4 argon2 operations at once and queues up to 32; when the queue is full it throws `PasswordBusyError`, which the staff controller maps to `503 {"error":"try_later"}`. A refused request records no sign-in failure.
+- `signIn` now reads the account in a short transaction, runs the password check (or the dummy check for unknown or incomplete accounts) through the gate with no transaction open, then in a second transaction locks the account, checks the pause, re-reads the account and credential, and refuses with `no_credential` if the user is no longer active or the credential changed. The TOTP check uses the re-read values.
+- `completeInvite` hashes the new password through the gate but still inside its transaction, because it holds the invite row lock and needs a valid invite token to reach the hash.
+
+**Test flake found during the final regression:** A second `test:db` run failed one test in `audit-baseline.db-spec.ts` with a 5 s timeout. The test made 22 staff sign-ins with real argon2 checks and took between 2.8 s and over 5 s (2 of 3 repeated runs failed). It was not a product fault. The test now uses the social nonce endpoint (about 0.1 s); the staff sign-in limit test (about 3 s) and the staff pause test (about 2.3 s) got an explicit 30 s timeout. Separate commit.
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Fresh disposable stack: `tsc`; lint; Prettier; unit; e2e; `test:db`; row counts | `tsc` exit 0; 0 warnings and 0 errors; Prettier clean; 79, 4 and 443 passed (24 files); users, sessions and events 0 |
+| G1–G8 | Mutations, each reverted: sign-in bypasses the gate; no re-read check; running limit off by one; queue limit off by one; slot not freed on failure; busy error not mapped; value 5 instead of 4; pause check skipped | All 8 failed at least one test |
+| F1 | Second `test:db` run on the same database | 1 failed (timeout, see above) |
+| F2 | The audit test 10 times alone; then 3 times with the verbose reporter | 10 passed; then 5003 ms (failed), 5017 ms (failed), 2789 ms (passed) |
+| F3 | After the test fix: both rate limit files 5 times; full suite with durations; A4 mutation again | 5 × 8 passed (audit test 90–229 ms, sign-in limit test 2.4–3.1 s); slowest test 3166 ms; A4 still fails 1 test |
+| T2 | Fresh disposable stack: deploy; `db:verify-migrations`; `db:check`; `tsc`; lint; Prettier; build; unit; e2e; `test:db` twice; row counts; `app` container | 29 applied; no difference; all clean; 79, 4 and 443 passed on both runs; all counts 0; `/health` `200` with `no-store`; 0 error lines |
+| C1 | `down -v` of the disposable project | Removed; no `store-reset-test` volume left |
+| B1 | Backup of `store_dev` (no migration) | `store_dev-20261201T055854Z.dump`, mode 600, 410918 bytes, 69 tables listed, SHA-256 `25e3e15eea4724e5f657ec7ff297a70265206da4c5d39f8720bb9a1c4a13c2fc` |
+| D1 | `db:verify-migrations`; `test:db` on `store_dev`; row counts | `OK: 29 migrations, 29 applied`; 443 passed (24 files); users, sessions, events and audit 0 |
+| K34 | Retention after B1 | `store_dev-20261130T124328Z.dump` (SHA-256 `2c04dbce…`, as recorded) moved with `mv -n`; `sha256sum -c` OK. 5 active and 34 archived backups. PostgreSQL and Redis stopped |
+
+**Closes:** SR2.
+
+**Limit:** No load test of the gate under real concurrent traffic; the bound on database connections follows from the code order and is not measured. Local synthetic data only; no CI.
+
+## Stage 3 status — 2026-12-01
+
+All seven units (S3.1–S3.7) are implemented, tested, committed and pushed on `stage-3/app-runtime`. Not merged to `main`. Stage 3 acceptance is the owner's decision.
+
+**Still open and carried forward:**
+- Owner decisions: anonymous cart merge rule; a verified phone that belongs to another account; relinking an UNLINKED Google or Apple identity; removing the scaffold files.
+- Customer fresh-OTP step-up (Stage 4, first sensitive customer endpoint).
+- Trusted proxy (Stage 13); narrower Redis ACL; `cross-spawn` advisory; error log content (SR3, Stage 12); session and event retention (Stage 12).

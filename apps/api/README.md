@@ -104,3 +104,8 @@ Every break-glass invite records a `staff.break_glass_invite` security event wit
 - **Over the limit:** `429 {"error":"rate_limited"}` with `Retry-After`.
 - **Redis unavailable:** the sign-in, invite and verification buckets return `503 {"error":"unavailable"}`; the global bucket lets the request through and logs a warning.
 - **Tests:** tests that build `AppModule` replace the store with `MemoryRateLimitStore` from `test/support`. `test/db/rate-limits.db-spec.ts` uses the real Redis.
+
+## Password check concurrency (Stage 3, SR2)
+
+- **Gate:** `PasswordGate` (`src/staff/password-gate.ts`) lets 4 argon2 checks or hashes run at once per process and queues 32 more; a full queue returns `503 {"error":"try_later"}`. Values are the owner's decision of 2026-12-01.
+- **Sign-in order:** read the account, check the password through the gate with no transaction open, then lock the account, check the pause, re-read the credential and check the second factor in one transaction. A credential or status change in between fails the sign-in.

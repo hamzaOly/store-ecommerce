@@ -5,6 +5,7 @@ import { CryptoModule } from '../crypto/crypto.module.js';
 import { DatabaseModule } from '../database/database.module.js';
 import { AuthzService } from '../authz/authz.service.js';
 import { PermissionGuard } from '../authz/permission.guard.js';
+import { PASSWORD_GATE, PasswordGate } from './password-gate.js';
 import { StaffAuthService, StaffClock } from './staff-auth.service.js';
 import { StaffOrdersController } from './staff-orders.controller.js';
 import { StaffOrdersService } from './staff-orders.service.js';
@@ -16,6 +17,10 @@ import { StaffSessionGuard } from './staff-session.guard.js';
   controllers: [StaffController, StaffOrdersController],
   providers: [
     StaffClock,
+    {
+      provide: PasswordGate,
+      useFactory: () => new PasswordGate(PASSWORD_GATE),
+    },
     StaffAuthService,
     StaffSessionGuard,
     AuthzService,

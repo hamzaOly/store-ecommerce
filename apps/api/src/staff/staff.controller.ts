@@ -10,6 +10,7 @@ import {
   Post,
   Req,
   Res,
+  ServiceUnavailableException,
   UseGuards,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
@@ -33,6 +34,7 @@ import {
   StaffNotFoundError,
   WeakPasswordError,
 } from './staff-auth.service.js';
+import { PasswordBusyError } from './password-gate.js';
 import { StaffSessionGuard } from './staff-session.guard.js';
 import { RateLimit } from '../ratelimit/rate-limits.js';
 
@@ -44,6 +46,9 @@ function network(req: Request): string {
 }
 
 function failure(error: unknown): never {
+  if (error instanceof PasswordBusyError) {
+    throw new ServiceUnavailableException({ error: 'try_later' });
+  }
   if (error instanceof InviteError) {
     throw new HttpException(
       { error: 'invalid_invite' },
@@ -89,12 +94,14 @@ export class StaffController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<{ signedIn: true }> {
     const body = fields(req.body, ['login', 'password', 'code']);
-    const userId = await this.staff.signIn({
-      login: text(body, 'login', 64),
-      password: text(body, 'password', 512),
-      code: text(body, 'code', 32),
-      network: network(req),
-    });
+    const userId = await this.staff
+      .signIn({
+        login: text(body, 'login', 64),
+        password: text(body, 'password', 512),
+        code: text(body, 'code', 32),
+        network: network(req),
+      })
+      .catch(failure);
     if (userId === null) {
       throw new HttpException(
         { error: 'sign_in_failed' },

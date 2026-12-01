@@ -20,6 +20,7 @@ import {
   recoveryCodeHash,
   SIGN_IN_PAUSE,
 } from './credentials-policy.js';
+import { PasswordGate } from './password-gate.js';
 import {
   fromBase32,
   matchTotp,
@@ -63,6 +64,23 @@ const dummyHash = argon2.hash(randomBytes(16).toString('hex'), {
   type: argon2.argon2id,
 });
 
+type UsableAccount = Account & {
+  credential_id: string;
+  password_hash: string;
+  totp_ciphertext: Buffer;
+  totp_key_version: number;
+};
+
+function usable(account: Account): account is UsableAccount {
+  return (
+    account.status === 'ACTIVE' &&
+    account.credential_id !== null &&
+    account.password_hash !== null &&
+    account.totp_ciphertext !== null &&
+    account.totp_key_version !== null
+  );
+}
+
 export function inviteHash(token: string): Buffer {
   return createHash('sha256').update(token, 'utf8').digest();
 }
@@ -94,6 +112,7 @@ export class StaffAuthService {
     private readonly cipher: FieldCipher,
     private readonly networks: NetworkFingerprint,
     private readonly clock: StaffClock,
+    private readonly gate: PasswordGate,
   ) {}
 
   async signIn(input: {
@@ -104,19 +123,18 @@ export class StaffAuthService {
   }): Promise<string | null> {
     const name = input.login.trim().toLowerCase();
     const network = this.networks.of(input.network);
+    const found = LOGIN_NAME.test(name)
+      ? await runAsActor(this.prisma.client, null, (tx) =>
+          this.account(tx, name),
+        )
+      : undefined;
+    const usableHash =
+      found !== undefined && usable(found) ? found.password_hash : null;
+    const passwordOk = await this.gate.run(async () =>
+      argon2.verify(usableHash ?? (await dummyHash), input.password),
+    );
     return runAsActor(this.prisma.client, null, async (tx) => {
-      const rows = LOGIN_NAME.test(name)
-        ? await tx.$queryRaw<Account[]>`
-            SELECT a.user_id, u.status::text AS status, c.id AS credential_id, c.password_hash,
-                   c.totp_ciphertext, c.totp_key_version, c.totp_last_step
-              FROM app.staff_accounts a
-              JOIN app.users u ON u.id = a.user_id
-              LEFT JOIN app.staff_credentials c ON c.user_id = a.user_id AND c.revoked_at IS NULL
-             WHERE a.login_name = ${name}`
-        : [];
-      const account = rows[0];
-      if (account === undefined) {
-        await argon2.verify(await dummyHash, input.password);
+      if (found === undefined) {
         await this.event(
           tx,
           'staff.sign_in_failed',
@@ -131,37 +149,36 @@ export class StaffAuthService {
         await this.event(
           tx,
           'staff.sign_in_failed',
-          account.user_id,
+          found.user_id,
           network,
           reason,
           'WARNING',
         );
         return null;
       };
-      await this.lock(tx, account.user_id);
-      if (await this.paused(tx, account.user_id)) {
-        await argon2.verify(await dummyHash, input.password);
+      await this.lock(tx, found.user_id);
+      if (await this.paused(tx, found.user_id)) {
         await this.event(
           tx,
           'staff.sign_in_paused',
-          account.user_id,
+          found.user_id,
           network,
           'paused',
           'WARNING',
         );
         return null;
       }
+      const account = await this.account(tx, name);
       if (
-        account.status !== 'ACTIVE' ||
-        account.credential_id === null ||
-        account.password_hash === null ||
-        account.totp_ciphertext === null ||
-        account.totp_key_version === null
+        usableHash === null ||
+        account === undefined ||
+        !usable(account) ||
+        account.user_id !== found.user_id ||
+        account.credential_id !== found.credential_id
       ) {
-        await argon2.verify(await dummyHash, input.password);
         return fail('no_credential');
       }
-      if (!(await argon2.verify(account.password_hash, input.password))) {
+      if (!passwordOk) {
         return fail('password');
       }
       const factor = await this.secondFactor(
@@ -338,9 +355,9 @@ export class StaffAuthService {
       if (step === null) {
         throw new InviteCodeError();
       }
-      const passwordHash = await argon2.hash(input.password, {
-        type: argon2.argon2id,
-      });
+      const passwordHash = await this.gate.run(() =>
+        argon2.hash(input.password, { type: argon2.argon2id }),
+      );
       await tx.$executeRaw`UPDATE app.staff_invites SET used_at = clock_timestamp() WHERE id = ${invite.id}::uuid`;
       const sealed = this.cipher.seal(
         'staff_credentials.totp_ciphertext',
@@ -441,6 +458,20 @@ export class StaffAuthService {
          AND code_hash = ${new Uint8Array(recoveryCodeHash(credential.credential_id, recovery))}
          AND used_at IS NULL`;
     return count === 1 ? 'recovery_code' : null;
+  }
+
+  private async account(
+    tx: Prisma.TransactionClient,
+    name: string,
+  ): Promise<Account | undefined> {
+    const rows = await tx.$queryRaw<Account[]>`
+      SELECT a.user_id, u.status::text AS status, c.id AS credential_id, c.password_hash,
+             c.totp_ciphertext, c.totp_key_version, c.totp_last_step
+        FROM app.staff_accounts a
+        JOIN app.users u ON u.id = a.user_id
+        LEFT JOIN app.staff_credentials c ON c.user_id = a.user_id AND c.revoked_at IS NULL
+       WHERE a.login_name = ${name}`;
+    return rows[0];
   }
 
   private async lock(
