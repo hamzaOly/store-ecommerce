@@ -4027,3 +4027,37 @@ The testing, backup and commit rules are unchanged. Local tool permissions now a
 **Found on the way:** `verify_docs.py` failed because `22e522c` had quoted Arabic text in this file, breaking rule V55. The check had not been run after that commit. It was fixed in a separate commit, and all three checks then passed (default, `--self-test` with 2616 checks, `--scan-arabic` with 0 lines).
 
 **Prevention:** Claude now checks `git branch --show-current` before each commit and push, and runs `verify_docs.py` after each documentation change.
+
+## DESIGN.md steps 1 to 3 and the brand font fix — 2026-12-01 to 2026-12-02
+
+**Branch:** `claude/project-thread-kcv6j1` (PR #7 into `stage-4/storefront`). The owner approved `apps/storefront/DESIGN.md` (`64d2f77`) and approved each step, commit and push one at a time.
+
+| Step | Commit | Scope | Owner decisions |
+|---|---|---|---|
+| 1 | `4dc3aad` | DESIGN.md colour, radius, shadow and text tokens; 700 weight; `accent` renamed `reef`; sticky lagoon header with the search moved into it (start-side submit icon, end-side clear button); cart icon with a count bubble that keeps the link's accessible name | Search moves to the header on every page; mobile menu button deferred until there is a menu; 15 px body size defined but applied later with the forms |
+| 2 | `35fff53` | Category bar under the header on every page, replacing the sidebar and the mobile select; second row for the children of the chosen branch; parent marked `aria-current="true"` | Option A: the lagoon underline is 1.66:1 on white, below the 3:1 needed for a state indicator, so the chosen link also gets ink 700 text while others are subtle 600 |
+| 3 | `896af8c` | Product card and grid (2 to 6 columns); `kwdParts()` splits the same `Intl` output as `formatKwd()`; currency shown smaller inside a `bdi`; unavailable products dim the image; page width 1280 px with 16/24/32 px gutters | No add button, no offer pills and no category icons yet (open owner decisions in DESIGN.md) |
+
+**Evidence per step:** Prettier, lint and `tsc` clean; Vitest 46, 49 and 50 passed; mutation checks 5/5, 7/7 and 6/6 killed; first-page JS 68.1, 68.2 and 68.4 KiB gzip; Playwright 10 passed (2 mobile-only skipped) with axe clean and no sideways scroll at 360 px; screenshots checked in RTL on phone and desktop.
+
+**Problems found and fixed on the way:**
+- Step 1: Playwright matches accessible names by substring, so the search button selector also matched the clear button; the E2E selector now uses `exact: true`.
+- Step 2: the first E2E run used the previous `dist` because `tsc` failed on `aria-current="true"`; the `Link` type was widened and every check was repeated on a fresh build.
+- Port 5173 on the host was held by the owner's `store-local` stack, so the disposable test project runs with a scratch Compose override that removes the host port; the E2E browser reaches the storefront inside the container network.
+
+### Correction to S4.7 F1 and F3: the brand font never rendered
+
+**Finding:** Chrome's `CSS.getPlatformFontsForNode` showed that IBM Plex Sans Arabic was never used to draw text in the test browser, on first or repeated visits. Text used fallback fonts. The S4.7 check used `document.fonts.check()`, which returned `true` in every case because it reports that a face is loaded, not that text was drawn with it. The S4.7 record that the cached-font check "checks that IBM Plex Sans Arabic is used" was therefore wrong.
+
+**Cause:** with `font-display: optional`, Chrome only uses a font that is ready within a very short block period. The font request starts only after the CSS is parsed and the page is laid out, so it misses that window. A test page showed `swap`, `block` and `optional` with `preload` render the font; `optional` without `preload` did not, even on a second visit with an immutable cache header.
+
+**Fix (owner option A, 2026-12-02):** a small Vite plugin adds `<link rel="preload" as="font" crossorigin>` for every built `.woff2` file (6 files). `font-display: optional` is kept, so there is still no layout shift.
+
+**Test:** the 360 px test now checks, on the first visit to each page, that header links, the page heading, body text and price parts are drawn with the web font. Negative control: with the plugin removed from the build, the test failed and listed each fallback element; with it restored, it passed.
+
+**Cost (throttled phone, three runs each):** LCP 964 to 1012 ms without preload (fallback font) and 1848 to 1916 ms with preload; CLS 0 in all runs; limit 2500 ms. About 190 KB of fonts now load early. Ways to reduce this later: fewer weights, smaller subsets, or preloading only the faces above the fold.
+
+### Working copy incidents
+
+- `git checkout stage-4/storefront~` was run again in the working copy, not by Claude, at 15:23:59 and 15:50:42 (+0300) on 2026-12-01, seconds after a branch switch and a commit. The branch check before each commit caught the first; the second was found before the next read. Both were recovered with `git switch`; no work was lost and nothing was pushed from a detached HEAD.
+- At about 15:27 (+0300), the owner's `store-local` storefront and app containers stopped (exit 143 and 137). Claude's commands all used the `store-reset-test` project. They were left stopped for the owner.
