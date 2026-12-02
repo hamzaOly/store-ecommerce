@@ -192,8 +192,3 @@ export const authApi = {
     }),
   signOut: () => send<unknown>('POST', '/auth/sign-out', {}),
 };
-
-export function kuwaitPhone(local: string): string | null {
-  const digits = local.replace(/[\s-]/g, '');
-  return /^[4569][0-9]{7}$/.test(digits) ? `+965${digits}` : null;
-}

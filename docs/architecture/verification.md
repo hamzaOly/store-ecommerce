@@ -3878,7 +3878,7 @@ The testing, backup and commit rules are unchanged. Local tool permissions now a
   - without a session, to `/sign-in?next=/checkout`;
   - with a session but no verified phone, to `/verify-phone?next=/checkout`;
   - otherwise, to `/checkout` (a placeholder until S4.6).
-- **Sign-in page:** a phone step (`+965` fixed, 8 digits starting with 4, 5, 6 or 9, checked before any request), then a 6-digit code step with `autocomplete="one-time-code"`. Errors are shown in a `role="alert"` region. After success the session and cart are reloaded (the cart merge happens on that request) and the page goes to `next`.
+- **Sign-in page:** a phone step (first `+965` fixed with 8 digits starting with 4, 5, 6 or 9, checked before any request; since 2026-12-02 a country code list, see "Phone numbers from any country"), then a 6-digit code step with `autocomplete="one-time-code"`. Errors are shown in a `role="alert"` region. After success the session and cart are reloaded (the cart merge happens on that request) and the page goes to `next`.
 - **Google and Apple:** their buttons are shown disabled with "not available yet". They need provider registration and real credentials, which is an owner decision.
 - **Phone verification:** `/verify-phone` uses `/auth/phone/request` and `/auth/phone/verify` for a signed-in customer without a verified phone.
 - **Draft text:** added in both languages for review.
@@ -3893,7 +3893,7 @@ The testing, backup and commit rules are unchanged. Local tool permissions now a
   - Tests keep the in-memory sender.
 
 **Open for the owner:**
-- The API accepts any E.164 phone number for OTP; only the UI limits it to Kuwait. Restricting the API to `+965` would change S3.3 behaviour and OTP cost exposure, so it is left for an owner decision.
+- The API accepts any E.164 phone number for OTP; only the UI limited it to Kuwait (that UI limit was lifted on 2026-12-02, see "Phone numbers from any country"). Restricting the API to `+965` would change S3.3 behaviour and OTP cost exposure, so it is left for an owner decision.
 - Google and Apple provider registration.
 
 | Step | Action | Result |
@@ -4144,3 +4144,61 @@ The testing, backup and commit rules are unchanged. Local tool permissions now a
 - **Adopted by Claude, pending owner review:** the 15 px body text applies to every page, not only the forms; the new shared classes replace copies in the product, cart, sign-in and checkout pages; a phone or code error is shown under its field and general errors at the top.
 - **Not changed:** the "Confirm order" button keeps its text and stays disabled until Stage 6 of the plan; renaming it to the Send-on-WhatsApp wording in DESIGN.md is an owner decision.
 - **Observation:** a full-page screenshot of the long checkout shows the sticky header in the middle of the page; this comes from capturing the whole page and is not a layout fault.
+
+## Phone numbers from any country — 2026-12-02
+
+**Decision (owner, 2026-12-02):** customers may sign in and verify with a phone number from any country code. Delivery is still Kuwait only. This follows decision 4 of 2026-12-01 (the API is not restricted to `+965`; the SMS pumping risk is accepted until the OTP vendor choice in Stage 14); only the storefront's Kuwait-only input limit is removed.
+
+**Branch:** `stage-4/phone-any-country`, created from `origin/main` at `f8ab124`. Code commit `9f168a4`. The owner chose option A (a country code list, no new dependency) and approved the list of countries.
+
+| Area | Change |
+|---|---|
+| API, migrations, OTP sender, rate limits | Unchanged. `normalizePhone` already accepts any E.164 number (`^\+[1-9][0-9]{7,14}$`) and refuses a leading `00` and a number without `+` (S32-4), so the storefront converts those before sending |
+| Helper | `apps/storefront/src/phone.ts`: `toE164(dial, local)`, `splitInternational()`, `latinDigits()` and the country list. It replaces `kuwaitPhone()` |
+| Countries | Kuwait first, Saudi Arabia, the United Arab Emirates, Bahrain, Qatar, Oman, Jordan, Egypt, Syria, Lebanon, Iraq, Palestine, Turkey, the United Kingdom, the United States and Canada, and "Other country" |
+| Input rules | Arabic-Indic and Persian digits become Latin digits; spaces, hyphens, dots and brackets are ignored; a pasted `+code` or `00code` number moves the list to its code; the open choice needs the full number with `+` or `00`; the result must match the API's E.164 shape; for `+965` the number must have 8 digits starting with 4, 5, 6 or 9 |
+| Page | `SignInPage.tsx`: a labelled country list above the number on phones and beside it from `sm`, `autocomplete="tel"`, `inputmode="tel"`, `maxlength` 20, a left-to-right number, and the existing error, `aria-invalid` and `aria-describedby` behaviour. The same page serves sign-in and phone verification |
+| Texts | The sign-in intro, hint and error no longer say "Kuwaiti"; two new errors (a Kuwait-specific rule and a general one), a hint for the open choice, and the list labels. The delivery text still says Kuwait only |
+
+**Adopted by Claude within the owner's standing approval of 2026-12-02, open for review:**
+- One leading zero is dropped for countries that use a trunk prefix (Saudi Arabia, the United Arab Emirates, Jordan, Egypt, Syria, Lebanon, Iraq, Palestine, Turkey, the United Kingdom) and kept for Kuwait, Bahrain, Qatar, Oman, and the United States and Canada. Without this, a customer who types a number as written locally would get a wrong number and never receive the code. The open choice never drops a zero.
+- No per-country validation except Kuwait: any number with the right E.164 shape is sent, so a mistyped number of the right length is accepted and its code will not arrive.
+- A number that starts with `00` is read as international (`00` is the same as `+`).
+
+**Evidence:**
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Prettier, lint (`--deny-warnings`) and `tsc` | Clean; 0 warnings |
+| T2 | Vitest | 82 passed (57 before this change; 17 new helper tests and 8 new sign-in tests) |
+| T3 | Mutations on the helper and the page (21 in the first round) | 19 killed; 2 survived as equivalent mutants (a digits-only check and a no-country check that the E.164 regex already makes redundant), so both checks were removed from the code. After that, 6 of the same mutations and 3 new ones on the E.164 pattern and the country code were all killed |
+| T4 | Build and budget | First-page JS 70.5 KiB gzip (69.5 before; limit 200) |
+| T5 | Playwright | 10 passed (2 mobile-only skipped); axe clean, including the sign-in page with the new list; no sideways scroll at 360 px; brand font drawn on first visit; LCP 1872 ms, CLS 0.000, INP 40 ms |
+| T6 | Screenshots on a phone and on a desktop | The list sits above the number on phones; the open choice shows its own hint; the plus sign stays in front of the code in the right-to-left list (checked zoomed in) |
+
+**Problems found and fixed on the way:**
+- The editing tool turned Unicode escapes in the first draft of the helper into literal characters. The digit conversion now compares character codes, so the source stays plain ASCII.
+- Two expectations in my first helper tests were wrong, not the code: `00` is an international prefix, and any number of 8 to 15 digits with the right shape is accepted without country rules.
+
+**Not changed:** API phone validation, migrations, OTP rate limits and sender, the Finance and Sales numbers, delivery (Kuwait only), and no new dependency.
+
+**Still open:** the SMS pumping exposure of international numbers (Stage 14, with the OTP vendor choice) and the Kuwait legal and privacy review of collecting numbers from other countries (Stage 14).
+
+## Owner approval of the remaining adopted decisions — 2026-12-02
+
+**Decision (owner, 2026-12-02, in the standing approval for the phone work):** the decisions below, still marked "adopted by Claude, pending owner review", are approved as recommended. They are no longer pending owner review. This continues the approval of 19 decisions recorded earlier on 2026-12-02.
+
+| # | Source | Decisions approved as recommended |
+|---|---|---|
+| 20 | S4.3, Catalog UI | The catalog at `/` with search, sort, product cards and pagination, and a product page at `/p/<slug>`; any other path shows the not-found page; the card price reads "From" the lowest current variant price; grey placeholders until Stage 5; the draft screen texts in both languages. Later design steps replaced the category list with the category bar |
+| 21 | S4.5, Cart, sign-in and phone verification UI (the S4.4 front-end decisions) | Add to cart takes the chosen quantity (1 to 10) on top of what is in the cart, capped at 10, for an available option only; the header shows the cart count and sign in or sign out; the cart page shows lines, unit prices, line totals, removal, lines no longer for sale and the products subtotal with a note that pickup or delivery details come next (the quantity menu became a stepper in design step 5); continue goes to sign-in, phone verification or checkout by session state; the sign-in page has a phone step and a 6-digit code step (country codes were opened on 2026-12-02); Google and Apple stay disabled with "not available yet" until Stage 13; phone verification uses the phone endpoints; the draft screen texts |
+| 22 | S4.6, Checkout presentation | Office pickup is the default and its note says the sales team will contact the customer; delivery asks for a Kuwait address with area, block, street and house or building required and the other fields optional, with the recorded length limits, kept in page state only and never in the browser storage or the WhatsApp message; the delivery notes say that the finance team will ask for the map location after confirmation and that the order ships in one delivery once every item is ready; the review step shows the summary, the products subtotal and a preview of the Finance message; what the message contains (a reference placeholder, the first five items and "and N more", the products-only KWD total, pickup or delivery, the fee note for delivery only) and what it never contains (name, address, location, wallet details, OTP, tokens, internal ids); a `wa.me` link is built only for an E.164 number |
+| 23 | DESIGN.md step 6 notes | The 15 px body text applies to every page while inputs stay at 16 px; the shared `LABEL`, `FIELD`, `PRIMARY`, `SECONDARY` and `CHOICE` classes and the `FieldError` component replace copies; a phone or code error is shown under its field and general errors at the top |
+
+**Not approved here, as the owner instructed:**
+- **The Finance WhatsApp number:** none is configured, so no WhatsApp link is shown. The owner still has to provide it.
+- **The "Confirm order" button rename:** the button keeps its text and stays disabled until the real order exists; renaming it to the Send-on-WhatsApp wording from DESIGN.md remains an owner decision.
+- **The delivery fee notice and the Finance message template wording:** they are outside this approval. The owner already approved both on 2026-12-01 as version `owner-2026-12-01` (rows 1 and 2 of "Owner decisions on S4.5 and S4.6 open items"), subject to the Kuwait legal review in Stage 14. The S4.6 paragraph above that still calls them a draft (`draft-2026-12-01`) is superseded by that later decision, and the code constant is `owner-2026-12-01`.
+
+**Still open for owner review:** the adopted choices in "Phone numbers from any country" (the trunk zero rule, no per-country validation except Kuwait, and `00` read as international).
+
