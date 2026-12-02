@@ -4037,12 +4037,14 @@ The testing, backup and commit rules are unchanged. Local tool permissions now a
 | 1 | `4dc3aad` | DESIGN.md colour, radius, shadow and text tokens; 700 weight; `accent` renamed `reef`; sticky lagoon header with the search moved into it (start-side submit icon, end-side clear button); cart icon with a count bubble that keeps the link's accessible name | Search moves to the header on every page; mobile menu button deferred until there is a menu; 15 px body size defined but applied later with the forms |
 | 2 | `35fff53` | Category bar under the header on every page, replacing the sidebar and the mobile select; second row for the children of the chosen branch; parent marked `aria-current="true"` | Option A: the lagoon underline is 1.66:1 on white, below the 3:1 needed for a state indicator, so the chosen link also gets ink 700 text while others are subtle 600 |
 | 3 | `896af8c` | Product card and grid (2 to 6 columns); `kwdParts()` splits the same `Intl` output as `formatKwd()`; currency shown smaller inside a `bdi`; unavailable products dim the image; page width 1280 px with 16/24/32 px gutters | No add button, no offer pills and no category icons yet (open owner decisions in DESIGN.md) |
+| 4 | `30e4b02` | Product page: 26 px bold price built from `kwdParts()`; variant chips marked with lagoon-50, a reef border and reef text; stock as a word in success or subtle; primary add button with hover, pressed, disabled and a busy spinner (`aria-busy`, width kept); result messages with a check or warning icon; back link as a secondary button; page headings at the h1 size, weight 700, on every page | Quantity stays a native select and the stepper moves to the cart step; no sticky buy bar (it belongs to the cart); no images, offer pills or fee text |
 
-**Evidence per step:** Prettier, lint and `tsc` clean; Vitest 46, 49 and 50 passed; mutation checks 5/5, 7/7 and 6/6 killed; first-page JS 68.1, 68.2 and 68.4 KiB gzip; Playwright 10 passed (2 mobile-only skipped) with axe clean and no sideways scroll at 360 px; screenshots checked in RTL on phone and desktop.
+**Evidence per step:** Prettier, lint and `tsc` clean; Vitest 46, 49, 50 and 52 passed; mutation checks 5/5, 7/7, 6/6 and 9/9 killed; first-page JS 68.1, 68.2, 68.4 and 68.7 KiB gzip; Playwright 10 passed (2 mobile-only skipped) with axe clean and no sideways scroll at 360 px; screenshots checked in RTL on phone and desktop.
 
 **Problems found and fixed on the way:**
 - Step 1: Playwright matches accessible names by substring, so the search button selector also matched the clear button; the E2E selector now uses `exact: true`.
 - Step 2: the first E2E run used the previous `dist` because `tsc` failed on `aria-current="true"`; the `Link` type was widened and every check was repeated on a fresh build.
+- Step 4: one old test failed because the price is now split into spans inside a `bdi`, so a text query for the whole amount no longer matched. The cause was confirmed from the error text, and the two assertions now compare the whole `price` element with `formatKwd()`, which checks the same value. The Step 4 run on the final build: LCP 1896 ms, CLS 0.000, INP 48 ms, Playwright 10 passed with axe clean.
 - Port 5173 on the host was held by the owner's `store-local` stack, so the disposable test project runs with a scratch Compose override that removes the host port; the E2E browser reaches the storefront inside the container network.
 
 ### Correction to S4.7 F1 and F3: the brand font never rendered
@@ -4061,3 +4063,9 @@ The testing, backup and commit rules are unchanged. Local tool permissions now a
 
 - `git checkout stage-4/storefront~` was run again in the working copy, not by Claude, at 15:23:59 and 15:50:42 (+0300) on 2026-12-01, seconds after a branch switch and a commit. The branch check before each commit caught the first; the second was found before the next read. Both were recovered with `git switch`; no work was lost and nothing was pushed from a detached HEAD.
 - At about 15:27 (+0300), the owner's `store-local` storefront and app containers stopped (exit 143 and 137). Claude's commands all used the `store-reset-test` project. They were left stopped for the owner.
+
+### Step 4 notes for owner review
+
+- **Adopted by Claude, pending owner review:** quantity stays a native select with the field border and 48 px height, and the stepper moves to the cart step so the tests for both pages change once; no sticky buy bar on the product page; the h1 size and weight now apply to every page heading, not only the product page.
+- **Observation, not changed:** on a 360 px phone the empty square image takes the first screen, so the price and the add button start below the fold. With no real photos this is a placeholder effect. When images arrive, a shorter image area on phones is a design decision for the owner.
+- **Still open from DESIGN.md:** the round add button on cards, offer pills and was-prices (no real previous price exists), category icons, banners and the store name and logo.
