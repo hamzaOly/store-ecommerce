@@ -4317,3 +4317,45 @@ The testing, backup and commit rules are unchanged. Local tool permissions now a
 
 **Problems found and fixed on the way:** the first run returned 500 instead of 409 for duplicates because the driver reports the violated constraint as an object, not text; `databaseConstraint()` now handles both. The cleanup of the new spec first failed on carts and security events it had created, and now removes them.
 
+## S5.3 — Warehouses, locations and location grants — 2026-12-02
+
+**Scope:** migration `20261202110000_location_stock_rules` (registered in `prisma/migration-checksums.txt`); `apps/api/src/admin/warehouse-admin.*` and the shared `errors.ts`; specs `test/db/location-rules.db-spec.ts`, `test/db/warehouse-admin.db-spec.ts` and `src/admin/warehouse-admin.input.spec.ts`.
+
+**Database rules (triggers):**
+
+| Rule | Trigger | Error |
+|---|---|---|
+| A location cannot become inactive while any row holds stock | `inventory_locations_deactivation` | `check_violation`: location still holds stock |
+| A warehouse cannot become inactive while any of its locations holds stock | `warehouses_deactivation` | `check_violation`: warehouse still holds stock |
+| Incoming stock (a positive on-hand change) is refused at an inactive location; a write-off is still allowed | `stock_movements_location_active` | `check_violation`: location is not active |
+
+The movement trigger reads the location with `FOR SHARE`, so a deactivation waits for a concurrent receipt and then sees its stock.
+
+**Routes (under `/staff`):**
+
+| Route | Permission | Notes |
+|---|---|---|
+| `GET warehouses`, `GET warehouses/:id` | `config:edit` or `stock:move` | A user with only `stock:move` sees only the warehouses and locations granted to them; another warehouse answers 404 |
+| `POST warehouses`; `PATCH warehouses/:id`; `POST warehouses/:id/locations`; `PATCH locations/:id` | `config:edit` | A warehouse starts inactive; updates carry `expectedVersion` and raise the version; activation needs the address, phone and email (409 `not_ready`); retiring with stock answers 409 `holds_stock`; duplicate codes answer 409 `code_taken` |
+| `GET locations/:id/grants`; `POST locations/:id/grants`; `POST location-grants/:id/revoke` | `staff:manage` | Granting needs a staff user (409 `not_staff`), refuses a second active grant (409 `already_granted`), a self-grant (409 `self_grant`) and a non-owner actor (database authority); revoking twice answers 409 `already_revoked` |
+
+Every write records an audit row. Revoking a grant revokes the user's staff sessions (existing S3.7a behaviour), and the test checks that the next request answers 401.
+
+**Adopted by Claude, approved by the owner under the 2026-12-02 standing approval:**
+- Warehouse and location codes cannot change after creation; coordinates must be given together; contact phone and email use the database formats.
+- Only the store owner family holds `config:edit` and `staff:manage` today; the warehouse operations family holds `stock:move` only, so keepers can read their own locations but not change them.
+- Incoming stock at an inactive location is refused, but an inactive warehouse does not block receipts (a new warehouse starts inactive and the existing fixtures receive stock before activation); this can be tightened later.
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Prettier, lint, `nest build` | Clean; 0 warnings; build exit 0 |
+| T2 | Location rule DB spec on a fresh disposable database | 5 passed (refusal with stock, deactivation after a write-off, incoming stock refused but write-off allowed, no-change updates, concurrent receipt) |
+| T3 | Warehouse HTTP and DB spec | 7 passed (401 and 403 matrix for four roles; create, list and audit; 13 bad inputs; versions and readiness; concurrent updates; locations and stock; grants, revoke, keeper visibility and session end) |
+| T4 | Validator unit spec | 4 passed |
+| T5 | Whole suite | Unit 102, e2e 4, DB 30 files and 498 passed (486 before) |
+| N1 | Each of the three triggers dropped in turn | Each drop failed 1 to 2 tests; restored: 5 passed |
+| M1 | 5 mutations of the trigger bodies | 5 killed |
+| M2 | 20 mutations of the service, controller and validators (stale version, version bump, keeper visibility, revoked grants, non-staff grant, duplicate grant, repeat revoke, audit, error reasons, permission rules, coordinate pair, phone pattern, version and latitude limits) | 20 killed (one anchor was corrected after Prettier reformatted it) |
+
+**Problems found and fixed on the way:** the test fixtures first used lowercase warehouse codes and role codes that the formats refuse (fixture errors, not code errors); after a grant is revoked the keeper's session ends, so the test now expects 401 and signs in again.
+
