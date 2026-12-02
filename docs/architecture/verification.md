@@ -4507,3 +4507,32 @@ An unknown variant answers 404, a repeated amount 409 `unchanged`, a version old
 
 **Problems found and fixed on the way:** the public response first carried `; charset=utf-8` on the image type, so it is now sent as a streamed file with the exact type. Two of my own test expectations were wrong (a JPEG-like file without the third marker byte is not recognised as a JPEG, and a damaged marker length reads as truncated).
 
+
+## S5.8 — Product images in the storefront — 2026-12-02
+
+**Scope:** the public catalog returns image ids and the storefront draws them. No new route, migration or dependency.
+
+**API:** each product card carries `imageId`, the first `CLEAN` image by position, then creation time, then id (or `null`). The product detail carries `images`, the `CLEAN` images in the same order, each with its `id` and `variantId`. Pending, rejected and infected images never appear.
+
+**Storefront:**
+- Card: a square box with the picture when `imageId` is set (`loading="lazy"`, empty `alt` because the name is in the link); the box keeps its size without a picture, so the layout does not move.
+- Product page: the first picture large (`fetchpriority="high"`, `alt` is the product name) and, for two or more pictures, thumbnail buttons labelled "image n of total" in Arabic and English with `aria-pressed`. One picture has no thumbnails; no picture shows an empty box hidden from assistive technology.
+- Addresses are built by `imageUrl()` with both parts encoded.
+
+**Adopted by Claude, approved by the owner under the 2026-12-02 standing approval:**
+- The picture is shown whole (`object-contain`) on a muted background rather than cropped, so a product is never cut.
+- Choosing a variant does not change the picture in this stage; `variantId` is returned for a later step.
+- Originals are served (no thumbnails yet, as recorded in S5.7); the first-page bundle stays small because images are not part of it.
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Prettier, oxlint `--deny-warnings`, `tsc`, build | Clean; 0 warnings |
+| T2 | Storefront Vitest | 87 passed (82 before; 5 new picture tests) |
+| T3 | API public catalog spec | 7 passed, including clean-only, order and the none-case |
+| T4 | Whole API suites on a fresh disposable database | Unit 126 passed; DB 36 files, 552 passed |
+| M1 | 7 mutations of the public query (first image, clean filter, order, detail list) | All killed |
+| M2 | 13 mutations of the storefront (encoding, null check, lazy, alt, priority, thumbnails, pressed state, labels) | All killed |
+| T5 | Playwright on the disposable stack with the synthetic catalog | 10 passed (2 mobile-only skipped); axe clean; LCP 1888 ms, CLS 0.000, INP 40 ms |
+| T6 | Budget | First-page JS 70.8 KiB gzip (limit 200); 0.3 KiB more than before (70.5) |
+
+**Not covered:** the synthetic catalog has no images, so the end-to-end run exercises the no-picture path only; picture display is covered by unit tests and the API spec. Real pictures arrive with the staff upload and the deployment storage decisions in Stage 13.
