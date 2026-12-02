@@ -4202,3 +4202,9 @@ The testing, backup and commit rules are unchanged. Local tool permissions now a
 
 **Still open for owner review:** the adopted choices in "Phone numbers from any country" (the trunk zero rule, no per-country validation except Kuwait, and `00` read as international).
 
+## PR #9 merged and phone choices approved — 2026-12-02
+
+**Merge (owner, 2026-12-02):** PR #9 (`stage-4/phone-any-country`: phone numbers from any country, with its records) was merged into `main` by the owner at 07:16:38 UTC as `53639b0`. `git merge-tree` and GitHub had reported no conflicts. Further work continues on `stage-5/catalog-inventory`, created from `origin/main` at `53639b0`; the local `main` was not touched.
+
+**Decision (owner, 2026-12-02):** the adopted choices in "Phone numbers from any country" are approved as recommended and are no longer open for review: one leading zero is dropped for countries that use a trunk prefix, there is no per-country validation except Kuwait, and `00` is read as international.
+
