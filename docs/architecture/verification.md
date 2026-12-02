@@ -4106,3 +4106,19 @@ The testing, backup and commit rules are unchanged. Local tool permissions now a
 | 19 | DESIGN.md step 5 | Shared `Price` and `Notice` components | Approved |
 
 **Still pending owner review:** the S4.3 page decisions, the S4.4 front-end decisions and the S4.6 checkout decisions. They were not part of this review.
+
+## PR #7 merged and demo catalog in store_dev — 2026-12-02
+
+**Merge (owner, 2026-12-02):** PR #7 (`claude/project-thread-kcv6j1`, DESIGN.md steps 1 to 5, the font preload fix and their records) was retargeted from `stage-4/storefront` to `main` with the owner's approval and merged by the owner at 05:39:07 UTC as `e7bc94e`. Before the merge, `git merge-tree` against `origin/main` reported no conflicts and GitHub reported `mergeable_state: clean`. `gh pr edit` failed on a Projects (classic) deprecation error and changed nothing; the base and title were changed through the REST API instead. Further design work continues on `stage-4/design-forms`, created from `origin/main` at `e7bc94e`.
+
+**Owner's local stack:** the `store-local` storefront and app containers had stayed stopped since 2026-12-01 about 12:27 UTC. The owner started them again on 2026-12-02 about 05:41 UTC. The catalog was empty because `store_dev` held no catalog rows.
+
+| Step | Action | Result |
+|---|---|---|
+| D1 | Catalog API on the owner's stack before any change | `GET /api/catalog/categories` returned `[]`; `GET /api/catalog/products` returned `total: 0` |
+| D2 | Demo rows created, not by Claude | 30 `demo-` products and 4 `demo-` categories with `created_at` 05:42:35 UTC, before step B1. Most likely the owner ran the seed command |
+| B1 | Backup of `store_dev` (`umask 077`, `.partial` then rename) | `store_dev-20261202T054403Z.dump`, mode 600, 418829 bytes, 69 tables listed, SHA-256 `561c67d27f93059b87a6db0ce2153ace4ffb007b27267f2dd11cc2939ace993b`. It was taken after D2, so the latest backup from before the demo rows is `store_dev-20261201T093551Z.dump` |
+| K38 | Retention after B1 | `store_dev-20261201T054142Z.dump` moved with `mv -n` to `~/store-backups/postgres-archive/`; `sha256sum -c` OK. 5 active and 38 archived backups |
+| M1 | `prisma migrate status` on `store_dev` | 30 migrations found; `Database schema is up to date!` |
+| S1 | `npm run db:seed-demo -- --synthetic` on the owner's stack | Exit 0; `demo products already present; nothing changed` |
+| V1 | Catalog API after S1 | `total: 30`; categories `demo-coffee`, `demo-drinks`, `demo-pantry` and `demo-tea` |
