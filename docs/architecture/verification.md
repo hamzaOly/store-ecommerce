@@ -4469,3 +4469,41 @@ An unknown variant answers 404, a repeated amount 409 `unchanged`, a version old
 
 **Problems found and fixed on the way:** the first concurrency run showed `TransactionWriteConflict` (a lock upgrade deadlock) because the service took a shared lock on the offer and the trigger then asked for an exclusive one; the service now takes the exclusive lock first. The race test had also accepted any status other than 201 and 409, so it now requires every response to be 201 or 409. Two test fixtures were wrong (an offer on a warehouse-only variant cannot be active by design, and the window check is unreachable for non-migrator writers because the expired rule fires first).
 
+## S5.7 — Product images — 2026-12-02
+
+**Scope:** `apps/api/src/images` (validator, store, scanner, module, public route, fixtures), `apps/api/src/admin/image-admin.*`, the upload body limit in `src/configure-app.ts`; specs `src/images/image-validator.spec.ts`, `src/images/image-store.spec.ts` and `test/db/image-admin.db-spec.ts`. No migration: the existing `product_images` table and its column grants are used. No new dependency.
+
+**Validation (structural, no decoding):**
+- **Accepted:** PNG and JPEG only, 16 to 4096 pixels on each side, at most 5 MiB.
+- **Refused:** other types (GIF, SVG, WebP, PDF, executables), truncated or corrupt files (PNG chunk checksums are checked), PNG critical chunks other than the standard four, JPEG that is not baseline or progressive 8-bit, a PNG without picture data or with a bad header or end chunk, and **any bytes after the end marker** (the usual way to hide a script or archive in an image).
+- **Rewritten:** a PNG loses text, EXIF, time and unknown ancillary chunks; a JPEG loses EXIF, other application segments and comments (so location data is removed). The cleaned file is what is stored.
+
+**Routes:**
+
+| Route | Access | Behaviour |
+|---|---|---|
+| `POST /staff/catalog/products/:id/images` | `catalog:edit` | JSON `{data, variantId?}` with `data` strict base64; only this route accepts up to 7 MB, every other route keeps 16 KB. The server makes the storage key (`products/<product>/<uuid>.png` or `.jpg`); ten images per product, serialised by a lock on the product row; positions follow in order. A variant of another product answers 409 `variant_mismatch`; a bad image 400 `invalid_image` with a reason; the store being down 503 `images_unavailable` with no row left behind |
+| `GET /staff/catalog/products/:id/images`; `PATCH /staff/catalog/images/:id` (position); `POST /staff/catalog/images/:id/reject` | `catalog:edit` | List, reorder (0 to 99) and reject; every write is audited |
+| `GET /catalog/products/:slug/images/:imageId` | public | Only `CLEAN` images of an active product in a live category; the correct `Content-Type` without a charset, `nosniff` and a one-day public cache; anything else, a key that is not a server key, or a missing file answers 404 |
+
+**Storage and scanning:** the store is a directory named by `IMAGE_STORE_DIR` (absolute path); files are written with mode 640 in directories with mode 750 through a temporary file and a rename; keys are checked against a strict pattern and the resolved path must stay inside the directory. Without the variable the store is unavailable (uploads answer 503). The scanner interface returns `CLEAN` or `REJECTED`; the built-in one returns `CLEAN` after the structural validation, because no malware scanner exists in this stage.
+
+**Adopted by Claude, approved by the owner under the 2026-12-02 standing approval:**
+- JPEG and PNG only; WebP, GIF and SVG are refused for now. Metadata is removed rather than kept.
+- Limits (5 MiB, 16 to 4096 pixels, ten images per product, 7 MB upload body) are engineering limits, not business values.
+- No thumbnails or other derivatives in this stage (`derivative_key` stays empty), because producing them needs an image library; the storefront will use the original.
+- The upload is base64 inside JSON so the existing origin and content-type guard stays unchanged.
+- **Open items for the owner:** a real malware scanner and the production object store with its volume or bucket are deployment decisions for Stage 13 (the local `compose.yaml` does not yet mount `IMAGE_STORE_DIR`); until then the built-in scanner is only a structural check.
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Prettier, lint, `nest build` | Clean; 0 warnings; build exit 0 |
+| T2 | Validator unit spec | 10 passed: valid files, metadata removal, unknown types, sizes, truncated, corrupt, padded and polyglot files, bad headers |
+| T3 | Store unit spec | 5 passed: strict keys including traversal attempts, modes, missing file, relative directory, unavailable store |
+| T4 | HTTP and DB spec on a fresh disposable database | 12 passed: 401 and 403 matrix; a cleaned PNG and JPEG stored and served byte for byte with the right headers; nine unsafe files, malformed base64 (all `invalid_request`), an over-limit body (413) and a raw content type (415); the big body limit only on the upload route; positions, variants, reordering; rejected, unscanned and flagged images hidden; archived product or category hides the image; a row with a bad key answers 404; store failure leaves no row; 13 concurrent uploads keep exactly ten with positions 0 to 9 |
+| T5 | Whole suite | Unit 126, e2e 4, DB 36 files and 551 passed (539 before) |
+| M1 | 21 mutations of the validator | 17 killed at first; four survivors (a PNG without picture data, bad depth and colour pairs, an end chunk with a length, and a duplicated frame check) got tests or, for the duplicate check, were removed from the code, and all are killed |
+| M2 | 30 mutations of the store, public route, service, input and body limit | 22 killed at first; five survivors (public key check, base64 padding and characters, the size cap, the upload path pattern) got tests and are killed; one (the path-containment check) is equivalent because the key pattern already forbids traversal |
+
+**Problems found and fixed on the way:** the public response first carried `; charset=utf-8` on the image type, so it is now sent as a streamed file with the exact type. Two of my own test expectations were wrong (a JPEG-like file without the third marker byte is not recognised as a JPEG, and a damaged marker length reads as truncated).
+
