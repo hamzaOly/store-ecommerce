@@ -4359,3 +4359,34 @@ Every write records an audit row. Revoking a grant revokes the user's staff sess
 
 **Problems found and fixed on the way:** the test fixtures first used lowercase warehouse codes and role codes that the formats refuse (fixture errors, not code errors); after a grant is revoked the keeper's session ends, so the test now expects 401 and signs in again.
 
+## S5.4 — Journaled inventory — 2026-12-02
+
+**Scope:** migration `20261202120000_inventory_reconciliation` (registered in the checksum lock); `apps/api/src/admin/inventory-admin.*`; specs `test/db/inventory-admin.db-spec.ts` and `src/admin/inventory-admin.input.spec.ts`. Stock is changed only by inserting into the journal; the existing trigger applies each movement to the balance.
+
+**Routes (under `/staff/inventory`):**
+
+| Route | Permission | Behaviour |
+|---|---|---|
+| `POST movements` | `stock:move` | Reasons `INITIAL`, `RECEIPT` (positive) and `ADJUSTMENT` (either sign, up to one million); an operation key of 8 to 128 safe characters; an optional note. Creates the balance row when needed. Answers 201, or 200 with `replayed: true` for the same key and payload |
+| `GET` and `GET movements` | `stock:move` | Balances (on hand, reserved, available) and the journal, with `variantId`, `locationId` (and `inventoryId` for movements), `limit` up to 100 and `offset`; a keeper sees only granted locations, the store owner sees all |
+| `GET reconciliation` | `audit:read_all` | Lists every balance that differs from the sum of its movements (on hand and reserved); an empty list is the healthy state |
+
+**Refusals, all mapped to stable codes:** a different payload, location or actor under an existing key (409 `operation_key_conflict`); a write-off below the stock or the reserved quantity (409 `insufficient_stock`); a dropshipping variant (409 `dropshipping_variant`, from S5.1); an inactive location for incoming stock (409 `location_inactive`, from S5.3); a receipt for an archived variant (409 `variant_archived`, an adjustment is still allowed); a missing variant or location (404); a missing grant or role (403, from the existing movement authority trigger, which also applies to the store owner: the owner cannot grant themselves a location, so another owner must grant it); overflow (409 `out_of_range`).
+
+**Adopted by Claude, approved by the owner under the 2026-12-02 standing approval:**
+- Operation keys are chosen by the caller; the same key from another actor is refused even with the same payload.
+- Receipts and initial stock are refused for an archived variant, so archived items cannot grow; write-offs stay possible.
+- Reservation and sale movements are not exposed here (Stage 6 owns them; the database already refuses them from this path).
+- The reconciliation is read-only and needs `audit:read_all`, because it reports every location.
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Prettier, lint, `nest build` | Clean; 0 warnings; build exit 0 |
+| T2 | Validator unit spec | 4 passed |
+| T3 | HTTP and DB spec on a fresh disposable database | 11 passed: 401 and 403 matrix; receipts and write-offs with balance equal to the journal and audit rows; refusal below stock and below the reserved quantity; replay, payload, location and actor conflicts; 15 bad inputs; grant, source mode, inactive location and archive rules; keeper and owner visibility; revoked grant; 20 concurrent receipts, 25 concurrent write-offs of 20 units (exactly 20 succeed and 5 refuse) and 6 concurrent calls with one key (one 201, five 200); reconciliation detecting a forged on-hand, a forged reserved and a forged row without movements |
+| T4 | Whole suite | Unit 105, e2e 4, DB 31 files and 509 passed (498 before) |
+| M1 | 20 mutations of the service, controller and validators | 18 killed at first; the two survivors (total ignoring the filter, revoked grants still visible) exposed missing tests, which were added, and both are now killed |
+| M2 | 4 mutations of the reconciliation function | 3 killed at first; the inner-join mutation survived because no test forged a row without movements, a test was added and it is now killed |
+
+**Problems found and fixed on the way:** the first run answered 403 for every keeper movement because `INSERT ... ON CONFLICT DO UPDATE` needs the update privilege on `variant_id`, which `store_app` deliberately lacks; the balance row is now found first and inserted with `ON CONFLICT DO NOTHING`. The test double for reserved stock could not insert a reservation movement (the database allows it only from reservation triggers), so the test sets the reserved column directly as the migrator.
+
