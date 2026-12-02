@@ -146,6 +146,7 @@ async function catalogItem(client: pg.Client, admin: string): Promise<Item> {
     `INSERT INTO app.product_variants (product_id, sku, fulfillment_mode, updated_at) VALUES ($1, $2, 'WAREHOUSE', now()) RETURNING id`,
     [product, sku],
   );
+  await client.query(`SELECT set_config('app.actor_id', $1, true)`, [admin]);
   const price = await one(
     client,
     `INSERT INTO app.variant_prices (variant_id, amount_fils, valid_from, created_by) VALUES ($1, 1500, now(), $2) RETURNING id`,
