@@ -4247,3 +4247,36 @@ The testing, backup and commit rules are unchanged. Local tool permissions now a
 - Technical image limits (formats JPEG, PNG and WebP, a byte limit and a pixel limit) are engineering limits, recorded when set. Until a real malware scanner exists (a deployment decision for Stage 13), only a built-in structural check may mark an image `CLEAN`, and this is recorded as an open item.
 - The storefront shows images only in S5.8 and only for `CLEAN` images.
 
+## S5.1 — Source-mode integrity — 2026-12-02
+
+**Scope:** migration `20261202100000_source_mode_integrity` (registered in `prisma/migration-checksums.txt`) and `test/db/source-mode.db-spec.ts`. No API code changed in this unit.
+
+**Rules, enforced by triggers in the database:**
+
+| Rule | Trigger | Error |
+|---|---|---|
+| A warehouse variant cannot have an active supplier offer (insert, activation or moving an offer to the variant) | `supplier_offers_source_mode` | `check_violation`: warehouse variant cannot have an active supplier offer |
+| A dropshipping variant cannot get an inventory row | `inventory_source_mode` | `check_violation`: dropshipping variant cannot hold stock |
+| A dropshipping variant cannot receive a stock movement (for example a row left from an earlier mode) | `stock_movements_source_mode` | `check_violation`: dropshipping variant cannot hold stock |
+| A mode change to warehouse is refused while an active offer exists; a change to dropshipping is refused while any location holds stock | `product_variants_mode_change` | `check_violation`: variant still has an active supplier offer / variant still holds stock |
+| A hybrid variant may have both | none | none |
+
+**Concurrency:** the offer and movement triggers read the variant row with `FOR SHARE`, and an update takes the row lock, so a mode change waits for a concurrent receipt or offer activation and then sees it. Two tests hold a transaction open and show that the mode change waits and is then refused.
+
+**Adopted by Claude, approved by the owner under the 2026-12-02 standing approval:**
+- An existing zero-stock inventory row may remain when a variant becomes dropshipping (history is kept); only stock is refused.
+- Existing rows are not re-checked by the migration; the rules apply to later changes.
+- The inventory trigger does not lock the variant row, because a zero-stock row cannot break the rule; the stock rule is guarded by the movement trigger and the mode-change trigger.
+- `reserved > 0` is not tested separately in the mode change because the balance check already forces `reserved <= on_hand`.
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Prettier, lint, `nest build` | Clean; 0 warnings; build exit 0 |
+| T2 | New DB spec on a fresh disposable database (project `store-reset-test`) | 9 passed: offers on warehouse variants (insert and activation), offers allowed on dropshipping and hybrid, stock refused for dropshipping, a movement refused after a mode change, stock accepted as `store_app` for warehouse and hybrid, mode changes refused and allowed, two concurrency cases |
+| T3 | Whole DB suite after the migration, demo catalog seeded | 27 files, 471 passed (462 before; 9 new); no existing spec needed a change |
+| T4 | Unit and e2e suites | 92 and 4 passed |
+| N1 | Negative controls: each of the four triggers dropped in turn, then restored | Each drop made at least one test fail (1, 1, 2 and 2 failures); after restoring, 9 passed |
+| M1 | Mutations of the function bodies (wrong mode, check on inactive rows, locks removed, offer check off, wrong stock threshold) | 8 killed; the ninth (`reserved > 0` removed) is an equivalent mutant and the redundant condition was removed from the migration |
+
+**Problems found and fixed on the way:** the migration verifier refused the new migration until its SHA-256 was added to `prisma/migration-checksums.txt` (the protection against editing an applied migration).
+
