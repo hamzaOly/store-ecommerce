@@ -1,11 +1,12 @@
 import {
   act,
+  cleanup,
   fireEvent,
   screen,
   waitFor,
   within,
 } from '@testing-library/react';
-import type { ProductDetail, ProductPage } from '../api';
+import { imageUrl, type ProductDetail, type ProductPage } from '../api';
 import { formatKwd } from '../i18n/money';
 import { parseList, parseRoute } from '../router';
 import { mockApi, renderAt } from '../test/render';
@@ -24,6 +25,7 @@ function page(total: number, pageNo = 1): ProductPage {
         nameEn: 'Arabic coffee',
         priceFils: 1250,
         available: true,
+        imageId: null,
       },
       {
         slug: 'green-tea',
@@ -31,6 +33,7 @@ function page(total: number, pageNo = 1): ProductPage {
         nameEn: 'Green tea',
         priceFils: 3000,
         available: false,
+        imageId: null,
       },
     ],
     page: pageNo,
@@ -46,6 +49,7 @@ const DETAIL: ProductDetail = {
   descriptionAr: 'بن محمص',
   descriptionEn: 'Roasted beans',
   category: { slug: 'coffee', nameAr: 'قهوة', nameEn: 'Coffee' },
+  images: [],
   variants: [
     {
       id: 'v1',
@@ -432,5 +436,113 @@ describe('site header search', () => {
     expect(
       screen.queryByRole('button', { name: 'امسح البحث' }),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe('product pictures', () => {
+  const serve = (images: { id: string; variantId: string | null }[]) =>
+    mockApi((url) => {
+      if (url.pathname === '/api/catalog/categories') {
+        return { body: CATEGORIES };
+      }
+      if (url.pathname === '/api/catalog/products') {
+        const base = page(2);
+        return {
+          body: {
+            ...base,
+            items: base.items.map((item, i) => ({
+              ...item,
+              imageId: i === 0 ? 'img-1' : null,
+            })),
+          },
+        };
+      }
+      if (url.pathname === '/api/catalog/products/arabic-coffee') {
+        return { body: { ...DETAIL, images } };
+      }
+      return undefined;
+    });
+  const three = [
+    { id: 'p1', variantId: null },
+    { id: 'p2', variantId: null },
+    { id: 'p3', variantId: 'v1' },
+  ];
+
+  it('builds an encoded image address', () => {
+    expect(imageUrl('arabic-coffee', 'img-1')).toBe(
+      '/api/catalog/products/arabic-coffee/images/img-1',
+    );
+    expect(imageUrl('a b', 'x/y')).toBe(
+      '/api/catalog/products/a%20b/images/x%2Fy',
+    );
+  });
+
+  it('shows a card image only when the product has one', async () => {
+    serve([]);
+    renderAt('/');
+    const coffee = await screen.findByRole('link', { name: /قهوة عربية/ });
+    const img = within(coffee).getByTestId('image').querySelector('img');
+    expect(img).toHaveAttribute(
+      'src',
+      '/api/catalog/products/arabic-coffee/images/img-1',
+    );
+    expect(img).toHaveAttribute('alt', '');
+    expect(img).toHaveAttribute('loading', 'lazy');
+    const tea = screen.getByRole('link', { name: /شاي أخضر/ });
+    expect(within(tea).getByTestId('image').querySelector('img')).toBeNull();
+  });
+
+  it('shows the first picture large and switches with the thumbnails', async () => {
+    serve(three);
+    renderAt('/p/arabic-coffee');
+    const main = await screen.findByRole('img', { name: 'قهوة عربية' });
+    expect(main).toHaveAttribute(
+      'src',
+      '/api/catalog/products/arabic-coffee/images/p1',
+    );
+    expect(main).toHaveAttribute('fetchpriority', 'high');
+    const thumbs = screen.getAllByRole('button', { name: /^صورة \d من 3$/ });
+    expect(thumbs).toHaveLength(3);
+    expect(thumbs.map((b) => b.getAttribute('aria-pressed'))).toEqual([
+      'true',
+      'false',
+      'false',
+    ]);
+    fireEvent.click(screen.getByRole('button', { name: 'صورة 3 من 3' }));
+    expect(screen.getByRole('img', { name: 'قهوة عربية' })).toHaveAttribute(
+      'src',
+      '/api/catalog/products/arabic-coffee/images/p3',
+    );
+    expect(thumbs.map((b) => b.getAttribute('aria-pressed'))).toEqual([
+      'false',
+      'false',
+      'true',
+    ]);
+    expect(screen.getAllByRole('img')).toHaveLength(1);
+  });
+
+  it('labels the thumbnails in English', async () => {
+    serve(three);
+    renderAt('/p/arabic-coffee', 'en');
+    await screen.findByRole('img', { name: 'Arabic coffee' });
+    expect(
+      screen.getByRole('button', { name: 'Image 2 of 3' }),
+    ).toBeInTheDocument();
+  });
+
+  it('has no thumbnails for one picture and a hidden placeholder for none', async () => {
+    serve([{ id: 'p1', variantId: null }]);
+    renderAt('/p/arabic-coffee');
+    await screen.findByRole('img', { name: 'قهوة عربية' });
+    expect(screen.queryByRole('button', { name: /^صورة/ })).toBeNull();
+    cleanup();
+    serve([]);
+    renderAt('/p/arabic-coffee');
+    await screen.findByRole('heading', { level: 1, name: 'قهوة عربية' });
+    expect(screen.queryByRole('img')).toBeNull();
+    expect(screen.getByTestId('gallery')).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    );
   });
 });

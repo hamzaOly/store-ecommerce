@@ -4202,3 +4202,352 @@ The testing, backup and commit rules are unchanged. Local tool permissions now a
 
 **Still open for owner review:** the adopted choices in "Phone numbers from any country" (the trunk zero rule, no per-country validation except Kuwait, and `00` read as international).
 
+## PR #9 merged and phone choices approved — 2026-12-02
+
+**Merge (owner, 2026-12-02):** PR #9 (`stage-4/phone-any-country`: phone numbers from any country, with its records) was merged into `main` by the owner at 07:16:38 UTC as `53639b0`. `git merge-tree` and GitHub had reported no conflicts. Further work continues on `stage-5/catalog-inventory`, created from `origin/main` at `53639b0`; the local `main` was not touched.
+
+**Decision (owner, 2026-12-02):** the adopted choices in "Phone numbers from any country" are approved as recommended and are no longer open for review: one leading zero is dropped for countries that use a trunk prefix, there is no per-country validation except Kuwait, and `00` is read as international.
+
+## Stage 5 plan — catalog and inventory management — 2026-12-02
+
+**Authorization (owner, 2026-12-02, standing approval):** Stage 5 is authorized for local synthetic development only: no real data, no production and no hosted environment. The owner approved all of Claude's recommendations for this stage and asked that each adopted decision be recorded as approved under the 2026-12-02 standing approval. Stage 5 acceptance and the merge into `main` stay with the owner. Branch: `stage-5/catalog-inventory`, from `origin/main` at `53639b0`.
+
+**Scope (stage-plan row 5 and the v1.5 overlay):** multiple warehouses and locations; supplier offers, availability and cost freshness; shared variant source modes; supplier-aware stock rules; authorized product, variant, image and cost management; archive; journaled inventory. Source scenarios H01 to H10 and V27 to V42 apply, plus negative and bad input, image validation, concurrent adjustments, permissions and balance-to-movement reconciliation.
+
+**Starting state, checked in the schema and migrations:** Stage 2 already holds the tables (categories, products, variants, images, prices, warehouses, locations, inventory, stock movements, location grants, suppliers, offers, offer costs, product costs, audit). It also holds the movement journal trigger (`stock_movements_apply`), the movement authority trigger (a warehouse or store owner role plus a location grant) and column-level grants for `store_app`. Five gaps decide the units below:
+1. The database does not tie `fulfillment_mode` to the sources a variant may have: a warehouse-only variant may carry an active supplier offer, and a dropshipping variant may carry stock.
+2. There is no table for supplier availability observations and no freshness fields on offer costs (only the order-bound `supplier_availability_checks` exist).
+3. There is no staff API to manage catalog, warehouses, stock, prices, costs, suppliers or offers; staff routes today cover sign-in, permissions and reading an order.
+4. There is no image upload, validation, scan-status or serving path.
+5. There is a `costs:read` permission but no cost write authority; the system design requires an explicit cost authority.
+
+**Rules for every unit:**
+- New migrations only; no applied migration is edited. `store_app` keeps column-level grants; new triggers carry tests and negative controls.
+- Staff routes use `StaffSessionGuard` and `PermissionGuard`; step-up permissions keep their existing rule. Every write is idempotent where retries matter, records an audit row, and refuses unknown fields and bad input with `invalid_request`.
+- Warehouse users act only on locations they are granted, enforced by the existing database trigger as well as in the API; a missing or foreign resource answers `not_found` (no existence leak).
+- Archive and audit instead of delete. No business value is invented: no freshness TTL, price, cost, stock figure, supplier or warehouse detail; tests use clearly synthetic fixtures.
+- Tests per unit run on a fresh disposable database; `store_dev` is not touched unless a backup is taken first.
+
+| Unit | Scope | Tests | Acceptance evidence |
+|---|---|---|---|
+| S5.1 | Source-mode integrity in the database: a warehouse variant cannot have an active supplier offer, a dropshipping variant cannot hold stock, and changing the mode is refused while it would break either rule | DB constraint tests for each combination and for mode changes (including a hybrid variant); negative controls that drop each trigger in turn; concurrency of a mode change against a stock receipt | All rules refused with the right error code; each negative control makes its test fail |
+| S5.2 | Staff catalog management: create, update and archive categories, products and variants (`catalog:edit`); slug and SKU rules; archive blocks new cart lines but keeps history | Unit and API tests for validation, permissions (wrong role, no permission, customer session), duplicate slug and SKU, category cycles, archive effects on the public catalog and cart, optimistic concurrency, audit rows | Each route with success, bad input and permission cases; public catalog hides archived items |
+| S5.3 | Warehouses, locations and location grants: create and update, activation readiness, deactivation only when the location holds no stock, grants and revocations | API and DB tests for the readiness check, deactivation with stock, grant and revoke authority, self-grant refusal, IDOR across locations | Readiness and deactivation rules proven; a user without a grant cannot touch a location |
+| S5.4 | Journaled inventory: receipts, initial stock and adjustments only through the movement journal, with an operation key, per-location authority and balances; a reconciliation function that compares each balance with the sum of its movements | API and DB tests for receipt, positive and negative adjustment, floor at reserved stock, replayed operation key, missing grant, concurrent adjustments on one row, and the reconciliation check detecting a forged balance | Balance equals the sum of movements after every test; concurrency leaves no lost update |
+| S5.5 | Prices and costs: price versions (`prices:edit`, step-up), product costs and supplier offer costs under a new `costs:edit` authority; insert-only history; costs never reach the public API | API and DB tests for versioning and `validFrom` ordering, currency and amount checks, missing step-up, missing authority, cost absence from every public response | Price and cost history immutable; new permission seeded and granted only as recorded |
+| S5.6 | Suppliers, offers and freshness: manage suppliers and offers (variant mapping and mode check), record availability observations with `observed_at` and an explicit `valid_until`, cost validity with an explicit end, and an eligibility function that says whether an offer can be used at a time | DB and API tests for negative, future, out-of-order and replayed observations, stale data, an offer on a warehouse-only variant, an inactive supplier, and eligibility at the validity edges | No default freshness window exists; stale or unknown data makes an offer not eligible |
+| S5.7 | Product images: upload with type, size and dimension validation, safe storage keys, scan status gating, positions, archive and serving only `CLEAN` images | Validation tests with valid, truncated, oversized, wrong-type and polyglot files, key traversal attempts, permission and IDOR cases, and public responses never listing a non-`CLEAN` image | Only validated images reach `CLEAN`; unsafe input is refused |
+| S5.8 | Public catalog and storefront show `CLEAN` images where they exist and keep the placeholder otherwise | API tests on the public shape; storefront unit tests, mutation checks, axe, performance and size budgets | Placeholder kept without images; no layout shift |
+| S5.9 | Security review of the whole Stage 5 diff against `main` (AGENTS.md rule 12), fix of every Critical and High finding, end-of-stage report and a pull request to `main` for the owner | Review record, regression tests for each fix, full suite on a fresh disposable database | No open Critical or High finding; the pull request is not merged |
+
+**Adopted by Claude, approved by the owner under the 2026-12-02 standing approval:**
+- No freshness TTL is invented: a staff entry carries its own `valid_until`, and data past it (or without one) is stale. The real policy, and the confirmation SLAs, stay with the owner's operational decisions (Q16).
+- A new `costs:edit` permission is granted to the store owner only, with step-up like `prices:edit`; other roles may be granted it later by the owner.
+- Mode rules: a warehouse variant has no active offer; a dropshipping variant has no stock; a hybrid variant may have both. Changing the mode is refused if it would break a rule.
+- Technical image limits (formats JPEG, PNG and WebP, a byte limit and a pixel limit) are engineering limits, recorded when set. Until a real malware scanner exists (a deployment decision for Stage 13), only a built-in structural check may mark an image `CLEAN`, and this is recorded as an open item.
+- The storefront shows images only in S5.8 and only for `CLEAN` images.
+
+## S5.1 — Source-mode integrity — 2026-12-02
+
+**Scope:** migration `20261202100000_source_mode_integrity` (registered in `prisma/migration-checksums.txt`) and `test/db/source-mode.db-spec.ts`. No API code changed in this unit.
+
+**Rules, enforced by triggers in the database:**
+
+| Rule | Trigger | Error |
+|---|---|---|
+| A warehouse variant cannot have an active supplier offer (insert, activation or moving an offer to the variant) | `supplier_offers_source_mode` | `check_violation`: warehouse variant cannot have an active supplier offer |
+| A dropshipping variant cannot get an inventory row | `inventory_source_mode` | `check_violation`: dropshipping variant cannot hold stock |
+| A dropshipping variant cannot receive a stock movement (for example a row left from an earlier mode) | `stock_movements_source_mode` | `check_violation`: dropshipping variant cannot hold stock |
+| A mode change to warehouse is refused while an active offer exists; a change to dropshipping is refused while any location holds stock | `product_variants_mode_change` | `check_violation`: variant still has an active supplier offer / variant still holds stock |
+| A hybrid variant may have both | none | none |
+
+**Concurrency:** the offer and movement triggers read the variant row with `FOR SHARE`, and an update takes the row lock, so a mode change waits for a concurrent receipt or offer activation and then sees it. Two tests hold a transaction open and show that the mode change waits and is then refused.
+
+**Adopted by Claude, approved by the owner under the 2026-12-02 standing approval:**
+- An existing zero-stock inventory row may remain when a variant becomes dropshipping (history is kept); only stock is refused.
+- Existing rows are not re-checked by the migration; the rules apply to later changes.
+- The inventory trigger does not lock the variant row, because a zero-stock row cannot break the rule; the stock rule is guarded by the movement trigger and the mode-change trigger.
+- `reserved > 0` is not tested separately in the mode change because the balance check already forces `reserved <= on_hand`.
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Prettier, lint, `nest build` | Clean; 0 warnings; build exit 0 |
+| T2 | New DB spec on a fresh disposable database (project `store-reset-test`) | 9 passed: offers on warehouse variants (insert and activation), offers allowed on dropshipping and hybrid, stock refused for dropshipping, a movement refused after a mode change, stock accepted as `store_app` for warehouse and hybrid, mode changes refused and allowed, two concurrency cases |
+| T3 | Whole DB suite after the migration, demo catalog seeded | 27 files, 471 passed (462 before; 9 new); no existing spec needed a change |
+| T4 | Unit and e2e suites | 92 and 4 passed |
+| N1 | Negative controls: each of the four triggers dropped in turn, then restored | Each drop made at least one test fail (1, 1, 2 and 2 failures); after restoring, 9 passed |
+| M1 | Mutations of the function bodies (wrong mode, check on inactive rows, locks removed, offer check off, wrong stock threshold) | 8 killed; the ninth (`reserved > 0` removed) is an equivalent mutant and the redundant condition was removed from the migration |
+
+**Problems found and fixed on the way:** the migration verifier refused the new migration until its SHA-256 was added to `prisma/migration-checksums.txt` (the protection against editing an applied migration).
+
+## S5.2 — Staff catalog management API — 2026-12-02
+
+**Scope:** `apps/api/src/admin` (module, controller, service, input validators), `src/audit/audit-trail.ts` (audit row helper), `src/database/db-error.ts` (database error codes), and the specs `src/admin/catalog-admin.input.spec.ts` and `test/db/catalog-admin.db-spec.ts`. No migration.
+
+**Routes (all under `/staff/catalog`, staff session and `catalog:edit`):**
+
+| Method and path | Effect |
+|---|---|
+| `GET categories`; `POST categories`; `PATCH categories/:id`; `POST categories/:id/archive` and `/restore` | List all (archived included), create, update names or parent, archive, restore |
+| `GET products` (filters `status`, `categoryId`, `q`, `limit` up to 100, `offset`); `GET products/:id` with its variants; `POST products`; `PATCH products/:id`; `POST products/:id/archive` and `/restore` | The same for products |
+| `POST products/:id/variants`; `PATCH variants/:id`; `POST variants/:id/archive` and `/restore` | The same for variants |
+
+**Behaviour:**
+- Unsafe requests need the allowed origin and JSON (existing global guard). A missing session answers 401, a missing permission 403, a malformed or unknown id 404 and bad input 400 `invalid_request`; unknown fields are refused.
+- Updates need `expectedUpdatedAt` (exact ISO time) and answer 409 `stale` if the row changed; two concurrent updates produce one 200 and one 409.
+- Slugs and SKUs cannot change after creation. Duplicates answer 409 `slug_taken` or `sku_taken`; a category cycle answers 409 `category_cycle`; a mode change the database refuses (S5.1) answers 409 `mode_conflict`.
+- Archive and restore: a category with an active child or product cannot be archived; a category, product or variant cannot be restored or created under an archived parent (409 `reference_archived`); archiving a product archives its variants and restoring a product does not restore them; repeating an archive or restore changes nothing and adds no audit row.
+- Every write records an `audit_logs` row (entity, action, the actor and the changed field names, never values of sensitive fields). The public catalog and the cart no longer show or accept an archived item (tested end to end).
+
+**Adopted by Claude, approved by the owner under the 2026-12-02 standing approval:**
+- Slugs and SKUs are fixed after creation (links and references stay stable).
+- Archiving a product cascades to its variants; restoring is explicit per variant.
+- A category is archived only when it has no active child or product.
+- Update conflicts use the row's `updated_at` as the version.
+- Variant attributes are a flat object of at most 20 keys (lowercase names up to 40 characters) with string values of 1 to 100 characters or numbers.
+- **Open for the owner:** the `catalog:edit` permission is held only by the store owner family. The product management family has no permissions yet, so only the store owner can use these routes until the owner decides which roles receive it.
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Prettier, lint, `nest build` | Clean; 0 warnings; build exit 0 |
+| T2 | New unit spec (validators) | 6 passed |
+| T3 | New DB and HTTP spec on a fresh disposable database | 15 passed: 401 and 403 on all 15 routes for five wrong roles; malformed ids; origin and content type; category create, list, update and audit; bad input; duplicates and empty or stale updates; cycle and archived parent; archive and restore rules; product management, filters, search escaping and paging; variants, SKUs and attributes; mode conflict; cascade and restore; public catalog and cart after archive; concurrent update |
+| T4 | Whole suite after the change | Unit 98 passed (92 before), e2e 4 passed, DB 28 files and 486 passed (471 before) |
+| M1 | 21 mutations (children check, parent check, cascade, archived checks, stale check, audit, error reasons, search escaping, guards, permission rule, id handling, time format, attribute and page limits, SKU pattern, blank names) | 20 killed at first; the SKU pattern mutation survived because the database check caught lowercase SKUs, so a unit case was added and it is killed |
+
+**Problems found and fixed on the way:** the first run returned 500 instead of 409 for duplicates because the driver reports the violated constraint as an object, not text; `databaseConstraint()` now handles both. The cleanup of the new spec first failed on carts and security events it had created, and now removes them.
+
+## S5.3 — Warehouses, locations and location grants — 2026-12-02
+
+**Scope:** migration `20261202110000_location_stock_rules` (registered in `prisma/migration-checksums.txt`); `apps/api/src/admin/warehouse-admin.*` and the shared `errors.ts`; specs `test/db/location-rules.db-spec.ts`, `test/db/warehouse-admin.db-spec.ts` and `src/admin/warehouse-admin.input.spec.ts`.
+
+**Database rules (triggers):**
+
+| Rule | Trigger | Error |
+|---|---|---|
+| A location cannot become inactive while any row holds stock | `inventory_locations_deactivation` | `check_violation`: location still holds stock |
+| A warehouse cannot become inactive while any of its locations holds stock | `warehouses_deactivation` | `check_violation`: warehouse still holds stock |
+| Incoming stock (a positive on-hand change) is refused at an inactive location; a write-off is still allowed | `stock_movements_location_active` | `check_violation`: location is not active |
+
+The movement trigger reads the location with `FOR SHARE`, so a deactivation waits for a concurrent receipt and then sees its stock.
+
+**Routes (under `/staff`):**
+
+| Route | Permission | Notes |
+|---|---|---|
+| `GET warehouses`, `GET warehouses/:id` | `config:edit` or `stock:move` | A user with only `stock:move` sees only the warehouses and locations granted to them; another warehouse answers 404 |
+| `POST warehouses`; `PATCH warehouses/:id`; `POST warehouses/:id/locations`; `PATCH locations/:id` | `config:edit` | A warehouse starts inactive; updates carry `expectedVersion` and raise the version; activation needs the address, phone and email (409 `not_ready`); retiring with stock answers 409 `holds_stock`; duplicate codes answer 409 `code_taken` |
+| `GET locations/:id/grants`; `POST locations/:id/grants`; `POST location-grants/:id/revoke` | `staff:manage` | Granting needs a staff user (409 `not_staff`), refuses a second active grant (409 `already_granted`), a self-grant (409 `self_grant`) and a non-owner actor (database authority); revoking twice answers 409 `already_revoked` |
+
+Every write records an audit row. Revoking a grant revokes the user's staff sessions (existing S3.7a behaviour), and the test checks that the next request answers 401.
+
+**Adopted by Claude, approved by the owner under the 2026-12-02 standing approval:**
+- Warehouse and location codes cannot change after creation; coordinates must be given together; contact phone and email use the database formats.
+- Only the store owner family holds `config:edit` and `staff:manage` today; the warehouse operations family holds `stock:move` only, so keepers can read their own locations but not change them.
+- Incoming stock at an inactive location is refused, but an inactive warehouse does not block receipts (a new warehouse starts inactive and the existing fixtures receive stock before activation); this can be tightened later.
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Prettier, lint, `nest build` | Clean; 0 warnings; build exit 0 |
+| T2 | Location rule DB spec on a fresh disposable database | 5 passed (refusal with stock, deactivation after a write-off, incoming stock refused but write-off allowed, no-change updates, concurrent receipt) |
+| T3 | Warehouse HTTP and DB spec | 7 passed (401 and 403 matrix for four roles; create, list and audit; 13 bad inputs; versions and readiness; concurrent updates; locations and stock; grants, revoke, keeper visibility and session end) |
+| T4 | Validator unit spec | 4 passed |
+| T5 | Whole suite | Unit 102, e2e 4, DB 30 files and 498 passed (486 before) |
+| N1 | Each of the three triggers dropped in turn | Each drop failed 1 to 2 tests; restored: 5 passed |
+| M1 | 5 mutations of the trigger bodies | 5 killed |
+| M2 | 20 mutations of the service, controller and validators (stale version, version bump, keeper visibility, revoked grants, non-staff grant, duplicate grant, repeat revoke, audit, error reasons, permission rules, coordinate pair, phone pattern, version and latitude limits) | 20 killed (one anchor was corrected after Prettier reformatted it) |
+
+**Problems found and fixed on the way:** the test fixtures first used lowercase warehouse codes and role codes that the formats refuse (fixture errors, not code errors); after a grant is revoked the keeper's session ends, so the test now expects 401 and signs in again.
+
+## S5.4 — Journaled inventory — 2026-12-02
+
+**Scope:** migration `20261202120000_inventory_reconciliation` (registered in the checksum lock); `apps/api/src/admin/inventory-admin.*`; specs `test/db/inventory-admin.db-spec.ts` and `src/admin/inventory-admin.input.spec.ts`. Stock is changed only by inserting into the journal; the existing trigger applies each movement to the balance.
+
+**Routes (under `/staff/inventory`):**
+
+| Route | Permission | Behaviour |
+|---|---|---|
+| `POST movements` | `stock:move` | Reasons `INITIAL`, `RECEIPT` (positive) and `ADJUSTMENT` (either sign, up to one million); an operation key of 8 to 128 safe characters; an optional note. Creates the balance row when needed. Answers 201, or 200 with `replayed: true` for the same key and payload |
+| `GET` and `GET movements` | `stock:move` | Balances (on hand, reserved, available) and the journal, with `variantId`, `locationId` (and `inventoryId` for movements), `limit` up to 100 and `offset`; a keeper sees only granted locations, the store owner sees all |
+| `GET reconciliation` | `audit:read_all` | Lists every balance that differs from the sum of its movements (on hand and reserved); an empty list is the healthy state |
+
+**Refusals, all mapped to stable codes:** a different payload, location or actor under an existing key (409 `operation_key_conflict`); a write-off below the stock or the reserved quantity (409 `insufficient_stock`); a dropshipping variant (409 `dropshipping_variant`, from S5.1); an inactive location for incoming stock (409 `location_inactive`, from S5.3); a receipt for an archived variant (409 `variant_archived`, an adjustment is still allowed); a missing variant or location (404); a missing grant or role (403, from the existing movement authority trigger, which also applies to the store owner: the owner cannot grant themselves a location, so another owner must grant it); overflow (409 `out_of_range`).
+
+**Adopted by Claude, approved by the owner under the 2026-12-02 standing approval:**
+- Operation keys are chosen by the caller; the same key from another actor is refused even with the same payload.
+- Receipts and initial stock are refused for an archived variant, so archived items cannot grow; write-offs stay possible.
+- Reservation and sale movements are not exposed here (Stage 6 owns them; the database already refuses them from this path).
+- The reconciliation is read-only and needs `audit:read_all`, because it reports every location.
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Prettier, lint, `nest build` | Clean; 0 warnings; build exit 0 |
+| T2 | Validator unit spec | 4 passed |
+| T3 | HTTP and DB spec on a fresh disposable database | 11 passed: 401 and 403 matrix; receipts and write-offs with balance equal to the journal and audit rows; refusal below stock and below the reserved quantity; replay, payload, location and actor conflicts; 15 bad inputs; grant, source mode, inactive location and archive rules; keeper and owner visibility; revoked grant; 20 concurrent receipts, 25 concurrent write-offs of 20 units (exactly 20 succeed and 5 refuse) and 6 concurrent calls with one key (one 201, five 200); reconciliation detecting a forged on-hand, a forged reserved and a forged row without movements |
+| T4 | Whole suite | Unit 105, e2e 4, DB 31 files and 509 passed (498 before) |
+| M1 | 20 mutations of the service, controller and validators | 18 killed at first; the two survivors (total ignoring the filter, revoked grants still visible) exposed missing tests, which were added, and both are now killed |
+| M2 | 4 mutations of the reconciliation function | 3 killed at first; the inner-join mutation survived because no test forged a row without movements, a test was added and it is now killed |
+
+**Problems found and fixed on the way:** the first run answered 403 for every keeper movement because `INSERT ... ON CONFLICT DO UPDATE` needs the update privilege on `variant_id`, which `store_app` deliberately lacks; the balance row is now found first and inserted with `ON CONFLICT DO NOTHING`. The test double for reserved stock could not insert a reservation movement (the database allows it only from reservation triggers), so the test sets the reserved column directly as the migrator.
+
+## S5.5 — Prices and product costs — 2026-12-02
+
+**Scope:** migration `20261202130000_price_cost_rules` (registered in the checksum lock); `apps/api/src/admin/pricing-admin.*`; the `costs:edit` permission in `src/authz/permissions.ts`; specs `test/db/price-cost-rules.db-spec.ts`, `test/db/pricing-admin.db-spec.ts` and `src/admin/pricing-admin.input.spec.ts`. Offer costs use the same database rules and are managed with offers in S5.6.
+
+**Database rules:**
+
+| Rule | Trigger | Error |
+|---|---|---|
+| The author of a price, product cost or offer cost must be the acting user (`app.actor_id`); the migrator is exempt | `variant_prices_author`, `product_costs_author`, `supplier_offer_costs_author` | `check_violation`: price or cost author must be app.actor_id |
+| A new version must be later than the latest of the same variant or offer; the migrator may load history out of order | `variant_prices_ordered`, `product_costs_ordered`, `supplier_offer_costs_ordered` | `check_violation`: version must be later than the latest |
+| `costs:edit` exists and is held by the store owner family only | seed rows | none |
+
+**Routes (under `/staff/variants/:id`):**
+
+| Route | Permission | Behaviour |
+|---|---|---|
+| `GET prices`, `POST prices` | `prices:edit` (fresh second factor) | History newest first with the current version marked; a new version takes the server time, so history cannot be backdated; body `amountFils` only |
+| `GET costs` | `costs:read` | Product cost history (store owner and finance) |
+| `POST costs` | `costs:edit` (fresh second factor) | A new product cost version; body `costFils` only |
+
+An unknown variant answers 404, a repeated amount 409 `unchanged`, a version older than one already scheduled 409 `version_conflict`, and bad input 400. Every write records an audit row with the amount and the previous amount. A new price reaches the public catalog at once; no cost value or the word cost appears in the public detail or list responses (tested).
+
+**Adopted by Claude, approved by the owner under the 2026-12-02 standing approval:**
+- `costs:edit` is granted to the store owner family only and needs a fresh second factor, like `prices:edit`. Other roles can be granted it later by the owner.
+- Amounts are whole fils from 1 to 1,000,000,000 (one million KWD), a sanity limit and not a business value; a price of zero is refused.
+- Prices and costs always start at the server time; scheduled future prices are not offered through the API (the database still accepts them from the migrator).
+- A repeated amount is refused so history holds real changes only.
+- The two older specs (`orders` and `suppliers`) now set the acting user before inserting a price or cost as `store_app`, because the author rule is new approved behaviour.
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Prettier, lint, `nest build` | Clean; 0 warnings; build exit 0 |
+| T2 | Rule spec and HTTP spec on a fresh disposable database | 5 and 7 passed: author and order rules for all three tables, per-variant and per-offer isolation, migrator exemption, seeded permission; 401 and 403 matrix, versions and the public catalog, costs hidden from the public API, 12 bad inputs, stale second factor (a session inserted with an old second-factor time), scheduled version conflict, concurrent changes keep strictly increasing history |
+| T3 | Validator unit spec | 2 passed |
+| T4 | Whole suite | Unit 107, e2e 4, DB 33 files and 521 passed (509 before) |
+| N1 | Each of the six triggers dropped in turn | Each drop failed 1 test; restored: 5 passed |
+| M1 | 7 mutations of the trigger bodies | 5 killed at first; the two survivors (ordering not isolated per variant and per offer) exposed a missing test, which was added, and both are killed |
+| M2 | 16 mutations of the service, controller and validator | 15 killed at first; the version conflict reason survived, a deterministic scheduled-version test was added and it is killed |
+
+**Problems found and fixed on the way:** the database refuses to move a session's second-factor time backwards and refuses a staff session whose factor is older than its creation, so the stale-factor test inserts a whole backdated session directly. The author rule broke two older specs that inserted prices without an acting user; they now set it.
+
+## S5.6 — Suppliers, offers and freshness — 2026-12-02
+
+**Scope:** migration `20261202140000_supplier_freshness` (registered in the checksum lock); `apps/api/src/admin/supplier-admin.*`; specs `test/db/supplier-freshness.db-spec.ts`, `test/db/supplier-admin.db-spec.ts` and `src/admin/supplier-admin.input.spec.ts`.
+
+**Database:**
+- **`supplier_availability_observations`** (new, append-only): offer, status (`AVAILABLE`, `PARTIAL`, `UNAVAILABLE`, `UNKNOWN`), a quantity only for `PARTIAL`, `observed_at`, an explicit `valid_until`, a unique operation key, an optional note and the author. Checks: quantity rule, `valid_until` after `observed_at`, text lengths. A trigger refuses (except for the migrator): an author other than the acting user, an observation in the future, one that is already expired, and one that is not later than the latest for the same offer. The trigger locks the offer row first, so two writers cannot both pass the order check; a direct two-connection test proves it.
+- **`supplier_offer_costs.valid_until`** (new column, checked against `valid_from`); a cost without one is treated as stale.
+- **`offer_eligibility(offer, at)`** returns `eligible` and a reason in this order: `offer_missing`, `offer_inactive`, `supplier_inactive`, `variant_not_sourced` (archived or warehouse-only), `no_availability`, `availability_stale` (its window ends at or before the time), `unavailable` (`UNAVAILABLE` or `UNKNOWN`), `no_cost`, `cost_stale`, `eligible`. Only observations and costs that started at or before the time count.
+
+**Routes (under `/staff`):**
+
+| Route | Permission | Behaviour |
+|---|---|---|
+| `GET` and `POST suppliers`, `PATCH suppliers/:id` | `config:edit` | Suppliers start inactive; versioned by `expectedUpdatedAt`; duplicate codes 409 `code_taken` |
+| `POST suppliers/:id/offers`, `GET offers`, `GET offers/:id` (optional `at`), `PATCH offers/:id` | `config:edit` | Offers start inactive; one offer per supplier and variant and per supplier SKU; activation on a warehouse-only variant answers 409 `mode_conflict`; the single offer view includes the eligibility and no cost value |
+| `GET` and `POST offers/:id/availability` | `catalog:edit` | An observation answers 201, or 200 with `replayed: true` for the same key and payload; a different payload, window or actor under the key answers 409 `operation_key_conflict`; 409 `observation_future`, `observation_expired` or `observation_out_of_order` |
+| `GET offers/:id/costs`; `POST offers/:id/costs` | `costs:read`; `costs:edit` | A cost version with a required `validUntil` in the future (409 `cost_expired` otherwise) and the rules from S5.5 |
+
+**Adopted by Claude, approved by the owner under the 2026-12-02 standing approval:**
+- No freshness window is invented: every observation and cost carries its own `valid_until`, and stale or missing data makes an offer not eligible. The owner's operational values (Q16: freshness TTL and confirmation windows) stay open.
+- Observations are recorded with `catalog:edit` (the store owner today); supplier operations staff can be given it later by the owner.
+- `UNKNOWN` counts as not available; `PARTIAL` counts as available.
+- Observations never reduce or reserve warehouse stock, and the public catalog does not yet use eligibility (that belongs to the Stage 6 checkout rules).
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Prettier, lint, `nest build` | Clean; 0 warnings; build exit 0 |
+| T2 | Freshness DB spec on a fresh disposable database | 11 passed: refusals (author, future, expired, order, quantity, window, replayed key), append-only, migrator exemption, cost window, every eligibility reason and its edges, per-offer ordering, two-writer lock |
+| T3 | Supplier HTTP spec | 7 passed: 401 and 403 matrix; suppliers; offers and mode rule; observations and replay; concurrent observations (one winner, every response 201 or 409); costs; eligibility step by step |
+| T4 | Validator unit spec | 4 passed |
+| T5 | Whole suite | Unit 111, e2e 4, DB 35 files and 539 passed (521 before) |
+| N1 | Each trigger dropped in turn | Each drop failed a test |
+| M1 | 15 mutations of the observation trigger and the eligibility function | 12 killed at first; the three survivors (per-offer ordering, cost window edge, a cost that starts later) exposed missing tests, which were added and all are killed |
+| M2 | 25 mutations of the service, controller and validators | 22 killed at first; two survivors (replay with another actor or window) got tests and are killed; the lead time limit anchor matched twice and was rerun on both; one (`catalog:edit` against `config:edit` on a list route) is equivalent today because no role holds one without the other |
+| M3 | The row lock inside the trigger | Survived through the API (the service locks the same row), so a direct two-connection test was added and the mutation is killed |
+
+**Problems found and fixed on the way:** the first concurrency run showed `TransactionWriteConflict` (a lock upgrade deadlock) because the service took a shared lock on the offer and the trigger then asked for an exclusive one; the service now takes the exclusive lock first. The race test had also accepted any status other than 201 and 409, so it now requires every response to be 201 or 409. Two test fixtures were wrong (an offer on a warehouse-only variant cannot be active by design, and the window check is unreachable for non-migrator writers because the expired rule fires first).
+
+## S5.7 — Product images — 2026-12-02
+
+**Scope:** `apps/api/src/images` (validator, store, scanner, module, public route, fixtures), `apps/api/src/admin/image-admin.*`, the upload body limit in `src/configure-app.ts`; specs `src/images/image-validator.spec.ts`, `src/images/image-store.spec.ts` and `test/db/image-admin.db-spec.ts`. No migration: the existing `product_images` table and its column grants are used. No new dependency.
+
+**Validation (structural, no decoding):**
+- **Accepted:** PNG and JPEG only, 16 to 4096 pixels on each side, at most 5 MiB.
+- **Refused:** other types (GIF, SVG, WebP, PDF, executables), truncated or corrupt files (PNG chunk checksums are checked), PNG critical chunks other than the standard four, JPEG that is not baseline or progressive 8-bit, a PNG without picture data or with a bad header or end chunk, and **any bytes after the end marker** (the usual way to hide a script or archive in an image).
+- **Rewritten:** a PNG loses text, EXIF, time and unknown ancillary chunks; a JPEG loses EXIF, other application segments and comments (so location data is removed). The cleaned file is what is stored.
+
+**Routes:**
+
+| Route | Access | Behaviour |
+|---|---|---|
+| `POST /staff/catalog/products/:id/images` | `catalog:edit` | JSON `{data, variantId?}` with `data` strict base64; only this route accepts up to 7 MB, every other route keeps 16 KB. The server makes the storage key (`products/<product>/<uuid>.png` or `.jpg`); ten images per product, serialised by a lock on the product row; positions follow in order. A variant of another product answers 409 `variant_mismatch`; a bad image 400 `invalid_image` with a reason; the store being down 503 `images_unavailable` with no row left behind |
+| `GET /staff/catalog/products/:id/images`; `PATCH /staff/catalog/images/:id` (position); `POST /staff/catalog/images/:id/reject` | `catalog:edit` | List, reorder (0 to 99) and reject; every write is audited |
+| `GET /catalog/products/:slug/images/:imageId` | public | Only `CLEAN` images of an active product in a live category; the correct `Content-Type` without a charset, `nosniff` and a one-day public cache; anything else, a key that is not a server key, or a missing file answers 404 |
+
+**Storage and scanning:** the store is a directory named by `IMAGE_STORE_DIR` (absolute path); files are written with mode 640 in directories with mode 750 through a temporary file and a rename; keys are checked against a strict pattern and the resolved path must stay inside the directory. Without the variable the store is unavailable (uploads answer 503). The scanner interface returns `CLEAN` or `REJECTED`; the built-in one returns `CLEAN` after the structural validation, because no malware scanner exists in this stage.
+
+**Adopted by Claude, approved by the owner under the 2026-12-02 standing approval:**
+- JPEG and PNG only; WebP, GIF and SVG are refused for now. Metadata is removed rather than kept.
+- Limits (5 MiB, 16 to 4096 pixels, ten images per product, 7 MB upload body) are engineering limits, not business values.
+- No thumbnails or other derivatives in this stage (`derivative_key` stays empty), because producing them needs an image library; the storefront will use the original.
+- The upload is base64 inside JSON so the existing origin and content-type guard stays unchanged.
+- **Open items for the owner:** a real malware scanner and the production object store with its volume or bucket are deployment decisions for Stage 13 (the local `compose.yaml` does not yet mount `IMAGE_STORE_DIR`); until then the built-in scanner is only a structural check.
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Prettier, lint, `nest build` | Clean; 0 warnings; build exit 0 |
+| T2 | Validator unit spec | 10 passed: valid files, metadata removal, unknown types, sizes, truncated, corrupt, padded and polyglot files, bad headers |
+| T3 | Store unit spec | 5 passed: strict keys including traversal attempts, modes, missing file, relative directory, unavailable store |
+| T4 | HTTP and DB spec on a fresh disposable database | 12 passed: 401 and 403 matrix; a cleaned PNG and JPEG stored and served byte for byte with the right headers; nine unsafe files, malformed base64 (all `invalid_request`), an over-limit body (413) and a raw content type (415); the big body limit only on the upload route; positions, variants, reordering; rejected, unscanned and flagged images hidden; archived product or category hides the image; a row with a bad key answers 404; store failure leaves no row; 13 concurrent uploads keep exactly ten with positions 0 to 9 |
+| T5 | Whole suite | Unit 126, e2e 4, DB 36 files and 551 passed (539 before) |
+| M1 | 21 mutations of the validator | 17 killed at first; four survivors (a PNG without picture data, bad depth and colour pairs, an end chunk with a length, and a duplicated frame check) got tests or, for the duplicate check, were removed from the code, and all are killed |
+| M2 | 30 mutations of the store, public route, service, input and body limit | 22 killed at first; five survivors (public key check, base64 padding and characters, the size cap, the upload path pattern) got tests and are killed; one (the path-containment check) is equivalent because the key pattern already forbids traversal |
+
+**Problems found and fixed on the way:** the public response first carried `; charset=utf-8` on the image type, so it is now sent as a streamed file with the exact type. Two of my own test expectations were wrong (a JPEG-like file without the third marker byte is not recognised as a JPEG, and a damaged marker length reads as truncated).
+
+
+## S5.8 — Product images in the storefront — 2026-12-02
+
+**Scope:** the public catalog returns image ids and the storefront draws them. No new route, migration or dependency.
+
+**API:** each product card carries `imageId`, the first `CLEAN` image by position, then creation time, then id (or `null`). The product detail carries `images`, the `CLEAN` images in the same order, each with its `id` and `variantId`. Pending, rejected and infected images never appear.
+
+**Storefront:**
+- Card: a square box with the picture when `imageId` is set (`loading="lazy"`, empty `alt` because the name is in the link); the box keeps its size without a picture, so the layout does not move.
+- Product page: the first picture large (`fetchpriority="high"`, `alt` is the product name) and, for two or more pictures, thumbnail buttons labelled "image n of total" in Arabic and English with `aria-pressed`. One picture has no thumbnails; no picture shows an empty box hidden from assistive technology.
+- Addresses are built by `imageUrl()` with both parts encoded.
+
+**Adopted by Claude, approved by the owner under the 2026-12-02 standing approval:**
+- The picture is shown whole (`object-contain`) on a muted background rather than cropped, so a product is never cut.
+- Choosing a variant does not change the picture in this stage; `variantId` is returned for a later step.
+- Originals are served (no thumbnails yet, as recorded in S5.7); the first-page bundle stays small because images are not part of it.
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Prettier, oxlint `--deny-warnings`, `tsc`, build | Clean; 0 warnings |
+| T2 | Storefront Vitest | 87 passed (82 before; 5 new picture tests) |
+| T3 | API public catalog spec | 7 passed, including clean-only, order and the none-case |
+| T4 | Whole API suites on a fresh disposable database | Unit 126 passed; DB 36 files, 552 passed |
+| M1 | 7 mutations of the public query (first image, clean filter, order, detail list) | All killed |
+| M2 | 13 mutations of the storefront (encoding, null check, lazy, alt, priority, thumbnails, pressed state, labels) | All killed |
+| T5 | Playwright on the disposable stack with the synthetic catalog | 10 passed (2 mobile-only skipped); axe clean; LCP 1888 ms, CLS 0.000, INP 40 ms |
+| T6 | Budget | First-page JS 70.8 KiB gzip (limit 200); 0.3 KiB more than before (70.5) |
+
+**Not covered:** the synthetic catalog has no images, so the end-to-end run exercises the no-picture path only; picture display is covered by unit tests and the API spec. Real pictures arrive with the staff upload and the deployment storage decisions in Stage 13.
+
+## S5.9 — Security review of the Stage 5 diff — 2026-12-02
+
+**Scope:** `git diff origin/main...HEAD` (65 files; 44 under `apps/api/src` and `apps/api/prisma`), reviewed against AGENTS.md rule 12.
+
+**Result:** 0 Critical, 0 High, 0 Medium findings.
+
+**Checked:**
+- Image store and public route: strict key pattern plus path containment, key re-checked after the database lookup, only `CLEAN` images of active products in live categories, type taken from the key, `nosniff` and `default-src 'none'` kept.
+- SQL: every reviewed query binds its values; no user text is concatenated.
+- Authorization: staff routes sit behind the session and permission guards; inventory reads and writes follow location grants; variant ownership is checked on image upload; an operation key replayed by another actor answers a conflict without exposing the movement.
+
+**Noted, not a finding:** the upload body parser (7 MB, one route) runs before the guards, so an unauthenticated client can make the server read a large body on that path. This is a resource-use concern; rate limits and body handling at the edge belong to Stage 13.
+
+**Limits of this review:** a manual read of the highest-risk files, not a line-by-line read of every migration; the migrations are covered by the database specs, negative controls and mutation checks recorded in S5.1 to S5.7.

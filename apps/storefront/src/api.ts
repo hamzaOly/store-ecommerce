@@ -11,6 +11,7 @@ export type ProductCard = {
   nameEn: string;
   priceFils: number;
   available: boolean;
+  imageId: string | null;
 };
 
 export type ProductPage = {
@@ -34,8 +35,13 @@ export type ProductDetail = {
   descriptionAr: string;
   descriptionEn: string;
   category: { slug: string; nameAr: string; nameEn: string };
+  images: { id: string; variantId: string | null }[];
   variants: Variant[];
 };
+
+export function imageUrl(slug: string, id: string): string {
+  return `/api/catalog/products/${encodeURIComponent(slug)}/images/${encodeURIComponent(id)}`;
+}
 
 export const SORTS = ['newest', 'price_asc', 'price_desc'] as const;
 export type Sort = (typeof SORTS)[number];

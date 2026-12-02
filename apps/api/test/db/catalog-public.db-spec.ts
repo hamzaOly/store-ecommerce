@@ -362,6 +362,7 @@ describe('public catalog API (db)', () => {
       'category',
       'descriptionAr',
       'descriptionEn',
+      'images',
       'nameAr',
       'nameEn',
       'slug',
@@ -370,6 +371,75 @@ describe('public catalog API (db)', () => {
     expect(
       Object.keys((detail.body as { variants: object[] }).variants[0]).sort(),
     ).toEqual(['attributes', 'available', 'id', 'priceFils']);
+  });
+
+  it('shows only clean images, in order, without storage keys', async () => {
+    const detail = async () =>
+      (await get(`/catalog/products/${slug('multi')}`).expect(200)).body as {
+        images: { id: string; variantId: string | null }[];
+      };
+    const card = async () =>
+      (
+        (await get(`/catalog/products?q=${slug('multi')}`).expect(200))
+          .body as {
+          items: { slug: string; imageId: string | null }[];
+        }
+      ).items.find((i) => i.slug === slug('multi'));
+    expect((await detail()).images).toEqual([]);
+    expect((await card())?.imageId).toBeNull();
+    const productId = (
+      await db.query<{ id: string }>(
+        'SELECT id FROM app.products WHERE slug = $1',
+        [slug('multi')],
+      )
+    ).rows[0].id;
+    const add = async (position: number, status: string, tagKey: string) =>
+      (
+        await db.query<{ id: string }>(
+          `INSERT INTO app.product_images (product_id, object_key, position, scan_status) VALUES ($1, $2, $3, $4::app.image_scan_status) RETURNING id`,
+          [
+            productId,
+            `products/${productId}/${t}-${tagKey}.png`,
+            position,
+            status,
+          ],
+        )
+      ).rows[0].id;
+    const otherId = (
+      await db.query<{ id: string }>(
+        'SELECT id FROM app.products WHERE slug = $1',
+        [slug('hybrid')],
+      )
+    ).rows[0].id;
+    const foreign = (
+      await db.query<{ id: string }>(
+        `INSERT INTO app.product_images (product_id, object_key, position, scan_status) VALUES ($1, $2, 0, 'CLEAN') RETURNING id`,
+        [otherId, `products/${otherId}/${t}-z.png`],
+      )
+    ).rows[0].id;
+    const pending = await add(0, 'PENDING', 'a');
+    const rejected = await add(1, 'REJECTED', 'b');
+    const second = await add(3, 'CLEAN', 'c');
+    const first = await add(2, 'CLEAN', 'd');
+    try {
+      const found = await detail();
+      expect(found.images.map((i) => i.id)).toEqual([first, second]);
+      expect(found.images.map((i) => i.id)).not.toContain(pending);
+      expect(found.images.map((i) => i.id)).not.toContain(rejected);
+      expect(Object.keys(found.images[0]).sort()).toEqual(['id', 'variantId']);
+      expect((await card())?.imageId).toBe(first);
+      expect(found.images.map((i) => i.id)).not.toContain(foreign);
+      expect((await card())?.imageId).not.toBe(foreign);
+      const text = JSON.stringify([await detail(), await card()]);
+      expect(text).not.toContain('object_key');
+      expect(text).not.toContain('products/');
+      expect(text).not.toContain('.png');
+    } finally {
+      await db.query(
+        'DELETE FROM app.product_images WHERE product_id = ANY($1)',
+        [[productId, otherId]],
+      );
+    }
   });
 
   it('returns product detail with current prices and hides what is not for sale', async () => {

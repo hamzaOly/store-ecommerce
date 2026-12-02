@@ -1,7 +1,14 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import { json } from 'express';
 import type { NextFunction, Request, Response } from 'express';
 
 export const JSON_LIMIT = '16kb';
+export const UPLOAD_JSON_LIMIT = '7mb';
+
+const UPLOAD_PATH =
+  /^\/staff\/catalog\/products\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/images$/i;
+
+const uploadParser = json({ limit: UPLOAD_JSON_LIMIT });
 
 export const SECURITY_HEADERS: Readonly<Record<string, string>> = {
   'Cache-Control': 'no-store',
@@ -20,6 +27,13 @@ export function configureApp(app: NestExpressApplication): void {
       res.setHeader(name, value);
     }
     next();
+  });
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    if (req.method === 'POST' && UPLOAD_PATH.test(req.path)) {
+      uploadParser(req, res, next);
+    } else {
+      next();
+    }
   });
   app.useBodyParser('json', { limit: JSON_LIMIT });
 }

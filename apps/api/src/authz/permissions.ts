@@ -17,6 +17,7 @@ export const PERMISSIONS = [
   'catalog:edit',
   'prices:edit',
   'costs:read',
+  'costs:edit',
   'config:edit',
   'staff:manage',
   'audit:read_all',
@@ -31,6 +32,7 @@ export const STEP_UP_PERMISSIONS: ReadonlySet<Permission> = new Set([
   'refunds:approve_large',
   'refunds:execute',
   'prices:edit',
+  'costs:edit',
   'config:edit',
   'staff:manage',
 ]);

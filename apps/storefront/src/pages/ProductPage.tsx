@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { api, cartApi, type Variant } from '../api';
+import { api, cartApi, imageUrl, type Variant } from '../api';
 import { PageHeading } from '../Heading';
 import { useLocale } from '../i18n/locale';
 import { Notice } from '../Notice';
@@ -23,6 +23,7 @@ export function ProductPage({ slug }: { slug: string }) {
   const { locale, t } = useLocale();
   const { state, retry } = useLoad((signal) => api.product(slug, signal), slug);
   const [chosen, setChosen] = useState<string | null>(null);
+  const [picture, setPicture] = useState(0);
   const [quantity, setQuantity] = useState(1);
   const [notice, setNotice] = useState<MessageKey | null>(null);
   const [busy, setBusy] = useState(false);
@@ -52,12 +53,56 @@ export function ProductPage({ slug }: { slug: string }) {
   const selected =
     product.variants.find((v) => v.id === chosen) ?? product.variants[0];
   const name = locale === 'ar' ? product.nameAr : product.nameEn;
+  const main = product.images[Math.min(picture, product.images.length - 1)];
   const categoryName =
     locale === 'ar' ? product.category.nameAr : product.category.nameEn;
 
   return (
     <article className="grid gap-6 md:grid-cols-2">
-      <div aria-hidden="true" className="aspect-square rounded-md bg-muted" />
+      <div>
+        <div
+          aria-hidden={main === undefined ? 'true' : undefined}
+          data-testid="gallery"
+          className="relative aspect-square overflow-hidden rounded-md bg-muted"
+        >
+          {main !== undefined && (
+            <img
+              key={main.id}
+              src={imageUrl(product.slug, main.id)}
+              alt={name}
+              fetchPriority="high"
+              decoding="async"
+              className="absolute inset-0 size-full object-contain"
+            />
+          )}
+        </div>
+        {product.images.length > 1 && (
+          <ul className="mt-2 flex flex-wrap gap-2">
+            {product.images.map((image, index) => (
+              <li key={image.id}>
+                <button
+                  type="button"
+                  aria-label={t('product.imageOf', {
+                    n: index + 1,
+                    total: product.images.length,
+                  })}
+                  aria-pressed={main?.id === image.id}
+                  onClick={() => setPicture(index)}
+                  className="relative size-14 overflow-hidden rounded-sm border border-field bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-reef aria-pressed:border-reef"
+                >
+                  <img
+                    src={imageUrl(product.slug, image.id)}
+                    alt=""
+                    loading="lazy"
+                    decoding="async"
+                    className="absolute inset-0 size-full object-contain"
+                  />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
       <div>
         <nav aria-label={t('product.back')} className="mb-3 text-sm">
           <Link

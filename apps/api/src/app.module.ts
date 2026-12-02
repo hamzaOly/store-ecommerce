@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AdminModule } from './admin/admin.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { CartModule } from './cart/cart.module.js';
 import { CatalogModule } from './catalog/catalog.module.js';
@@ -17,6 +18,7 @@ import { StaffModule } from './staff/staff.module.js';
     IdentityModule,
     AuthModule,
     StaffModule,
+    AdminModule,
     CatalogModule,
     CartModule,
   ],

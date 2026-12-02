@@ -27,6 +27,7 @@ const MATRIX: Record<string, string[]> = {
     'audit:read_all',
     'catalog:edit',
     'config:edit',
+    'costs:edit',
     'costs:read',
     'customers:read_location_paid',
     'customers:read_location_unpaid',

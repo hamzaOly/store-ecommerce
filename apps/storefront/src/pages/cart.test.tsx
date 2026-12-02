@@ -23,6 +23,7 @@ const DETAIL: ProductDetail = {
   descriptionAr: 'بن',
   descriptionEn: 'Beans',
   category: { slug: 'coffee', nameAr: 'قهوة', nameEn: 'Coffee' },
+  images: [],
   variants: [
     {
       id: 'v1',

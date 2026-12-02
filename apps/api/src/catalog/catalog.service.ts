@@ -20,6 +20,7 @@ export type ProductCard = {
   nameEn: string;
   priceFils: number;
   available: boolean;
+  imageId: string | null;
 };
 
 export type ProductPage = {
@@ -43,6 +44,7 @@ export type ProductDetail = {
   descriptionAr: string;
   descriptionEn: string;
   category: { slug: string; nameAr: string; nameEn: string };
+  images: { id: string; variantId: string | null }[];
   variants: VariantView[];
 };
 
@@ -159,12 +161,17 @@ export class CatalogService {
             name_en: string;
             price: bigint;
             available: boolean;
+            image_id: string | null;
             total: bigint;
           }[]
         >`
         WITH RECURSIVE ${LIVE_CATEGORIES}, ${VARIANT_VIEW}
         SELECT p.slug, p.name_ar, p.name_en, min(vv.amount_fils) AS price,
-               bool_or(vv.available) AS available, count(*) OVER () AS total
+               bool_or(vv.available) AS available,
+               (SELECT i.id FROM app.product_images i
+                 WHERE i.product_id = p.id AND i.scan_status = 'CLEAN'
+                 ORDER BY i.position, i.created_at, i.id LIMIT 1) AS image_id,
+               count(*) OVER () AS total
           FROM app.products p
           JOIN variant_view vv ON vv.product_id = p.id
          WHERE p.status = 'ACTIVE' AND p.category_id IN (${scope}) ${search}
@@ -179,6 +186,7 @@ export class CatalogService {
         nameEn: r.name_en,
         priceFils: fils(r.price),
         available: r.available,
+        imageId: r.image_id,
       })),
       page: query.page,
       pageSize: PAGE_SIZE,
@@ -228,6 +236,12 @@ export class CatalogService {
       if (variants.length === 0) {
         return null;
       }
+      const images = await tx.$queryRaw<
+        { id: string; variantId: string | null }[]
+      >`
+        SELECT id, variant_id AS "variantId" FROM app.product_images
+         WHERE product_id = ${product.id}::uuid AND scan_status = 'CLEAN'
+         ORDER BY position, created_at, id`;
       return {
         slug: product.slug,
         nameAr: product.name_ar,
@@ -239,6 +253,7 @@ export class CatalogService {
           nameAr: product.category_name_ar,
           nameEn: product.category_name_en,
         },
+        images,
         variants: variants.map((v) => ({
           id: v.id,
           attributes: v.attributes,

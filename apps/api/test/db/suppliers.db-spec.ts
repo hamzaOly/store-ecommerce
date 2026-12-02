@@ -743,6 +743,7 @@ describe('store_app supplier privileges (db)', () => {
         `INSERT INTO app.products (category_id, slug, name_ar, name_en, description_ar, description_en, updated_at) VALUES ($1, $2, 'ar', 'en', '', '', now()) RETURNING id`,
         [category, `p-${tag()}`],
       );
+      await actor(app, admin);
       const v = await variant(app, product, admin);
       const offer = await one(app, OFFER, [
         source,
