@@ -4078,3 +4078,31 @@ The testing, backup and commit rules are unchanged. Local tool permissions now a
 - **Not tested:** the sticky bar on a cart taller than the screen. The demo data has one purchasable product, so the screenshots show a short cart where the bar sits after the content, which is how `sticky` behaves. A tall-cart check needs more demo products.
 - **Not changed:** the empty gap under the cart heading comes from the empty message line and existed before this step.
 - **Reading order:** the stepper buttons follow reading direction, so in Arabic minus is on the right and plus on the left, as DESIGN.md orders them (minus, number, plus).
+
+## Owner review of adopted decisions — 2026-12-02
+
+**Decision (owner, 2026-12-02):** all of the decisions below are approved as recommended. They are no longer pending owner review.
+
+| # | Source | Decision | Owner answer |
+|---|---|---|---|
+| 1 | S4.2 #1 | Customers see "available" or "unavailable" only, with no stock counts | Approved |
+| 2 | S4.2 #2 | Unavailable variants are listed and viewable but cannot be added to the cart | Approved |
+| 3 | S4.2 #3 | No delivery estimate on product pages (supplier non-disclosure) | Approved |
+| 4 | S4.2 #4 | 24 products per page; sort by newest, price ascending or price descending | Approved |
+| 5 | S4.2 #5 | Placeholder images until Stage 5 | Approved |
+| 6 | S4.4 #1 | Anonymous cart lasts 30 days, extended on each change, in an `HttpOnly` `__Host-` cookie stored as a SHA-256 hash | Approved |
+| 7 | S4.4 #2 | Quantity per line 1 to 10 | Approved; may be raised later for bulk products |
+| 8 | S4.4 #3 | At most 50 lines per cart | Approved |
+| 9 | S4.4 #4 | Warehouse-only variants capped by free stock; the refusal carries no number; the binding check stays at order confirmation (Stage 6) | Approved |
+| 10 | S4.4 #5 | Cart merge on the first cart request with a customer session | Approved |
+| 11 | S4.4 #6 | Merge adds and caps quantities, drops lines beyond 50 and lines no longer for sale | Approved |
+| 12 | S4.4 #7 | Lines no longer for sale stay marked and are left out of the subtotal | Approved |
+| 13 | S4.4 #8 | The cart shows the products subtotal only, with no fees or delivery amounts | Approved as an interim rule; the fee policy remains an owner financial decision |
+| 14 | DESIGN.md step 4 | Product page quantity stays a native select; the stepper is used in the cart | Approved |
+| 15 | DESIGN.md step 4 | No sticky buy bar on the product page | Approved for now; to be revisited when real images arrive |
+| 16 | DESIGN.md step 4 | The new h1 size and weight apply to every page heading | Approved |
+| 17 | DESIGN.md step 5 | Stepper minimum 1, with removal as a separate action | Approved |
+| 18 | DESIGN.md step 5 | The cart button keeps the text "Continue" | Approved for now; rename to the checkout wording in Stage 6, when it leads to a real order |
+| 19 | DESIGN.md step 5 | Shared `Price` and `Notice` components | Approved |
+
+**Still pending owner review:** the S4.3 page decisions, the S4.4 front-end decisions and the S4.6 checkout decisions. They were not part of this review.
