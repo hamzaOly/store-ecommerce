@@ -4280,3 +4280,40 @@ The testing, backup and commit rules are unchanged. Local tool permissions now a
 
 **Problems found and fixed on the way:** the migration verifier refused the new migration until its SHA-256 was added to `prisma/migration-checksums.txt` (the protection against editing an applied migration).
 
+## S5.2 — Staff catalog management API — 2026-12-02
+
+**Scope:** `apps/api/src/admin` (module, controller, service, input validators), `src/audit/audit-trail.ts` (audit row helper), `src/database/db-error.ts` (database error codes), and the specs `src/admin/catalog-admin.input.spec.ts` and `test/db/catalog-admin.db-spec.ts`. No migration.
+
+**Routes (all under `/staff/catalog`, staff session and `catalog:edit`):**
+
+| Method and path | Effect |
+|---|---|
+| `GET categories`; `POST categories`; `PATCH categories/:id`; `POST categories/:id/archive` and `/restore` | List all (archived included), create, update names or parent, archive, restore |
+| `GET products` (filters `status`, `categoryId`, `q`, `limit` up to 100, `offset`); `GET products/:id` with its variants; `POST products`; `PATCH products/:id`; `POST products/:id/archive` and `/restore` | The same for products |
+| `POST products/:id/variants`; `PATCH variants/:id`; `POST variants/:id/archive` and `/restore` | The same for variants |
+
+**Behaviour:**
+- Unsafe requests need the allowed origin and JSON (existing global guard). A missing session answers 401, a missing permission 403, a malformed or unknown id 404 and bad input 400 `invalid_request`; unknown fields are refused.
+- Updates need `expectedUpdatedAt` (exact ISO time) and answer 409 `stale` if the row changed; two concurrent updates produce one 200 and one 409.
+- Slugs and SKUs cannot change after creation. Duplicates answer 409 `slug_taken` or `sku_taken`; a category cycle answers 409 `category_cycle`; a mode change the database refuses (S5.1) answers 409 `mode_conflict`.
+- Archive and restore: a category with an active child or product cannot be archived; a category, product or variant cannot be restored or created under an archived parent (409 `reference_archived`); archiving a product archives its variants and restoring a product does not restore them; repeating an archive or restore changes nothing and adds no audit row.
+- Every write records an `audit_logs` row (entity, action, the actor and the changed field names, never values of sensitive fields). The public catalog and the cart no longer show or accept an archived item (tested end to end).
+
+**Adopted by Claude, approved by the owner under the 2026-12-02 standing approval:**
+- Slugs and SKUs are fixed after creation (links and references stay stable).
+- Archiving a product cascades to its variants; restoring is explicit per variant.
+- A category is archived only when it has no active child or product.
+- Update conflicts use the row's `updated_at` as the version.
+- Variant attributes are a flat object of at most 20 keys (lowercase names up to 40 characters) with string values of 1 to 100 characters or numbers.
+- **Open for the owner:** the `catalog:edit` permission is held only by the store owner family. The product management family has no permissions yet, so only the store owner can use these routes until the owner decides which roles receive it.
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Prettier, lint, `nest build` | Clean; 0 warnings; build exit 0 |
+| T2 | New unit spec (validators) | 6 passed |
+| T3 | New DB and HTTP spec on a fresh disposable database | 15 passed: 401 and 403 on all 15 routes for five wrong roles; malformed ids; origin and content type; category create, list, update and audit; bad input; duplicates and empty or stale updates; cycle and archived parent; archive and restore rules; product management, filters, search escaping and paging; variants, SKUs and attributes; mode conflict; cascade and restore; public catalog and cart after archive; concurrent update |
+| T4 | Whole suite after the change | Unit 98 passed (92 before), e2e 4 passed, DB 28 files and 486 passed (471 before) |
+| M1 | 21 mutations (children check, parent check, cascade, archived checks, stale check, audit, error reasons, search escaping, guards, permission rule, id handling, time format, attribute and page limits, SKU pattern, blank names) | 20 killed at first; the SKU pattern mutation survived because the database check caught lowercase SKUs, so a unit case was added and it is killed |
+
+**Problems found and fixed on the way:** the first run returned 500 instead of 409 for duplicates because the driver reports the violated constraint as an object, not text; `databaseConstraint()` now handles both. The cleanup of the new spec first failed on carts and security events it had created, and now removes them.
+
