@@ -404,6 +404,160 @@ describe('cart page', () => {
   });
 });
 
+describe('phone from any country', () => {
+  const arabicDigits = (digits: string) =>
+    Array.from(digits, (d) => String.fromCharCode(0x660 + Number(d))).join('');
+  const LRI = String.fromCharCode(0x2066);
+  const PDI = String.fromCharCode(0x2069);
+
+  async function open(locale: 'ar' | 'en' = 'ar') {
+    const stack = world();
+    renderAt('/sign-in?next=%2F', locale);
+    const country = await screen.findByRole('combobox', {
+      name: locale === 'ar' ? 'مفتاح الدولة' : 'Country code',
+    });
+    const phone = screen.getByRole('textbox', {
+      name: locale === 'ar' ? 'رقم الهاتف' : 'Phone number',
+    });
+    return { ...stack, country, phone };
+  }
+
+  const send = () =>
+    fireEvent.click(screen.getByRole('button', { name: 'أرسل الرمز' }));
+
+  it('offers a labelled country list with Kuwait first and an open choice', async () => {
+    const { country, phone } = await open();
+    expect(country).toHaveValue('+965');
+    expect(phone).toHaveAttribute('autocomplete', 'tel');
+    expect(phone).toHaveAttribute('inputmode', 'tel');
+    expect(phone).toHaveAttribute('maxlength', '20');
+    expect(country).toHaveAttribute('dir', 'rtl');
+    expect(phone.parentElement).toHaveAttribute('dir', 'ltr');
+    const options = within(country).getAllByRole('option');
+    expect(options[0]).toHaveValue('+965');
+    expect(options.at(-1)).toHaveValue('other');
+    expect(within(country).getByRole('option', { name: /الأردن/ })).toHaveValue(
+      '+962',
+    );
+    expect(options[0]?.textContent).toContain(`${LRI}+965${PDI}`);
+  });
+
+  it('builds a Jordan number from the chosen code and drops the trunk zero', async () => {
+    const { calls, country, phone } = await open();
+    fireEvent.change(country, { target: { value: '+962' } });
+    fireEvent.change(phone, { target: { value: '0791234567' } });
+    send();
+    await screen.findByRole('textbox', { name: 'رمز التحقق' });
+    expect(
+      calls.requests.find((r) => r.path === '/api/auth/otp/request')?.body,
+    ).toEqual({ phone: '+962791234567', locale: 'ar' });
+    expect(screen.getByText(/962791234567/).textContent).toContain(
+      `${LRI}+962791234567${PDI}`,
+    );
+  });
+
+  it('moves the code to match a pasted full number', async () => {
+    const { country, phone } = await open();
+    fireEvent.change(phone, { target: { value: '+966 51 234 5678' } });
+    expect(country).toHaveValue('+966');
+    expect(phone).toHaveValue('512345678');
+    fireEvent.change(phone, { target: { value: '00965 5000 0000' } });
+    expect(country).toHaveValue('+965');
+    expect(phone).toHaveValue('50000000');
+  });
+
+  it('takes the full number for another country', async () => {
+    const { calls, country, phone } = await open();
+    fireEvent.change(phone, { target: { value: '+39 06 1234 5678' } });
+    expect(country).toHaveValue('other');
+    expect(phone).toHaveValue('+390612345678');
+    expect(
+      screen.getByText('اكتب الرقم كاملاً يبدأ بـ + ثم مفتاح الدولة.'),
+    ).toBeInTheDocument();
+    send();
+    await screen.findByRole('textbox', { name: 'رمز التحقق' });
+    expect(
+      calls.requests.find((r) => r.path === '/api/auth/otp/request')?.body,
+    ).toEqual({ phone: '+390612345678', locale: 'ar' });
+  });
+
+  it('reads Arabic-Indic digits', async () => {
+    const { calls, phone } = await open();
+    fireEvent.change(phone, { target: { value: arabicDigits('50000000') } });
+    expect(phone).toHaveValue('50000000');
+    send();
+    await screen.findByRole('textbox', { name: 'رمز التحقق' });
+    expect(
+      calls.requests.find((r) => r.path === '/api/auth/otp/request')?.body,
+    ).toEqual({ phone: '+96550000000', locale: 'ar' });
+  });
+
+  it('explains a bad number without sending it', async () => {
+    const { calls, country, phone } = await open();
+    fireEvent.change(phone, { target: { value: '+965 1000 0000' } });
+    send();
+    expect(
+      await screen.findByText(/رقم الكويت يتكون من 8 أرقام/),
+    ).toBeInTheDocument();
+    expect(phone).toHaveAttribute('aria-invalid', 'true');
+    fireEvent.change(country, { target: { value: '+962' } });
+    fireEvent.change(phone, { target: { value: '79abc4567' } });
+    send();
+    expect(
+      await screen.findByText('أدخل رقم هاتف صحيحاً مع مفتاح الدولة.'),
+    ).toBeInTheDocument();
+    expect(phone).toHaveAttribute('aria-invalid', 'true');
+    fireEvent.change(country, { target: { value: 'other' } });
+    fireEvent.change(phone, { target: { value: '962791234567' } });
+    send();
+    await waitFor(() =>
+      expect(phone).toHaveAccessibleDescription(
+        /أدخل رقم هاتف صحيحاً مع مفتاح الدولة/,
+      ),
+    );
+    expect(calls.requests.some((r) => r.path === '/api/auth/otp/request')).toBe(
+      false,
+    );
+  });
+
+  it('shows English names, hints and errors', async () => {
+    const { country, phone } = await open('en');
+    expect(within(country).getByRole('option', { name: /Jordan/ })).toHaveValue(
+      '+962',
+    );
+    expect(
+      within(country).getByRole('option', { name: 'Other country' }),
+    ).toHaveValue('other');
+    expect(
+      screen.getByText(
+        'Enter the number without the country code, or paste the full number.',
+      ),
+    ).toBeInTheDocument();
+    fireEvent.change(phone, { target: { value: '1234' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send code' }));
+    expect(
+      await screen.findByText(
+        'A Kuwait number has 8 digits and starts with 4, 5, 6 or 9.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('keeps the number and code when changing the number', async () => {
+    const { country, phone } = await open();
+    fireEvent.change(country, { target: { value: '+962' } });
+    fireEvent.change(phone, { target: { value: '791234567' } });
+    send();
+    await screen.findByRole('textbox', { name: 'رمز التحقق' });
+    fireEvent.click(screen.getByRole('button', { name: 'تغيير الرقم' }));
+    expect(
+      await screen.findByRole('combobox', { name: 'مفتاح الدولة' }),
+    ).toHaveValue('+962');
+    expect(screen.getByRole('textbox', { name: 'رقم الهاتف' })).toHaveValue(
+      '791234567',
+    );
+  });
+});
+
 describe('sign-in', () => {
   it('checks the number, sends and verifies the code, then returns to the next page', async () => {
     const { w, calls } = world({ codeOk: false, lines: new Map([['v1', 1]]) });
@@ -412,7 +566,9 @@ describe('sign-in', () => {
     fireEvent.change(phone, { target: { value: '1234' } });
     fireEvent.click(screen.getByRole('button', { name: 'أرسل الرمز' }));
     expect(
-      await screen.findByText('أدخل رقماً كويتياً من 8 أرقام.'),
+      await screen.findByText(
+        'رقم الكويت يتكون من 8 أرقام ويبدأ بـ 4 أو 5 أو 6 أو 9.',
+      ),
     ).toBeInTheDocument();
     expect(calls.requests.some((r) => r.path === '/api/auth/otp/request')).toBe(
       false,
@@ -467,7 +623,7 @@ describe('sign-in', () => {
     fireEvent.change(phone, { target: { value: '1234' } });
     fireEvent.click(screen.getByRole('button', { name: 'أرسل الرمز' }));
     await waitFor(() => expect(phone).toHaveAttribute('aria-invalid', 'true'));
-    expect(phone).toHaveAccessibleDescription(/أدخل رقماً كويتياً من 8 أرقام\./);
+    expect(phone).toHaveAccessibleDescription(/رقم الكويت يتكون من 8 أرقام/);
     const error = screen.getByTestId('field-error');
     expect(error).toHaveClass('text-coral');
     expect(error).toHaveTextContent('⚠');
@@ -481,7 +637,7 @@ describe('sign-in', () => {
       await screen.findByText('طلبات كثيرة. حاول مرة أخرى لاحقاً.'),
     ).toBeInTheDocument();
     expect(phone).toHaveAttribute('aria-invalid', 'false');
-    expect(phone).not.toHaveAccessibleDescription(/أدخل رقماً/);
+    expect(phone).not.toHaveAccessibleDescription(/رقم الكويت/);
     expect(after(screen.getByTestId('field-error'), phone)).toBe(true);
     w.refuse = undefined;
     fireEvent.click(screen.getByRole('button', { name: 'أرسل الرمز' }));

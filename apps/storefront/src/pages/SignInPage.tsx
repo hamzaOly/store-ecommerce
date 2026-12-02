@@ -1,12 +1,23 @@
 import { useState, type FormEvent } from 'react';
-import { ApiRefusal, authApi, kuwaitPhone } from '../api';
+import { ApiRefusal, authApi } from '../api';
 import { PageHeading } from '../Heading';
 import { useLocale } from '../i18n/locale';
 import type { MessageKey } from '../i18n/messages';
+import {
+  COUNTRIES,
+  KUWAIT,
+  latinDigits,
+  splitInternational,
+  toE164,
+} from '../phone';
 import { useRouter } from '../router';
 import { FieldError } from '../FieldError';
 import { useStore } from '../store';
-import { FIELD, LABEL, PRIMARY, SECONDARY } from '../ui';
+import { FIELD, LABEL, PRIMARY, SECONDARY, SELECT } from '../ui';
+
+const OTHER = 'other';
+const LRI = String.fromCharCode(0x2066);
+const PDI = String.fromCharCode(0x2069);
 
 function signInError(error: unknown): MessageKey {
   const code = error instanceof ApiRefusal ? error.code : '';
@@ -32,6 +43,7 @@ export function SignInPage({
   const { locale, t } = useLocale();
   const { navigate } = useRouter();
   const { refresh } = useStore();
+  const [dial, setDial] = useState(KUWAIT);
   const [local, setLocal] = useState('');
   const [phone, setPhone] = useState<string | null>(null);
   const [code, setCode] = useState('');
@@ -40,9 +52,11 @@ export function SignInPage({
 
   const sendCode = async (event: FormEvent) => {
     event.preventDefault();
-    const full = kuwaitPhone(local);
+    const full = toE164(dial, local);
     if (full === null) {
-      setError('signIn.error.phone');
+      setError(
+        dial === KUWAIT ? 'signIn.error.phoneKuwait' : 'signIn.error.phone',
+      );
       return;
     }
     setBusy(true);
@@ -82,7 +96,18 @@ export function SignInPage({
     }
   };
 
-  const phoneWrong = error === 'signIn.error.phone';
+  const phoneWrong =
+    error === 'signIn.error.phone' || error === 'signIn.error.phoneKuwait';
+  const onNumber = (value: string) => {
+    const text = latinDigits(value);
+    const pasted = splitInternational(text);
+    if (pasted === null) {
+      setLocal(text);
+    } else {
+      setDial(pasted.dial);
+      setLocal(pasted.local);
+    }
+  };
   const codeWrong =
     error === 'signIn.error.code' || error === 'signIn.error.invalid_code';
   const buttonClass = `${PRIMARY} mt-4 w-full`;
@@ -108,23 +133,36 @@ export function SignInPage({
           <label htmlFor="phone" className={LABEL}>
             {t('signIn.phone')}
           </label>
-          <div className="mt-1 flex gap-2" dir="ltr">
-            <span className="flex h-12 items-center rounded-sm border border-field bg-muted px-3 tabular-nums">
-              +965
-            </span>
+          <div className="mt-1 flex flex-col gap-2 sm:flex-row" dir="ltr">
+            <select
+              aria-label={t('signIn.country')}
+              dir={locale === 'ar' ? 'rtl' : 'ltr'}
+              value={dial === '' ? OTHER : dial}
+              onChange={(e) =>
+                setDial(e.target.value === OTHER ? '' : e.target.value)
+              }
+              className={SELECT}
+            >
+              {COUNTRIES.map((c) => (
+                <option key={c.dial} value={c.dial}>
+                  {`${locale === 'ar' ? c.ar : c.en} ${LRI}${c.dial}${PDI}`}
+                </option>
+              ))}
+              <option value={OTHER}>{t('signIn.countryOther')}</option>
+            </select>
             <input
               id="phone"
               type="tel"
-              inputMode="numeric"
-              autoComplete="tel-national"
+              inputMode="tel"
+              autoComplete="tel"
               aria-describedby={
                 phoneWrong ? 'signin-error phone-hint' : 'phone-hint'
               }
               aria-invalid={phoneWrong}
-              maxLength={10}
+              maxLength={20}
               value={local}
-              onChange={(e) => setLocal(e.target.value)}
-              className={`${FIELD} tabular-nums`}
+              onChange={(e) => onNumber(e.target.value)}
+              className={`${FIELD} min-w-0 tabular-nums sm:flex-1`}
             />
           </div>
           {phoneWrong && (
@@ -133,7 +171,7 @@ export function SignInPage({
             </FieldError>
           )}
           <p id="phone-hint" className="mt-1 text-caption text-subtle">
-            {t('signIn.phoneHint')}
+            {dial === '' ? t('signIn.phoneHintOther') : t('signIn.phoneHint')}
           </p>
           <button type="submit" disabled={busy} className={buttonClass}>
             {t('signIn.send')}
