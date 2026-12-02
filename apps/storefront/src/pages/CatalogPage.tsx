@@ -1,4 +1,4 @@
-import { api, SORTS, type ListQuery, type Sort } from '../api';
+import { api, imageUrl, SORTS, type ListQuery, type Sort } from '../api';
 import { PageHeading } from '../Heading';
 import { useLocale } from '../i18n/locale';
 import type { MessageKey } from '../i18n/messages';
@@ -82,8 +82,18 @@ export function CatalogPage({ query }: { query: ListQuery }) {
                     <div
                       aria-hidden="true"
                       data-testid="image"
-                      className={`mb-2 aspect-square rounded-sm bg-muted ${item.available ? '' : 'opacity-50'}`}
-                    />
+                      className={`relative mb-2 aspect-square overflow-hidden rounded-sm bg-muted ${item.available ? '' : 'opacity-50'}`}
+                    >
+                      {item.imageId !== null && (
+                        <img
+                          src={imageUrl(item.slug, item.imageId)}
+                          alt=""
+                          loading="lazy"
+                          decoding="async"
+                          className="absolute inset-0 size-full object-contain"
+                        />
+                      )}
+                    </div>
                     <span className="line-clamp-2 block min-h-[2lh] text-title-sm font-semibold">
                       {locale === 'ar' ? item.nameAr : item.nameEn}
                     </span>
