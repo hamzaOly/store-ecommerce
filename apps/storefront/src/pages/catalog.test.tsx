@@ -6,6 +6,7 @@ import {
   within,
 } from '@testing-library/react';
 import type { ProductDetail, ProductPage } from '../api';
+import { formatKwd } from '../i18n/money';
 import { parseList, parseRoute } from '../router';
 import { mockApi, renderAt } from '../test/render';
 
@@ -111,6 +112,22 @@ describe('catalog page', () => {
       'غير متوفر',
     );
     expect(coffee).not.toHaveTextContent('غير متوفر');
+    expect(within(coffee).getByTestId('price').textContent).toBe(
+      formatKwd(1250, 'ar'),
+    );
+    const parts = [...within(coffee).getByTestId('price').children];
+    const currency = parts.filter((p) => /د\.ك/.test(p.textContent ?? ''));
+    expect(currency).toHaveLength(1);
+    expect(currency[0]).toHaveClass('text-caption');
+    for (const part of parts.filter((p) => !currency.includes(p))) {
+      expect(part).not.toHaveClass('text-caption');
+    }
+    expect(within(coffee).getByTestId('image')).not.toHaveClass('opacity-50');
+    expect(
+      within(screen.getByRole('link', { name: /شاي أخضر/ })).getByTestId(
+        'image',
+      ),
+    ).toHaveClass('opacity-50');
     expect(screen.getByText('2 منتج')).toBeInTheDocument();
     expect(productCalls(calls)).toEqual([
       '/api/catalog/products?sort=newest&page=1',
@@ -132,6 +149,7 @@ describe('catalog page', () => {
       }),
     ).toBeInTheDocument();
     const nav = screen.getByRole('navigation', { name: 'الأصناف' });
+    fireEvent.click(await within(nav).findByRole('link', { name: 'مشروبات' }));
     fireEvent.click(await within(nav).findByRole('link', { name: 'قهوة' }));
     await waitFor(() =>
       expect(window.location.search).toContain('category=coffee'),
@@ -153,21 +171,75 @@ describe('catalog page', () => {
     );
   });
 
-  it('offers a category menu that keeps its place while loading', async () => {
-    const calls = standardApi();
-    renderAt('/');
-    const picker = screen.getByRole('combobox', { name: 'الأصناف' });
-    expect(picker).toBeDisabled();
-    await waitFor(() => expect(picker).toBeEnabled());
+  it('shows the category bar on other pages with fresh links', async () => {
+    standardApi();
+    renderAt('/p/arabic-coffee');
+    const nav = screen.getByRole('navigation', { name: 'الأصناف' });
+    const drinks = await within(nav).findByRole('link', { name: 'مشروبات' });
+    expect(drinks).toHaveAttribute('href', '/?category=drinks');
     expect(
-      within(picker).getByRole('option', { name: '— قهوة' }),
-    ).toBeInTheDocument();
-    fireEvent.change(picker, { target: { value: 'coffee' } });
-    await waitFor(() =>
-      expect(productCalls(calls).at(-1)).toBe(
-        '/api/catalog/products?category=coffee&sort=newest&page=1',
-      ),
+      within(nav).getByRole('link', { name: 'كل المنتجات' }),
+    ).toHaveAttribute('href', '/');
+    for (const link of within(nav).getAllByRole('link')) {
+      expect(link).not.toHaveAttribute('aria-current');
+    }
+    expect(screen.queryByTestId('subcategories')).toBeNull();
+  });
+
+  it('opens a second row for a parent and marks the path', async () => {
+    standardApi();
+    renderAt('/?q=x&category=coffee&sort=price_asc');
+    const nav = screen.getByRole('navigation', { name: 'الأصناف' });
+    const coffee = await within(nav).findByRole('link', { name: 'قهوة' });
+    expect(coffee).toHaveAttribute('aria-current', 'page');
+    expect(within(nav).getByRole('link', { name: 'مشروبات' })).toHaveAttribute(
+      'aria-current',
+      'true',
     );
+    const allDrinks = within(nav).getByRole('link', { name: 'كل مشروبات' });
+    expect(allDrinks).not.toHaveAttribute('aria-current');
+    expect(allDrinks).toHaveAttribute(
+      'href',
+      '/?q=x&category=drinks&sort=price_asc',
+    );
+    expect(
+      within(nav).getByRole('link', { name: 'كل المنتجات' }),
+    ).toHaveAttribute('href', '/?q=x&sort=price_asc');
+    fireEvent.click(allDrinks);
+    await waitFor(() =>
+      expect(
+        within(nav).getByRole('link', { name: 'كل مشروبات' }),
+      ).toHaveAttribute('aria-current', 'page'),
+    );
+    expect(within(nav).getByRole('link', { name: 'قهوة' })).not.toHaveAttribute(
+      'aria-current',
+    );
+  });
+
+  it('hides the second row when nothing below is chosen', async () => {
+    standardApi();
+    renderAt('/');
+    const nav = screen.getByRole('navigation', { name: 'الأصناف' });
+    await within(nav).findByRole('link', { name: 'مشروبات' });
+    expect(screen.queryByTestId('subcategories')).toBeNull();
+    expect(
+      within(nav).getByRole('link', { name: 'كل المنتجات' }),
+    ).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('keeps the bar in place while categories load', () => {
+    mockApi((url) =>
+      url.pathname === '/api/catalog/categories'
+        ? { body: CATEGORIES, wait: new Promise<void>(() => undefined) }
+        : undefined,
+    );
+    renderAt('/');
+    const nav = screen.getByRole('navigation', { name: 'الأصناف' });
+    expect(
+      within(nav)
+        .getAllByRole('link')
+        .map((l) => l.textContent),
+    ).toEqual(['كل المنتجات']);
   });
 
   it('pages through results and goes back with the browser', async () => {
@@ -269,15 +341,31 @@ describe('product page', () => {
     });
     await waitFor(() => expect(title).toHaveFocus());
     expect(screen.getByText('Roasted beans')).toBeInTheDocument();
-    expect(screen.getByText(/KWD\s?1\.250/)).toBeInTheDocument();
+    expect(screen.getByTestId('price').textContent).toBe(formatKwd(1250, 'en'));
     expect(screen.getByText('Available')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('radio', { name: '1kg' }));
-    expect(screen.getByText(/KWD\s?4\.500/)).toBeInTheDocument();
+    expect(screen.getByTestId('price').textContent).toBe(formatKwd(4500, 'en'));
     expect(screen.getByText('Unavailable')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Coffee' })).toHaveAttribute(
       'href',
       '/?category=coffee',
     );
+  });
+
+  it('prints the chosen variant price as one string and colours the stock word', async () => {
+    standardApi();
+    renderAt('/p/arabic-coffee');
+    await screen.findByRole('heading', { level: 1, name: 'قهوة عربية' });
+    expect(screen.getByTestId('price').textContent).toBe(formatKwd(1250, 'ar'));
+    expect(screen.getByTestId('stock')).toHaveTextContent('متوفر');
+    expect(screen.getByTestId('stock')).toHaveClass('text-success');
+    expect(screen.getByRole('button', { name: 'أضف إلى السلة' })).toBeEnabled();
+    fireEvent.click(screen.getByRole('radio', { name: '1kg' }));
+    expect(screen.getByTestId('price').textContent).toBe(formatKwd(4500, 'ar'));
+    expect(screen.getByTestId('stock')).toHaveTextContent('غير متوفر');
+    expect(screen.getByTestId('stock')).toHaveClass('text-subtle');
+    expect(screen.getByTestId('stock')).not.toHaveClass('text-success');
+    expect(screen.queryByRole('button', { name: 'أضف إلى السلة' })).toBeNull();
   });
 
   it('shows the not-found page for an unknown product or path', async () => {
@@ -291,5 +379,58 @@ describe('product page', () => {
       screen.getAllByRole('heading', { level: 1, name: 'Page not found' })
         .length,
     ).toBeGreaterThan(0);
+  });
+});
+
+describe('site header search', () => {
+  it('searches from any page and starts a fresh list', async () => {
+    const calls = standardApi();
+    renderAt('/p/arabic-coffee');
+    await screen.findByRole('heading', { level: 1, name: 'قهوة عربية' });
+    expect(screen.queryByTestId('cart-count')).toBeNull();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'ابحث عن منتج' }), {
+      target: { value: ' شاي ' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'بحث' }));
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: 'نتائج البحث عن «شاي»',
+      }),
+    ).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/');
+    expect(window.location.search).toBe(`?q=${encodeURIComponent('شاي')}`);
+    expect(productCalls(calls).at(-1)).toBe(
+      `/api/catalog/products?q=${encodeURIComponent('شاي')}&sort=newest&page=1`,
+    );
+  });
+
+  it('keeps category and sort when searching the list', async () => {
+    standardApi();
+    renderAt('/?category=coffee&sort=price_asc&page=2');
+    await screen.findByRole('link', { name: /قهوة عربية/ });
+    fireEvent.change(screen.getByRole('searchbox', { name: 'ابحث عن منتج' }), {
+      target: { value: 'بن' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'بحث' }));
+    await waitFor(() =>
+      expect(window.location.search).toBe(
+        `?q=${encodeURIComponent('بن')}&category=coffee&sort=price_asc`,
+      ),
+    );
+  });
+
+  it('clears the text without leaving the page', async () => {
+    standardApi();
+    renderAt('/?q=tea');
+    const box = screen.getByRole('searchbox', { name: 'ابحث عن منتج' });
+    expect(box).toHaveValue('tea');
+    fireEvent.click(screen.getByRole('button', { name: 'امسح البحث' }));
+    expect(box).toHaveValue('');
+    expect(box).toHaveFocus();
+    expect(window.location.search).toBe('?q=tea');
+    expect(
+      screen.queryByRole('button', { name: 'امسح البحث' }),
+    ).not.toBeInTheDocument();
   });
 });

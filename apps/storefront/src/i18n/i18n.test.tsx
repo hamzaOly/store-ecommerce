@@ -2,7 +2,7 @@ import { act, fireEvent, screen } from '@testing-library/react';
 import { mockApi, renderAt } from '../test/render';
 import { initialLocale } from './locale';
 import { interpolate, LOCALES, MESSAGES } from './messages';
-import { formatKwd } from './money';
+import { formatKwd, kwdParts } from './money';
 
 const ARABIC = /[؀-ۿ]/;
 const EMPTY_PAGE = { items: [], page: 1, pageSize: 24, total: 0 };
@@ -72,6 +72,19 @@ describe('formatKwd', () => {
   it('refuses non-integer fils', () => {
     expect(() => formatKwd(1.5, 'en')).toThrow(RangeError);
     expect(() => formatKwd(Number.NaN, 'ar')).toThrow(RangeError);
+    expect(() => kwdParts(1.5, 'ar')).toThrow(RangeError);
+  });
+
+  it('splits the same text into parts with the currency marked', () => {
+    for (const locale of LOCALES) {
+      for (const fils of [1, 1250, 1234567]) {
+        const parts = kwdParts(fils, locale);
+        expect(parts.map((p) => p.text).join('')).toBe(formatKwd(fils, locale));
+        const currency = parts.filter((p) => p.currency).map((p) => p.text);
+        expect(currency).toHaveLength(1);
+        expect(currency[0]).toMatch(locale === 'ar' ? /د\.ك/ : /KWD/);
+      }
+    }
   });
 });
 

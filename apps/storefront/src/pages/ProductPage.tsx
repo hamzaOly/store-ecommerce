@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { api, cartApi, type Variant } from '../api';
 import { PageHeading } from '../Heading';
 import { useLocale } from '../i18n/locale';
-import { formatKwd } from '../i18n/money';
+import { Notice } from '../Notice';
+import { Price } from '../Price';
 import { Link, listHref } from '../router';
 import type { MessageKey } from '../i18n/messages';
 import { useStore } from '../store';
@@ -55,7 +56,7 @@ export function ProductPage({ slug }: { slug: string }) {
 
   return (
     <article className="grid gap-6 md:grid-cols-2">
-      <div aria-hidden="true" className="aspect-square rounded bg-muted" />
+      <div aria-hidden="true" className="aspect-square rounded-md bg-muted" />
       <div>
         <nav aria-label={t('product.back')} className="mb-3 text-sm">
           <Link
@@ -82,7 +83,7 @@ export function ProductPage({ slug }: { slug: string }) {
               {product.variants.map((v) => (
                 <label
                   key={v.id}
-                  className="flex min-h-11 cursor-pointer items-center gap-2 rounded border border-line px-3 has-[:checked]:border-accent"
+                  className="flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-field px-3 has-[:checked]:border-reef has-[:checked]:bg-lagoon-50 has-[:checked]:font-semibold has-[:checked]:text-reef has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-reef"
                 >
                   <input
                     type="radio"
@@ -100,10 +101,16 @@ export function ProductPage({ slug }: { slug: string }) {
         {selected !== undefined && (
           <dl className="mt-6">
             <dt className="text-sm text-subtle">{t('product.price')}</dt>
-            <dd className="text-xl font-semibold" aria-live="polite">
-              {formatKwd(selected.priceFils, locale)}
+            <dd aria-live="polite">
+              <Price
+                fils={selected.priceFils}
+                className="text-price-lg font-bold"
+              />
             </dd>
-            <dd className="mt-1 text-sm">
+            <dd
+              data-testid="stock"
+              className={`mt-1 text-caption ${selected.available ? 'text-success' : 'text-subtle'}`}
+            >
               {selected.available
                 ? t('catalog.available')
                 : t('catalog.unavailable')}
@@ -136,7 +143,7 @@ export function ProductPage({ slug }: { slug: string }) {
               <select
                 value={quantity}
                 onChange={(e) => setQuantity(Number(e.target.value))}
-                className="min-h-11 rounded border border-line bg-surface px-2"
+                className="h-12 rounded-sm border border-field bg-surface px-2 text-base"
               >
                 {Array.from({ length: 10 }, (_, i) => i + 1).map((q) => (
                   <option key={q} value={q}>
@@ -148,17 +155,32 @@ export function ProductPage({ slug }: { slug: string }) {
             <button
               type="submit"
               disabled={busy}
-              className="min-h-11 rounded bg-accent px-4 text-surface disabled:opacity-50"
+              aria-busy={busy}
+              className="flex h-12 min-w-40 items-center justify-center gap-2 rounded-md bg-reef px-6 font-semibold text-surface transition-colors duration-150 hover:bg-reef-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-reef enabled:active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
             >
+              {busy && (
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  className="size-5 animate-spin motion-reduce:animate-none"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="3"
+                  strokeLinecap="round"
+                >
+                  <path d="M12 3a9 9 0 1 0 9 9" />
+                </svg>
+              )}
               {t('product.add')}
             </button>
           </form>
         )}
-        <p aria-live="polite" className="mt-2 min-h-6 text-sm">
-          {notice !== null && t(notice)}
-        </p>
+        <Notice message={notice} />
         <p className="mt-6">
-          <Link to="/" className="underline">
+          <Link
+            to="/"
+            className="inline-flex min-h-11 items-center rounded-md border border-reef bg-surface px-4 text-reef focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-reef"
+          >
             {t('product.back')}
           </Link>
         </p>

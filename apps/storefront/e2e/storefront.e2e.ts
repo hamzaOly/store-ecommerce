@@ -19,6 +19,28 @@ async function noSideScroll(page: Page) {
   expect(overflow).toBeLessThanOrEqual(0);
 }
 
+async function fallbackText(page: Page): Promise<string[]> {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('DOM.enable');
+  await cdp.send('CSS.enable');
+  const { root } = await cdp.send('DOM.getDocument', { depth: -1 });
+  const { nodeIds } = await cdp.send('DOM.querySelectorAll', {
+    nodeId: root.nodeId,
+    selector: 'header a, h1, main p, [data-testid=price] span',
+  });
+  const missing: string[] = [];
+  for (const nodeId of nodeIds) {
+    const { fonts } = await cdp.send('CSS.getPlatformFontsForNode', { nodeId });
+    const used = fonts.filter((f) => f.glyphCount > 0);
+    if (used.length > 0 && !used.some((f) => f.isCustomFont)) {
+      const { outerHTML } = await cdp.send('DOM.getOuterHTML', { nodeId });
+      missing.push(outerHTML.slice(0, 60));
+    }
+  }
+  await cdp.detach();
+  return missing;
+}
+
 async function english(page: Page) {
   await page.getByRole('button', { name: 'English' }).click();
   await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
@@ -44,7 +66,7 @@ test('catalog in Arabic and English with search and pages', async ({
   await expect(page.getByText('صفحة 2 من 2')).toBeVisible();
   await expect(page.locator('main ul li a[href^="/p/"]')).toHaveCount(6);
   await page.getByRole('searchbox', { name: 'ابحث عن منتج' }).fill('قهوه');
-  await page.getByRole('button', { name: 'بحث' }).click();
+  await page.getByRole('button', { name: 'بحث', exact: true }).click();
   await expect(page.getByRole('link', { name: /قهوة عربية/ })).toBeVisible();
   await expect(page.getByText('1 منتج')).toBeVisible();
   await english(page);
@@ -81,9 +103,7 @@ test('browse to cart with a secure cart cookie', async ({ page, context }) => {
   await expect(
     page.getByRole('heading', { level: 1, name: 'سلة التسوق' }),
   ).toBeVisible();
-  await page
-    .getByRole('combobox', { name: 'كمية قهوة عربية' })
-    .selectOption('3');
+  await page.getByRole('button', { name: 'زيادة كمية قهوة عربية' }).click();
   await expect(page.getByText('تم تحديث السلة.')).toBeVisible();
   await expect(page.getByRole('link', { name: 'السلة (3)' })).toBeVisible();
   await noViolations(page);
@@ -241,7 +261,7 @@ test('performance budget on a throttled phone', async ({
   expect(m.inp).toBeLessThan(200);
 });
 
-test('no sideways scroll at 360 px with the real font cached', async ({
+test('brand font renders on first visit and no sideways scroll at 360 px', async ({
   page,
 }, info) => {
   test.skip(info.project.name !== 'mobile');
@@ -255,13 +275,10 @@ test('no sideways scroll at 360 px with the real font cached', async ({
   ]) {
     await page.goto(path);
     await page.waitForTimeout(800);
-    await page.reload();
-    await page.waitForTimeout(800);
-    const usesFont = await page.evaluate(async () => {
-      await document.fonts.ready;
-      return document.fonts.check('16px "IBM Plex Sans Arabic"', 'ع');
+    expect({ path, fallback: await fallbackText(page) }).toEqual({
+      path,
+      fallback: [],
     });
-    expect({ path, usesFont }).toEqual({ path, usesFont: true });
     await noSideScroll(page);
   }
 });

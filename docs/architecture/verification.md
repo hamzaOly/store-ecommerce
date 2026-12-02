@@ -4027,3 +4027,82 @@ The testing, backup and commit rules are unchanged. Local tool permissions now a
 **Found on the way:** `verify_docs.py` failed because `22e522c` had quoted Arabic text in this file, breaking rule V55. The check had not been run after that commit. It was fixed in a separate commit, and all three checks then passed (default, `--self-test` with 2616 checks, `--scan-arabic` with 0 lines).
 
 **Prevention:** Claude now checks `git branch --show-current` before each commit and push, and runs `verify_docs.py` after each documentation change.
+
+## DESIGN.md steps 1 to 3 and the brand font fix — 2026-12-01 to 2026-12-02
+
+**Branch:** `claude/project-thread-kcv6j1` (PR #7 into `stage-4/storefront`). The owner approved `apps/storefront/DESIGN.md` (`64d2f77`) and approved each step, commit and push one at a time.
+
+| Step | Commit | Scope | Owner decisions |
+|---|---|---|---|
+| 1 | `4dc3aad` | DESIGN.md colour, radius, shadow and text tokens; 700 weight; `accent` renamed `reef`; sticky lagoon header with the search moved into it (start-side submit icon, end-side clear button); cart icon with a count bubble that keeps the link's accessible name | Search moves to the header on every page; mobile menu button deferred until there is a menu; 15 px body size defined but applied later with the forms |
+| 2 | `35fff53` | Category bar under the header on every page, replacing the sidebar and the mobile select; second row for the children of the chosen branch; parent marked `aria-current="true"` | Option A: the lagoon underline is 1.66:1 on white, below the 3:1 needed for a state indicator, so the chosen link also gets ink 700 text while others are subtle 600 |
+| 3 | `896af8c` | Product card and grid (2 to 6 columns); `kwdParts()` splits the same `Intl` output as `formatKwd()`; currency shown smaller inside a `bdi`; unavailable products dim the image; page width 1280 px with 16/24/32 px gutters | No add button, no offer pills and no category icons yet (open owner decisions in DESIGN.md) |
+| 4 | `30e4b02` | Product page: 26 px bold price built from `kwdParts()`; variant chips marked with lagoon-50, a reef border and reef text; stock as a word in success or subtle; primary add button with hover, pressed, disabled and a busy spinner (`aria-busy`, width kept); result messages with a check or warning icon; back link as a secondary button; page headings at the h1 size, weight 700, on every page | Quantity stays a native select and the stepper moves to the cart step; no sticky buy bar (it belongs to the cart); no images, offer pills or fee text |
+| 5 | `37bdf48` | Cart: pill quantity stepper (minus, number, plus; 44 px targets; floor 1, cap 10; every control disabled while a change is pending) in place of the select; remove as coral text; line total; summary as a sticky bottom bar on phones and a muted panel beside the list from `lg`, showing the products subtotal only; empty cart with a secondary link back to shopping; `scroll-padding-bottom` below `lg` so the bar does not hide a focused control; `Price` and `Notice` become shared components used by the card, the product page and the cart | Minimum quantity 1 with a separate remove action; the button text stays "Continue" (tests and copy depend on it); the shared components are part of this step |
+
+**Evidence per step:** Prettier, lint and `tsc` clean; Vitest 46, 49, 50, 52 and 56 passed; mutation checks 5/5, 7/7, 6/6, 9/9 and 11/11 killed; first-page JS 68.1, 68.2, 68.4, 68.7 and 69.3 KiB gzip; Playwright 10 passed (2 mobile-only skipped) with axe clean and no sideways scroll at 360 px; screenshots checked in RTL on phone and desktop.
+
+**Problems found and fixed on the way:**
+- Step 1: Playwright matches accessible names by substring, so the search button selector also matched the clear button; the E2E selector now uses `exact: true`.
+- Step 2: the first E2E run used the previous `dist` because `tsc` failed on `aria-current="true"`; the `Link` type was widened and every check was repeated on a fresh build.
+- Step 4: one old test failed because the price is now split into spans inside a `bdi`, so a text query for the whole amount no longer matched. The cause was confirmed from the error text, and the two assertions now compare the whole `price` element with `formatKwd()`, which checks the same value. The Step 4 run on the final build: LCP 1896 ms, CLS 0.000, INP 48 ms, Playwright 10 passed with axe clean.
+- Step 5: the linter refused `role="group"` on the stepper (`jsx-a11y/prefer-tag-over-role`); it is now a `fieldset` with a legend that only screen readers see, so the accessible name is unchanged. The old cart test drove the select and was rewritten for the stepper; it checks the same `PUT` with quantity 3. Mutation checks found two test gaps: nothing checked that the "cart updated" message is styled as a success, and nothing checked that the currency is the smaller part of a price. Both tests were added and the two mutations are now killed. One mutation anchor failed to match because Prettier had reformatted the line; it was corrected and killed. The Step 5 run on the final build: LCP 1868 ms, CLS 0.000, INP 40 ms, Playwright 10 passed with axe clean on the cart page and no sideways scroll at 360 px.
+- Port 5173 on the host was held by the owner's `store-local` stack, so the disposable test project runs with a scratch Compose override that removes the host port; the E2E browser reaches the storefront inside the container network.
+
+### Correction to S4.7 F1 and F3: the brand font never rendered
+
+**Finding:** Chrome's `CSS.getPlatformFontsForNode` showed that IBM Plex Sans Arabic was never used to draw text in the test browser, on first or repeated visits. Text used fallback fonts. The S4.7 check used `document.fonts.check()`, which returned `true` in every case because it reports that a face is loaded, not that text was drawn with it. The S4.7 record that the cached-font check "checks that IBM Plex Sans Arabic is used" was therefore wrong.
+
+**Cause:** with `font-display: optional`, Chrome only uses a font that is ready within a very short block period. The font request starts only after the CSS is parsed and the page is laid out, so it misses that window. A test page showed `swap`, `block` and `optional` with `preload` render the font; `optional` without `preload` did not, even on a second visit with an immutable cache header.
+
+**Fix (owner option A, 2026-12-02):** a small Vite plugin adds `<link rel="preload" as="font" crossorigin>` for every built `.woff2` file (6 files). `font-display: optional` is kept, so there is still no layout shift.
+
+**Test:** the 360 px test now checks, on the first visit to each page, that header links, the page heading, body text and price parts are drawn with the web font. Negative control: with the plugin removed from the build, the test failed and listed each fallback element; with it restored, it passed.
+
+**Cost (throttled phone, three runs each):** LCP 964 to 1012 ms without preload (fallback font) and 1848 to 1916 ms with preload; CLS 0 in all runs; limit 2500 ms. About 190 KB of fonts now load early. Ways to reduce this later: fewer weights, smaller subsets, or preloading only the faces above the fold.
+
+### Working copy incidents
+
+- `git checkout stage-4/storefront~` was run again in the working copy, not by Claude, at 15:23:59 and 15:50:42 (+0300) on 2026-12-01, seconds after a branch switch and a commit. The branch check before each commit caught the first; the second was found before the next read. Both were recovered with `git switch`; no work was lost and nothing was pushed from a detached HEAD.
+- At about 15:27 (+0300), the owner's `store-local` storefront and app containers stopped (exit 143 and 137). Claude's commands all used the `store-reset-test` project. They were left stopped for the owner.
+
+### Step 4 notes for owner review
+
+- **Adopted by Claude, pending owner review:** quantity stays a native select with the field border and 48 px height, and the stepper moves to the cart step so the tests for both pages change once; no sticky buy bar on the product page; the h1 size and weight now apply to every page heading, not only the product page.
+- **Observation, not changed:** on a 360 px phone the empty square image takes the first screen, so the price and the add button start below the fold. With no real photos this is a placeholder effect. When images arrive, a shorter image area on phones is a design decision for the owner.
+- **Still open from DESIGN.md:** the round add button on cards, offer pills and was-prices (no real previous price exists), category icons, banners and the store name and logo.
+
+### Step 5 notes for owner review
+
+- **Adopted by Claude, pending owner review:** the stepper's minimum is 1 and removal stays a separate action; the continue button keeps its text "Continue" instead of "Checkout"; the shared `Price` and `Notice` components were introduced in this step to remove copied code.
+- **Not tested:** the sticky bar on a cart taller than the screen. The demo data has one purchasable product, so the screenshots show a short cart where the bar sits after the content, which is how `sticky` behaves. A tall-cart check needs more demo products.
+- **Not changed:** the empty gap under the cart heading comes from the empty message line and existed before this step.
+- **Reading order:** the stepper buttons follow reading direction, so in Arabic minus is on the right and plus on the left, as DESIGN.md orders them (minus, number, plus).
+
+## Owner review of adopted decisions — 2026-12-02
+
+**Decision (owner, 2026-12-02):** all of the decisions below are approved as recommended. They are no longer pending owner review.
+
+| # | Source | Decision | Owner answer |
+|---|---|---|---|
+| 1 | S4.2 #1 | Customers see "available" or "unavailable" only, with no stock counts | Approved |
+| 2 | S4.2 #2 | Unavailable variants are listed and viewable but cannot be added to the cart | Approved |
+| 3 | S4.2 #3 | No delivery estimate on product pages (supplier non-disclosure) | Approved |
+| 4 | S4.2 #4 | 24 products per page; sort by newest, price ascending or price descending | Approved |
+| 5 | S4.2 #5 | Placeholder images until Stage 5 | Approved |
+| 6 | S4.4 #1 | Anonymous cart lasts 30 days, extended on each change, in an `HttpOnly` `__Host-` cookie stored as a SHA-256 hash | Approved |
+| 7 | S4.4 #2 | Quantity per line 1 to 10 | Approved; may be raised later for bulk products |
+| 8 | S4.4 #3 | At most 50 lines per cart | Approved |
+| 9 | S4.4 #4 | Warehouse-only variants capped by free stock; the refusal carries no number; the binding check stays at order confirmation (Stage 6) | Approved |
+| 10 | S4.4 #5 | Cart merge on the first cart request with a customer session | Approved |
+| 11 | S4.4 #6 | Merge adds and caps quantities, drops lines beyond 50 and lines no longer for sale | Approved |
+| 12 | S4.4 #7 | Lines no longer for sale stay marked and are left out of the subtotal | Approved |
+| 13 | S4.4 #8 | The cart shows the products subtotal only, with no fees or delivery amounts | Approved as an interim rule; the fee policy remains an owner financial decision |
+| 14 | DESIGN.md step 4 | Product page quantity stays a native select; the stepper is used in the cart | Approved |
+| 15 | DESIGN.md step 4 | No sticky buy bar on the product page | Approved for now; to be revisited when real images arrive |
+| 16 | DESIGN.md step 4 | The new h1 size and weight apply to every page heading | Approved |
+| 17 | DESIGN.md step 5 | Stepper minimum 1, with removal as a separate action | Approved |
+| 18 | DESIGN.md step 5 | The cart button keeps the text "Continue" | Approved for now; rename to the checkout wording in Stage 6, when it leads to a real order |
+| 19 | DESIGN.md step 5 | Shared `Price` and `Notice` components | Approved |
+
+**Still pending owner review:** the S4.3 page decisions, the S4.4 front-end decisions and the S4.6 checkout decisions. They were not part of this review.

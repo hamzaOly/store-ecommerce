@@ -12,6 +12,7 @@ import {
   type ProductDetail,
   type Session,
 } from '../api';
+import { formatKwd } from '../i18n/money';
 import { parseRoute, safeNext } from '../router';
 import { mockApi, renderAt } from '../test/render';
 
@@ -46,6 +47,7 @@ type World = {
   dead: Set<string>;
   refuse?: { status: number; error: string };
   codeOk: boolean;
+  hold?: Promise<void>;
 };
 
 function cartOf(world: World): Cart {
@@ -101,7 +103,7 @@ function world(start: Partial<World> = {}) {
       } else {
         w.lines.set(item[1], quantity);
       }
-      return { body: cartOf(w) };
+      return { body: cartOf(w), wait: method === 'PUT' ? w.hold : undefined };
     }
     if (path === '/api/catalog/products/arabic-coffee') {
       return { body: DETAIL };
@@ -187,7 +189,10 @@ describe('adding to the cart', () => {
     });
     fireEvent.click(add);
     expect(await screen.findByText('أُضيفت إلى السلة.')).toBeInTheDocument();
+    expect(screen.getByTestId('notice')).toHaveClass('text-success');
+    expect(screen.getByTestId('notice-icon')).toHaveTextContent('✓');
     expect(screen.getByRole('link', { name: 'السلة (2)' })).toBeInTheDocument();
+    expect(screen.getByTestId('cart-count')).toHaveTextContent('2');
     fireEvent.change(screen.getByRole('combobox', { name: 'الكمية' }), {
       target: { value: '9' },
     });
@@ -217,9 +222,31 @@ describe('adding to the cart', () => {
     expect(
       await screen.findByText('الكمية المطلوبة غير متوفرة.'),
     ).toBeInTheDocument();
+    expect(screen.getByTestId('notice')).toHaveClass('text-coral');
+    expect(screen.getByTestId('notice')).not.toHaveClass('text-success');
+    expect(screen.getByTestId('notice-icon')).toHaveTextContent('⚠');
     w.refuse = undefined;
     fireEvent.click(screen.getByRole('radio', { name: '1kg' }));
     expect(screen.queryByRole('button', { name: 'أضف إلى السلة' })).toBeNull();
+  });
+});
+
+describe('add button while busy', () => {
+  it('is disabled and marked busy until the cart answers', async () => {
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    world({ hold: gate });
+    renderAt('/p/arabic-coffee');
+    const add = await screen.findByRole('button', { name: 'أضف إلى السلة' });
+    expect(add).toHaveAttribute('aria-busy', 'false');
+    fireEvent.click(add);
+    await waitFor(() => expect(add).toBeDisabled());
+    expect(add).toHaveAttribute('aria-busy', 'true');
+    release();
+    await waitFor(() => expect(add).toBeEnabled());
+    expect(add).toHaveAttribute('aria-busy', 'false');
   });
 });
 
@@ -238,20 +265,22 @@ describe('cart page', () => {
     ).toBeInTheDocument();
     expect(await screen.findByText('No longer for sale')).toBeInTheDocument();
     expect(
-      screen.queryByRole('combobox', { name: 'Quantity of Cardamom' }),
+      screen.queryByRole('group', { name: 'Quantity of Cardamom' }),
     ).toBeNull();
-    const subtotal = screen.getByText('Products subtotal')
-      .parentElement as HTMLElement;
-    expect(within(subtotal).getByText(/KWD\s?2\.500/)).toBeInTheDocument();
-    fireEvent.change(
-      screen.getByRole('combobox', { name: 'Quantity of Arabic coffee' }),
-      {
-        target: { value: '3' },
-      },
+    const summary = screen.getByTestId('summary');
+    expect(within(summary).getByTestId('price').textContent).toBe(
+      formatKwd(2500, 'en'),
     );
-    expect(
-      await within(subtotal).findByText(/KWD\s?3\.750/),
-    ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Increase quantity of Arabic coffee',
+      }),
+    );
+    await waitFor(() =>
+      expect(within(summary).getByTestId('price').textContent).toBe(
+        formatKwd(3750, 'en'),
+      ),
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Remove Cardamom' }));
     await waitFor(() =>
       expect(screen.queryByText('No longer for sale')).toBeNull(),
@@ -269,6 +298,86 @@ describe('cart page', () => {
       ['DELETE', '/api/cart/items/v3', {}],
       ['DELETE', '/api/cart/items/v1', {}],
     ]);
+  });
+
+  it('steps the quantity down and stops at the limits', async () => {
+    const { calls } = world({ lines: new Map([['v1', 2]]) });
+    renderAt('/cart', 'en');
+    const group = await screen.findByRole('group', {
+      name: 'Quantity of Arabic coffee',
+    });
+    const down = within(group).getByRole('button', {
+      name: 'Decrease quantity of Arabic coffee',
+    });
+    const up = within(group).getByRole('button', {
+      name: 'Increase quantity of Arabic coffee',
+    });
+    expect(within(group).getByRole('status')).toHaveTextContent('2');
+    fireEvent.click(down);
+    await waitFor(() =>
+      expect(within(group).getByRole('status')).toHaveTextContent('1'),
+    );
+    expect(down).toBeDisabled();
+    expect(up).toBeEnabled();
+    expect(screen.getByTestId('notice')).toHaveTextContent(
+      'The cart was updated.',
+    );
+    expect(screen.getByTestId('notice')).toHaveClass('text-success');
+    expect(screen.getByTestId('notice-icon')).toHaveTextContent('✓');
+    expect(calls.requests.filter((r) => r.method === 'PUT')).toHaveLength(1);
+    expect(calls.requests.find((r) => r.method === 'PUT')?.body).toEqual({
+      quantity: 1,
+    });
+  });
+
+  it('disables the plus at ten', async () => {
+    world({ lines: new Map([['v1', 10]]) });
+    renderAt('/cart', 'en');
+    const group = await screen.findByRole('group', {
+      name: 'Quantity of Arabic coffee',
+    });
+    expect(
+      within(group).getByRole('button', {
+        name: 'Increase quantity of Arabic coffee',
+      }),
+    ).toBeDisabled();
+    expect(
+      within(group).getByRole('button', {
+        name: 'Decrease quantity of Arabic coffee',
+      }),
+    ).toBeEnabled();
+  });
+
+  it('disables every cart control while a change is pending', async () => {
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    world({ lines: new Map([['v1', 2]]), hold: gate });
+    renderAt('/cart', 'en');
+    const up = await screen.findByRole('button', {
+      name: 'Increase quantity of Arabic coffee',
+    });
+    fireEvent.click(up);
+    await waitFor(() => expect(up).toBeDisabled());
+    expect(
+      screen.getByRole('button', {
+        name: 'Decrease quantity of Arabic coffee',
+      }),
+    ).toBeDisabled();
+    expect(
+      screen.getByRole('button', { name: 'Remove Arabic coffee' }),
+    ).toBeDisabled();
+    release();
+    await waitFor(() => expect(up).toBeEnabled());
+  });
+
+  it('offers a way back to shopping from an empty cart', async () => {
+    world();
+    renderAt('/cart', 'en');
+    const back = await screen.findByRole('link', { name: 'Continue shopping' });
+    expect(back).toHaveAttribute('href', '/');
+    expect(screen.queryByTestId('summary')).toBeNull();
   });
 
   it.each([
