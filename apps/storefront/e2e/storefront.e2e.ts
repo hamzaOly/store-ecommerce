@@ -19,6 +19,28 @@ async function noSideScroll(page: Page) {
   expect(overflow).toBeLessThanOrEqual(0);
 }
 
+async function fallbackText(page: Page): Promise<string[]> {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('DOM.enable');
+  await cdp.send('CSS.enable');
+  const { root } = await cdp.send('DOM.getDocument', { depth: -1 });
+  const { nodeIds } = await cdp.send('DOM.querySelectorAll', {
+    nodeId: root.nodeId,
+    selector: 'header a, h1, main p, [data-testid=price] span',
+  });
+  const missing: string[] = [];
+  for (const nodeId of nodeIds) {
+    const { fonts } = await cdp.send('CSS.getPlatformFontsForNode', { nodeId });
+    const used = fonts.filter((f) => f.glyphCount > 0);
+    if (used.length > 0 && !used.some((f) => f.isCustomFont)) {
+      const { outerHTML } = await cdp.send('DOM.getOuterHTML', { nodeId });
+      missing.push(outerHTML.slice(0, 60));
+    }
+  }
+  await cdp.detach();
+  return missing;
+}
+
 async function english(page: Page) {
   await page.getByRole('button', { name: 'English' }).click();
   await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
@@ -241,7 +263,7 @@ test('performance budget on a throttled phone', async ({
   expect(m.inp).toBeLessThan(200);
 });
 
-test('no sideways scroll at 360 px with the real font cached', async ({
+test('brand font renders on first visit and no sideways scroll at 360 px', async ({
   page,
 }, info) => {
   test.skip(info.project.name !== 'mobile');
@@ -255,13 +277,10 @@ test('no sideways scroll at 360 px with the real font cached', async ({
   ]) {
     await page.goto(path);
     await page.waitForTimeout(800);
-    await page.reload();
-    await page.waitForTimeout(800);
-    const usesFont = await page.evaluate(async () => {
-      await document.fonts.ready;
-      return document.fonts.check('16px "IBM Plex Sans Arabic"', 'ع');
+    expect({ path, fallback: await fallbackText(page) }).toEqual({
+      path,
+      fallback: [],
     });
-    expect({ path, usesFont }).toEqual({ path, usesFont: true });
     await noSideScroll(page);
   }
 });
