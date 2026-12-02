@@ -334,15 +334,31 @@ describe('product page', () => {
     });
     await waitFor(() => expect(title).toHaveFocus());
     expect(screen.getByText('Roasted beans')).toBeInTheDocument();
-    expect(screen.getByText(/KWD\s?1\.250/)).toBeInTheDocument();
+    expect(screen.getByTestId('price').textContent).toBe(formatKwd(1250, 'en'));
     expect(screen.getByText('Available')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('radio', { name: '1kg' }));
-    expect(screen.getByText(/KWD\s?4\.500/)).toBeInTheDocument();
+    expect(screen.getByTestId('price').textContent).toBe(formatKwd(4500, 'en'));
     expect(screen.getByText('Unavailable')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Coffee' })).toHaveAttribute(
       'href',
       '/?category=coffee',
     );
+  });
+
+  it('prints the chosen variant price as one string and colours the stock word', async () => {
+    standardApi();
+    renderAt('/p/arabic-coffee');
+    await screen.findByRole('heading', { level: 1, name: 'قهوة عربية' });
+    expect(screen.getByTestId('price').textContent).toBe(formatKwd(1250, 'ar'));
+    expect(screen.getByTestId('stock')).toHaveTextContent('متوفر');
+    expect(screen.getByTestId('stock')).toHaveClass('text-success');
+    expect(screen.getByRole('button', { name: 'أضف إلى السلة' })).toBeEnabled();
+    fireEvent.click(screen.getByRole('radio', { name: '1kg' }));
+    expect(screen.getByTestId('price').textContent).toBe(formatKwd(4500, 'ar'));
+    expect(screen.getByTestId('stock')).toHaveTextContent('غير متوفر');
+    expect(screen.getByTestId('stock')).toHaveClass('text-subtle');
+    expect(screen.getByTestId('stock')).not.toHaveClass('text-success');
+    expect(screen.queryByRole('button', { name: 'أضف إلى السلة' })).toBeNull();
   });
 
   it('shows the not-found page for an unknown product or path', async () => {

@@ -46,6 +46,7 @@ type World = {
   dead: Set<string>;
   refuse?: { status: number; error: string };
   codeOk: boolean;
+  hold?: Promise<void>;
 };
 
 function cartOf(world: World): Cart {
@@ -101,7 +102,7 @@ function world(start: Partial<World> = {}) {
       } else {
         w.lines.set(item[1], quantity);
       }
-      return { body: cartOf(w) };
+      return { body: cartOf(w), wait: method === 'PUT' ? w.hold : undefined };
     }
     if (path === '/api/catalog/products/arabic-coffee') {
       return { body: DETAIL };
@@ -187,6 +188,8 @@ describe('adding to the cart', () => {
     });
     fireEvent.click(add);
     expect(await screen.findByText('أُضيفت إلى السلة.')).toBeInTheDocument();
+    expect(screen.getByTestId('notice')).toHaveClass('text-success');
+    expect(screen.getByTestId('notice-icon')).toHaveTextContent('✓');
     expect(screen.getByRole('link', { name: 'السلة (2)' })).toBeInTheDocument();
     expect(screen.getByTestId('cart-count')).toHaveTextContent('2');
     fireEvent.change(screen.getByRole('combobox', { name: 'الكمية' }), {
@@ -218,9 +221,31 @@ describe('adding to the cart', () => {
     expect(
       await screen.findByText('الكمية المطلوبة غير متوفرة.'),
     ).toBeInTheDocument();
+    expect(screen.getByTestId('notice')).toHaveClass('text-coral');
+    expect(screen.getByTestId('notice')).not.toHaveClass('text-success');
+    expect(screen.getByTestId('notice-icon')).toHaveTextContent('⚠');
     w.refuse = undefined;
     fireEvent.click(screen.getByRole('radio', { name: '1kg' }));
     expect(screen.queryByRole('button', { name: 'أضف إلى السلة' })).toBeNull();
+  });
+});
+
+describe('add button while busy', () => {
+  it('is disabled and marked busy until the cart answers', async () => {
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    world({ hold: gate });
+    renderAt('/p/arabic-coffee');
+    const add = await screen.findByRole('button', { name: 'أضف إلى السلة' });
+    expect(add).toHaveAttribute('aria-busy', 'false');
+    fireEvent.click(add);
+    await waitFor(() => expect(add).toBeDisabled());
+    expect(add).toHaveAttribute('aria-busy', 'true');
+    release();
+    await waitFor(() => expect(add).toBeEnabled());
+    expect(add).toHaveAttribute('aria-busy', 'false');
   });
 });
 
