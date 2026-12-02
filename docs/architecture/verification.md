@@ -4390,3 +4390,44 @@ Every write records an audit row. Revoking a grant revokes the user's staff sess
 
 **Problems found and fixed on the way:** the first run answered 403 for every keeper movement because `INSERT ... ON CONFLICT DO UPDATE` needs the update privilege on `variant_id`, which `store_app` deliberately lacks; the balance row is now found first and inserted with `ON CONFLICT DO NOTHING`. The test double for reserved stock could not insert a reservation movement (the database allows it only from reservation triggers), so the test sets the reserved column directly as the migrator.
 
+## S5.5 — Prices and product costs — 2026-12-02
+
+**Scope:** migration `20261202130000_price_cost_rules` (registered in the checksum lock); `apps/api/src/admin/pricing-admin.*`; the `costs:edit` permission in `src/authz/permissions.ts`; specs `test/db/price-cost-rules.db-spec.ts`, `test/db/pricing-admin.db-spec.ts` and `src/admin/pricing-admin.input.spec.ts`. Offer costs use the same database rules and are managed with offers in S5.6.
+
+**Database rules:**
+
+| Rule | Trigger | Error |
+|---|---|---|
+| The author of a price, product cost or offer cost must be the acting user (`app.actor_id`); the migrator is exempt | `variant_prices_author`, `product_costs_author`, `supplier_offer_costs_author` | `check_violation`: price or cost author must be app.actor_id |
+| A new version must be later than the latest of the same variant or offer; the migrator may load history out of order | `variant_prices_ordered`, `product_costs_ordered`, `supplier_offer_costs_ordered` | `check_violation`: version must be later than the latest |
+| `costs:edit` exists and is held by the store owner family only | seed rows | none |
+
+**Routes (under `/staff/variants/:id`):**
+
+| Route | Permission | Behaviour |
+|---|---|---|
+| `GET prices`, `POST prices` | `prices:edit` (fresh second factor) | History newest first with the current version marked; a new version takes the server time, so history cannot be backdated; body `amountFils` only |
+| `GET costs` | `costs:read` | Product cost history (store owner and finance) |
+| `POST costs` | `costs:edit` (fresh second factor) | A new product cost version; body `costFils` only |
+
+An unknown variant answers 404, a repeated amount 409 `unchanged`, a version older than one already scheduled 409 `version_conflict`, and bad input 400. Every write records an audit row with the amount and the previous amount. A new price reaches the public catalog at once; no cost value or the word cost appears in the public detail or list responses (tested).
+
+**Adopted by Claude, approved by the owner under the 2026-12-02 standing approval:**
+- `costs:edit` is granted to the store owner family only and needs a fresh second factor, like `prices:edit`. Other roles can be granted it later by the owner.
+- Amounts are whole fils from 1 to 1,000,000,000 (one million KWD), a sanity limit and not a business value; a price of zero is refused.
+- Prices and costs always start at the server time; scheduled future prices are not offered through the API (the database still accepts them from the migrator).
+- A repeated amount is refused so history holds real changes only.
+- The two older specs (`orders` and `suppliers`) now set the acting user before inserting a price or cost as `store_app`, because the author rule is new approved behaviour.
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Prettier, lint, `nest build` | Clean; 0 warnings; build exit 0 |
+| T2 | Rule spec and HTTP spec on a fresh disposable database | 5 and 7 passed: author and order rules for all three tables, per-variant and per-offer isolation, migrator exemption, seeded permission; 401 and 403 matrix, versions and the public catalog, costs hidden from the public API, 12 bad inputs, stale second factor (a session inserted with an old second-factor time), scheduled version conflict, concurrent changes keep strictly increasing history |
+| T3 | Validator unit spec | 2 passed |
+| T4 | Whole suite | Unit 107, e2e 4, DB 33 files and 521 passed (509 before) |
+| N1 | Each of the six triggers dropped in turn | Each drop failed 1 test; restored: 5 passed |
+| M1 | 7 mutations of the trigger bodies | 5 killed at first; the two survivors (ordering not isolated per variant and per offer) exposed a missing test, which was added, and both are killed |
+| M2 | 16 mutations of the service, controller and validator | 15 killed at first; the version conflict reason survived, a deterministic scheduled-version test was added and it is killed |
+
+**Problems found and fixed on the way:** the database refuses to move a session's second-factor time backwards and refuses a staff session whose factor is older than its creation, so the stale-factor test inserts a whole backdated session directly. The author rule broke two older specs that inserted prices without an acting user; they now set it.
+
