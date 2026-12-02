@@ -5,6 +5,7 @@ import { useLocale } from '../i18n/locale';
 import type { MessageKey } from '../i18n/messages';
 import { Notice } from '../Notice';
 import { Price } from '../Price';
+import { PRIMARY, SECONDARY } from '../ui';
 import { Link, useRouter } from '../router';
 import { useStore } from '../store';
 
@@ -123,10 +124,7 @@ export function CartPage() {
         <div className="mt-4">
           <p>{t('cart.empty')}</p>
           <p className="mt-6">
-            <Link
-              to="/"
-              className="inline-flex min-h-11 items-center rounded-md border border-reef bg-surface px-4 text-reef focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-reef"
-            >
+            <Link to="/" className={SECONDARY}>
               {t('cart.keepShopping')}
             </Link>
           </p>
@@ -227,7 +225,7 @@ export function CartPage() {
               type="button"
               onClick={proceed}
               disabled={cart.itemCount === 0 || session.status === 'loading'}
-              className="h-12 rounded-md bg-reef px-6 font-semibold text-surface transition-colors duration-150 hover:bg-reef-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-reef enabled:active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 lg:mt-4 lg:w-full"
+              className={`${PRIMARY} lg:mt-4 lg:w-full`}
             >
               {t('cart.continue')}
             </button>

@@ -243,6 +243,15 @@ describe('checkout page', () => {
     const area = screen.getByRole('textbox', { name: 'Area' });
     expect(area).toHaveAttribute('aria-invalid', 'true');
     expect(area).toHaveAccessibleDescription('This field is required.');
+    const errors = screen.getAllByTestId('field-error');
+    expect(errors).toHaveLength(4);
+    for (const error of errors) {
+      expect(error).toHaveClass('text-coral');
+      expect(error).toHaveTextContent('⚠');
+    }
+    expect(
+      screen.getByRole('textbox', { name: 'Avenue (optional)' }),
+    ).toHaveAttribute('aria-invalid', 'false');
     expect(screen.queryByTestId('message-preview')).toBeNull();
     const fill = (name: string, value: string) =>
       fireEvent.change(screen.getByRole('textbox', { name }), {
@@ -254,6 +263,8 @@ describe('checkout page', () => {
     fill('House or building', '12');
     fireEvent.click(screen.getByRole('button', { name: 'Review order' }));
     const preview = await screen.findByTestId('message-preview');
+    expect(area).toHaveAttribute('aria-invalid', 'false');
+    expect(screen.queryByTestId('field-error')).toBeNull();
     expect(preview.textContent).toContain(FINANCE_TEXT.en.delivery);
     expect(preview.textContent).toContain(FINANCE_TEXT.en.fee);
     expect(preview.textContent).not.toContain('Secret Street');
