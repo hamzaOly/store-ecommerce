@@ -40,6 +40,9 @@ export function mapError(error: unknown, rules: Rule[] = []): never {
   if (code === '23514') {
     throw invalid();
   }
+  if (code === '22003') {
+    throw conflict('out_of_range');
+  }
   if (code === '23503') {
     throw conflict('reference_missing');
   }
