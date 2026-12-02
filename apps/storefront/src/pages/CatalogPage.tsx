@@ -2,7 +2,7 @@ import { api, SORTS, type ListQuery, type Sort } from '../api';
 import { PageHeading } from '../Heading';
 import { useLocale } from '../i18n/locale';
 import type { MessageKey } from '../i18n/messages';
-import { formatKwd } from '../i18n/money';
+import { kwdParts } from '../i18n/money';
 import { Link, listHref, useRouter } from '../router';
 import { useLoad } from '../useLoad';
 
@@ -72,27 +72,43 @@ export function CatalogPage({ query }: { query: ListQuery }) {
         )}
         {state.status === 'ready' && state.data.items.length > 0 && (
           <>
-            <ul className="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-3">
+            <ul className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 md:grid-cols-4 lg:grid-cols-5 lg:gap-4 xl:grid-cols-6">
               {state.data.items.map((item) => (
                 <li key={item.slug}>
                   <Link
                     to={`/p/${item.slug}`}
-                    className="block rounded border border-line p-3 hover:border-reef focus-visible:outline-2 focus-visible:outline-reef"
+                    className="block h-full rounded-md border border-line bg-surface p-2 hover:border-reef focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-reef"
                   >
                     <div
                       aria-hidden="true"
-                      className="mb-3 aspect-square rounded bg-muted"
+                      data-testid="image"
+                      className={`mb-2 aspect-square rounded-sm bg-muted ${item.available ? '' : 'opacity-50'}`}
                     />
-                    <span className="block font-semibold">
+                    <span className="line-clamp-2 block min-h-[2lh] text-title-sm font-semibold">
                       {locale === 'ar' ? item.nameAr : item.nameEn}
                     </span>
-                    <span className="mt-1 block text-sm">
-                      {t('catalog.from', {
-                        price: formatKwd(item.priceFils, locale),
-                      })}
+                    <span className="mt-1 block text-caption text-subtle">
+                      {t('catalog.fromLabel')}
                     </span>
+                    <bdi
+                      data-testid="price"
+                      className="block text-price font-bold tabular-nums"
+                    >
+                      {kwdParts(item.priceFils, locale).map((part, i) => (
+                        <span
+                          key={i}
+                          className={
+                            part.currency
+                              ? 'text-caption font-normal'
+                              : undefined
+                          }
+                        >
+                          {part.text}
+                        </span>
+                      ))}
+                    </bdi>
                     {!item.available && (
-                      <span className="mt-1 block text-sm text-subtle">
+                      <span className="block text-caption text-subtle">
                         {t('catalog.unavailable')}
                       </span>
                     )}

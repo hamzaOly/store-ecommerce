@@ -47,7 +47,7 @@ export function CategoryBar() {
       aria-label={t('catalog.categories')}
       className="border-b border-line bg-surface"
     >
-      <ul className="mx-auto flex max-w-6xl overflow-x-auto px-4">
+      <ul className="mx-auto flex max-w-7xl overflow-x-auto px-4 sm:px-6 lg:px-8">
         <li>
           <Link
             to={href(undefined)}
@@ -77,7 +77,7 @@ export function CategoryBar() {
       </ul>
       {top !== undefined && children.length > 0 && (
         <div data-testid="subcategories" className="border-t border-line">
-          <ul className="mx-auto flex max-w-6xl overflow-x-auto px-4">
+          <ul className="mx-auto flex max-w-7xl overflow-x-auto px-4 sm:px-6 lg:px-8">
             <li>
               <Link
                 to={href(top.slug)}

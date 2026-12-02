@@ -6,6 +6,7 @@ import {
   within,
 } from '@testing-library/react';
 import type { ProductDetail, ProductPage } from '../api';
+import { formatKwd } from '../i18n/money';
 import { parseList, parseRoute } from '../router';
 import { mockApi, renderAt } from '../test/render';
 
@@ -111,6 +112,15 @@ describe('catalog page', () => {
       'غير متوفر',
     );
     expect(coffee).not.toHaveTextContent('غير متوفر');
+    expect(within(coffee).getByTestId('price').textContent).toBe(
+      formatKwd(1250, 'ar'),
+    );
+    expect(within(coffee).getByTestId('image')).not.toHaveClass('opacity-50');
+    expect(
+      within(screen.getByRole('link', { name: /شاي أخضر/ })).getByTestId(
+        'image',
+      ),
+    ).toHaveClass('opacity-50');
     expect(screen.getByText('2 منتج')).toBeInTheDocument();
     expect(productCalls(calls)).toEqual([
       '/api/catalog/products?sort=newest&page=1',

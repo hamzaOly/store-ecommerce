@@ -27,7 +27,7 @@ export function App() {
         {t('app.skip')}
       </a>
       <header className="sticky top-0 z-10 bg-lagoon text-ink">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-2 gap-y-2 px-4 py-2 lg:flex-nowrap lg:gap-x-4">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-2 gap-y-2 px-4 py-2 sm:px-6 lg:px-8 lg:flex-nowrap lg:gap-x-4">
           <Link
             to="/"
             className="flex min-h-11 items-center gap-2 rounded-md text-xl font-bold focus-visible:outline-2 focus-visible:outline-reef"
@@ -97,7 +97,7 @@ export function App() {
       <p role="note" className="bg-muted px-4 py-1.5 text-center text-sm">
         {t('home.notice')}
       </p>
-      <main id="main" className="mx-auto max-w-6xl px-4 py-6">
+      <main id="main" className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
         {route.name === 'list' && <CatalogPage query={route.query} />}
         {route.name === 'product' && (
           <ProductPage key={route.slug} slug={route.slug} />
