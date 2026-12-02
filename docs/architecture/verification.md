@@ -4122,3 +4122,25 @@ The testing, backup and commit rules are unchanged. Local tool permissions now a
 | M1 | `prisma migrate status` on `store_dev` | 30 migrations found; `Database schema is up to date!` |
 | S1 | `npm run db:seed-demo -- --synthetic` on the owner's stack | Exit 0; `demo products already present; nothing changed` |
 | V1 | Catalog API after S1 | `total: 30`; categories `demo-coffee`, `demo-drinks`, `demo-pantry` and `demo-tea` |
+
+## DESIGN.md step 6: forms — 2026-12-02
+
+**Branch:** `stage-4/design-forms`, created from `origin/main` at `e7bc94e`. Commit `708ac24`. The owner approved the plan, the commit and the push.
+
+| Step | Commit | Scope | Owner decisions |
+|---|---|---|---|
+| 6 | `708ac24` | Sign-in, phone verification (OTP) and checkout forms from DESIGN.md 7.10: 48 px fields with the 3:1 field border, 16 px text and a reef focus outline; labels above fields; a wrong phone or code marks only that field `aria-invalid` with a coral border and shows the error under it with a warning icon, linked through `aria-describedby`; general errors stay at the top; Google and Apple stay disabled as secondary buttons; checkout choice cards for pickup and delivery, the new field and error style, a muted fee panel and shared prices; shared `LABEL`, `FIELD`, `PRIMARY`, `SECONDARY` and `CHOICE` classes and a `FieldError` component; body text 15 px while inputs stay at 16 px | None needed; the fee note, the Finance WhatsApp message and every checkout text are unchanged |
+
+**Evidence:** Prettier, lint and `tsc` clean; Vitest 57 passed (56 before, one new sign-in test plus additions to the checkout test); mutation checks 11/11 killed; first-page JS 69.5 KiB gzip; Playwright 10 passed (2 mobile-only skipped) with axe clean and no sideways scroll at 360 px; throttled phone LCP 1896 ms, CLS 0.000, INP 64 ms (limit 2500 ms). Screenshots checked on a phone in Arabic: sign-in with a wrong phone, the code step with a wrong code, and the delivery checkout with missing address fields after a real development sign-in.
+
+**Problems found and fixed on the way:**
+- The first screenshot showed the phone and code errors above the label, not under the field, against the approved plan. They now appear under the field, and a test checks the position (mutations F9 and F10 killed).
+- The plus sign of the phone number in the code hint moved to the end of the number in right-to-left text. The number is now isolated with left-to-right isolate marks, as DESIGN.md section 8 requires, and a test checks it (mutation F11 killed). The wording did not change.
+- One mutation (a phone error shown for any error) survived at first because the test caught the moment the error is cleared at the start of sending. The test now waits for the rate-limit message first, and the mutation is killed.
+- Two mistakes in new tests, not in the code: the Avenue field's accessible name is "Avenue (optional)", and the delivery option's accessible name in the screenshot script was guessed wrong. Both were corrected.
+
+### Step 6 notes for owner review
+
+- **Adopted by Claude, pending owner review:** the 15 px body text applies to every page, not only the forms; the new shared classes replace copies in the product, cart, sign-in and checkout pages; a phone or code error is shown under its field and general errors at the top.
+- **Not changed:** the "Confirm order" button keeps its text and stays disabled until Stage 6 of the plan; renaming it to the Send-on-WhatsApp wording in DESIGN.md is an owner decision.
+- **Observation:** a full-page screenshot of the long checkout shows the sticky header in the middle of the page; this comes from capturing the whole page and is not a layout fault.
