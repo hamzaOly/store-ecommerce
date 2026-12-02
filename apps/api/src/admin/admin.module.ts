@@ -4,9 +4,12 @@ import { AuthModule } from '../auth/auth.module.js';
 import { AuthzService } from '../authz/authz.service.js';
 import { PermissionGuard } from '../authz/permission.guard.js';
 import { DatabaseModule } from '../database/database.module.js';
+import { ImagesModule } from '../images/images.module.js';
 import { StaffSessionGuard } from '../staff/staff-session.guard.js';
 import { CatalogAdminController } from './catalog-admin.controller.js';
 import { CatalogAdminService } from './catalog-admin.service.js';
+import { ImageAdminController } from './image-admin.controller.js';
+import { ImageAdminService } from './image-admin.service.js';
 import { InventoryAdminController } from './inventory-admin.controller.js';
 import { InventoryAdminService } from './inventory-admin.service.js';
 import { PricingAdminController } from './pricing-admin.controller.js';
@@ -17,13 +20,14 @@ import { WarehouseAdminController } from './warehouse-admin.controller.js';
 import { WarehouseAdminService } from './warehouse-admin.service.js';
 
 @Module({
-  imports: [DatabaseModule, AuthModule, AuditModule],
+  imports: [DatabaseModule, AuthModule, AuditModule, ImagesModule],
   controllers: [
     CatalogAdminController,
     WarehouseAdminController,
     InventoryAdminController,
     PricingAdminController,
     SupplierAdminController,
+    ImageAdminController,
   ],
   providers: [
     StaffSessionGuard,
@@ -34,6 +38,7 @@ import { WarehouseAdminService } from './warehouse-admin.service.js';
     InventoryAdminService,
     PricingAdminService,
     SupplierAdminService,
+    ImageAdminService,
   ],
 })
 export class AdminModule {}
