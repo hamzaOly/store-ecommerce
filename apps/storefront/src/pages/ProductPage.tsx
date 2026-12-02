@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { api, cartApi, type Variant } from '../api';
 import { PageHeading } from '../Heading';
 import { useLocale } from '../i18n/locale';
-import { kwdParts } from '../i18n/money';
+import { Notice } from '../Notice';
+import { Price } from '../Price';
 import { Link, listHref } from '../router';
 import type { MessageKey } from '../i18n/messages';
 import { useStore } from '../store';
@@ -101,21 +102,10 @@ export function ProductPage({ slug }: { slug: string }) {
           <dl className="mt-6">
             <dt className="text-sm text-subtle">{t('product.price')}</dt>
             <dd aria-live="polite">
-              <bdi
-                data-testid="price"
-                className="text-price-lg font-bold tabular-nums"
-              >
-                {kwdParts(selected.priceFils, locale).map((part, i) => (
-                  <span
-                    key={i}
-                    className={
-                      part.currency ? 'text-caption font-normal' : undefined
-                    }
-                  >
-                    {part.text}
-                  </span>
-                ))}
-              </bdi>
+              <Price
+                fils={selected.priceFils}
+                className="text-price-lg font-bold"
+              />
             </dd>
             <dd
               data-testid="stock"
@@ -185,20 +175,7 @@ export function ProductPage({ slug }: { slug: string }) {
             </button>
           </form>
         )}
-        <p
-          aria-live="polite"
-          data-testid="notice"
-          className={`mt-2 flex min-h-6 items-center gap-1 text-caption ${notice === 'cart.added' ? 'text-success' : 'text-coral'}`}
-        >
-          {notice !== null && (
-            <>
-              <span aria-hidden="true" data-testid="notice-icon">
-                {notice === 'cart.added' ? '✓' : '⚠'}
-              </span>
-              {t(notice)}
-            </>
-          )}
-        </p>
+        <Notice message={notice} />
         <p className="mt-6">
           <Link
             to="/"

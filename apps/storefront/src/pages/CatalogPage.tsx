@@ -2,7 +2,7 @@ import { api, SORTS, type ListQuery, type Sort } from '../api';
 import { PageHeading } from '../Heading';
 import { useLocale } from '../i18n/locale';
 import type { MessageKey } from '../i18n/messages';
-import { kwdParts } from '../i18n/money';
+import { Price } from '../Price';
 import { Link, listHref, useRouter } from '../router';
 import { useLoad } from '../useLoad';
 
@@ -90,23 +90,10 @@ export function CatalogPage({ query }: { query: ListQuery }) {
                     <span className="mt-1 block text-caption text-subtle">
                       {t('catalog.fromLabel')}
                     </span>
-                    <bdi
-                      data-testid="price"
-                      className="block text-price font-bold tabular-nums"
-                    >
-                      {kwdParts(item.priceFils, locale).map((part, i) => (
-                        <span
-                          key={i}
-                          className={
-                            part.currency
-                              ? 'text-caption font-normal'
-                              : undefined
-                          }
-                        >
-                          {part.text}
-                        </span>
-                      ))}
-                    </bdi>
+                    <Price
+                      fils={item.priceFils}
+                      className="block text-price font-bold"
+                    />
                     {!item.available && (
                       <span className="block text-caption text-subtle">
                         {t('catalog.unavailable')}

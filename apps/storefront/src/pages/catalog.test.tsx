@@ -115,6 +115,13 @@ describe('catalog page', () => {
     expect(within(coffee).getByTestId('price').textContent).toBe(
       formatKwd(1250, 'ar'),
     );
+    const parts = [...within(coffee).getByTestId('price').children];
+    const currency = parts.filter((p) => /د\.ك/.test(p.textContent ?? ''));
+    expect(currency).toHaveLength(1);
+    expect(currency[0]).toHaveClass('text-caption');
+    for (const part of parts.filter((p) => !currency.includes(p))) {
+      expect(part).not.toHaveClass('text-caption');
+    }
     expect(within(coffee).getByTestId('image')).not.toHaveClass('opacity-50');
     expect(
       within(screen.getByRole('link', { name: /شاي أخضر/ })).getByTestId(

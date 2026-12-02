@@ -103,9 +103,7 @@ test('browse to cart with a secure cart cookie', async ({ page, context }) => {
   await expect(
     page.getByRole('heading', { level: 1, name: 'سلة التسوق' }),
   ).toBeVisible();
-  await page
-    .getByRole('combobox', { name: 'كمية قهوة عربية' })
-    .selectOption('3');
+  await page.getByRole('button', { name: 'زيادة كمية قهوة عربية' }).click();
   await expect(page.getByText('تم تحديث السلة.')).toBeVisible();
   await expect(page.getByRole('link', { name: 'السلة (3)' })).toBeVisible();
   await noViolations(page);
