@@ -4183,3 +4183,22 @@ The testing, backup and commit rules are unchanged. Local tool permissions now a
 **Not changed:** API phone validation, migrations, OTP rate limits and sender, the Finance and Sales numbers, delivery (Kuwait only), and no new dependency.
 
 **Still open:** the SMS pumping exposure of international numbers (Stage 14, with the OTP vendor choice) and the Kuwait legal and privacy review of collecting numbers from other countries (Stage 14).
+
+## Owner approval of the remaining adopted decisions — 2026-12-02
+
+**Decision (owner, 2026-12-02, in the standing approval for the phone work):** the decisions below, still marked "adopted by Claude, pending owner review", are approved as recommended. They are no longer pending owner review. This continues the approval of 19 decisions recorded earlier on 2026-12-02.
+
+| # | Source | Decisions approved as recommended |
+|---|---|---|
+| 20 | S4.3, Catalog UI | The catalog at `/` with search, sort, product cards and pagination, and a product page at `/p/<slug>`; any other path shows the not-found page; the card price reads "From" the lowest current variant price; grey placeholders until Stage 5; the draft screen texts in both languages. Later design steps replaced the category list with the category bar |
+| 21 | S4.5, Cart, sign-in and phone verification UI (the S4.4 front-end decisions) | Add to cart takes the chosen quantity (1 to 10) on top of what is in the cart, capped at 10, for an available option only; the header shows the cart count and sign in or sign out; the cart page shows lines, unit prices, line totals, removal, lines no longer for sale and the products subtotal with a note that pickup or delivery details come next (the quantity menu became a stepper in design step 5); continue goes to sign-in, phone verification or checkout by session state; the sign-in page has a phone step and a 6-digit code step (country codes were opened on 2026-12-02); Google and Apple stay disabled with "not available yet" until Stage 13; phone verification uses the phone endpoints; the draft screen texts |
+| 22 | S4.6, Checkout presentation | Office pickup is the default and its note says the sales team will contact the customer; delivery asks for a Kuwait address with area, block, street and house or building required and the other fields optional, with the recorded length limits, kept in page state only and never in the browser storage or the WhatsApp message; the delivery notes say that the finance team will ask for the map location after confirmation and that the order ships in one delivery once every item is ready; the review step shows the summary, the products subtotal and a preview of the Finance message; what the message contains (a reference placeholder, the first five items and "and N more", the products-only KWD total, pickup or delivery, the fee note for delivery only) and what it never contains (name, address, location, wallet details, OTP, tokens, internal ids); a `wa.me` link is built only for an E.164 number |
+| 23 | DESIGN.md step 6 notes | The 15 px body text applies to every page while inputs stay at 16 px; the shared `LABEL`, `FIELD`, `PRIMARY`, `SECONDARY` and `CHOICE` classes and the `FieldError` component replace copies; a phone or code error is shown under its field and general errors at the top |
+
+**Not approved here, as the owner instructed:**
+- **The Finance WhatsApp number:** none is configured, so no WhatsApp link is shown. The owner still has to provide it.
+- **The "Confirm order" button rename:** the button keeps its text and stays disabled until the real order exists; renaming it to the Send-on-WhatsApp wording from DESIGN.md remains an owner decision.
+- **The delivery fee notice and the Finance message template wording:** they are outside this approval. The owner already approved both on 2026-12-01 as version `owner-2026-12-01` (rows 1 and 2 of "Owner decisions on S4.5 and S4.6 open items"), subject to the Kuwait legal review in Stage 14. The S4.6 paragraph above that still calls them a draft (`draft-2026-12-01`) is superseded by that later decision, and the code constant is `owner-2026-12-01`.
+
+**Still open for owner review:** the adopted choices in "Phone numbers from any country" (the trunk zero rule, no per-country validation except Kuwait, and `00` read as international).
+
