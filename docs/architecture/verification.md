@@ -4431,3 +4431,41 @@ An unknown variant answers 404, a repeated amount 409 `unchanged`, a version old
 
 **Problems found and fixed on the way:** the database refuses to move a session's second-factor time backwards and refuses a staff session whose factor is older than its creation, so the stale-factor test inserts a whole backdated session directly. The author rule broke two older specs that inserted prices without an acting user; they now set it.
 
+## S5.6 — Suppliers, offers and freshness — 2026-12-02
+
+**Scope:** migration `20261202140000_supplier_freshness` (registered in the checksum lock); `apps/api/src/admin/supplier-admin.*`; specs `test/db/supplier-freshness.db-spec.ts`, `test/db/supplier-admin.db-spec.ts` and `src/admin/supplier-admin.input.spec.ts`.
+
+**Database:**
+- **`supplier_availability_observations`** (new, append-only): offer, status (`AVAILABLE`, `PARTIAL`, `UNAVAILABLE`, `UNKNOWN`), a quantity only for `PARTIAL`, `observed_at`, an explicit `valid_until`, a unique operation key, an optional note and the author. Checks: quantity rule, `valid_until` after `observed_at`, text lengths. A trigger refuses (except for the migrator): an author other than the acting user, an observation in the future, one that is already expired, and one that is not later than the latest for the same offer. The trigger locks the offer row first, so two writers cannot both pass the order check; a direct two-connection test proves it.
+- **`supplier_offer_costs.valid_until`** (new column, checked against `valid_from`); a cost without one is treated as stale.
+- **`offer_eligibility(offer, at)`** returns `eligible` and a reason in this order: `offer_missing`, `offer_inactive`, `supplier_inactive`, `variant_not_sourced` (archived or warehouse-only), `no_availability`, `availability_stale` (its window ends at or before the time), `unavailable` (`UNAVAILABLE` or `UNKNOWN`), `no_cost`, `cost_stale`, `eligible`. Only observations and costs that started at or before the time count.
+
+**Routes (under `/staff`):**
+
+| Route | Permission | Behaviour |
+|---|---|---|
+| `GET` and `POST suppliers`, `PATCH suppliers/:id` | `config:edit` | Suppliers start inactive; versioned by `expectedUpdatedAt`; duplicate codes 409 `code_taken` |
+| `POST suppliers/:id/offers`, `GET offers`, `GET offers/:id` (optional `at`), `PATCH offers/:id` | `config:edit` | Offers start inactive; one offer per supplier and variant and per supplier SKU; activation on a warehouse-only variant answers 409 `mode_conflict`; the single offer view includes the eligibility and no cost value |
+| `GET` and `POST offers/:id/availability` | `catalog:edit` | An observation answers 201, or 200 with `replayed: true` for the same key and payload; a different payload, window or actor under the key answers 409 `operation_key_conflict`; 409 `observation_future`, `observation_expired` or `observation_out_of_order` |
+| `GET offers/:id/costs`; `POST offers/:id/costs` | `costs:read`; `costs:edit` | A cost version with a required `validUntil` in the future (409 `cost_expired` otherwise) and the rules from S5.5 |
+
+**Adopted by Claude, approved by the owner under the 2026-12-02 standing approval:**
+- No freshness window is invented: every observation and cost carries its own `valid_until`, and stale or missing data makes an offer not eligible. The owner's operational values (Q16: freshness TTL and confirmation windows) stay open.
+- Observations are recorded with `catalog:edit` (the store owner today); supplier operations staff can be given it later by the owner.
+- `UNKNOWN` counts as not available; `PARTIAL` counts as available.
+- Observations never reduce or reserve warehouse stock, and the public catalog does not yet use eligibility (that belongs to the Stage 6 checkout rules).
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Prettier, lint, `nest build` | Clean; 0 warnings; build exit 0 |
+| T2 | Freshness DB spec on a fresh disposable database | 11 passed: refusals (author, future, expired, order, quantity, window, replayed key), append-only, migrator exemption, cost window, every eligibility reason and its edges, per-offer ordering, two-writer lock |
+| T3 | Supplier HTTP spec | 7 passed: 401 and 403 matrix; suppliers; offers and mode rule; observations and replay; concurrent observations (one winner, every response 201 or 409); costs; eligibility step by step |
+| T4 | Validator unit spec | 4 passed |
+| T5 | Whole suite | Unit 111, e2e 4, DB 35 files and 539 passed (521 before) |
+| N1 | Each trigger dropped in turn | Each drop failed a test |
+| M1 | 15 mutations of the observation trigger and the eligibility function | 12 killed at first; the three survivors (per-offer ordering, cost window edge, a cost that starts later) exposed missing tests, which were added and all are killed |
+| M2 | 25 mutations of the service, controller and validators | 22 killed at first; two survivors (replay with another actor or window) got tests and are killed; the lead time limit anchor matched twice and was rerun on both; one (`catalog:edit` against `config:edit` on a list route) is equivalent today because no role holds one without the other |
+| M3 | The row lock inside the trigger | Survived through the API (the service locks the same row), so a direct two-connection test was added and the mutation is killed |
+
+**Problems found and fixed on the way:** the first concurrency run showed `TransactionWriteConflict` (a lock upgrade deadlock) because the service took a shared lock on the offer and the trigger then asked for an exclusive one; the service now takes the exclusive lock first. The race test had also accepted any status other than 201 and 409, so it now requires every response to be 201 or 409. Two test fixtures were wrong (an offer on a warehouse-only variant cannot be active by design, and the window check is unreachable for non-migrator writers because the expired rule fires first).
+
