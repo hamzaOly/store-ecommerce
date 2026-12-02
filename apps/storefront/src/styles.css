@@ -150,3 +150,16 @@ html {
     scroll-padding-bottom: 0;
   }
 }
+
+@layer base {
+  body {
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+  }
+
+  input,
+  select,
+  textarea {
+    font-size: 1rem;
+  }
+}

@@ -420,7 +420,9 @@ describe('sign-in', () => {
     fireEvent.change(phone, { target: { value: '5000 0000' } });
     fireEvent.click(screen.getByRole('button', { name: 'أرسل الرمز' }));
     const code = await screen.findByRole('textbox', { name: 'رمز التحقق' });
-    expect(screen.getByText(/\+96550000000/)).toBeInTheDocument();
+    expect(screen.getByText(/\+96550000000/).textContent).toContain(
+      '\u2066+96550000000\u2069',
+    );
     fireEvent.change(code, { target: { value: '12345' } });
     fireEvent.click(screen.getByRole('button', { name: 'تحقّق' }));
     expect(
@@ -455,6 +457,47 @@ describe('sign-in', () => {
     expect(calls.requests.slice(after).map((r) => r.path)).toEqual(
       expect.arrayContaining(['/api/auth/session', '/api/cart']),
     );
+  });
+
+  it('marks the phone or code field that is wrong, and only that field', async () => {
+    const { w } = world({ codeOk: false });
+    renderAt('/sign-in?next=%2F');
+    const phone = await screen.findByRole('textbox', { name: 'رقم الهاتف' });
+    expect(phone).toHaveAttribute('aria-invalid', 'false');
+    fireEvent.change(phone, { target: { value: '1234' } });
+    fireEvent.click(screen.getByRole('button', { name: 'أرسل الرمز' }));
+    await waitFor(() => expect(phone).toHaveAttribute('aria-invalid', 'true'));
+    expect(phone).toHaveAccessibleDescription(/أدخل رقماً كويتياً من 8 أرقام\./);
+    const error = screen.getByTestId('field-error');
+    expect(error).toHaveClass('text-coral');
+    expect(error).toHaveTextContent('⚠');
+    const after = (a: Element, b: Element) =>
+      Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(after(phone, error)).toBe(true);
+    w.refuse = { status: 429, error: 'rate_limited' };
+    fireEvent.change(phone, { target: { value: '5000 0000' } });
+    fireEvent.click(screen.getByRole('button', { name: 'أرسل الرمز' }));
+    expect(
+      await screen.findByText('طلبات كثيرة. حاول مرة أخرى لاحقاً.'),
+    ).toBeInTheDocument();
+    expect(phone).toHaveAttribute('aria-invalid', 'false');
+    expect(phone).not.toHaveAccessibleDescription(/أدخل رقماً/);
+    expect(after(screen.getByTestId('field-error'), phone)).toBe(true);
+    w.refuse = undefined;
+    fireEvent.click(screen.getByRole('button', { name: 'أرسل الرمز' }));
+    const code = await screen.findByRole('textbox', { name: 'رمز التحقق' });
+    expect(code).toHaveAttribute('aria-invalid', 'false');
+    fireEvent.change(code, { target: { value: '12345' } });
+    fireEvent.click(screen.getByRole('button', { name: 'تحقّق' }));
+    await waitFor(() => expect(code).toHaveAttribute('aria-invalid', 'true'));
+    expect(code).toHaveAccessibleDescription(/أدخل رمزاً من 6 أرقام\./);
+    expect(after(code, screen.getByTestId('field-error'))).toBe(true);
+    fireEvent.change(code, { target: { value: '123456' } });
+    fireEvent.click(screen.getByRole('button', { name: 'تحقّق' }));
+    expect(
+      await screen.findByText('الرمز غير صحيح أو منتهي.'),
+    ).toBeInTheDocument();
+    expect(code).toHaveAttribute('aria-invalid', 'true');
   });
 
   it('shows the rate limit message and keeps Google and Apple disabled', async () => {

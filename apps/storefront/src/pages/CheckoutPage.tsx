@@ -3,9 +3,11 @@ import { FINANCE_TEXT, financeMessage, type Method } from '../checkout/message';
 import { PageHeading } from '../Heading';
 import { useLocale } from '../i18n/locale';
 import type { MessageKey } from '../i18n/messages';
-import { formatKwd } from '../i18n/money';
+import { FieldError } from '../FieldError';
 import { Link } from '../router';
+import { Price } from '../Price';
 import { useStore } from '../store';
+import { CHOICE, FIELD, LABEL, PRIMARY, SECONDARY } from '../ui';
 
 const FIELDS = [
   { name: 'area', max: 60, required: true },
@@ -70,7 +72,7 @@ export function CheckoutPage() {
         <PageHeading>{t('checkout.title')}</PageHeading>
         <p className="mt-3">{t('checkout.needSignIn')}</p>
         <p className="mt-6">
-          <Link to={target} className="underline">
+          <Link to={target} className={SECONDARY}>
             {session.status === 'signedIn'
               ? t('verify.title')
               : t('account.signIn')}
@@ -86,7 +88,7 @@ export function CheckoutPage() {
         <PageHeading>{t('checkout.title')}</PageHeading>
         <p className="mt-3">{t('cart.empty')}</p>
         <p className="mt-6">
-          <Link to="/cart" className="underline">
+          <Link to="/cart" className={SECONDARY}>
             {t('cart.title')}
           </Link>
         </p>
@@ -115,24 +117,28 @@ export function CheckoutPage() {
       <form onSubmit={review} noValidate className="mt-6">
         <fieldset>
           <legend className="mb-2 font-semibold">{t('checkout.method')}</legend>
-          {(['PICKUP', 'DELIVERY'] as const).map((m) => (
-            <label key={m} className="flex min-h-11 items-center gap-2">
-              <input
-                type="radio"
-                name="method"
-                value={m}
-                checked={method === m}
-                onChange={() => {
-                  setMethod(m);
-                  setReviewing(false);
-                }}
-              />
-              {m === 'PICKUP' ? t('checkout.pickup') : t('checkout.delivery')}
-            </label>
-          ))}
+          <div className="flex flex-wrap gap-2">
+            {(['PICKUP', 'DELIVERY'] as const).map((m) => (
+              <label key={m} className={CHOICE}>
+                <input
+                  type="radio"
+                  name="method"
+                  value={m}
+                  checked={method === m}
+                  onChange={() => {
+                    setMethod(m);
+                    setReviewing(false);
+                  }}
+                />
+                {m === 'PICKUP' ? t('checkout.pickup') : t('checkout.delivery')}
+              </label>
+            ))}
+          </div>
         </fieldset>
         {method === 'PICKUP' ? (
-          <p className="mt-4 text-sm text-subtle">{t('checkout.pickupNote')}</p>
+          <p className="mt-4 text-caption text-subtle">
+            {t('checkout.pickupNote')}
+          </p>
         ) : (
           <>
             <fieldset className="mt-6 grid gap-4 sm:grid-cols-2">
@@ -147,7 +153,7 @@ export function CheckoutPage() {
                     key={field.name}
                     className={field.name === 'notes' ? 'sm:col-span-2' : ''}
                   >
-                    <label htmlFor={id} className="block text-sm">
+                    <label htmlFor={id} className={LABEL}>
                       {t(`checkout.field.${field.name}` as MessageKey)}
                     </label>
                     <input
@@ -167,12 +173,10 @@ export function CheckoutPage() {
                         });
                         setReviewing(false);
                       }}
-                      className="mt-1 min-h-11 w-full rounded border border-line px-3"
+                      className={`${FIELD} mt-1`}
                     />
                     {problem !== undefined && (
-                      <p id={`${id}-error`} className="mt-1 text-sm">
-                        {t(problem)}
-                      </p>
+                      <FieldError id={`${id}-error`}>{t(problem)}</FieldError>
                     )}
                   </div>
                 );
@@ -180,7 +184,7 @@ export function CheckoutPage() {
             </fieldset>
             <section
               aria-labelledby="fee-title"
-              className="mt-6 rounded border border-line bg-muted p-4 text-sm"
+              className="mt-6 rounded-lg bg-muted p-4 text-sm"
             >
               <h2 id="fee-title" className="font-semibold">
                 {t('checkout.feeTitle')}
@@ -191,10 +195,7 @@ export function CheckoutPage() {
             </section>
           </>
         )}
-        <button
-          type="submit"
-          className="mt-6 min-h-11 w-full rounded bg-reef px-4 text-surface sm:w-auto"
-        >
+        <button type="submit" className={`${PRIMARY} mt-6 w-full sm:w-auto`}>
           {t('checkout.review')}
         </button>
       </form>
@@ -216,34 +217,39 @@ export function CheckoutPage() {
                   {locale === 'ar' ? line.nameAr : line.nameEn} ×{' '}
                   {line.quantity}
                 </span>
-                <span>{formatKwd(line.lineTotalFils ?? 0, locale)}</span>
+                <Price fils={line.lineTotalFils ?? 0} className="" />
               </li>
             ))}
           </ul>
-          <dl className="mt-3 flex justify-between font-semibold">
+          <dl className="mt-3 flex items-baseline justify-between border-t border-line pt-3 font-semibold">
             <dt>{t('cart.subtotal')}</dt>
-            <dd>{formatKwd(cart.subtotalFils, locale)}</dd>
+            <dd>
+              <Price
+                fils={cart.subtotalFils}
+                className="text-price font-bold"
+              />
+            </dd>
           </dl>
           <h3 className="mt-6 font-semibold">{t('checkout.messagePreview')}</h3>
           <pre
             dir="auto"
             data-testid="message-preview"
-            className="mt-2 whitespace-pre-wrap rounded border border-line bg-muted p-3 font-sans text-sm"
+            className="mt-2 whitespace-pre-wrap rounded-md bg-muted p-3 font-sans text-sm"
           >
             {message}
           </pre>
-          <p className="mt-2 text-sm text-subtle">
+          <p className="mt-2 text-caption text-subtle">
             {t('checkout.messageNote')}
           </p>
           <button
             type="button"
             disabled
             aria-describedby="confirm-soon"
-            className="mt-6 min-h-11 w-full rounded bg-reef px-4 text-surface opacity-50 sm:w-auto"
+            className={`${PRIMARY} mt-6 w-full sm:w-auto`}
           >
             {t('checkout.confirm')}
           </button>
-          <p id="confirm-soon" className="mt-2 text-sm text-subtle">
+          <p id="confirm-soon" className="mt-2 text-caption text-subtle">
             {t('checkout.confirmSoon')}
           </p>
         </section>

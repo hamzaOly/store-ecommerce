@@ -4,6 +4,7 @@ import { PageHeading } from '../Heading';
 import { useLocale } from '../i18n/locale';
 import { Notice } from '../Notice';
 import { Price } from '../Price';
+import { CHOICE, PRIMARY, SECONDARY } from '../ui';
 import { Link, listHref } from '../router';
 import type { MessageKey } from '../i18n/messages';
 import { useStore } from '../store';
@@ -81,10 +82,7 @@ export function ProductPage({ slug }: { slug: string }) {
             </legend>
             <div className="flex flex-wrap gap-2">
               {product.variants.map((v) => (
-                <label
-                  key={v.id}
-                  className="flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-field px-3 has-[:checked]:border-reef has-[:checked]:bg-lagoon-50 has-[:checked]:font-semibold has-[:checked]:text-reef has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-reef"
-                >
+                <label key={v.id} className={CHOICE}>
                   <input
                     type="radio"
                     name="variant"
@@ -156,7 +154,7 @@ export function ProductPage({ slug }: { slug: string }) {
               type="submit"
               disabled={busy}
               aria-busy={busy}
-              className="flex h-12 min-w-40 items-center justify-center gap-2 rounded-md bg-reef px-6 font-semibold text-surface transition-colors duration-150 hover:bg-reef-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-reef enabled:active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
+              className={`${PRIMARY} min-w-40`}
             >
               {busy && (
                 <svg
@@ -177,10 +175,7 @@ export function ProductPage({ slug }: { slug: string }) {
         )}
         <Notice message={notice} />
         <p className="mt-6">
-          <Link
-            to="/"
-            className="inline-flex min-h-11 items-center rounded-md border border-reef bg-surface px-4 text-reef focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-reef"
-          >
+          <Link to="/" className={SECONDARY}>
             {t('product.back')}
           </Link>
         </p>

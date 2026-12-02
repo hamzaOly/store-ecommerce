@@ -4,7 +4,9 @@ import { PageHeading } from '../Heading';
 import { useLocale } from '../i18n/locale';
 import type { MessageKey } from '../i18n/messages';
 import { useRouter } from '../router';
+import { FieldError } from '../FieldError';
 import { useStore } from '../store';
+import { FIELD, LABEL, PRIMARY, SECONDARY } from '../ui';
 
 function signInError(error: unknown): MessageKey {
   const code = error instanceof ApiRefusal ? error.code : '';
@@ -80,9 +82,11 @@ export function SignInPage({
     }
   };
 
-  const inputClass = 'min-h-11 w-full rounded border border-line px-3';
-  const buttonClass =
-    'mt-4 min-h-11 w-full rounded bg-reef px-4 text-surface disabled:opacity-50';
+  const phoneWrong = error === 'signIn.error.phone';
+  const codeWrong =
+    error === 'signIn.error.code' || error === 'signIn.error.invalid_code';
+  const buttonClass = `${PRIMARY} mt-4 w-full`;
+  const secondaryClass = `${SECONDARY} w-full`;
 
   return (
     <div className="mx-auto max-w-md">
@@ -92,16 +96,20 @@ export function SignInPage({
       <p className="mt-2 text-subtle">
         {mode === 'signIn' ? t('signIn.intro') : t('verify.intro')}
       </p>
-      <p role="alert" className="mt-4 min-h-6 text-sm">
-        {error !== null && t(error)}
-      </p>
+      <div className="mt-4 min-h-6">
+        {error !== null && !phoneWrong && !codeWrong && (
+          <FieldError id="signin-error" role="alert">
+            {t(error)}
+          </FieldError>
+        )}
+      </div>
       {phone === null ? (
         <form onSubmit={(e) => void sendCode(e)} noValidate>
-          <label htmlFor="phone" className="block font-semibold">
+          <label htmlFor="phone" className={LABEL}>
             {t('signIn.phone')}
           </label>
           <div className="mt-1 flex gap-2" dir="ltr">
-            <span className="flex min-h-11 items-center rounded border border-line bg-muted px-3">
+            <span className="flex h-12 items-center rounded-sm border border-field bg-muted px-3 tabular-nums">
               +965
             </span>
             <input
@@ -109,14 +117,22 @@ export function SignInPage({
               type="tel"
               inputMode="numeric"
               autoComplete="tel-national"
-              aria-describedby="phone-hint"
+              aria-describedby={
+                phoneWrong ? 'signin-error phone-hint' : 'phone-hint'
+              }
+              aria-invalid={phoneWrong}
               maxLength={10}
               value={local}
               onChange={(e) => setLocal(e.target.value)}
-              className={inputClass}
+              className={`${FIELD} tabular-nums`}
             />
           </div>
-          <p id="phone-hint" className="mt-1 text-sm text-subtle">
+          {phoneWrong && (
+            <FieldError id="signin-error" role="alert">
+              {t(error)}
+            </FieldError>
+          )}
+          <p id="phone-hint" className="mt-1 text-caption text-subtle">
             {t('signIn.phoneHint')}
           </p>
           <button type="submit" disabled={busy} className={buttonClass}>
@@ -125,7 +141,7 @@ export function SignInPage({
         </form>
       ) : (
         <form onSubmit={(e) => void verify(e)} noValidate>
-          <label htmlFor="code" className="block font-semibold">
+          <label htmlFor="code" className={LABEL}>
             {t('signIn.code')}
           </label>
           <input
@@ -133,15 +149,23 @@ export function SignInPage({
             type="text"
             inputMode="numeric"
             autoComplete="one-time-code"
-            aria-describedby="code-hint"
+            aria-describedby={
+              codeWrong ? 'signin-error code-hint' : 'code-hint'
+            }
+            aria-invalid={codeWrong}
             maxLength={6}
             dir="ltr"
             value={code}
             onChange={(e) => setCode(e.target.value.trim())}
-            className={`mt-1 ${inputClass}`}
+            className={`${FIELD} mt-1 tracking-[0.3em] tabular-nums`}
           />
-          <p id="code-hint" className="mt-1 text-sm text-subtle">
-            {t('signIn.codeHint', { phone })}
+          {codeWrong && (
+            <FieldError id="signin-error" role="alert">
+              {t(error)}
+            </FieldError>
+          )}
+          <p id="code-hint" className="mt-1 text-caption text-subtle">
+            {t('signIn.codeHint', { phone: `\u2066${phone}\u2069` })}
           </p>
           <button type="submit" disabled={busy} className={buttonClass}>
             {t('signIn.verify')}
@@ -153,7 +177,7 @@ export function SignInPage({
               setCode('');
               setError(null);
             }}
-            className="mt-2 min-h-11 w-full rounded border border-line px-4"
+            className={`${secondaryClass} mt-2`}
           >
             {t('signIn.change')}
           </button>
@@ -165,7 +189,7 @@ export function SignInPage({
             type="button"
             disabled
             aria-describedby="social-soon"
-            className="min-h-11 w-full rounded border border-line px-4 opacity-50"
+            className={secondaryClass}
           >
             {t('signIn.google')}
           </button>
@@ -173,11 +197,11 @@ export function SignInPage({
             type="button"
             disabled
             aria-describedby="social-soon"
-            className="mt-2 min-h-11 w-full rounded border border-line px-4 opacity-50"
+            className={`${secondaryClass} mt-2`}
           >
             {t('signIn.apple')}
           </button>
-          <p id="social-soon" className="mt-2 text-sm text-subtle">
+          <p id="social-soon" className="mt-2 text-caption text-subtle">
             {t('signIn.socialSoon')}
           </p>
         </div>
