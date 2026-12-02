@@ -4536,3 +4536,18 @@ An unknown variant answers 404, a repeated amount 409 `unchanged`, a version old
 | T6 | Budget | First-page JS 70.8 KiB gzip (limit 200); 0.3 KiB more than before (70.5) |
 
 **Not covered:** the synthetic catalog has no images, so the end-to-end run exercises the no-picture path only; picture display is covered by unit tests and the API spec. Real pictures arrive with the staff upload and the deployment storage decisions in Stage 13.
+
+## S5.9 — Security review of the Stage 5 diff — 2026-12-02
+
+**Scope:** `git diff origin/main...HEAD` (65 files; 44 under `apps/api/src` and `apps/api/prisma`), reviewed against AGENTS.md rule 12.
+
+**Result:** 0 Critical, 0 High, 0 Medium findings.
+
+**Checked:**
+- Image store and public route: strict key pattern plus path containment, key re-checked after the database lookup, only `CLEAN` images of active products in live categories, type taken from the key, `nosniff` and `default-src 'none'` kept.
+- SQL: every reviewed query binds its values; no user text is concatenated.
+- Authorization: staff routes sit behind the session and permission guards; inventory reads and writes follow location grants; variant ownership is checked on image upload; an operation key replayed by another actor answers a conflict without exposing the movement.
+
+**Noted, not a finding:** the upload body parser (7 MB, one route) runs before the guards, so an unauthenticated client can make the server read a large body on that path. This is a resource-use concern; rate limits and body handling at the edge belong to Stage 13.
+
+**Limits of this review:** a manual read of the highest-risk files, not a line-by-line read of every migration; the migrations are covered by the database specs, negative controls and mutation checks recorded in S5.1 to S5.7.
