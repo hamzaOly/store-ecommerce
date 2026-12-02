@@ -7,15 +7,18 @@ import { DatabaseModule } from '../database/database.module.js';
 import { StaffSessionGuard } from '../staff/staff-session.guard.js';
 import { CatalogAdminController } from './catalog-admin.controller.js';
 import { CatalogAdminService } from './catalog-admin.service.js';
+import { WarehouseAdminController } from './warehouse-admin.controller.js';
+import { WarehouseAdminService } from './warehouse-admin.service.js';
 
 @Module({
   imports: [DatabaseModule, AuthModule, AuditModule],
-  controllers: [CatalogAdminController],
+  controllers: [CatalogAdminController, WarehouseAdminController],
   providers: [
     StaffSessionGuard,
     AuthzService,
     PermissionGuard,
     CatalogAdminService,
+    WarehouseAdminService,
   ],
 })
 export class AdminModule {}

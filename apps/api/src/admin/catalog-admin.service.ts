@@ -1,17 +1,6 @@
-import {
-  ConflictException,
-  ForbiddenException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { recordAudit } from '../audit/audit-trail.js';
-import { invalid } from '../auth/body.js';
 import { runAsActor } from '../database/actor-context.js';
-import {
-  databaseCode,
-  databaseConstraint,
-  databaseMessage,
-} from '../database/db-error.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { Prisma } from '../generated/prisma/client.js';
 import type {
@@ -24,6 +13,7 @@ import type {
   VariantCreate,
   VariantPatch,
 } from './catalog-admin.input.js';
+import { conflict, mapError, notFound, type Rule } from './errors.js';
 
 type Tx = Prisma.TransactionClient;
 type State = { status: 'ACTIVE' | 'ARCHIVED' };
@@ -67,44 +57,10 @@ const CATEGORY = Prisma.sql`id, parent_id AS "parentId", slug, name_ar AS "nameA
 const PRODUCT = Prisma.sql`id, category_id AS "categoryId", slug, name_ar AS "nameAr", name_en AS "nameEn", description_ar AS "descriptionAr", description_en AS "descriptionEn", status, created_at AS "createdAt", updated_at AS "updatedAt"`;
 const VARIANT = Prisma.sql`id, product_id AS "productId", sku, fulfillment_mode AS "fulfillmentMode", attributes, status, created_at AS "createdAt", updated_at AS "updatedAt"`;
 
-function notFound(): NotFoundException {
-  return new NotFoundException({ error: 'not_found' });
-}
-
-function conflict(reason: string): ConflictException {
-  return new ConflictException({ error: 'conflict', reason });
-}
-
-function mapError(error: unknown): never {
-  const code = databaseCode(error);
-  const message = databaseMessage(error);
-  if (code === '23505') {
-    const constraint = databaseConstraint(error);
-    throw conflict(
-      constraint.includes('sku')
-        ? 'sku_taken'
-        : constraint.includes('slug')
-          ? 'slug_taken'
-          : 'duplicate',
-    );
-  }
-  if (code === '23514') {
-    if (message.includes('category cycle')) {
-      throw conflict('category_cycle');
-    }
-    if (message.includes('variant still')) {
-      throw conflict('mode_conflict');
-    }
-    throw invalid();
-  }
-  if (code === '23503') {
-    throw conflict('reference_missing');
-  }
-  if (code === '42501') {
-    throw new ForbiddenException({ error: 'forbidden' });
-  }
-  throw error;
-}
+const RULES: Rule[] = [
+  ['category cycle', 'category_cycle'],
+  ['variant still', 'mode_conflict'],
+];
 
 function like(text: string): string {
   return `%${text.replace(/[\\%_]/g, '\\$&')}%`;
@@ -121,7 +77,7 @@ export class CatalogAdminService {
     try {
       return await runAsActor(this.prisma.client, actor, work);
     } catch (error) {
-      return mapError(error);
+      return mapError(error, RULES);
     }
   }
 
