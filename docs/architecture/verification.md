@@ -5455,3 +5455,21 @@ Adopted by Claude, owner-approved by H (2026-12-03). The three parts were built 
 **Gates (disposable database):** Prettier, oxlint `--deny-warnings`, `tsc`, both builds, customer budget (73.1 KiB of 200 KiB); storefront unit 119 passed; API unit 156 passed; API database 55 files, 740 passed, 1 skipped; `db:verify-migrations` OK.
 
 **Limit:** the browser test uses a seeded staff session, not the sign in form with a real authenticator code (the sign in route is covered by the existing database tests and the form by unit tests). A real code needs a staff account with an enrolled secret; it is left for the owner's manual run.
+
+## S9.5 and S9.6 — Finance and Sales screens, security events — 2026-12-03
+
+Adopted by Claude, owner-approved by H (2026-12-03).
+
+**S9.5 built (read only):** staff navigation with Catalog, Finance inbox and Sales queue. The two order screens list orders (paging, 20 per page), open one order and show its status fields, stock hold state, total and lines. They use the existing Stage 6 and 7 routes; the server decides access, and a role without the permission sees a plain "no permission" message (T2). Every request from these screens is a GET (T1).
+
+**Not built, decision for H:** the action screens (confirm the WhatsApp message receipt, record a verified credit with an evidence image, cancel for a mismatch, mark instructions sent, Sales release and delivery). They move money state and carry customer-facing and Finance wording, so they are left for the owner's review of the wording and the evidence flow instead of being invented here. The routes already exist and are tested; the screens are pure client work.
+
+**S9.6 deferred to Stage 12:** the staff screen for security events needs a new read privilege on `security_events` (the application role can only insert today) and a decision about which fields staff may see (user ids, reasons, network values). That is the audit access and reporting work of Stage 12, so no privilege was added here.
+
+| # | Check | Result |
+|---|---|---|
+| T1 | The Finance inbox lists an order, opens it and shows lines, hold state and total; no non-GET request is made | Pass |
+| T2 | A 403 from the Sales queue shows "You do not have permission" | Pass |
+| T3 | Whole browser suite after the navigation change | 18 passed, 2 mobile-only skips |
+
+**Gates:** Prettier, oxlint `--deny-warnings`, `tsc`, both builds, customer budget 73.1 KiB; storefront unit 121 passed.
