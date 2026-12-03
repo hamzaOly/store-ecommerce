@@ -5369,3 +5369,40 @@ Status: requirement only; nothing is built for it in Stage 8.
 ### End-of-stage report
 
 Stage 8 delivers: limits for the money paths per actor and per network (S8.1), a pause on checkout for stock hoarding (S8.2), bounded supplier routes, the route inventory test and the finding that no callback route exists (S8.3), the session network fingerprint, the staff step-up after a network change and the session caps with one migration `20261203140000_session_network` (S8.4), the hold state shown on a late message mark and on the instructions (S8.5), the XML function test (S8.6) and this review (S8.7). Stage 8 acceptance and the merge stay with the owner; Stage 9 has not been started.
+
+## Stage 9 plan — staff UI — 2026-12-03
+
+Branch `stage-9/staff-ui`, cut from `main` after PR #13. Authorization: owner-approved by H (2026-12-03), approve-all for Stage 9 on this branch; no merge, no `main` change, Stage 10 not started. Values that are not decided by the owner are synthetic and marked "pending owner". Visual styling stays neutral (design pause): the approved storefront DESIGN.md applies to `apps/storefront` only.
+
+### Scope of this branch
+
+The stage-plan row for Stage 9 is wide (supplier and warehouse operations UI, source-aware groups, shipments, tracking, structured delivery reports, role matrix, refund authorization). This branch delivers the owner requirement first, then the Finance and Sales screens that the earlier stages left as API only. Items that need schema or owner decisions are listed as deferred, not silently dropped.
+
+| Part | Content | Status |
+|---|---|---|
+| S9.1 | API: erase or archive for products and variants (new migration, new routes, audit) | planned |
+| S9.2 | New app `apps/staff` (separate bundle and port), staff sign-in with the second factor, session and permission aware navigation, compose services | planned |
+| S9.3 | Catalog screens: list, create, edit, variants, price, archive, restore, delete | planned |
+| S9.4 | Immediate storefront update proven by a browser test | planned |
+| S9.5 | Finance inbox and payment verification screens, Sales queue screen (use the Stage 6 and 7 routes) | planned |
+| S9.6 | Security events and exceptions screen (read only) | planned |
+| S9.7 | Security review of the branch against `main`, end-of-stage report, pull request | planned |
+
+**Deferred, not in this branch:** supplier and warehouse operations screens beyond what exists as API, shipments, tracking and structured carrier reports (need a carrier decision and new tables), refund authorization screens (Stage 10 lifecycle), the role matrix test across every screen (done for the screens built here only). Each needs an owner decision or a later stage.
+
+### Owner requirement and how it is met
+
+Staff can add, edit and delete products and items; on Save the customer storefront shows the change with no refresh of the staff page, no storefront rebuild and no restart.
+
+**Delete rule (S9.1):** the route first tries a real delete inside a savepoint. Every table that references a product or a variant (order items, cart items, prices, stock rows, images, costs, supplier offers) keeps a `RESTRICT` foreign key, so the database itself refuses the delete when the item was ever used; the route then archives the item instead and answers `ARCHIVED`. An unused item answers `DELETED`. The store application role gets `DELETE` on `products` and `product_variants` only; nothing else gains a delete grant. Old orders, reservations and price history are never touched. The audit row records which of the two happened.
+
+**"Immediately", precisely:** the API answers every request with `Cache-Control: no-store`, and the storefront keeps no client cache (every page load calls the API). There is therefore no cache to invalidate; the guarantee is "the next storefront request reads the committed row". It is tested in two layers: a database test (create, edit, archive, delete, then read through the public catalog service) and a Playwright test that signs in as staff, saves a change in the staff UI, and reloads nothing on the staff side while a second browser page on the storefront reads the new name, price and availability. If a cache is ever added to the catalog routes, this test must fail until Save invalidates it; the plan names the invalidation point as the catalog admin service write path.
+
+### Synthetic values, pending owner
+
+| Item | Synthetic value used | Status |
+|---|---|---|
+| Staff screen language | English labels with Arabic data fields shown as stored; full Arabic and RTL staff UI later | pending owner |
+| Home page banner text | not built here | pending owner |
+| Real limits | the Stage 8 synthetic limits stay | pending owner |
+| Real Finance and Sales numbers, emails, wallet names and payee details | none used | pending owner |
