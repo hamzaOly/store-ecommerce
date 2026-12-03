@@ -58,6 +58,7 @@ const MATRIX: Record<string, string[]> = {
     'customers:read_phone_paid',
     'orders:read_paid',
     'refunds:request',
+    'suppliers:operate',
   ],
   WAREHOUSE_OPERATIONS: ['orders:read_fulfilment', 'stock:move'],
 };

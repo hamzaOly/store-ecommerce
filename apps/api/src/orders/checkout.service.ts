@@ -2,8 +2,6 @@ import { randomBytes } from 'node:crypto';
 import { ForbiddenException, Injectable } from '@nestjs/common';
 import { recordAudit } from '../audit/audit-trail.js';
 import { conflict, mapError, type Rule } from '../admin/errors.js';
-import { CART } from '../cart/cart.service.js';
-import { LIVE_CATEGORIES } from '../catalog/catalog.service.js';
 import { FieldCipher } from '../crypto/field-cipher.js';
 import { runAsActor } from '../database/actor-context.js';
 import { PrismaService } from '../database/prisma.service.js';
@@ -11,6 +9,7 @@ import { Prisma } from '../generated/prisma/client.js';
 import { FinanceAlertService } from '../notify/finance-alert.service.js';
 import { AllocationError, allocateOrder } from './allocation.js';
 import { FEE_NOTICE_VERSION, type CheckoutInput } from './checkout.input.js';
+import { priceLines, type PricedLine, type WantedLine } from './order-lines.js';
 import { loadOrderView, type OrderView } from './order-view.js';
 
 type Tx = Prisma.TransactionClient;
@@ -23,16 +22,6 @@ const RULES: Rule[] = [
   ['open order limit reached', 'open_order_limit'],
   ['no active order policy', 'checkout_unavailable'],
 ];
-
-type Line = {
-  variantId: string;
-  quantity: number;
-  sku: string;
-  nameAr: string;
-  nameEn: string;
-  priceId: string;
-  amount: bigint;
-};
 
 export function newReference(): string {
   const part = (): string =>
@@ -136,47 +125,17 @@ export class CheckoutService {
     return { order: await loadOrderView(tx, orderId), replayed: false };
   }
 
-  private async lines(tx: Tx, cart: string | null): Promise<Line[]> {
+  private async lines(tx: Tx, cart: string | null): Promise<PricedLine[]> {
     const wanted =
       cart === null
         ? []
-        : await tx.$queryRaw<{ variant_id: string }[]>`
-            SELECT variant_id FROM app.cart_items WHERE cart_id = ${cart}::uuid`;
+        : await tx.$queryRaw<WantedLine[]>`
+            SELECT variant_id AS "variantId", quantity FROM app.cart_items
+             WHERE cart_id = ${cart}::uuid ORDER BY created_at, id`;
     if (wanted.length === 0) {
       throw conflict('cart_empty');
     }
-    const rows = await tx.$queryRaw<
-      {
-        variantId: string;
-        quantity: number;
-        sku: string;
-        nameAr: string;
-        nameEn: string;
-        priceId: string;
-        amount: bigint;
-      }[]
-    >(
-      Prisma.sql`WITH RECURSIVE ${LIVE_CATEGORIES}
-        SELECT ci.variant_id AS "variantId", ci.quantity, v.sku, p.name_ar AS "nameAr", p.name_en AS "nameEn",
-               pr.id AS "priceId", pr.amount_fils AS amount
-          FROM app.cart_items ci
-          JOIN app.product_variants v ON v.id = ci.variant_id AND v.status = 'ACTIVE'
-          JOIN app.products p ON p.id = v.product_id AND p.status = 'ACTIVE'
-          JOIN live_categories lc ON lc.id = p.category_id
-          CROSS JOIN LATERAL (
-            SELECT id, amount_fils FROM app.variant_prices
-             WHERE variant_id = v.id AND currency = 'KWD' AND valid_from <= clock_timestamp()
-             ORDER BY valid_from DESC LIMIT 1) pr
-         WHERE ci.cart_id = ${cart}::uuid
-         ORDER BY ci.created_at, ci.id`,
-    );
-    if (
-      rows.length !== wanted.length ||
-      rows.some((r) => r.quantity < 1 || r.quantity > CART.lineMax)
-    ) {
-      throw conflict('unavailable');
-    }
-    return rows;
+    return priceLines(tx, wanted);
   }
 
   private async insertOrder(

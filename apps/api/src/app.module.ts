@@ -8,6 +8,7 @@ import { DatabaseModule } from './database/database.module.js';
 import { HealthController } from './health/health.controller.js';
 import { IdentityModule } from './identity/identity.module.js';
 import { OrdersModule } from './orders/orders.module.js';
+import { ProcurementModule } from './procurement/procurement.module.js';
 import { RateLimitModule } from './ratelimit/rate-limit.module.js';
 import { StaffModule } from './staff/staff.module.js';
 
@@ -23,6 +24,7 @@ import { StaffModule } from './staff/staff.module.js';
     CatalogModule,
     CartModule,
     OrdersModule,
+    ProcurementModule,
   ],
   controllers: [HealthController],
 })
