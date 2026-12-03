@@ -5,6 +5,11 @@ import { AuthzService } from '../authz/authz.service.js';
 import { PermissionGuard } from '../authz/permission.guard.js';
 import { CryptoModule } from '../crypto/crypto.module.js';
 import { DatabaseModule } from '../database/database.module.js';
+import { EVIDENCE_STORE, evidenceStoreFromEnv } from '../images/image-store.js';
+import { ImagesModule } from '../images/images.module.js';
+import { ClaimsController } from './claims.controller.js';
+import { ClaimsService } from './claims.service.js';
+import { EvidenceService } from './evidence.service.js';
 import { StaffSessionGuard } from '../staff/staff-session.guard.js';
 import {
   PaymentMethodsController,
@@ -14,14 +19,27 @@ import {
 import { WalletMethodsService } from './wallet-methods.service.js';
 
 @Module({
-  imports: [DatabaseModule, AuthModule, AuditModule, CryptoModule],
+  imports: [
+    DatabaseModule,
+    AuthModule,
+    AuditModule,
+    CryptoModule,
+    ImagesModule,
+  ],
   controllers: [
     WalletMethodsAdminController,
     WalletMethodsFinanceController,
     PaymentMethodsController,
+    ClaimsController,
   ],
   providers: [
     WalletMethodsService,
+    ClaimsService,
+    EvidenceService,
+    {
+      provide: EVIDENCE_STORE,
+      useFactory: () => evidenceStoreFromEnv(process.env),
+    },
     StaffSessionGuard,
     AuthzService,
     PermissionGuard,

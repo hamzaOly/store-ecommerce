@@ -4,12 +4,7 @@ import { isUuid } from './catalog-admin.input.js';
 
 const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
 
-export function parseUpload(input: unknown): {
-  bytes: Buffer;
-  variantId: string | null;
-} {
-  const body = fields(input, ['data', 'variantId']);
-  const data = body.data;
+export function decodeImage(data: unknown): Buffer {
   if (
     typeof data !== 'string' ||
     data.length === 0 ||
@@ -19,6 +14,15 @@ export function parseUpload(input: unknown): {
   ) {
     throw invalid();
   }
+  return Buffer.from(data, 'base64');
+}
+
+export function parseUpload(input: unknown): {
+  bytes: Buffer;
+  variantId: string | null;
+} {
+  const body = fields(input, ['data', 'variantId']);
+  const bytes = decodeImage(body.data);
   let variantId: string | null = null;
   if (Object.prototype.hasOwnProperty.call(body, 'variantId')) {
     if (body.variantId !== null) {
@@ -28,7 +32,7 @@ export function parseUpload(input: unknown): {
       variantId = body.variantId;
     }
   }
-  return { bytes: Buffer.from(data, 'base64'), variantId };
+  return { bytes, variantId };
 }
 
 export function parsePosition(input: unknown): number {

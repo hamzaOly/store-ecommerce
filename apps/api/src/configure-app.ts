@@ -8,6 +8,9 @@ export const UPLOAD_JSON_LIMIT = '7mb';
 const UPLOAD_PATH =
   /^\/staff\/catalog\/products\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/images$/i;
 
+const EVIDENCE_PATH =
+  /^\/staff\/finance\/orders\/KW-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}\/(claims|verifications)$/i;
+
 const uploadParser = json({ limit: UPLOAD_JSON_LIMIT });
 
 export const SECURITY_HEADERS: Readonly<Record<string, string>> = {
@@ -29,7 +32,10 @@ export function configureApp(app: NestExpressApplication): void {
     next();
   });
   app.use((req: Request, res: Response, next: NextFunction) => {
-    if (req.method === 'POST' && UPLOAD_PATH.test(req.path)) {
+    if (
+      req.method === 'POST' &&
+      (UPLOAD_PATH.test(req.path) || EVIDENCE_PATH.test(req.path))
+    ) {
       uploadParser(req, res, next);
     } else {
       next();

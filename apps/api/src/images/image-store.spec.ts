@@ -2,8 +2,10 @@ import { mkdtemp, readdir, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+  evidenceStoreFromEnv,
   FilesystemImageStore,
   imageStoreFromEnv,
+  isEvidenceKey,
   ImagesUnavailableError,
   isImageKey,
   MissingImageStore,
@@ -82,5 +84,46 @@ describe('image store', () => {
     expect(imageStoreFromEnv({ IMAGE_STORE_DIR: root })).toBeInstanceOf(
       FilesystemImageStore,
     );
+  });
+
+  it('keeps evidence keys apart from product image keys', async () => {
+    const key = `evidence/${P}/${I}.png`;
+    expect(isEvidenceKey(key)).toBe(true);
+    expect(isEvidenceKey(`evidence/${P}/${I}.jpg`)).toBe(true);
+    expect(isEvidenceKey(KEY)).toBe(false);
+    expect(isImageKey(key)).toBe(false);
+    for (const bad of [
+      '',
+      `evidence/${P}/${I}.gif`,
+      `evidence/../${I}.png`,
+      `evidence/${P}/${I}.png\n`,
+      `Evidence/${P}/${I}.png`,
+    ]) {
+      expect(isEvidenceKey(bad)).toBe(false);
+    }
+    const store = evidenceStoreFromEnv({ EVIDENCE_STORE_DIR: root });
+    await store.put(key, Buffer.from('proof'));
+    expect((await store.get(key))?.toString()).toBe('proof');
+    await expect(store.put(KEY, Buffer.from('x'))).rejects.toThrow(
+      'invalid image key',
+    );
+    await expect(store.get(KEY)).rejects.toThrow('invalid image key');
+    const products = imageStoreFromEnv({ IMAGE_STORE_DIR: root });
+    await expect(products.put(key, Buffer.from('x'))).rejects.toThrow(
+      'invalid image key',
+    );
+  });
+
+  it('has no evidence store without a directory', async () => {
+    for (const env of [{}, { EVIDENCE_STORE_DIR: '' }]) {
+      const store = evidenceStoreFromEnv(env);
+      expect(store).toBeInstanceOf(MissingImageStore);
+      await expect(store.get(`evidence/${P}/${I}.png`)).rejects.toBeInstanceOf(
+        ImagesUnavailableError,
+      );
+    }
+    expect(() =>
+      evidenceStoreFromEnv({ EVIDENCE_STORE_DIR: 'relative/dir' }),
+    ).toThrow('absolute');
   });
 });

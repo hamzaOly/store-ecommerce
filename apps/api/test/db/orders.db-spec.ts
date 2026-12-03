@@ -531,15 +531,19 @@ describe('store_app order privileges (db)', () => {
       const v = await pickupVersion(app, order, 1, 1500);
       await addItem(app, v, item, 1, 1500);
       await app.query('SET CONSTRAINTS ALL IMMEDIATE');
-      await app.query(
-        `UPDATE app.orders SET payment_status = 'AWAITING_TRANSFER' WHERE id = $1`,
-        [order],
-      );
+      await app.query('SAVEPOINT payment');
+      await expect(
+        app.query(
+          `UPDATE app.orders SET payment_status = 'AWAITING_TRANSFER' WHERE id = $1`,
+          [order],
+        ),
+      ).rejects.toMatchObject({ code: INSUFFICIENT_PRIVILEGE });
+      await app.query('ROLLBACK TO SAVEPOINT payment');
       const events = await app.query(
         'SELECT 1 FROM app.order_status_events WHERE order_id = $1',
         [order],
       );
-      expect(events.rowCount).toBe(5);
+      expect(events.rowCount).toBe(4);
       await app.query(
         'INSERT INTO app.order_delivery_locations (order_id, location_ciphertext, key_version, recorded_by) VALUES ($1, $2, 1, $3)',
         [order, randomBytes(40), b.admin],
