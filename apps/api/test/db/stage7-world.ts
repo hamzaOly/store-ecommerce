@@ -27,7 +27,12 @@ const STAFF = '__Host-store_staff';
 export const PAYEE = 'SYNTHETIC-PAYEE-ACCOUNT-0001';
 
 export type Who = { id: string; phone: string; cookie: string };
-export type Placed = { reference: string; who: Who; id: string };
+export type Placed = {
+  reference: string;
+  who: Who;
+  id: string;
+  createdAt: Date;
+};
 
 export class World {
   readonly t = randomBytes(3).toString('hex');
@@ -291,10 +296,15 @@ export class World {
     ).expect(201);
     const reference = (res.body as { order: { reference: string } }).order
       .reference;
+    const row = await this.db.query<{ id: string; at: Date }>(
+      'SELECT id, created_at AS at FROM app.orders WHERE reference = $1',
+      [reference],
+    );
     return {
       reference,
       who,
-      id: await this.orderId(reference),
+      id: row.rows[0].id,
+      createdAt: row.rows[0].at,
       inventory: v.inventory,
     };
   }

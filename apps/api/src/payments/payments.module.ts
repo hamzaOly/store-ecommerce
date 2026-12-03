@@ -10,6 +10,8 @@ import { ImagesModule } from '../images/images.module.js';
 import { ClaimsController } from './claims.controller.js';
 import { ClaimsService } from './claims.service.js';
 import { EvidenceService } from './evidence.service.js';
+import { VerificationsController } from './verifications.controller.js';
+import { VerificationsService } from './verifications.service.js';
 import { StaffSessionGuard } from '../staff/staff-session.guard.js';
 import {
   PaymentMethodsController,
@@ -31,10 +33,12 @@ import { WalletMethodsService } from './wallet-methods.service.js';
     WalletMethodsFinanceController,
     PaymentMethodsController,
     ClaimsController,
+    VerificationsController,
   ],
   providers: [
     WalletMethodsService,
     ClaimsService,
+    VerificationsService,
     EvidenceService,
     {
       provide: EVIDENCE_STORE,
