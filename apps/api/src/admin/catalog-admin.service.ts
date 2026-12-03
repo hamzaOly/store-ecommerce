@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { recordAudit } from '../audit/audit-trail.js';
 import { runAsActor } from '../database/actor-context.js';
 import { PrismaService } from '../database/prisma.service.js';
+import { databaseCode } from '../database/db-error.js';
 import { Prisma } from '../generated/prisma/client.js';
 import type {
   Attributes,
@@ -17,6 +18,8 @@ import { conflict, mapError, notFound, type Rule } from './errors.js';
 
 type Tx = Prisma.TransactionClient;
 type State = { status: 'ACTIVE' | 'ARCHIVED' };
+
+export type EraseResult = { outcome: 'DELETED' | 'ARCHIVED' };
 
 export type CategoryView = {
   id: string;
@@ -61,6 +64,11 @@ const RULES: Rule[] = [
   ['category cycle', 'category_cycle'],
   ['variant still', 'mode_conflict'],
 ];
+
+function inUse(error: unknown): boolean {
+  const code = databaseCode(error);
+  return code === '23001' || code === '23503';
+}
 
 function like(text: string): string {
   return `%${text.replace(/[\\%_]/g, '\\$&')}%`;
@@ -479,6 +487,88 @@ export class CatalogAdminService {
         action: status === 'ARCHIVED' ? 'archive' : 'restore',
       });
       return rows[0];
+    });
+  }
+
+  eraseProduct(actor: string, id: string): Promise<EraseResult> {
+    return this.write(actor, async (tx) => {
+      const current = await tx.$queryRaw<ProductView[]>(
+        Prisma.sql`SELECT ${PRODUCT} FROM app.products WHERE id = ${id}::uuid FOR UPDATE`,
+      );
+      if (current.length === 0) {
+        throw notFound();
+      }
+      await tx.$executeRaw`SAVEPOINT erase_try`;
+      try {
+        await tx.$executeRaw`DELETE FROM app.product_variants WHERE product_id = ${id}::uuid`;
+        await tx.$executeRaw`DELETE FROM app.products WHERE id = ${id}::uuid`;
+      } catch (error) {
+        if (!inUse(error)) {
+          throw error;
+        }
+        await tx.$executeRaw`ROLLBACK TO SAVEPOINT erase_try`;
+        const archived = await tx.$executeRaw`
+          UPDATE app.product_variants SET status = 'ARCHIVED', updated_at = now()
+           WHERE product_id = ${id}::uuid AND status = 'ACTIVE'`;
+        await tx.$executeRaw`
+          UPDATE app.products SET status = 'ARCHIVED', updated_at = now()
+           WHERE id = ${id}::uuid AND status = 'ACTIVE'`;
+        await recordAudit(tx, {
+          actorId: actor,
+          entityType: 'product',
+          entityId: id,
+          action: 'archive',
+          details: { variantsArchived: archived, reason: 'in_use' },
+        });
+        return { outcome: 'ARCHIVED' };
+      }
+      await recordAudit(tx, {
+        actorId: actor,
+        entityType: 'product',
+        entityId: id,
+        action: 'erase',
+        details: { slug: current[0].slug },
+      });
+      return { outcome: 'DELETED' };
+    });
+  }
+
+  eraseVariant(actor: string, id: string): Promise<EraseResult> {
+    return this.write(actor, async (tx) => {
+      const current = await tx.$queryRaw<VariantView[]>(
+        Prisma.sql`SELECT ${VARIANT} FROM app.product_variants WHERE id = ${id}::uuid FOR UPDATE`,
+      );
+      if (current.length === 0) {
+        throw notFound();
+      }
+      await tx.$executeRaw`SAVEPOINT erase_try`;
+      try {
+        await tx.$executeRaw`DELETE FROM app.product_variants WHERE id = ${id}::uuid`;
+      } catch (error) {
+        if (!inUse(error)) {
+          throw error;
+        }
+        await tx.$executeRaw`ROLLBACK TO SAVEPOINT erase_try`;
+        await tx.$executeRaw`
+          UPDATE app.product_variants SET status = 'ARCHIVED', updated_at = now()
+           WHERE id = ${id}::uuid AND status = 'ACTIVE'`;
+        await recordAudit(tx, {
+          actorId: actor,
+          entityType: 'variant',
+          entityId: id,
+          action: 'archive',
+          details: { reason: 'in_use' },
+        });
+        return { outcome: 'ARCHIVED' };
+      }
+      await recordAudit(tx, {
+        actorId: actor,
+        entityType: 'variant',
+        entityId: id,
+        action: 'erase',
+        details: { sku: current[0].sku },
+      });
+      return { outcome: 'DELETED' };
     });
   }
 }

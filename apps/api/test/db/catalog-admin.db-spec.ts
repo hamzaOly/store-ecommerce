@@ -67,7 +67,7 @@ describe('staff catalog management (db)', () => {
     return `${STAFF}=${issued.token}`;
   };
   const call = (
-    method: 'get' | 'post' | 'patch',
+    method: 'get' | 'post' | 'patch' | 'delete',
     path: string,
     who: string | undefined,
     body?: unknown,
@@ -221,7 +221,9 @@ describe('staff catalog management (db)', () => {
     await app.close();
   });
 
-  const ROUTES: ['get' | 'post' | 'patch', string][] = [
+  const ROUTES: ['get' | 'post' | 'patch' | 'delete', string][] = [
+    ['delete', `/products/${UUID}`],
+    ['delete', `/variants/${UUID}`],
     ['get', '/categories'],
     ['post', '/categories'],
     ['patch', `/categories/${UUID}`],
@@ -728,5 +730,78 @@ describe('staff catalog management (db)', () => {
     ).body as Row;
     const winner = results.find((r) => r.status === 200)?.body as Row;
     expect(final.nameEn).toBe(winner.nameEn);
+  });
+
+  it('erases an unused product and archives a used one', async () => {
+    const cat = await category('erase-cat');
+    const fresh = await product(cat.id, 'erase-fresh');
+    const freshVariant = await variant(fresh.id, 'erase-fresh');
+    const gone = await call('delete', `/products/${fresh.id}`, 'owner').expect(
+      200,
+    );
+    expect(gone.body).toEqual({ outcome: 'DELETED' });
+    const left = await db.query(
+      'SELECT 1 FROM app.products WHERE id = $1 UNION ALL SELECT 1 FROM app.product_variants WHERE id = $2',
+      [fresh.id, freshVariant.id],
+    );
+    expect(left.rowCount).toBe(0);
+    expect((await audit(fresh.id)).map((r) => r.action)).toEqual([
+      'create',
+      'erase',
+    ]);
+    await call('delete', `/products/${fresh.id}`, 'owner').expect(404);
+
+    const used = await product(cat.id, 'erase-used');
+    const usedVariant = await variant(used.id, 'erase-used');
+    await db.query(
+      `INSERT INTO app.variant_prices (variant_id, amount_fils, currency, valid_from, created_by) VALUES ($1, 900, 'KWD', now() - interval '1 day', $2)`,
+      [usedVariant.id, admin],
+    );
+    const kept = await call('delete', `/products/${used.id}`, 'owner').expect(
+      200,
+    );
+    expect(kept.body).toEqual({ outcome: 'ARCHIVED' });
+    const rows = await db.query<{ p: string; v: string }>(
+      `SELECT p.status AS p, v.status AS v FROM app.products p JOIN app.product_variants v ON v.product_id = p.id WHERE p.id = $1`,
+      [used.id],
+    );
+    expect(rows.rows).toEqual([{ p: 'ARCHIVED', v: 'ARCHIVED' }]);
+    expect((await audit(used.id)).map((r) => r.action)).toEqual([
+      'create',
+      'archive',
+    ]);
+    const again = await call('delete', `/products/${used.id}`, 'owner').expect(
+      200,
+    );
+    expect(again.body).toEqual({ outcome: 'ARCHIVED' });
+  });
+
+  it('erases an unused variant and archives one in a cart', async () => {
+    const cat = await category('erasev-cat');
+    const item = await product(cat.id, 'erasev-prod');
+    const loose = await variant(item.id, 'erasev-loose');
+    const carted = await variant(item.id, 'erasev-cart');
+    const cart = await one(
+      "INSERT INTO app.carts (capability_hash, expires_at, updated_at) VALUES ($1, now() + interval '1 day', now()) RETURNING id",
+      [randomBytes(32)],
+    );
+    await db.query(
+      'INSERT INTO app.cart_items (cart_id, variant_id, quantity, updated_at) VALUES ($1, $2, 1, now())',
+      [cart, carted.id],
+    );
+    expect(
+      (await call('delete', `/variants/${loose.id}`, 'owner').expect(200)).body,
+    ).toEqual({ outcome: 'DELETED' });
+    expect(
+      (await call('delete', `/variants/${carted.id}`, 'owner').expect(200))
+        .body,
+    ).toEqual({ outcome: 'ARCHIVED' });
+    const states = await db.query<{ status: string }>(
+      'SELECT status FROM app.product_variants WHERE product_id = $1',
+      [item.id],
+    );
+    expect(states.rows).toEqual([{ status: 'ARCHIVED' }]);
+    await call('delete', `/variants/${UUID}`, 'owner').expect(404);
+    await call('delete', '/variants/not-a-uuid', 'owner').expect(404);
   });
 });

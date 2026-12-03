@@ -16,6 +16,8 @@ const ACTOR_BUCKETS = new Set([
   'supplier_write',
 ]);
 const REVIEWED = [
+  'DELETE staff/catalog/products/:id',
+  'DELETE staff/catalog/variants/:id',
   'PATCH staff/catalog/categories/:id',
   'PATCH staff/catalog/images/:id',
   'PATCH staff/catalog/products/:id',
