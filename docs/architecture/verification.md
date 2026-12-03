@@ -4904,3 +4904,24 @@ Approval required before next stage: the owner's acceptance of Stage 6 and the m
 - The Finance email alert (`FINANCE_ALERT_EMAIL`, Mailpit, sent in the background, never blocks the order) is confirmed as done and is not implemented again.
 - **Stage 7 is authorized for local synthetic development only:** no real data, no production, no hosted environment and no real money. The owner approved all of Claude's recommendations for this stage (standing approval 2026-12-03) and asked that each adopted decision be recorded as approved under that approval. Stage 7 acceptance and the merge into `main` stay with the owner. Branch: `stage-7/wallet-verification`, from `origin/main` at `348ad35`.
 - Guardrails restated by the owner: no change without asking to the "Confirm order" text, the delivery fee notice, the Finance and Sales message wording, the site banner (`home.notice`), the real Finance and Sales numbers, and the OTP limits and sender. Secrets and personal data (the owner's phone number, the Finance email, payee details) stay in the local `.env` and never in Git.
+
+## Local Finance WhatsApp number for testing — 2026-12-03
+
+**Request (owner, standing approval 2026-12-03):** use the owner's own test number as the Finance WhatsApp number on the local stack without it ever reaching Git.
+
+**What exists:** the Finance number is a row of `contact_channel_policies`, and the local seed script `apps/api/scripts/seed-e2e-customer.ts` fills it with a synthetic number when no policy exists.
+
+**What changed:**
+- The seed reads `DEV_FINANCE_WHATSAPP_E164` from its environment. `compose.yaml` passes the value from the local `.env` to the tools container (`DEV_FINANCE_WHATSAPP_E164: ${DEV_FINANCE_WHATSAPP_E164:-}`). `.env.example` has the empty variable with a three-word comment; the owner's `.env` was neither created nor edited.
+- Empty or missing: nothing changes (the synthetic numbers are used when there is no policy). A valid E.164 number from any country (separators are tidied): the seed adds a new latest policy version with that Finance number unless the latest policy already has it. A bad value stops the seed before the database is touched, and the message never repeats the value.
+- The Sales number stays synthetic and is moved aside if the owner's number equals it, because the database refuses equal Finance and Sales numbers.
+- `rewriteRelativeImportExtensions` was added to `tsconfig.json` so scripts and their tests can import each other with the `.ts` extension that Node needs; the build output is unchanged.
+- The number appears in no tracked file, fixture, log, commit or pull request; tests use obviously synthetic numbers.
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Prettier, oxlint `--deny-warnings`, `tsc`, `nest build` | Clean; 0 warnings; build exit 0 |
+| T2 | `dev-finance-number.spec.ts` | 4 passed: empty and missing keep the synthetic numbers; valid numbers from other countries and with separators are used; Finance and Sales never share a number; bad values are refused without echoing them |
+| T3 | `seed-e2e.db-spec.ts` (every case runs inside a rolled-back transaction) | 6 passed: empty value adds nothing and leaves another policy alone; no policy gives the synthetic one; a valid number becomes the latest policy and older rows stay; the same number is not added twice; a bad value touches nothing; the token file is private (mode 600) |
+| T4 | The real script against the disposable database with a synthetic number | The new latest policy had that number; a second run with an empty value added nothing |
+| M1 | 14 mutations of the helper and the seed | 14 of 14 killed after one survivor (adding a synthetic policy whenever the latest differs) got an exact test |
