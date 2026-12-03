@@ -23,9 +23,11 @@ import {
   type InboxItem,
 } from './finance-inbox.service.js';
 import { referenceOf } from './reference.js';
+import { ActorRateLimitGuard } from '../ratelimit/actor-rate-limit.guard.js';
+import { RateLimit } from '../ratelimit/rate-limits.js';
 
 @Controller('staff/finance/orders')
-@UseGuards(StaffSessionGuard, PermissionGuard)
+@UseGuards(StaffSessionGuard, PermissionGuard, ActorRateLimitGuard)
 @Requires('orders:read_unpaid')
 export class FinanceInboxController {
   constructor(private readonly inbox: FinanceInboxService) {}
@@ -47,6 +49,7 @@ export class FinanceInboxController {
   }
 
   @Post(':reference/message-receipt')
+  @RateLimit('finance_write')
   @HttpCode(HttpStatus.CREATED)
   confirm(
     @Req() req: AuthorizedRequest,

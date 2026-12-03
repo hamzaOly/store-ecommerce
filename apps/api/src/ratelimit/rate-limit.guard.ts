@@ -61,8 +61,9 @@ export class RateLimitGuard implements CanActivate {
       }
       return true;
     }
-    if (hit.count > limit.max) {
-      if (hit.count === limit.max + 1) {
+    const cap = limit.networkMax ?? limit.max;
+    if (hit.count > cap) {
+      if (hit.count === cap + 1) {
         await this.events.record({
           type: 'rate_limit.exceeded',
           severity: 'WARNING',

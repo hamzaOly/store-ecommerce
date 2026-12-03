@@ -8,7 +8,7 @@ import { runAsActor } from '../database/actor-context.js';
 import { PrismaService } from '../database/prisma.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import type { InboxQuery } from './finance-inbox.input.js';
-import { loadOrderView, type OrderView } from './order-view.js';
+import { holdState, loadOrderView, type OrderView } from './order-view.js';
 
 const RULES: Rule[] = [
   ['order is not open', 'order_closed'],
@@ -123,7 +123,11 @@ export class FinanceInboxService {
     actor: string,
     reference: string,
     senderPhone: string,
-  ): Promise<{ matched: boolean; communicationStatus: string }> {
+  ): Promise<{
+    matched: boolean;
+    communicationStatus: string;
+    holds: 'ACTIVE' | 'RELEASED' | 'NONE';
+  }> {
     try {
       return await runAsActor(this.prisma.client, actor, async (tx) => {
         const id = await this.find(tx, reference);
@@ -155,7 +159,12 @@ export class FinanceInboxService {
         });
         const status = await tx.$queryRaw<{ s: string }[]>`
           SELECT communication_status::text AS s FROM app.orders WHERE id = ${id}::uuid`;
-        return { matched, communicationStatus: status[0].s };
+        const held = await holdState(tx, id);
+        return {
+          matched,
+          communicationStatus: status[0].s,
+          holds: held.holds,
+        };
       });
     } catch (error) {
       return mapError(error, RULES);

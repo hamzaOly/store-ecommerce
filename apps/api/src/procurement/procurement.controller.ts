@@ -30,6 +30,8 @@ import {
   parseReplacement,
 } from './procurement.input.js';
 import { ProcurementService } from './procurement.service.js';
+import { ActorRateLimitGuard } from '../ratelimit/actor-rate-limit.guard.js';
+import { RateLimit } from '../ratelimit/rate-limits.js';
 
 function id(value: string): string {
   if (!isUuid(value)) {
@@ -39,7 +41,7 @@ function id(value: string): string {
 }
 
 @Controller('staff/suppliers')
-@UseGuards(StaffSessionGuard, PermissionGuard)
+@UseGuards(StaffSessionGuard, PermissionGuard, ActorRateLimitGuard)
 @Requires('suppliers:operate')
 export class ProcurementController {
   constructor(private readonly procurement: ProcurementService) {}
@@ -55,6 +57,7 @@ export class ProcurementController {
   }
 
   @Post('orders/:reference/checks')
+  @RateLimit('supplier_write')
   check(
     @Req() req: AuthorizedRequest,
     @Param('reference') reference: string,
@@ -68,6 +71,7 @@ export class ProcurementController {
   }
 
   @Post('orders/:reference/purchase-orders')
+  @RateLimit('supplier_write')
   async create(
     @Req() req: AuthorizedRequest,
     @Param('reference') reference: string,
@@ -84,6 +88,7 @@ export class ProcurementController {
   }
 
   @Post('orders/:reference/versions')
+  @RateLimit('supplier_write')
   replace(
     @Req() req: AuthorizedRequest,
     @Param('reference') reference: string,
@@ -97,6 +102,7 @@ export class ProcurementController {
   }
 
   @Post('purchase-orders/:id/confirmations')
+  @RateLimit('supplier_write')
   confirm(
     @Req() req: AuthorizedRequest,
     @Param('id') poId: string,
@@ -110,6 +116,7 @@ export class ProcurementController {
   }
 
   @Post('purchase-orders/:id/failures')
+  @RateLimit('supplier_write')
   fail(
     @Req() req: AuthorizedRequest,
     @Param('id') poId: string,
@@ -123,6 +130,7 @@ export class ProcurementController {
   }
 
   @Post('purchase-orders/:id/status')
+  @RateLimit('supplier_write')
   mark(
     @Req() req: AuthorizedRequest,
     @Param('id') poId: string,

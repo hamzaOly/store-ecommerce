@@ -238,7 +238,7 @@ export class StaffAuthService {
         return false;
       }
       const count = await tx.$executeRaw`
-        UPDATE app.user_sessions SET mfa_at = clock_timestamp()
+        UPDATE app.user_sessions SET mfa_at = clock_timestamp(), mfa_network_fingerprint = ${new Uint8Array(fingerprint)}
          WHERE id = ${principal.sessionId}::uuid AND user_id = ${principal.userId}::uuid
            AND audience = 'STAFF' AND revoked_at IS NULL`;
       if (count !== 1) {

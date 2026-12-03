@@ -15,13 +15,16 @@ import {
 import { parseCheckout } from './checkout.input.js';
 import { CheckoutService } from './checkout.service.js';
 import type { OrderView } from './order-view.js';
+import { ActorRateLimitGuard } from '../ratelimit/actor-rate-limit.guard.js';
+import { RateLimit } from '../ratelimit/rate-limits.js';
 
 @Controller('checkout')
-@UseGuards(CustomerSessionGuard)
+@UseGuards(CustomerSessionGuard, ActorRateLimitGuard)
 export class CheckoutController {
   constructor(private readonly checkout: CheckoutService) {}
 
   @Post()
+  @RateLimit('checkout')
   async place(
     @Req() req: AuthedRequest,
     @Body() body: unknown,

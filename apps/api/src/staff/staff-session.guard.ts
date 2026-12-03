@@ -18,6 +18,7 @@ export class StaffSessionGuard implements CanActivate {
     const principal = await this.sessions.authenticate(
       readCookie(req, SESSION_POLICY.STAFF.cookie),
       'STAFF',
+      req.socket.remoteAddress ?? 'unknown',
     );
     if (principal === null) {
       throw new UnauthorizedException({ error: 'not_signed_in' });

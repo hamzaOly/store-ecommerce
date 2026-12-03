@@ -5150,3 +5150,222 @@ Two older tests were adjusted because cancellation now releases stock: the hold-
 ### End-of-stage report
 
 Stage 7 delivers: wallet methods with protected payee details (S7.1), payment instructions, claims and a private evidence store (S7.2), verification of credited funds with replay and reference protection (S7.3), mismatches, the underpayment notice, the exceptions list and Finance cancellation with database-enforced effects (S7.4), stock re-take or refund for payments after a hold release (S7.5), and this review (S7.6). Two migrations were added (`20261203120000_payment_transition_authority`, `20261203130000_order_cancel_effects`). Stage 7 acceptance and the merge stay with the owner; Stage 8 has not been started.
+
+## Stage 8 plan — abuse limits and proportionate risk controls — 2026-12-03
+
+**Status:** planned only. No code, no migration and no test has been written for Stage 8. The owner has not yet authorized the units; each one needs approval. Branch: `stage-8/abuse-controls`, from `origin/main` at `b1ccb61` (Stage 7 merged by the owner).
+
+**Scope (stage-plan row 8):** limits against abuse of holds and callbacks, privacy-approved risk telemetry for checkout, and proportionate fraud actions. Evidence required: changed network or session, session ownership, automation and rate abuse, concurrent login and step-up. No claim of screen, device or behaviour spying, and no raw IP address stored.
+
+**Starting state, checked in the code:**
+- Rate limits exist only per network for sign-in and verification buckets (`staff_sign_in`, `staff_step_up`, `staff_invite`, `social_sign_in`, `code_verify`) plus a `global` bucket of 300 requests a minute that fails open. The key is an HMAC fingerprint of the address, so no raw IP is stored; an overflow writes the `rate_limit.exceeded` security event once.
+- Checkout, order open-link, cart writes, claims, verifications and cancellation have no limit of their own (S6.8 and S7 notes). The open-order limit is a policy row (50 in local seed; the real value is pending for H).
+- Sessions (`user_sessions`) hold no network fingerprint, and no limit on concurrent sessions exists. Step-up lasts 15 minutes. Security events (`security_events`) already take a subject, a network fingerprint and JSON details.
+- There is no inbound supplier callback route in release one: supplier purchase orders and confirmations are entered by staff (`procurement`). The hold release process is internal and already rate-bound by its sweep interval.
+- The late payment after a release is done (S7.5). The late WhatsApp mark after a release (Stage 8 case in the S6 notes) is not yet tested.
+
+**Rules for every unit:**
+- New migrations only; no raw IP, no device or screen data, no free-text user agent; only the existing keyed network fingerprint and counters.
+- Limits are keyed by user as well as network, because many Kuwait mobile customers share one carrier address; a limit never blocks Finance, Sales or the hold release process from finishing work on an order that already exists.
+- Every limit value is a policy row or a named constant with a synthetic default and is listed below as pending for H; no real threshold is invented as final.
+- Refusals use the existing `rate_limited` answer with `Retry-After`; every block and every action is a security event with the subject and the reason, never a secret or a payee detail.
+- Tests per unit on a fresh disposable database, negative controls for new triggers, mutation checks, and a record here; commit and push per unit after Prettier, lint, `tsc` and the tests pass.
+
+| Unit | Scope | Tests | Acceptance evidence |
+|---|---|---|---|
+| S8.1 | Limits for money-path routes: new buckets for checkout, order open-link, cart writes, and per-actor buckets for claims, verifications, cancellation and notices; keys use the signed-in user first and the network second | Burst over the limit gets 429 with `Retry-After`; another user on the same network and the same user on another network are handled as designed; the store failing closed for money routes; the global bucket unchanged | No money-path route is unlimited; sign-in and OTP limits are untouched |
+| S8.2 | Hold abuse: count per user the orders that ended with a released, never-messaged hold; above a policy limit in a policy window further checkouts answer a clear refusal until the window passes; Finance can see the flag | DB and API tests: threshold edge, window edge, orders in progress untouched, a messaged or paid order does not count, policy row change, concurrent checkouts racing for the count, no effect on staff routes | A customer cannot hoard stock by placing and abandoning orders; legitimate customers are not blocked |
+| S8.3 | Supplier and callback limits: confirm that no inbound callback exists; bound the staff supplier routes per actor and make the confirmation and cancellation routes replay-safe; a contract note for future adapter callbacks (signature, replay window, per-supplier limit) with no endpoint built | Route inventory test that fails if a new unauthenticated or callback-style route appears without a limit; replay and burst tests on the procurement routes | No unbounded supplier route; a future callback needs its own review |
+| S8.4 | Risk telemetry and proportionate actions: store the network fingerprint on a new session; record a security event when a customer session changes network, when many sessions open for one user, or when sign-ins fail in bursts; limit concurrent customer sessions (oldest revoked) and staff sessions; require fresh phone verification for checkout after a network change with high velocity; staff network change asks for step-up, not a silent block | Changed network, session ownership (another user's cart, order and session ids answer not found), automation bursts, concurrent login, step-up expiry edges, session revocation, no raw address in the database or logs | Every action is proportionate and explained by an event; nothing identifies a device or watches behaviour |
+| S8.5 | Late WhatsApp mark after a release: the mark after the hold was released is accepted, recorded and audited; stock is taken again only when the payment completes (S7.5); the order view tells the truth meanwhile | Mark before and after the expiry edge, repeated mark, mark on a cancelled order, mark then payment with and without stock | No order shows reserved stock it does not hold; no double hold |
+| S8.6 | Constraints carried from earlier stages: a static test that fails when the application or a migration uses PostgreSQL XML functions (`xpath`, `xmlparse`, `xmltable`) on untrusted input; a note that a real SMS provider stays for Stage 14 | Test scans `src` and migrations; mutation check by adding a forbidden call | The Stage 2 design constraint is enforced by a test |
+| S8.7 | Security review of the whole Stage 8 diff against `main` (AGENTS.md rule 12), fix of every Critical and High finding, end-of-stage report and a pull request to `main` that is not merged | Review record, route inventory, full suites and Playwright on a fresh disposable stack | No open Critical or High finding |
+
+**Recommendations by Claude, pending owner decision:**
+- Defaults to confirm or replace (all synthetic until H decides): checkout 10 a minute per user; order open-link 30 a minute per user; cart writes 60 a minute per user; Finance and Sales write routes 30 a minute per actor; hold abuse threshold 5 released unmessaged holds in 24 hours per user; at most 5 concurrent customer sessions and 2 concurrent staff sessions.
+- Privacy: keep only the keyed network fingerprint, counters and event types; no raw IP, no user agent text, no device or screen data. Any customer-facing privacy or consent wording about this telemetry is a legal text and stays with H.
+- A flagged customer is asked to verify the phone again, not banned; account bans and manual fraud decisions stay with staff in Stage 9.
+- No inbound supplier callback is built in release one.
+
+**Still pending for H and not touched here:** the home page banner text, the time between "WhatsApp received" and payment, extension durations and the open-order limit, the real Finance WhatsApp number and email, the real wallet names and payee details, and the values above.
+
+## Owner requirement for Stage 9 — 2026-12-03
+
+Recorded at the request of the owner (H); there is no Stage 9 plan yet, so this is kept as a requirement for the plan to include.
+
+- The staff UI lets authorized staff add, edit and delete items (catalog products and variants).
+- When staff press Save, the customer storefront shows the change immediately: no manual refresh step, no waiting for a build or a deploy, and no stale price or stock shown to customers after the save.
+- Deleting follows the existing data rules: an item that appears in an order, a hold or a price history is archived, not erased, so old orders and audit rows stay readable; the exact rule is decided in the Stage 9 plan.
+- The Stage 9 plan must say how "immediately" is verified (a browser test that saves in the staff UI and then reads the storefront), and which caches, if any, are invalidated on Save.
+
+Status: requirement only; nothing is built for it in Stage 8.
+
+## S8.1 — Limits for the money paths — 2026-12-03
+
+**Scope (`apps/api/src/ratelimit/*`, controllers of cart, checkout, orders and payments; no migration):** the money routes now have limits of their own, counted per signed-in actor first and per network second. Sign-in, step-up, invite and OTP limits are untouched.
+
+| Bucket | Routes | Per actor | Per network | Store down |
+|---|---|---|---|---|
+| `checkout` | `POST /checkout` | 10 a minute | 100 a minute | refuse (503) |
+| `order_link` | `POST /orders/:reference/chat-link-opened` | 30 a minute | 300 a minute | refuse |
+| `cart_write` | `PUT` and `DELETE /cart/items/:variantId` | 60 a minute (user, or hash of the cart token) | 600 a minute | allow |
+| `finance_write` | message receipt, instructions, claims, verifications, underpayment notice, cancel | 30 a minute | 300 a minute | refuse |
+| `sales_write` | `POST /staff/finance/orders/:reference/sales-link-opened` | 30 a minute | 300 a minute | refuse |
+
+**How it works:** the existing global guard still counts by network for every bucket and now reads an optional `networkMax` (ten times the actor value, so many customers behind one carrier address are not blocked together). A new `ActorRateLimitGuard`, placed after the session guard, counts by user id; the cart route calls the same `ActorLimiter` inside the handler because it resolves its owner there. An anonymous cart is keyed by a SHA-256 hash of its token (never the token) and a request with no token is limited by network only. A refusal answers 429 `rate_limited` with `Retry-After`, and the first refusal in a window writes the `rate_limit.exceeded` security event with the user and the reason `<bucket>:actor`. A refused staff request (no permission) does not use the budget. All values live in `RATE_LIMITS` as named constants.
+
+**Adopted by Claude, owner-approved by H (2026-12-03):**
+- The synthetic values above, with the Finance and Sales actor limit of 30 a minute as a config value.
+- The network limit of ten times the actor limit (a new number, listed here so H can change it).
+- The other database specs run with relaxed limits (`RELAXED_LIMITS`); only `money-limits.db-spec.ts` uses the real values.
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Prettier, oxlint `--deny-warnings`, `tsc`, `nest build` | Clean; 0 warnings; build exit 0 |
+| T2 | `rate-limit.spec.ts` | 10 passed: the route to bucket table now covers every new route, the values, the fail-closed list, the actor key, the hashed token, one event per window with the user, and the cart failing open |
+| T3 | `money-limits.db-spec.ts` (real values) | 8 passed: checkout per customer with another customer unaffected and one event; chat link; Finance writes per actor with a second Finance actor unaffected; claims and instructions sharing one budget; Sales apart from Finance; a refused staff member not counted; cart per token and per customer; routes without a bucket unchanged |
+| T4 | Whole API suites on a fresh database | Unit 153 passed; database 51 files, 710 passed, 1 skipped (the Mailpit test) |
+| T5 | Storefront Vitest and Playwright on the disposable stack | 108 passed; e2e 12 passed, 2 mobile-only skipped; first-page JS 73.1 KiB gzip |
+| M1 | 24 mutations of the limiter, the guard, the values, the decorators and the cart | 22 killed at first; the survivor (the claims guard) got the claims test and is killed; one anchor had no matching text |
+
+## S8.2 — Stock hoarding limit at checkout — 2026-12-03
+
+**Scope (`apps/api/src/orders/hold-abuse.ts`, `checkout.service.ts`, `audit/security-event.service.ts`; no migration):** a customer who places orders and lets their holds run out without ever sending the message can no longer keep blocking stock.
+
+**Rule:** inside the checkout transaction, after the cart row is locked (so one customer's checkouts are serialized) and after the replay check, the service counts the customer's orders whose hold was released in the last 24 hours, that still wait for payment (`AWAITING_WALLET_INSTRUCTIONS` or `AWAITING_TRANSFER`) and that have no matching message receipt. If the fifth newest such release is inside the window, the checkout answers 429 `checkout_paused` with `retryAfterSeconds` (the time until that release is 24 hours old, so the pause ends as soon as the count drops below five). The refusal writes the security event `checkout.paused` with the user and no network value. A replay of an old checkout key still works, other customers are not affected, and nothing else (orders already placed, Finance and Sales work, the release process) is touched. Orders with a matching message, a claim or a payment never count.
+
+**Adopted by Claude, owner-approved by H (2026-12-03):**
+- Five released holds in 24 hours, as a named constant `HOLD_ABUSE`; the real numbers stay a decision for H and a change is one line.
+- The customer is paused, not banned; the paused customer sees the generic checkout failure text until H approves a specific one (customer-facing wording).
+- Finance sees the pause through the security event; a staff screen for events belongs to Stage 9 (as noted since S3), so no new route was added here.
+- A message from a non-matching phone does not stop the count; only a matching one does.
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Prettier, oxlint `--deny-warnings`, `tsc`, `nest build` | Clean; 0 warnings; build exit 0 |
+| T2 | `hold-abuse.db-spec.ts` on a fresh disposable database | 5 passed: the pause after five with the retry time, the event and the other customer unaffected; four allowed, an old key replayed, only the window counted; messaged and held orders not counted; the fifth newest release decides the wait; claimed orders and non-matching messages |
+| T3 | Whole API suites on the same database | Unit 153 passed; database 52 files, 715 passed, 1 skipped (the Mailpit test) |
+| M1 | 16 mutations of the rule and the service, then 3 more after new tests | 13 killed at first; three survivors (the waiting-status filter, the matching-phone test and the order of releases) got tests and are killed |
+
+## S8.3 — Supplier routes, callbacks and the route inventory — 2026-12-03
+
+**Scope (`apps/api/src/procurement/*`, `ratelimit/rate-limits.ts`, `cart/cart.controller.ts`, `test/db/route-inventory.db-spec.ts`; no migration):**
+- **No inbound supplier callback exists in release one.** A search of the source finds no callback or webhook route or handler; supplier purchase orders, confirmations, failures and status marks are entered by staff only. No endpoint was built for a future adapter callback.
+- **Supplier routes are bounded.** The six write routes under `/staff/suppliers` (checks, purchase orders, versions, confirmations, failures, status) use the new `supplier_write` bucket: 30 a minute per actor and 300 a minute per network, refusing when the store is down. They are replay-safe already: a repeated purchase order for the same lines answers 200 with `replayed`, and a second confirmation of one item is refused by a unique key (`already_confirmed`).
+- **A correction to S8.1.** The two cart routes had the actor check in the handler but no `@RateLimit('cart_write')`, so the per-network cap of 600 a minute was not applied. They are now marked and the route table in `rate-limit.spec.ts` covers them.
+- **Route inventory** (`route-inventory.db-spec.ts`, runs against the real application): it reads every controller and fails when (a) any route path looks like a callback or webhook, (b) a write route has no bucket and is not on the reviewed list of 41 staff, session and code-request routes, so a new unlimited write route must be reviewed on purpose, (c) a write route has no session guard (only the code request, sign-in and invite routes and the cart are open by design), or (d) a route with an actor bucket does not carry the actor guard.
+
+**Contract note for a future adapter callback (not built):** it needs its own review before any route exists: a signature over the body with a per-supplier key, a replay window with a stored nonce, a per-supplier rate bucket that fails closed, idempotent handling by supplier reference, and an audit row; it must not reach the order state directly.
+
+**Adopted by Claude, owner-approved by H (2026-12-03):**
+- `supplier_write` takes the same synthetic 30 a minute as the other staff write buckets.
+- The reviewed list is a snapshot: the unlimited admin routes (catalog, pricing, inventory, warehouses, suppliers, accounts) stay as they are because they are staff-only behind permissions and step-up, and are not abuse paths for stock or money.
+- Other specs that issue many staff requests use `RELAXED_LIMITS`; only the limits spec uses the real values.
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Prettier, oxlint `--deny-warnings`, `tsc`, `nest build` | Clean; 0 warnings; build exit 0 |
+| T2 | `rate-limit.spec.ts`, `money-limits.db-spec.ts` (9) and `route-inventory.db-spec.ts` (4) | All passed: the supplier bucket refuses the 31st request and a refused staff member is not counted; the inventory checks pass |
+| T3 | Whole API suites on a fresh database | Unit 153 passed; database 53 files, 720 passed, 1 skipped (the Mailpit test) |
+| M1 | 9 mutations of the supplier controller, the cart routes and the value | 9 killed |
+
+## S8.4 — Session network, concurrent sessions and proportionate actions — 2026-12-03
+
+**Scope (migration `20261203140000_session_network`, `auth/session.service.ts`, `auth/session-policy.ts`, both session guards, `staff/staff-auth.service.ts`):** privacy-approved risk telemetry and proportionate actions for sessions. Only the existing keyed network fingerprint (HMAC of the address) is used: no raw address, no user agent, no device or screen data.
+
+**Database:** two nullable `bytea` columns on `user_sessions`: `network_fingerprint` (the network the session was last seen on) and `mfa_network_fingerprint` (the network at the last second factor). `store_app` may update both; nothing else changed, and the existing triggers (revocation is final, MFA time never moves back) are untouched.
+
+**Behaviour:**
+- Every session records the fingerprint at creation and at rotation. The two session guards pass the request address to `authenticate`.
+- **Network change:** when the fingerprint of a request differs from the stored one, the session keeps working, the stored value is updated and one `session.network_changed` security event is written (INFO for a customer, WARNING for staff). A staying or returning request writes nothing more; a new change writes one.
+- **Staff step-up:** a staff session counts as freshly verified only while the current network equals the network of the last second factor. After a network change the next money or account action answers `step_up_required` until the member enters the code again on the new network. This is a step-up, not a block or a sign-out.
+- **Concurrent sessions:** at most 5 active customer sessions and 2 active staff sessions per user. Creating one beyond the cap revokes the oldest and writes `session.limit_revoked` (WARNING) for each; the count is made under a per-user advisory lock so parallel sign-ins end at the cap, and idle-expired sessions do not count.
+- **Not built:** the plan item "fresh phone verification at checkout after a network change with high velocity" has no approved threshold for "high velocity", so only the event is recorded for customers. Sign-in bursts are already events (`rate_limit.exceeded`, S8.1) and failed staff sign-ins keep their existing events.
+
+**Adopted by Claude, owner-approved by H (2026-12-03):**
+- The caps 5 and 2 (the synthetic values H approved).
+- A customer's network change is information only; a staff network change needs a new second factor.
+- A key rotation of the network fingerprint will show up as one change event per session; that is accepted.
+- Pending for H: any threshold that would turn a customer network change plus velocity into a forced phone check, and customer-facing wording about it.
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Prettier, oxlint `--deny-warnings`, `tsc`, `nest build`, `db:verify-migrations` | Clean; 0 warnings; build exit 0 |
+| T2 | `session-network.db-spec.ts` on a fresh disposable database | 8 passed: one event per change and none for staying or returning; only a 32-byte keyed value stored and no address in sessions or events; staff step-up after a change and after the second factor on the new network; cap of five customer sessions with the oldest revoked and one event each; cap of two staff sessions; eight parallel sign-ins end at five and idle sessions are not counted; rotation keeps the network; both guards read the address over HTTP |
+| T3 | Whole API suites on the same database | Unit 153 passed; database 54 files, 728 passed, 1 skipped (the Mailpit test) |
+| M1 | 20 mutations of the session service, the policy, the guards and the step-up | 19 killed at first; the survivor (the step-up not saving its network) got an assertion in `staff.db-spec.ts` and is killed |
+
+**Note found on the way:** `npm run db:check` reports that `schema.prisma` lacks `supplier_offer_costs.valid_until`, which an earlier migration (`20261202140000_supplier_freshness`) added and the code reads with raw SQL. It is older than Stage 8 and does not touch this migration; it is left for the owner's review of the schema file.
+
+## S8.5 — Message mark after the hold was released — 2026-12-03
+
+**Scope (`orders/finance-inbox.service.ts`, `orders/order-view.ts`, `payments/claims.service.ts`; no migration):** a mark that the customer's message arrived can come after the hold release process freed the stock. The behaviour was never tested; this unit tests it and makes the answer to Finance truthful.
+
+**Behaviour, now fixed by tests:**
+- A late mark is accepted and recorded exactly like a timely one: the confirmation row, the audit row, and for a matching phone the status `MESSAGE_MANUALLY_CONFIRMED`; a mark from another phone is recorded as unmatched and does not confirm the order. A second matching mark answers `already_confirmed` and a mark on a cancelled order answers `order_closed`.
+- It takes no stock and starts no hold. The reservation rules are not changed: stock is taken again only when the payment completes (S7.5), or the order is cancelled with the money flagged for refund.
+- The mark answer and the payment instructions answer now carry `holds` (`ACTIVE`, `RELEASED` or `NONE`, from one shared function `holdState` that the customer order view uses too), so Finance sees before asking the customer to pay that the stock is not held right now. The customer's own order view already said `RELEASED`.
+
+**Adopted by Claude, owner-approved by H (2026-12-03):**
+- No automatic re-reservation at the mark: it would change the reservation rules, which stay for H.
+- The instructions are still allowed after a release; the flag is information for Finance. Blocking them, or making Finance wait for stock, is a process decision left for H.
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Prettier, oxlint `--deny-warnings`, `tsc`, `nest build` | Clean; 0 warnings; build exit 0 |
+| T2 | `late-mark.db-spec.ts` on a fresh disposable database | 6 passed: a timely mark with an active hold that survives the next sweep; a late mark with no stock taken, one audit row, the customer view and the instructions saying `RELEASED`; the late payment taking the stock back or ending in `REFUND_DUE` with the mark kept; a repeated mark and a closed order refused; a mark from another phone; an order without stock holds saying `NONE` |
+| T3 | Whole API suites on the same database | Unit 153 passed; database 55 files, 734 passed, 1 skipped (the Mailpit test) |
+| M1 | 10 mutations of the hold state and the two answers | All killed; two survivors of the first pass (the holds count test and the `NONE` case) got tests. One timing test in `supplier-admin.db-spec.ts` failed once under load and passed on rerun; it is unrelated and is noted here |
+
+## S8.6 — No XML functions, and the SMS provider note — 2026-12-03
+
+**Scope (`apps/api/test/no-xml.spec.ts`; no application change):**
+- The Stage 2 design constraint from the threat model ("the application must not pass untrusted XML to PostgreSQL XML functions") is now a test. It reads every application source file (not the generated client and not the specs), every script and every migration, and fails when any of them uses an XML function (`xpath`, `xmlparse`, `xmltable`, the `xmlelement` family, the `*_to_xml` functions, `xml_is_well_formed`, `xmlexists`) or casts to the `xml` type. It also checks that the scan really covers the migrations and the sources, and that each forbidden form is caught.
+- The real SMS provider for phone codes stays a Stage 14 production decision (it needs a provider contract, real credentials and wording, which are H's). Nothing was added or changed for it.
+
+**Adopted by Claude, owner-approved by H (2026-12-03):** the test is part of the unit suite, so every future change is checked. A planted `xpath` call in one source file and in one migration failed the test, and both files were restored.
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Prettier, oxlint `--deny-warnings`, `tsc` | Clean; 0 warnings |
+| T2 | `no-xml.spec.ts` | 3 passed |
+| T3 | Whole API suites on a fresh database | Unit 156 passed; database 55 files, 734 passed, 1 skipped (the Mailpit test) |
+| M1 | Two planted XML calls (source and migration) | Both made the test fail |
+
+**One flaky test fixed:** `sessions.db-spec.ts` ("records session events without token data") listed every `session.*` event for its network fingerprints, and loopback fingerprints are shared with other specs, so the new S8.4 event types could appear in it when specs ran in parallel. The query now leaves out `session.network_changed` and `session.limit_revoked`; the three types it checks are unchanged. The storefront and the Playwright tests were not rerun for this unit because no application or storefront file changed since S8.5.
+
+## S8.7 — Security review of the Stage 8 diff and end-of-stage report — 2026-12-03
+
+**Review (AGENTS.md rule 12):** a read-only review of the whole diff against `origin/main` (46 files, the S8.1 to S8.6 commits) covered SQL and input handling, authorization and ordering of guards, session handling, data exposure and privacy, race conditions, and the new migration. Result: **no high-confidence finding and no open Critical or High item**; nothing was changed because of the review.
+
+| Area | What was checked | Result |
+|---|---|---|
+| SQL | Every new query is a parameterized template; the only interpolated values are numeric constants (`HOLD_ABUSE`, the session caps, the policy seconds) | Clean |
+| Authorization | The actor limit guard runs after the session and permission guards, so a refused member does not use the budget and an unauthenticated request never gets a user key; an anonymous cart is keyed by a hash of its token, never the token; the route inventory test fails on a new unlimited write route, a missing session guard or a missing actor guard | Clean |
+| Sessions | The network fingerprint is the existing keyed HMAC and is never exposed in any answer; an old session without a value is treated as unchanged; a staff step-up compares the network of the last second factor, so a stolen staff cookie on another network cannot use money routes without a new code; the cap runs under a per-user advisory lock and revokes only the owner's own sessions; the revocation and MFA-time triggers are untouched | Clean |
+| Privacy | No raw address, no user agent, no device or screen data is stored; security events carry a user, an event type, a keyed value and a reason only; no new customer-facing text | Clean |
+| Abuse | A customer cannot pause another customer: the hoarding count, the checkout bucket and the session cap are all keyed by the customer's own id; a replay of an old checkout key is not blocked | Clean |
+| Store failure | Money buckets refuse when the Redis store is down; only the cart bucket and the global bucket fail open, as decided | As designed |
+
+**Observation, not a finding:** a stolen customer cookie used from another network only writes an INFO event (no step-up for customers). That is the decided proportionate action; a stronger one needs a threshold from H.
+
+**Evidence (disposable stack, fresh database):**
+
+| Step | Result |
+|---|---|
+| API Prettier, oxlint `--deny-warnings`, `tsc`, `nest build`, `db:verify-migrations` | Clean; build exit 0 |
+| API unit | 26 files, 156 passed |
+| API database | 55 files, 734 passed, 1 skipped (the Mailpit test) |
+| Storefront Vitest and Playwright (rerun at S8.5, the last unit that changed application code) | 108 passed; e2e 12 passed, 2 mobile-only skipped |
+| `verify_docs.py` default, `--scan-arabic`, `--self-test` | All PASS (2616 self-checks) |
+| Mutation checks | S8.1 to S8.6: every survivor of a first pass got a test and is killed; equivalent ones are named in each unit |
+
+**Decisions adopted by Claude, owner-approved by H (2026-12-03):** all values and designs in S8.1 to S8.6 (the synthetic limits, the network cap of ten times the actor cap, five released holds in 24 hours, five customer and two staff sessions, the staff step-up after a network change, no automatic re-reservation at a late mark). The owner requirement for Stage 9 (staff UI to add, edit and delete items with an immediate storefront update) is recorded above.
+
+**Still pending for H (not decided by Claude):** the home page banner text; the time between "WhatsApp received" and payment; extension durations and the open-order limit; the real Finance WhatsApp number and email; the real wallet names and payee details; any threshold that would force a phone check for a customer after a network change; customer-facing text for a paused checkout (the page shows the generic failure text); the real limit values (all current ones are synthetic).
+
+**Later stages, not changed here:** a staff screen for security events and exceptions (Stage 9), the refund lifecycle (Stage 10), retention of events (Stage 12), the real scanner and storage (Stage 13), real SMS and SMTP TLS (Stage 14). `npm run db:check` still reports the older `supplier_offer_costs.valid_until` difference between the schema file and the migrations (see S8.4); it is not part of Stage 8.
+
+### End-of-stage report
+
+Stage 8 delivers: limits for the money paths per actor and per network (S8.1), a pause on checkout for stock hoarding (S8.2), bounded supplier routes, the route inventory test and the finding that no callback route exists (S8.3), the session network fingerprint, the staff step-up after a network change and the session caps with one migration `20261203140000_session_network` (S8.4), the hold state shown on a late message mark and on the instructions (S8.5), the XML function test (S8.6) and this review (S8.7). Stage 8 acceptance and the merge stay with the owner; Stage 9 has not been started.

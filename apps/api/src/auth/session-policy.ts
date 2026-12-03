@@ -32,3 +32,8 @@ export const STEP_UP_SECONDS = 15 * 60;
 
 export const NONCE_COOKIE = '__Host-store_nonce';
 export const NONCE_SECONDS = 10 * 60;
+
+export const MAX_ACTIVE_SESSIONS: Record<Audience, number> = {
+  CUSTOMER: 5,
+  STAFF: 2,
+};

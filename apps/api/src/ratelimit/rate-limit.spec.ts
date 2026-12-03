@@ -8,8 +8,18 @@ import type {
 } from '../audit/security-event.service.js';
 import type { NetworkFingerprint } from '../crypto/network.js';
 import { HealthController } from '../health/health.controller.js';
+import { ProcurementController } from '../procurement/procurement.controller.js';
+import { CartController } from '../cart/cart.controller.js';
+import { CheckoutController } from '../orders/checkout.controller.js';
+import { FinanceInboxController } from '../orders/finance-inbox.controller.js';
+import { MyOrdersController } from '../orders/my-orders.controller.js';
+import { SalesQueueController } from '../orders/sales-queue.controller.js';
+import { ClaimsController } from '../payments/claims.controller.js';
+import { MismatchesController } from '../payments/mismatches.controller.js';
+import { VerificationsController } from '../payments/verifications.controller.js';
 import { StaffOrdersController } from '../staff/staff-orders.controller.js';
 import { StaffController } from '../staff/staff.controller.js';
+import { ActorLimiter } from './actor-limiter.js';
 import { RateLimitGuard } from './rate-limit.guard.js';
 import {
   RATE_LIMIT_KEY,
@@ -28,6 +38,23 @@ const EXPECTED: Record<string, Bucket> = {
   'POST auth/social/:provider': 'social_sign_in',
   'POST auth/otp/verify': 'code_verify',
   'POST auth/phone/verify': 'code_verify',
+  'POST checkout': 'checkout',
+  'PUT cart/items/:variantId': 'cart_write',
+  'DELETE cart/items/:variantId': 'cart_write',
+  'POST staff/suppliers/orders/:reference/checks': 'supplier_write',
+  'POST staff/suppliers/orders/:reference/purchase-orders': 'supplier_write',
+  'POST staff/suppliers/orders/:reference/versions': 'supplier_write',
+  'POST staff/suppliers/purchase-orders/:id/confirmations': 'supplier_write',
+  'POST staff/suppliers/purchase-orders/:id/failures': 'supplier_write',
+  'POST staff/suppliers/purchase-orders/:id/status': 'supplier_write',
+  'POST orders/:reference/chat-link-opened': 'order_link',
+  'POST staff/finance/orders/:reference/message-receipt': 'finance_write',
+  'POST staff/finance/orders/:reference/sales-link-opened': 'sales_write',
+  'POST staff/finance/orders/:reference/instructions-sent': 'finance_write',
+  'POST staff/finance/orders/:reference/claims': 'finance_write',
+  'POST staff/finance/orders/:reference/verifications': 'finance_write',
+  'POST staff/finance/orders/:reference/underpayment-notice': 'finance_write',
+  'POST staff/finance/orders/:reference/cancel': 'finance_write',
 };
 
 function buckets(): Map<string, Bucket> {
@@ -37,6 +64,15 @@ function buckets(): Map<string, Bucket> {
     StaffController,
     StaffOrdersController,
     HealthController,
+    CheckoutController,
+    MyOrdersController,
+    FinanceInboxController,
+    SalesQueueController,
+    ClaimsController,
+    VerificationsController,
+    MismatchesController,
+    CartController,
+    ProcurementController,
   ]) {
     const base = Reflect.getMetadata(PATH_METADATA, controller) as string;
     const proto = controller.prototype as unknown as Record<string, object>;
@@ -85,6 +121,42 @@ describe('rate limit buckets', () => {
       staff_invite: { max: 10, windowSeconds: 3600, failClosed: true },
       social_sign_in: { max: 30, windowSeconds: 900, failClosed: true },
       code_verify: { max: 30, windowSeconds: 900, failClosed: true },
+      checkout: {
+        max: 10,
+        windowSeconds: 60,
+        failClosed: true,
+        networkMax: 100,
+      },
+      order_link: {
+        max: 30,
+        windowSeconds: 60,
+        failClosed: true,
+        networkMax: 300,
+      },
+      cart_write: {
+        max: 60,
+        windowSeconds: 60,
+        failClosed: false,
+        networkMax: 600,
+      },
+      finance_write: {
+        max: 30,
+        windowSeconds: 60,
+        failClosed: true,
+        networkMax: 300,
+      },
+      sales_write: {
+        max: 30,
+        windowSeconds: 60,
+        failClosed: true,
+        networkMax: 300,
+      },
+      supplier_write: {
+        max: 30,
+        windowSeconds: 60,
+        failClosed: true,
+        networkMax: 300,
+      },
       global: { max: 300, windowSeconds: 60, failClosed: false },
     });
   });
@@ -192,6 +264,11 @@ describe('RateLimitGuard', () => {
       'staff_invite',
       'social_sign_in',
       'code_verify',
+      'checkout',
+      'order_link',
+      'finance_write',
+      'sales_write',
+      'supplier_write',
     ] as const) {
       await expect(setup(bucket, down).run()).rejects.toMatchObject({
         status: 503,
@@ -199,5 +276,89 @@ describe('RateLimitGuard', () => {
       });
     }
     await expect(setup(undefined, down).run()).resolves.toBe(true);
+  });
+});
+
+describe('ActorLimiter', () => {
+  const req = { socket: { remoteAddress: '10.0.0.9' } } as never;
+  const make = (hit: Hit | Error) => {
+    const keys: string[] = [];
+    const events: DetachedEvent[] = [];
+    const headers = new Map<string, string>();
+    const limiter = new ActorLimiter(
+      {
+        hit: (key: string) => {
+          keys.push(key);
+          return hit instanceof Error
+            ? Promise.reject(hit)
+            : Promise.resolve(hit);
+        },
+      },
+      RATE_LIMITS,
+      {
+        record: (e: DetachedEvent) => {
+          events.push(e);
+          return Promise.resolve();
+        },
+      } as unknown as SecurityEventService,
+    );
+    const res = {
+      setHeader: (k: string, v: string) => headers.set(k, v),
+    } as never;
+    return { limiter, keys, events, headers, res };
+  };
+
+  it('keys by bucket and user and allows up to the limit', async () => {
+    const t = make({ count: 10, ttlMs: 1000 });
+    await t.limiter.consume('checkout', { userId: 'u1' }, req, t.res);
+    expect(t.keys).toEqual(['rl:checkout:u:u1']);
+    expect(t.events).toEqual([]);
+  });
+
+  it('hashes an anonymous token and never keeps it', async () => {
+    const t = make({ count: 1, ttlMs: 1000 });
+    await t.limiter.consume(
+      'cart_write',
+      { token: 'secret-token' },
+      req,
+      t.res,
+    );
+    expect(t.keys[0]).toMatch(/^rl:cart_write:t:[0-9a-f]{64}$/);
+    expect(t.keys[0]).not.toContain('secret-token');
+  });
+
+  it('refuses over the limit once per window with the user', async () => {
+    const t = make({ count: 11, ttlMs: 2500 });
+    await expect(
+      t.limiter.consume('checkout', { userId: 'u1' }, req, t.res),
+    ).rejects.toMatchObject({
+      status: 429,
+      response: { error: 'rate_limited' },
+    });
+    expect(t.headers.get('Retry-After')).toBe('3');
+    expect(t.events).toEqual([
+      {
+        type: 'rate_limit.exceeded',
+        severity: 'WARNING',
+        network: '10.0.0.9',
+        reason: 'checkout:actor',
+        userId: 'u1',
+      },
+    ]);
+    const more = make({ count: 12, ttlMs: 2500 });
+    await expect(
+      more.limiter.consume('checkout', { userId: 'u1' }, req, more.res),
+    ).rejects.toMatchObject({ status: 429 });
+    expect(more.events).toEqual([]);
+  });
+
+  it('fails closed for money buckets and open for the cart', async () => {
+    const t = make(new Error('down'));
+    await expect(
+      t.limiter.consume('finance_write', { userId: 'u1' }, req, t.res),
+    ).rejects.toMatchObject({ status: 503 });
+    await expect(
+      t.limiter.consume('cart_write', { userId: 'u1' }, req, t.res),
+    ).resolves.toBeUndefined();
   });
 });

@@ -23,14 +23,17 @@ import { referenceOf } from '../orders/reference.js';
 import { StaffSessionGuard } from '../staff/staff-session.guard.js';
 import { parseClaim, parseInstructions } from './claims.input.js';
 import { ClaimsService } from './claims.service.js';
+import { ActorRateLimitGuard } from '../ratelimit/actor-rate-limit.guard.js';
+import { RateLimit } from '../ratelimit/rate-limits.js';
 
 @Controller('staff/finance/orders/:reference')
-@UseGuards(StaffSessionGuard, PermissionGuard)
+@UseGuards(StaffSessionGuard, PermissionGuard, ActorRateLimitGuard)
 @Requires('orders:read_unpaid')
 export class ClaimsController {
   constructor(private readonly claims: ClaimsService) {}
 
   @Post('instructions-sent')
+  @RateLimit('finance_write')
   @HttpCode(HttpStatus.OK)
   instructions(
     @Req() req: AuthorizedRequest,
@@ -45,6 +48,7 @@ export class ClaimsController {
   }
 
   @Post('claims')
+  @RateLimit('finance_write')
   record(
     @Req() req: AuthorizedRequest,
     @Param('reference') reference: string,

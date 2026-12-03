@@ -558,7 +558,7 @@ describe('customer sessions over HTTP (db)', () => {
       event_type: string;
       details: object;
     }>(
-      `SELECT event_type, details FROM app.security_events WHERE event_type LIKE 'session.%' AND network_fingerprint = ANY($1)`,
+      `SELECT event_type, details FROM app.security_events WHERE event_type LIKE 'session.%' AND event_type NOT IN ('session.network_changed', 'session.limit_revoked') AND network_fingerprint = ANY($1)`,
       [fingerprints],
     );
     const types = new Set(rows.map((r) => r.event_type));

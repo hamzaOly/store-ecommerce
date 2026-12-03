@@ -26,6 +26,6 @@ export class MemoryRateLimitStore implements RateLimitStore {
 export const RELAXED_LIMITS = Object.fromEntries(
   Object.entries(RATE_LIMITS).map(([bucket, limit]) => [
     bucket,
-    { ...limit, max: 1_000_000 },
+    { ...limit, max: 1_000_000, networkMax: 1_000_000 },
   ]),
 ) as typeof RATE_LIMITS;

@@ -20,6 +20,7 @@ export class CustomerSessionGuard implements CanActivate {
     const principal = await this.sessions.authenticate(
       readCookie(req, SESSION_POLICY.CUSTOMER.cookie),
       'CUSTOMER',
+      req.socket.remoteAddress ?? 'unknown',
     );
     if (principal === null) {
       throw new UnauthorizedException({ error: 'not_signed_in' });

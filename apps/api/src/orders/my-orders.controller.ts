@@ -18,9 +18,11 @@ import {
   type OrderSummary,
 } from './my-orders.service.js';
 import { referenceOf } from './reference.js';
+import { ActorRateLimitGuard } from '../ratelimit/actor-rate-limit.guard.js';
+import { RateLimit } from '../ratelimit/rate-limits.js';
 
 @Controller('orders')
-@UseGuards(CustomerSessionGuard)
+@UseGuards(CustomerSessionGuard, ActorRateLimitGuard)
 export class MyOrdersController {
   constructor(private readonly orders: MyOrdersService) {}
 
@@ -38,6 +40,7 @@ export class MyOrdersController {
   }
 
   @Post(':reference/chat-link-opened')
+  @RateLimit('order_link')
   @HttpCode(HttpStatus.NO_CONTENT)
   async opened(
     @Req() req: AuthedRequest,
