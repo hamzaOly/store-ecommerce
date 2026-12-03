@@ -4966,3 +4966,29 @@ Gaps that decide the units:
 - Cancelling an order is a Finance action with a reason; the effects (hold release, stock journal, `REFUND_DUE`) are enforced by a database trigger so no route can forget them.
 - A payment that arrives for an order whose hold was released tries to take the stock again before the credit is recorded; if it cannot, the order is cancelled and the full amount is flagged for refund (Q06).
 - Overpayment: the order proceeds and the excess is shown in the exceptions list as refund pending; creating and executing the refund belongs to Stage 10.
+
+## S7.1 — Wallet methods — 2026-12-03
+
+**Scope (`apps/api/src/payments/`):** the wallets a customer can pay into, with the payee details kept protected. No migration: `wallet_methods` already holds versions, the encrypted payee and the author check (store owner role).
+
+| Route | Access | Behaviour |
+|---|---|---|
+| `POST /staff/config/wallet-methods` | `config:edit` with a fresh second factor (store owner) | Adds a new version of a wallet code: code (lower case letters, digits, `_`, `-`), Arabic and English names, an active flag and the payee details (1 to 500 characters, encrypted before they reach the database). Versions of one code are numbered one after another under a lock. The answer never contains the payee |
+| `GET /staff/config/wallet-methods` | `config:edit` | Every version of every wallet (200 at most), without the payee |
+| `GET /staff/finance/wallet-methods` | `orders:read_unpaid` (Finance and the store owner) | The latest version of each wallet that is active, with the payee decrypted; each look writes one audit row per wallet; a row that cannot be decrypted is shown with a null payee instead of breaking the list |
+| `GET /payment-methods` | public | Code and the two names of each active wallet (latest version), nothing else |
+
+**Rules kept:** the latest version of a code decides whether a wallet is offered (an inactive latest version hides it, the same rule the database applies when a credit is verified); audit rows carry the code and version but never the payee; no real wallet name or payee detail exists anywhere in the code or the tests.
+
+**Adopted by Claude, approved by the owner under the 2026-12-03 standing approval:**
+- A new wallet version always starts now; there is no scheduled start, because the database trigger that checks a credit looks at the latest version only.
+- Finance reads the payee details through an audited route instead of from the wallet list, so every look at protected data leaves a trace.
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Prettier, oxlint `--deny-warnings`, `tsc`, `nest build` | Clean; 0 warnings; build exit 0 |
+| T2 | `wallet-methods.db-spec.ts` on a fresh disposable database | 6 passed: versions and the absence of the payee in every answer, the database column and every audit row; Finance sees the active wallets with payee and each look is audited, an unreadable row does not break the list; the public list has names only; Finance, Sales and visitors refused and a stale second factor needs step-up; every value check; four parallel requests give versions 1 to 4 |
+| T3 | Whole suites on the same database | Unit 147 passed; database 46 files, 670 passed, 1 skipped (the Mailpit test) |
+| M1 | 21 mutations of the input, the service and the controllers | 20 killed at first; the survivor (the Arabic name was not checked for control characters) got a test and is killed |
+
+**Problem found on the way:** the local seed picked the "latest" contact policy by start time including policies that start in the future, so a scheduled policy hid its own result in the full suite; it now looks only at policies already in force, with a test.
