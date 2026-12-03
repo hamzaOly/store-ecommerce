@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import pg from 'pg';
 import { devNumbers } from './dev-finance-number.ts';
+import { seedE2eStaff } from './seed-e2e-staff.ts';
 
 const SECRET = '/run/secrets/pg_migrator_password';
 const SYSTEM = '00000000-0000-4000-8000-000000000001';
@@ -72,7 +73,7 @@ export async function seedE2eCustomer(
 async function main(): Promise<void> {
   const file = process.argv[3];
   if (process.argv[2] !== '--synthetic' || file === undefined) {
-    throw new Error('usage: --synthetic <token-file>');
+    throw new Error('usage: --synthetic <token-file> [staff-token-file]');
   }
   const client = new pg.Client({
     host: process.env.PGHOST ?? 'postgres',
@@ -85,6 +86,11 @@ async function main(): Promise<void> {
   try {
     await seedE2eCustomer(client, file);
     console.log('synthetic customer session written');
+    const staffFile = process.argv[4];
+    if (staffFile !== undefined) {
+      await seedE2eStaff(client, staffFile);
+      console.log('synthetic staff session written');
+    }
   } finally {
     await client.end();
   }
