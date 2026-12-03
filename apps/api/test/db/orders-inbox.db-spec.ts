@@ -329,6 +329,7 @@ describe('own orders and the Finance inbox (db)', () => {
     expect(wrong.body).toEqual({
       matched: false,
       communicationStatus: 'CONTACT_EXCEPTION',
+      holds: 'NONE',
     });
     const right = await receipt(
       reference,
@@ -337,6 +338,7 @@ describe('own orders and the Finance inbox (db)', () => {
     expect(right.body).toEqual({
       matched: true,
       communicationStatus: 'MESSAGE_MANUALLY_CONFIRMED',
+      holds: 'NONE',
     });
     const twice = await receipt(reference, who.phone).expect(409);
     expect((twice.body as Json).reason).toBe('already_confirmed');

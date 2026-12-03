@@ -7,6 +7,7 @@ import { PrismaService } from '../database/prisma.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import type { ClaimInput } from './claims.input.js';
 import { EvidenceService } from './evidence.service.js';
+import { holdState } from '../orders/order-view.js';
 
 type Tx = Prisma.TransactionClient;
 
@@ -82,6 +83,7 @@ export type Instructions = {
   amountFils: number;
   currency: 'KWD';
   paymentStatus: string;
+  holds: 'ACTIVE' | 'RELEASED' | 'NONE';
   wallet: { code: string; nameAr: string; nameEn: string; payee: string };
 };
 
@@ -139,6 +141,7 @@ export class ClaimsService {
           amountFils: order.total,
           currency: 'KWD',
           paymentStatus: payment,
+          holds: (await holdState(tx, order.id)).holds,
           wallet: {
             code: wallet.code,
             nameAr: wallet.nameAr,

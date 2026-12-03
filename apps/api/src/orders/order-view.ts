@@ -76,15 +76,7 @@ export async function loadOrderView(
            v.attributes, i.quantity, i.unit_price_fils AS unit, i.line_total_fils AS line
       FROM app.order_items i JOIN app.product_variants v ON v.id = i.variant_id
      WHERE i.version_id = ${head[0].versionId}::uuid ORDER BY i.id`;
-  const holds = await tx.$queryRaw<
-    { until: Date | null; active: bigint; released: bigint }[]
-  >`
-    SELECT min(r.expires_at) FILTER (WHERE r.status IN ('ACTIVE', 'EXTENDED')) AS until,
-           count(*) FILTER (WHERE r.status IN ('ACTIVE', 'EXTENDED')) AS active,
-           count(*) FILTER (WHERE r.status = 'RELEASED') AS released
-      FROM app.stock_reservations r
-      JOIN app.fulfillment_allocations a ON a.id = r.allocation_id
-     WHERE a.order_id = ${orderId}::uuid`;
+  const holds = await holdState(tx, orderId);
   const h = head[0];
   return {
     reference: h.reference,
@@ -105,13 +97,35 @@ export async function loadOrderView(
       unitPriceFils: safe(i.unit),
       lineTotalFils: safe(i.line),
     })),
+    holds: holds.holds,
+    holdsUntil: holds.until,
+    createdAt: h.createdAt.toISOString(),
+  };
+}
+
+export async function holdState(
+  tx: Prisma.TransactionClient,
+  orderId: string,
+): Promise<{
+  holds: 'ACTIVE' | 'RELEASED' | 'NONE';
+  until: string | null;
+}> {
+  const rows = await tx.$queryRaw<
+    { until: Date | null; active: bigint; released: bigint }[]
+  >`
+    SELECT min(r.expires_at) FILTER (WHERE r.status IN ('ACTIVE', 'EXTENDED')) AS until,
+           count(*) FILTER (WHERE r.status IN ('ACTIVE', 'EXTENDED')) AS active,
+           count(*) FILTER (WHERE r.status = 'RELEASED') AS released
+      FROM app.stock_reservations r
+      JOIN app.fulfillment_allocations a ON a.id = r.allocation_id
+     WHERE a.order_id = ${orderId}::uuid`;
+  return {
     holds:
-      Number(holds[0].active) > 0
+      Number(rows[0].active) > 0
         ? 'ACTIVE'
-        : Number(holds[0].released) > 0
+        : Number(rows[0].released) > 0
           ? 'RELEASED'
           : 'NONE',
-    holdsUntil: holds[0].until?.toISOString() ?? null,
-    createdAt: h.createdAt.toISOString(),
+    until: rows[0].until?.toISOString() ?? null,
   };
 }
