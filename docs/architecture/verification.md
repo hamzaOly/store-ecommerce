@@ -4653,3 +4653,34 @@ An unknown variant answers 404, a repeated amount 409 `unchanged`, a version old
 **Problems found and fixed on the way:** parallel requests with one key first answered `cart_empty` because they waited on the cart lock and then found it empty, so the existing-order check now runs after the lock; the test policy rows first overrode the policy of later specs (the latest `active_from` wins), so the fixtures now create theirs one minute in the past, like the other specs.
 
 **Known gaps for later units:** `checkout_unavailable` (no active policy) cannot be reached in a shared test database, so its mapping is not exercised; own-order reading, the Finance inbox and the greeting data are S6.3; the storefront button is S6.7.
+
+## S6.3 — Own orders and the Finance inbox — 2026-12-03
+
+**Scope (`apps/api/src/orders/`):** the customer reads their own orders, and Finance sees every new order at once and records the manual message-receipt confirmation. The order view moved from the checkout service into `order-view.ts` so all three routes share it.
+
+| Route | Access | Behaviour |
+|---|---|---|
+| `GET /orders`, `GET /orders/:reference` | signed-in customer | The customer's own orders only (newest first, 50 at most) and one order with its items and the active Finance WhatsApp number from the contact channel policy (or null); the reference is normalised to upper case; a foreign, unknown or malformed reference answers `not_found` |
+| `POST /orders/:reference/chat-link-opened` | signed-in customer | Stores a link-open event for an own order (204). It never changes any status |
+| `GET /staff/finance/orders` | `orders:read_unpaid` | Inbox list: reference, the statuses, delivery choice, KWD products total, time; filters `communication` and `payment` (known enum values only), `limit` 1 to 100 (default 25) and `offset`; newest first with a total. No phone and no address |
+| `GET /staff/finance/orders/:reference` | `orders:read_unpaid` | The order view plus the internal id (for the existing contact and order routes), the number and last time of link opens, and the confirmations with confirmer and time |
+| `POST /staff/finance/orders/:reference/message-receipt` | `orders:read_unpaid` and, in the database, an active Finance role | Body `{ senderPhone }` only. The phone is normalised, hashed with the blind-index key version of the order's verified phone and compared with the order's stored index. A match records a confirmation and the order becomes `MESSAGE_MANUALLY_CONFIRMED`; a mismatch is recorded and sets `CONTACT_EXCEPTION` (unless a match already exists). A second matching confirmation answers 409 `already_confirmed`; a closed order answers 409 `order_closed`; every call writes an audit row |
+
+**Rules kept:** a saved order is visible to Finance without any WhatsApp message (acceptance scenario 1); a link open never produces a confirmed message (scenario 2); a wrong or reused reference is not found and no other customer's order is readable (scenario 3); the sender phone is checked against the verified order phone (the prefilled text is never authoritative). The database keeps deciding who may confirm: the store owner can read the inbox but cannot record a confirmation because the trigger requires a Finance role.
+
+**Adopted by Claude, approved by the owner under the 2026-12-02 standing approval:**
+- Finance receives the sender phone as typed by staff; the server never stores it, only whether it matched.
+- The inbox is a plain list (status filters, paging, newest first); richer dashboards stay in Stage 9.
+- The customer view carries the active Finance WhatsApp number from the existing policy so the storefront can open the chat; no number is hard-coded and none was changed.
+- A mismatched sender phone is recorded as an exception rather than refused, so Finance has a trace of the wrong attempt.
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Prettier, oxlint `--deny-warnings`, `tsc`, `nest build` | Clean; 0 warnings; build exit 0 |
+| T2 | `orders-inbox.db-spec.ts` (real checkout, then the routes) on a fresh disposable database | 8 passed: Finance sees a new order with no message and the lists carry no phone digits; a customer reads only their own orders and cannot read, list or mark a foreign one; two link opens counted and nothing confirmed; wrong then right sender phone, a repeat refused, and audit rows; wrong references, bad phones and unknown fields; Sales and the warehouse keeper refused, visitors and customer cookies unauthorised, the owner can read but not confirm; a cancelled order refuses confirmation; filters, paging, order and bad query values |
+| T3 | Whole suites on the same database | Unit 132 passed; database 39 files, 591 passed (583 before) |
+| M1 | 27 mutations of the new code (reference parsing, ownership filters, phone comparison, ordering, filters, offset, audit, error mapping, guards, status code, input limits) | 22 killed at first. Of the five survivors one is equivalent (the end anchor of the reference pattern: a longer text finds no order anyway) and one was a faulty mutation (its text matched the unique-violation message); the other three (contact policy order, payment filter, very long offsets) got tests and are killed |
+
+**Problems found and fixed on the way:** my first version of the contact policy test fetched the order before inserting the policy, so it passed only when old rows existed; the fixture order was corrected and checked on a fresh database. The first full run failed in `identity-rbac.db-spec.ts` because my staff fixtures left an active store owner behind and that spec counts owners; the spec now removes its sessions, credentials, role grants and roles.
+
+**Not covered here:** the contact name of the customer, the Finance message wording and the greeting are unchanged; staff-initiated Sales messages and the Sales queue are S6.4.
