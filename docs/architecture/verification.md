@@ -5406,3 +5406,26 @@ Staff can add, edit and delete products and items; on Save the customer storefro
 | Home page banner text | not built here | pending owner |
 | Real limits | the Stage 8 synthetic limits stay | pending owner |
 | Real Finance and Sales numbers, emails, wallet names and payee details | none used | pending owner |
+
+## S9.1 — Erase or archive for products and variants — 2026-12-03
+
+Adopted by Claude, owner-approved by H (2026-12-03). Implements the delete rule of the Stage 9 plan.
+
+**Built:** migration `20261203150000_catalog_erase` (`GRANT DELETE ON products, product_variants TO store_app`, nothing else), `DELETE /staff/catalog/products/:id` and `DELETE /staff/catalog/variants/:id` behind the existing `catalog:edit` permission, session guard and origin guard. The service locks the row, tries the delete inside a savepoint and, when a `RESTRICT` foreign key refuses it (PostgreSQL code 23001 or 23503), rolls back to the savepoint and archives the item (a product archive also archives its active variants). The answer is `{ "outcome": "DELETED" }` or `{ "outcome": "ARCHIVED" }`. The audit row says `erase` or `archive` with the reason `in_use`.
+
+**Why the database decides:** the list of tables that make an item "used" is not repeated in code. Orders, reservations, carts, prices, stock rows, images, costs and supplier offers all keep their `RESTRICT` keys, so a table added later protects itself.
+
+| # | Check | Result |
+|---|---|---|
+| T1 | An unused product and its variant are deleted, both rows are gone, the audit shows `create` then `erase`, a second delete answers 404 | Pass |
+| T2 | A product whose variant has a price is archived with its variant, rows stay, audit shows `archive`; a repeat delete stays `ARCHIVED` | Pass |
+| T3 | An unused variant is deleted; a variant in a cart is archived; unknown and malformed ids answer 404 | Pass |
+| T4 | The two new routes answer 401 without a session and 403 for Finance, Sales, warehouse, product management and a user without a role | Pass |
+| T5 | The route inventory lists both routes as reviewed unbucketed write routes (staff catalog routes are not money paths) | Pass |
+| T6 | The old privilege test that expected a denied delete on products now expects denied deletes on images, prices, categories and inventory | Pass |
+
+**Mutation checks:** M1 treat every database error as not in use (delete never falls back to archive): killed by T2 and T3. M2 archive a used product without its variants: killed by T2. M3 skip the variant delete before the product delete: killed by T1.
+
+**Gates (disposable database):** Prettier, oxlint `--deny-warnings`, `tsc`, `nest build`, `db:verify-migrations` clean; unit 156 passed; database suite green after the privilege test update (catalog-inventory 26 passed, catalog-admin and route inventory 21 passed).
+
+**Limit:** product images are not erased with the product. A product that has images is archived, never deleted, until the image store gets a delete path (Stage 13). Deleting product images from the staff UI is not part of this unit.
