@@ -8,6 +8,7 @@ import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from '../../src/app.module.js';
 import { configureApp } from '../../src/configure-app.js';
+import { ALERT_CONFIG, MAILER, type Mail } from '../../src/notify/mailer.js';
 import { RATE_LIMIT_STORE } from '../../src/ratelimit/rate-limits.js';
 import { MemoryRateLimitStore } from '../support/memory-rate-limit.js';
 
@@ -59,6 +60,11 @@ describe('checkout API (db)', () => {
   let location = '';
   let supplier = '';
   let counter = 0;
+  const mail = {
+    sent: [] as Mail[],
+    mode: 'ok' as 'ok' | 'fail' | 'hang',
+  };
+  const alertTo = 'finance@example.invalid';
 
   const one = async (sql: string, params: unknown[] = []) =>
     (await db.query<{ id: string }>(sql, params)).rows[0].id;
@@ -218,6 +224,21 @@ describe('checkout API (db)', () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(RATE_LIMIT_STORE)
       .useValue(new MemoryRateLimitStore())
+      .overrideProvider(MAILER)
+      .useValue({
+        send: (m: Mail) => {
+          if (mail.mode === 'fail') {
+            return Promise.reject(new Error('mail down'));
+          }
+          if (mail.mode === 'hang') {
+            return new Promise<void>(() => undefined);
+          }
+          mail.sent.push(m);
+          return Promise.resolve();
+        },
+      })
+      .overrideProvider(ALERT_CONFIG)
+      .useValue({ to: alertTo, from: 'store@example.invalid' })
       .compile();
     const nest = moduleRef.createNestApplication<NestExpressApplication>({
       bodyParser: false,
@@ -302,6 +323,61 @@ describe('checkout API (db)', () => {
     expect(version.rows[0].consented_at).not.toBeNull();
     expect(version.rows[0].address_ciphertext).toBeNull();
     expect(version.rows[0].total).toBe('4750');
+  });
+
+  it('alerts Finance in the background with the order number, total and time left', async () => {
+    mail.mode = 'ok';
+    const before = mail.sent.length;
+    const stocked = await variant('WAREHOUSE', 1250, 5);
+    const who = await customer();
+    await fill(who, [{ id: stocked.id, quantity: 2 }]);
+    const res = await post(pickup(), who.cookie).expect(201);
+    const reference = (res.body as Body).order.reference;
+    for (let i = 0; i < 50 && mail.sent.length === before; i += 1) {
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    expect(mail.sent).toHaveLength(before + 1);
+    const sent = mail.sent[before];
+    expect(sent.to).toBe(alertTo);
+    expect(sent.subject).toBe(`New order ${reference} - 2.500 KWD`);
+    expect(sent.text).toContain(`Order: ${reference}`);
+    expect(sent.text).toContain('Total: 2.500 KWD');
+    expect(sent.text).toMatch(
+      /Time left before the hold is released: (59|60) min/,
+    );
+    expect(sent.text).not.toMatch(/phone|address|Synthetic/i);
+  });
+
+  it('sends no alert for a replay or a refused checkout', async () => {
+    mail.mode = 'ok';
+    const stocked = await variant('WAREHOUSE', 900, 5);
+    const who = await customer();
+    await fill(who, [{ id: stocked.id, quantity: 1 }]);
+    const body = pickup();
+    await post(body, who.cookie).expect(201);
+    await new Promise((r) => setTimeout(r, 100));
+    const count = mail.sent.length;
+    await post(body, who.cookie).expect(200);
+    await post(pickup(), who.cookie).expect(409);
+    await post(pickup({ consent: false }), who.cookie).expect(400);
+    await new Promise((r) => setTimeout(r, 150));
+    expect(mail.sent).toHaveLength(count);
+  });
+
+  it('never lets a failing or hanging mail server block an order', async () => {
+    for (const mode of ['fail', 'hang'] as const) {
+      mail.mode = mode;
+      const stocked = await variant('WAREHOUSE', 900, 5);
+      const who = await customer();
+      await fill(who, [{ id: stocked.id, quantity: 1 }]);
+      const started = Date.now();
+      const res = await post(pickup(), who.cookie).expect(201);
+      expect(Date.now() - started).toBeLessThan(2000);
+      expect(await orders(who)).toBe(1);
+      expect(await reserved(stocked.inventory)).toBe(1);
+      expect((res.body as Body).order.reference).toMatch(/^KW-/);
+    }
+    mail.mode = 'ok';
   });
 
   it('ignores client money and status and refuses unknown fields', async () => {

@@ -6,6 +6,7 @@ import { AuthzService } from '../authz/authz.service.js';
 import { PermissionGuard } from '../authz/permission.guard.js';
 import { CryptoModule } from '../crypto/crypto.module.js';
 import { DatabaseModule } from '../database/database.module.js';
+import { NotifyModule } from '../notify/notify.module.js';
 import { StaffSessionGuard } from '../staff/staff-session.guard.js';
 import { CheckoutController } from './checkout.controller.js';
 import { CheckoutService } from './checkout.service.js';
@@ -15,7 +16,13 @@ import { MyOrdersController } from './my-orders.controller.js';
 import { MyOrdersService } from './my-orders.service.js';
 
 @Module({
-  imports: [DatabaseModule, AuthModule, CryptoModule, AuditModule],
+  imports: [
+    DatabaseModule,
+    AuthModule,
+    CryptoModule,
+    AuditModule,
+    NotifyModule,
+  ],
   controllers: [CheckoutController, MyOrdersController, FinanceInboxController],
   providers: [
     CheckoutService,

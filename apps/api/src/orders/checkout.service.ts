@@ -8,6 +8,7 @@ import { FieldCipher } from '../crypto/field-cipher.js';
 import { runAsActor } from '../database/actor-context.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { Prisma } from '../generated/prisma/client.js';
+import { FinanceAlertService } from '../notify/finance-alert.service.js';
 import { AllocationError, allocateOrder } from './allocation.js';
 import { FEE_NOTICE_VERSION, type CheckoutInput } from './checkout.input.js';
 import { loadOrderView, type OrderView } from './order-view.js';
@@ -44,6 +45,7 @@ export class CheckoutService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly cipher: FieldCipher,
+    private readonly alerts: FinanceAlertService,
   ) {}
 
   async place(
@@ -51,9 +53,13 @@ export class CheckoutService {
     input: CheckoutInput,
   ): Promise<{ order: OrderView; replayed: boolean }> {
     try {
-      return await runAsActor(this.prisma.client, userId, (tx) =>
+      const result = await runAsActor(this.prisma.client, userId, (tx) =>
         this.run(tx, userId, input),
       );
+      if (!result.replayed) {
+        this.alerts.orderPlaced(result.order);
+      }
+      return result;
     } catch (error) {
       if (error instanceof AllocationError) {
         throw conflict(
