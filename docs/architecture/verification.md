@@ -5096,3 +5096,57 @@ Two older tests were adjusted because cancellation now releases stock: the hold-
 | T2 | `late-payment.db-spec.ts` on a fresh disposable database | 6 passed: stock taken again and kept by the next sweep; shortage cancels and marks `REFUND_DUE`; archived item cancels; two late payments for the last piece give one paid order and one refund; supplier order untouched, partial then completing then excess payments take stock once; a cancelled order is never revived |
 | T3 | Whole suites on a fresh database | Unit 149 passed; database 50 files, 702 passed, 1 skipped (the Mailpit test) |
 | M1 | 11 mutations of the re-take step | 8 killed at first; the archived-item branch and the cancel reason got a test and are killed; two are equivalent (the instance check is repeated by the reason check, and a no-op statement) |
+
+## S7.6 — Security review of the Stage 7 diff and end-of-stage report — 2026-12-03
+
+**Review (AGENTS.md rule 12):** a read-only review of the whole diff against `origin/main` (40 files, 14 commits) covered path traversal and file access, SQL injection, authorization, data exposure, business-logic races and secrets. Result: **no high-confidence finding and no open Critical or High item**; nothing was changed because of the review.
+
+| Area | What was checked | Result |
+|---|---|---|
+| Files | Evidence keys are made by the server (`evidence/<order>/<uuid>.(png\|jpg)`), the store checks a strict pattern and the root prefix, files are cleaned PNG or JPEG, served to staff only with the type from the key and an audit row | Clean |
+| SQL | Every new query is a parameterized template; no user text reaches SQL text | Clean |
+| Authorization | Each new route has the staff session and permission guards; money actions need `payments:verify` with step-up; the database repeats the Finance role for payment status, credits, claims, notices and cancellation; foreign or malformed ids answer not found | Clean; each route spec asserts 401 and 403 cases (wallet methods 3 and 3, claims 2 and 5, verifications 3 and 4, mismatches 4 and 4) |
+| Data exposure | The public wallet list returns code and names only; the payee is decrypted only on Finance routes and every read is audited; audit details hold no payee | Clean |
+| Business logic | A late credit never revives a cancelled order; a late payment re-takes stock or ends in `REFUND_DUE`; reference reuse is blocked across orders and wallets, including the race | Clean, covered by tests |
+| Secrets | The local Finance number is read from the environment only, validated as E.164 and never written to a tracked file | Clean |
+
+**Evidence (disposable stack, fresh database):**
+
+| Step | Result |
+|---|---|
+| API Prettier, oxlint `--deny-warnings`, `tsc`, `nest build` | Clean; build exit 0 |
+| API unit | 25 files, 149 passed |
+| API database | 50 files, 702 passed, 1 skipped (the Mailpit test) |
+| Storefront Prettier, oxlint, Vitest | Clean; 6 files, 108 passed |
+| Playwright e2e (phone and desktop, axe, signed-in order flow) | 12 passed, 2 mobile-only skipped. The first run used the owner's local test Finance number from `.env` and failed one assertion that expects the synthetic number; the run was repeated with the variable empty and passed |
+| `verify_docs.py` default, `--scan-arabic`, `--self-test` | All PASS (2616 self-checks; 18 technical files, 0 Arabic characters) |
+| Mutation checks | S7.1 to S7.5 as recorded in each unit; all survivors are equivalent and explained |
+
+**Adopted by Claude, pending owner review:**
+- No separate route matrix test was added; the per-route 401 and 403 assertions in each spec serve as the matrix.
+- The review was read-only and run once at the end of the stage; any later change to Stage 7 code needs a new review of that change.
+- The e2e run blanks `DEV_FINANCE_WHATSAPP_E164` so the synthetic number is used; with the local number set, the order page correctly shows that number instead.
+
+**Recommendations approved by H on 2026-12-03:**
+- Claims and verifications are recorded by Finance from what the customer sends; no customer upload route in release one.
+- Permissions: instructions and claims need `orders:read_unpaid` plus the Finance role; verification and cancellation need `payments:verify` with a fresh second factor; the exceptions list needs `orders:read_unpaid`.
+- The exceptions list is built from existing records; no new table.
+- Evidence is PNG or JPEG, cleaned, in a separate store; the real scanner and storage stay a Stage 13 decision.
+- Cancellation is a Finance action with a reason and its effects are enforced by a database trigger.
+- A late payment tries to take stock again when it completes the payment; a shortage cancels the order and flags a full refund.
+- An overpayment proceeds, the excess is shown as refund pending, and the refund itself belongs to Stage 10.
+- The order page greets the customer without a name until a contact name is collected.
+- Stage 7 stays local and synthetic; no real wallet, payee, scanner or storage was set up.
+
+**Still pending for H (not decided by Claude):**
+- The home page banner text (`home.notice`).
+- The time allowed between "WhatsApp received" and payment.
+- Extension durations and the open-order limit.
+- The real Finance WhatsApp number and email.
+- The real wallet names and payee details.
+
+**Later stages, not changed here:** Sales release and delivery action (Stage 9), refund lifecycle and thresholds (Stage 10), real evidence scanner and storage and the `EVIDENCE_STORE_DIR` volume in deployment (Stage 13), real SMTP TLS (Stage 14).
+
+### End-of-stage report
+
+Stage 7 delivers: wallet methods with protected payee details (S7.1), payment instructions, claims and a private evidence store (S7.2), verification of credited funds with replay and reference protection (S7.3), mismatches, the underpayment notice, the exceptions list and Finance cancellation with database-enforced effects (S7.4), stock re-take or refund for payments after a hold release (S7.5), and this review (S7.6). Two migrations were added (`20261203120000_payment_transition_authority`, `20261203130000_order_cancel_effects`). Stage 7 acceptance and the merge stay with the owner; Stage 8 has not been started.
