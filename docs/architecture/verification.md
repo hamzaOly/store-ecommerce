@@ -5188,3 +5188,14 @@ Stage 7 delivers: wallet methods with protected payee details (S7.1), payment in
 - No inbound supplier callback is built in release one.
 
 **Still pending for H and not touched here:** the home page banner text, the time between "WhatsApp received" and payment, extension durations and the open-order limit, the real Finance WhatsApp number and email, the real wallet names and payee details, and the values above.
+
+## Owner requirement for Stage 9 — 2026-12-03
+
+Recorded at the request of the owner (H); there is no Stage 9 plan yet, so this is kept as a requirement for the plan to include.
+
+- The staff UI lets authorized staff add, edit and delete items (catalog products and variants).
+- When staff press Save, the customer storefront shows the change immediately: no manual refresh step, no waiting for a build or a deploy, and no stale price or stock shown to customers after the save.
+- Deleting follows the existing data rules: an item that appears in an order, a hold or a price history is archived, not erased, so old orders and audit rows stay readable; the exact rule is decided in the Stage 9 plan.
+- The Stage 9 plan must say how "immediately" is verified (a browser test that saves in the staff UI and then reads the storefront), and which caches, if any, are invalidated on Save.
+
+Status: requirement only; nothing is built for it in Stage 8.
