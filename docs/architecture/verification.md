@@ -5199,3 +5199,31 @@ Recorded at the request of the owner (H); there is no Stage 9 plan yet, so this 
 - The Stage 9 plan must say how "immediately" is verified (a browser test that saves in the staff UI and then reads the storefront), and which caches, if any, are invalidated on Save.
 
 Status: requirement only; nothing is built for it in Stage 8.
+
+## S8.1 — Limits for the money paths — 2026-12-03
+
+**Scope (`apps/api/src/ratelimit/*`, controllers of cart, checkout, orders and payments; no migration):** the money routes now have limits of their own, counted per signed-in actor first and per network second. Sign-in, step-up, invite and OTP limits are untouched.
+
+| Bucket | Routes | Per actor | Per network | Store down |
+|---|---|---|---|---|
+| `checkout` | `POST /checkout` | 10 a minute | 100 a minute | refuse (503) |
+| `order_link` | `POST /orders/:reference/chat-link-opened` | 30 a minute | 300 a minute | refuse |
+| `cart_write` | `PUT` and `DELETE /cart/items/:variantId` | 60 a minute (user, or hash of the cart token) | 600 a minute | allow |
+| `finance_write` | message receipt, instructions, claims, verifications, underpayment notice, cancel | 30 a minute | 300 a minute | refuse |
+| `sales_write` | `POST /staff/finance/orders/:reference/sales-link-opened` | 30 a minute | 300 a minute | refuse |
+
+**How it works:** the existing global guard still counts by network for every bucket and now reads an optional `networkMax` (ten times the actor value, so many customers behind one carrier address are not blocked together). A new `ActorRateLimitGuard`, placed after the session guard, counts by user id; the cart route calls the same `ActorLimiter` inside the handler because it resolves its owner there. An anonymous cart is keyed by a SHA-256 hash of its token (never the token) and a request with no token is limited by network only. A refusal answers 429 `rate_limited` with `Retry-After`, and the first refusal in a window writes the `rate_limit.exceeded` security event with the user and the reason `<bucket>:actor`. A refused staff request (no permission) does not use the budget. All values live in `RATE_LIMITS` as named constants.
+
+**Adopted by Claude, owner-approved by H (2026-12-03):**
+- The synthetic values above, with the Finance and Sales actor limit of 30 a minute as a config value.
+- The network limit of ten times the actor limit (a new number, listed here so H can change it).
+- The other database specs run with relaxed limits (`RELAXED_LIMITS`); only `money-limits.db-spec.ts` uses the real values.
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Prettier, oxlint `--deny-warnings`, `tsc`, `nest build` | Clean; 0 warnings; build exit 0 |
+| T2 | `rate-limit.spec.ts` | 10 passed: the route to bucket table now covers every new route, the values, the fail-closed list, the actor key, the hashed token, one event per window with the user, and the cart failing open |
+| T3 | `money-limits.db-spec.ts` (real values) | 8 passed: checkout per customer with another customer unaffected and one event; chat link; Finance writes per actor with a second Finance actor unaffected; claims and instructions sharing one budget; Sales apart from Finance; a refused staff member not counted; cart per token and per customer; routes without a bucket unchanged |
+| T4 | Whole API suites on a fresh database | Unit 153 passed; database 51 files, 710 passed, 1 skipped (the Mailpit test) |
+| T5 | Storefront Vitest and Playwright on the disposable stack | 108 passed; e2e 12 passed, 2 mobile-only skipped; first-page JS 73.1 KiB gzip |
+| M1 | 24 mutations of the limiter, the guard, the values, the decorators and the cart | 22 killed at first; the survivor (the claims guard) got the claims test and is killed; one anchor had no matching text |
