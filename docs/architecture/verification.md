@@ -5333,3 +5333,39 @@ Status: requirement only; nothing is built for it in Stage 8.
 | M1 | Two planted XML calls (source and migration) | Both made the test fail |
 
 **One flaky test fixed:** `sessions.db-spec.ts` ("records session events without token data") listed every `session.*` event for its network fingerprints, and loopback fingerprints are shared with other specs, so the new S8.4 event types could appear in it when specs ran in parallel. The query now leaves out `session.network_changed` and `session.limit_revoked`; the three types it checks are unchanged. The storefront and the Playwright tests were not rerun for this unit because no application or storefront file changed since S8.5.
+
+## S8.7 — Security review of the Stage 8 diff and end-of-stage report — 2026-12-03
+
+**Review (AGENTS.md rule 12):** a read-only review of the whole diff against `origin/main` (46 files, the S8.1 to S8.6 commits) covered SQL and input handling, authorization and ordering of guards, session handling, data exposure and privacy, race conditions, and the new migration. Result: **no high-confidence finding and no open Critical or High item**; nothing was changed because of the review.
+
+| Area | What was checked | Result |
+|---|---|---|
+| SQL | Every new query is a parameterized template; the only interpolated values are numeric constants (`HOLD_ABUSE`, the session caps, the policy seconds) | Clean |
+| Authorization | The actor limit guard runs after the session and permission guards, so a refused member does not use the budget and an unauthenticated request never gets a user key; an anonymous cart is keyed by a hash of its token, never the token; the route inventory test fails on a new unlimited write route, a missing session guard or a missing actor guard | Clean |
+| Sessions | The network fingerprint is the existing keyed HMAC and is never exposed in any answer; an old session without a value is treated as unchanged; a staff step-up compares the network of the last second factor, so a stolen staff cookie on another network cannot use money routes without a new code; the cap runs under a per-user advisory lock and revokes only the owner's own sessions; the revocation and MFA-time triggers are untouched | Clean |
+| Privacy | No raw address, no user agent, no device or screen data is stored; security events carry a user, an event type, a keyed value and a reason only; no new customer-facing text | Clean |
+| Abuse | A customer cannot pause another customer: the hoarding count, the checkout bucket and the session cap are all keyed by the customer's own id; a replay of an old checkout key is not blocked | Clean |
+| Store failure | Money buckets refuse when the Redis store is down; only the cart bucket and the global bucket fail open, as decided | As designed |
+
+**Observation, not a finding:** a stolen customer cookie used from another network only writes an INFO event (no step-up for customers). That is the decided proportionate action; a stronger one needs a threshold from H.
+
+**Evidence (disposable stack, fresh database):**
+
+| Step | Result |
+|---|---|
+| API Prettier, oxlint `--deny-warnings`, `tsc`, `nest build`, `db:verify-migrations` | Clean; build exit 0 |
+| API unit | 26 files, 156 passed |
+| API database | 55 files, 734 passed, 1 skipped (the Mailpit test) |
+| Storefront Vitest and Playwright (rerun at S8.5, the last unit that changed application code) | 108 passed; e2e 12 passed, 2 mobile-only skipped |
+| `verify_docs.py` default, `--scan-arabic`, `--self-test` | All PASS (2616 self-checks) |
+| Mutation checks | S8.1 to S8.6: every survivor of a first pass got a test and is killed; equivalent ones are named in each unit |
+
+**Decisions adopted by Claude, owner-approved by H (2026-12-03):** all values and designs in S8.1 to S8.6 (the synthetic limits, the network cap of ten times the actor cap, five released holds in 24 hours, five customer and two staff sessions, the staff step-up after a network change, no automatic re-reservation at a late mark). The owner requirement for Stage 9 (staff UI to add, edit and delete items with an immediate storefront update) is recorded above.
+
+**Still pending for H (not decided by Claude):** the home page banner text; the time between "WhatsApp received" and payment; extension durations and the open-order limit; the real Finance WhatsApp number and email; the real wallet names and payee details; any threshold that would force a phone check for a customer after a network change; customer-facing text for a paused checkout (the page shows the generic failure text); the real limit values (all current ones are synthetic).
+
+**Later stages, not changed here:** a staff screen for security events and exceptions (Stage 9), the refund lifecycle (Stage 10), retention of events (Stage 12), the real scanner and storage (Stage 13), real SMS and SMTP TLS (Stage 14). `npm run db:check` still reports the older `supplier_offer_costs.valid_until` difference between the schema file and the migrations (see S8.4); it is not part of Stage 8.
+
+### End-of-stage report
+
+Stage 8 delivers: limits for the money paths per actor and per network (S8.1), a pause on checkout for stock hoarding (S8.2), bounded supplier routes, the route inventory test and the finding that no callback route exists (S8.3), the session network fingerprint, the staff step-up after a network change and the session caps with one migration `20261203140000_session_network` (S8.4), the hold state shown on a late message mark and on the instructions (S8.5), the XML function test (S8.6) and this review (S8.7). Stage 8 acceptance and the merge stay with the owner; Stage 9 has not been started.
