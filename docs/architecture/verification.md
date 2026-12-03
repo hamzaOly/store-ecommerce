@@ -5473,3 +5473,28 @@ Adopted by Claude, owner-approved by H (2026-12-03).
 | T3 | Whole browser suite after the navigation change | 18 passed, 2 mobile-only skips |
 
 **Gates:** Prettier, oxlint `--deny-warnings`, `tsc`, both builds, customer budget 73.1 KiB; storefront unit 121 passed.
+
+## S9.7 — Security review of the Stage 9 diff and end-of-stage report — 2026-12-03
+
+Adopted by Claude, owner-approved by H (2026-12-03). Read-only review of the whole diff against `origin/main` (35 files). Result: **no high-confidence finding and no open Critical or High item.**
+
+| Area | What was checked | Result |
+|---|---|---|
+| Delete authority | The two new DELETE routes sit under the class-level session guard, permission guard and `catalog:edit`; the origin guard applies to DELETE and demands a JSON body type; the migration grants `DELETE` on `products` and `product_variants` only, and a database test proves every other delete stays denied | Clean |
+| Data loss | Every foreign key to `products` and `product_variants` is `RESTRICT` (nine checked, no cascade), so a used item cannot be erased; the service falls back to archive and writes the audit row; audit rows have no key to the deleted row and survive | Clean |
+| SQL | All new queries are parameterized template queries; no string building | Clean |
+| Staff UI | No `dangerouslySetInnerHTML`, no `innerHTML`, no `eval`, no browser storage; the session stays in the HttpOnly `__Host-` cookie that scripts cannot read; ids are URL-encoded; all text from the server is rendered by React escaping; the sign in form shows one generic failure message and the server keeps its own limits | Clean |
+| Separation | The staff bundle is a separate build output on a separate port; the customer bundle contains no staff text (checked) and the customer budget is unchanged at 73.1 KiB; port 5174 is published on 127.0.0.1 only | Clean |
+| Local seed | The staff session seed runs only with `--synthetic`, writes the token with mode 0600 and stores only its hash; its credential row holds a placeholder hash that no password can match, so the account cannot sign in with a password; it is a local test tool and must never run against a real database | Observation |
+
+**Observation:** the allowed origins for port 5174 were added to the compose development environment only; a hosted environment needs its own staff origin (Stage 14).
+
+**Evidence (disposable database):** API unit 156 passed; API database 55 files, 740 passed, 1 skipped; storefront unit 121 passed; browser suite 18 passed, 2 mobile-only skips (customer and staff, both viewports, accessibility checks on the staff sign in page); Prettier, oxlint `--deny-warnings`, `tsc`, `nest build`, both web builds, `db:verify-migrations` clean; `verify_docs.py` default, `--scan-arabic` and `--self-test` pass. Mutation checks on erase or archive (S9.1): three mutations, all killed.
+
+**Pending for H (not decided by Claude):** the wording and flow of the Finance and Sales action screens (confirm receipt, verify credit with evidence, cancel for mismatch, release and delivery); staff screen language (English labels now, Arabic and RTL later); product images in the staff UI; the staff security events screen (Stage 12 access rules); a real authenticator-code sign in run by hand; the visual design of the staff screens (design pause); everything listed as pending at the end of Stage 8.
+
+**Deferred beyond this branch:** supplier and warehouse operations screens, shipments, tracking and structured carrier reports (carrier decision and tables), refund authorization screens (Stage 10), a role matrix test over every future screen.
+
+### End-of-stage report
+
+Stage 9 on this branch delivers: erase-or-archive for products and items with one grant-only migration (S9.1); a staff app as a separate bundle with sign in, step-up and neutral styling (S9.2); catalog screens to add, edit, price, archive, restore and delete (S9.3); a browser test that proves a Save shows on the storefront with no refresh and no build (S9.4); read-only Finance and Sales order screens (S9.5); this review (S9.7). S9.6 is deferred to Stage 12. Stage 9 acceptance and the merge stay with the owner; Stage 10 has not been started.
