@@ -4684,3 +4684,43 @@ An unknown variant answers 404, a repeated amount 409 `unchanged`, a version old
 **Problems found and fixed on the way:** my first version of the contact policy test fetched the order before inserting the policy, so it passed only when old rows existed; the fixture order was corrected and checked on a fresh database. The first full run failed in `identity-rbac.db-spec.ts` because my staff fixtures left an active store owner behind and that spec counts owners; the spec now removes its sessions, credentials, role grants and roles.
 
 **Not covered here:** the contact name of the customer, the Finance message wording and the greeting are unchanged; staff-initiated Sales messages and the Sales queue are S6.4.
+
+## Owner decision H — reservation rules and the Finance alert — 2026-12-03
+
+**Status: approved by the owner on 2026-12-03** (pasted decision, Stage 6). The reservation rules are applied in S6.6; the Finance alert is built now (below).
+
+**Reservation rules (apply in S6.6, replacing every placeholder value):**
+1. Stock is reserved when the customer presses Confirm order (already true since S6.2).
+2. The system cannot see WhatsApp. Finance marks the order "WhatsApp received" in the Finance inbox (the S6.3 message-receipt route). If Finance has not marked it within 15 minutes of Confirm order, the reservation is released. Tests required: marked at 14 minutes keeps the reservation, not marked at 15 minutes releases it.
+3. After WhatsApp received and a correct payment, the reservation stays until Sales releases or delivers the order.
+4. On a payment amount mismatch the reservation stays until Finance resolves it. If settled, the goods go to the customer; if not settled, the reservation is kept at most 7 hours from the mismatch and then released.
+5. The 15 minutes and the 7 hours are configuration values (policy rows), not constants in code. Tests are required for each case.
+
+**Points that S6.6 must settle with this decision (recorded now so they are not lost):**
+- Rule 4 gives 7 hours from the mismatch; the earlier CR11 text gave a 24-hour default settlement window counted from the customer notification. The owner decision replaces the default value; the start point (mismatch time) differs from the notification time, so S6.6 will count from the recorded mismatch.
+- Rule 3 says "reserved until Sales releases or delivers". The existing database confirms a reservation (and deducts stock) when payment is verified. S6.6 keeps the reservation holding until a Sales action and does not release it by time after payment.
+- The owner decision does not say how long an order may stay between "WhatsApp received" and payment. S6.6 will keep the reservation in that period (no time release) unless the owner says otherwise.
+
+**Finance alert (built now):** when a customer presses Confirm order, Finance gets an email at once with the order number, the total and the time left before the release. The address comes from `FINANCE_ALERT_EMAIL` in the local, untracked `.env`; `.env.example` holds a placeholder only. Locally the mail goes to Mailpit; there is no real mail provider.
+
+- `apps/api/src/notify/`: `FinanceAlertService.orderPlaced(order)` is called by the checkout service after the order transaction has committed and only for a new order (not a replay). It returns at once, builds the message, sends through a `Mailer` and swallows any failure (logged by error name only), so a missing, failing or hanging mail server never blocks an order. The text has the order number, the KWD total with three decimals, the placement time and the minutes left until the hold expires (taken from the earliest hold; an order with no warehouse hold says so). It carries no phone, address, name or item.
+- Settings: `FINANCE_ALERT_EMAIL` and `MAIL_FROM` (both must be valid single addresses, otherwise the alert is off), `SMTP_HOST` and `SMTP_PORT`. An empty host or recipient turns the alert off.
+- `compose.yaml`: a `mailpit` service (profile `mail`; image `axllent/mailpit` v1.34.1 pinned by digest, MIT licence; non-root, read-only, no capabilities, web page on `127.0.0.1:8025` only) and an internal `mail` network shared with the app and the tools container. `.gitignore` keeps `.env` ignored but allows `.env.example`.
+- New dependencies, recommended and recorded: `nodemailer` 10.6.3 (licence MIT-0, no dependencies of its own, 1.8 MB unpacked, server only so no storefront bundle change) and `@types/nodemailer` 8.0.2 (MIT, development only), both pinned exactly.
+
+**Adopted by Claude, approved by the owner under the 2026-12-02 standing approval:**
+- The alert is sent from the checkout service rather than from the controller so every path that creates an order alerts once.
+- Mail is plain text in English; Finance staff wording and any translation are the owner's choice later.
+- The alert does not retry; a missed alert is still visible in the Finance inbox, which stays the authoritative list.
+- The local `.env` was not created: the owner sets the real address there.
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Prettier, oxlint `--deny-warnings`, `tsc`, `nest build` | Clean; 0 warnings; build exit 0 |
+| T2 | `finance-alert.spec.ts` | 9 passed: amounts with three decimals, minutes left (never below zero), message content, no hold, no personal data, off without a mailer or address, failing, hanging and throwing mailers swallowed, settings parsing; unit suite 141 passed |
+| T3 | `checkout.db-spec.ts` (HTTP) with a recording mailer | 19 passed (16 before): one alert for a new order with the order number, total, the right recipient and 59 or 60 minutes left; none for a replay, an empty cart or bad input; a failing and a hanging mail server still give 201 within 2 seconds with the order and hold stored |
+| T4 | `smtp-alert.db-spec.ts` against a running Mailpit | 1 passed: the alert reaches Mailpit with the right subject and recipient. The test is skipped unless `MAILPIT_API` and `MAILPIT_SMTP_HOST` are set, so the standard run shows it as skipped |
+| T5 | Whole suites on a fresh disposable database | Unit 141 passed; database 39 files, 594 passed, 1 skipped (the Mailpit test) |
+| M1 | 14 mutations (time left rounding and floor, decimals, null guards, error swallowing, recipient, subject, total text, replay check, settings checks) | 12 killed. Two survivors are equivalent: the null guard (without it the send fails inside the swallowed promise and nothing is sent) and an `await` on a function that returns nothing |
+
+**Dependency audit note:** `npm audit --omit=dev` reports one critical advisory in `cross-spawn` (a Windows-only command injection in a transitive package). It is already in the lockfile at the previous commit and is not caused by `nodemailer`; it is recorded here for the owner and for the Stage 13 dependency review.
