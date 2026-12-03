@@ -5078,3 +5078,21 @@ Gaps that decide the units:
 | M1 | 28 mutations of the service, the input and the controller | 26 killed; one anchor was a no-op by design and one survivor is equivalent (the kind filter in the window query, because an underpaid order's first mismatch is always `UNDERPAID`) |
 
 Two older tests were adjusted because cancellation now releases stock: the hold-release test that simulated a closed order uses `CLOSED`, and the notice test removes notices before it removes policies.
+
+## S7.5 — Payment after the hold was released — 2026-12-03
+
+**Scope (`apps/api/src/payments/verifications.service.ts`, no migration):** a verified credit can arrive after the hold release process freed the stock of a still open order. Before the credit that completes the payment is recorded, the service checks that the order still has stock.
+
+**Rule:** when the order is open, the credit brings the total to the required amount or more, and the order has no active allocation, the order is allocated again with the same allocation service as checkout (row locks on stock, all or nothing). If it succeeds the credit is recorded as usual, the database derives the status and hands the order to Sales, and `stock.retaken` is audited. If the stock is gone or the item can no longer be sold, the order is cancelled first with the reason `STOCK_UNAVAILABLE` (audited as `order.cancel`), and the credit that follows is recorded on the cancelled order, which the S6.4 triggers turn into `REFUND_DUE` without a Sales handoff. A credit that does not complete the payment never takes stock; supplier orders keep their active allocation and are not touched.
+
+**Adopted by Claude, approved by the owner under the 2026-12-03 standing approval:**
+- Stock is re-taken only when the credit completes the payment, so a partial late transfer cannot lock stock for an order that may never be paid.
+- A shortage ends in a full refund due, never in a partial fulfilment; nothing reaches Sales without stock.
+- The refund itself stays a Stage 10 matter.
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Prettier, oxlint `--deny-warnings`, `tsc`, `nest build` | Clean; 0 warnings; build exit 0 |
+| T2 | `late-payment.db-spec.ts` on a fresh disposable database | 6 passed: stock taken again and kept by the next sweep; shortage cancels and marks `REFUND_DUE`; archived item cancels; two late payments for the last piece give one paid order and one refund; supplier order untouched, partial then completing then excess payments take stock once; a cancelled order is never revived |
+| T3 | Whole suites on a fresh database | Unit 149 passed; database 50 files, 702 passed, 1 skipped (the Mailpit test) |
+| M1 | 11 mutations of the re-take step | 8 killed at first; the archived-item branch and the cancel reason got a test and are killed; two are equivalent (the instance check is repeated by the reason check, and a no-op statement) |
