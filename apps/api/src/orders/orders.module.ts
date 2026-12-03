@@ -14,6 +14,8 @@ import { FinanceInboxController } from './finance-inbox.controller.js';
 import { FinanceInboxService } from './finance-inbox.service.js';
 import { MyOrdersController } from './my-orders.controller.js';
 import { MyOrdersService } from './my-orders.service.js';
+import { SalesQueueController } from './sales-queue.controller.js';
+import { SalesQueueService } from './sales-queue.service.js';
 
 @Module({
   imports: [
@@ -23,11 +25,17 @@ import { MyOrdersService } from './my-orders.service.js';
     AuditModule,
     NotifyModule,
   ],
-  controllers: [CheckoutController, MyOrdersController, FinanceInboxController],
+  controllers: [
+    CheckoutController,
+    MyOrdersController,
+    FinanceInboxController,
+    SalesQueueController,
+  ],
   providers: [
     CheckoutService,
     MyOrdersService,
     FinanceInboxService,
+    SalesQueueService,
     CustomerSessionGuard,
     StaffSessionGuard,
     AuthzService,
