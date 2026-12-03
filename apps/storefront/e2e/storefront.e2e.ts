@@ -282,3 +282,68 @@ test('brand font renders on first visit and no sideways scroll at 360 px', async
     await noSideScroll(page);
   }
 });
+
+const TOKEN = process.env.E2E_CUSTOMER_TOKEN ?? '';
+
+test('a signed-in customer confirms an order and gets the ready WhatsApp message', async ({
+  page,
+  context,
+}) => {
+  test.skip(TOKEN === '', 'needs a synthetic customer session (db:seed-e2e)');
+  await page.goto('/');
+  await page.evaluate((value) => {
+    document.cookie = `__Host-store_session=${value}; Path=/; Secure; SameSite=Lax`;
+  }, TOKEN);
+  await context.route('https://wa.me/**', (route) =>
+    route.fulfill({ status: 200, contentType: 'text/html', body: 'ok' }),
+  );
+  await page.goto('/p/demo-arabic-coffee');
+  await page.getByRole('button', { name: 'أضف إلى السلة' }).click();
+  await expect(page.getByText('أُضيفت إلى السلة.')).toBeVisible();
+  await page.goto('/cart');
+  await page.getByRole('button', { name: 'متابعة' }).click();
+  await expect(page).toHaveURL(/\/checkout$/);
+  await noViolations(page);
+  await page.getByRole('button', { name: 'مراجعة الطلب' }).click();
+  await noViolations(page);
+  await noSideScroll(page);
+  await page.getByRole('button', { name: 'تأكيد الطلب' }).click();
+  await expect(page).toHaveURL(
+    /\/orders\/KW-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$/,
+  );
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'تم حفظ طلبك' }),
+  ).toBeVisible();
+  const reference = (await page.getByTestId('reference').textContent()) ?? '';
+  expect(reference).toMatch(/^KW-/);
+  await expect(page.getByTestId('order-state')).toContainText(
+    'المنتجات محجوزة لك حتى',
+  );
+  await expect(page.getByTestId('cart-count')).toHaveCount(0);
+  const send = page.getByRole('link', { name: 'فتح واتساب وإرسال الرسالة' });
+  const href = (await send.getAttribute('href')) ?? '';
+  expect(href.startsWith('https://wa.me/96550000001?text=')).toBe(true);
+  const text = decodeURIComponent(href.split('?text=')[1] ?? '');
+  expect(text).toContain(`رقم الطلب: ${reference}`);
+  expect(text).toContain('مرحباً، أود إتمام طلبي.');
+  expect(await page.getByTestId('message-text').textContent()).toBe(text);
+  await noViolations(page);
+  await noSideScroll(page);
+  const opened = page.waitForRequest((r) =>
+    r.url().endsWith('/chat-link-opened'),
+  );
+  const popup = context.waitForEvent('page');
+  await send.click();
+  await opened;
+  await (await popup).close();
+  await expect(
+    page.getByRole('button', { name: 'لم يفتح واتساب؟ افتحه مرة أخرى' }),
+  ).toBeVisible();
+  await page.reload();
+  await expect(page.getByTestId('reference')).toHaveText(reference);
+  await page.goto('/cart');
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'سلة التسوق' }),
+  ).toBeVisible();
+  await expect(page.getByText('سلتك فارغة.')).toBeVisible();
+});

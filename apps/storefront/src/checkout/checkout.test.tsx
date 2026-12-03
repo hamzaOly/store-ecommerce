@@ -228,9 +228,7 @@ describe('checkout page', () => {
       'Order reference: [added on confirmation]',
     );
     expect(preview.textContent).not.toContain(FINANCE_TEXT.en.fee);
-    expect(
-      screen.getByRole('button', { name: 'Confirm order' }),
-    ).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Confirm order' })).toBeEnabled();
   });
 
   it('requires the address for delivery and keeps it out of the message and storage', async () => {

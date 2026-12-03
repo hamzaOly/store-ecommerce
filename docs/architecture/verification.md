@@ -4551,3 +4551,346 @@ An unknown variant answers 404, a repeated amount 409 `unchanged`, a version old
 **Noted, not a finding:** the upload body parser (7 MB, one route) runs before the guards, so an unauthenticated client can make the server read a large body on that path. This is a resource-use concern; rate limits and body handling at the edge belong to Stage 13.
 
 **Limits of this review:** a manual read of the highest-risk files, not a line-by-line read of every migration; the migrations are covered by the database specs, negative controls and mutation checks recorded in S5.1 to S5.7.
+
+## Stage 6 plan — orders, holds, Finance inbox and Sales handoff — 2026-12-02
+
+**Authorization (owner, 2026-12-02, standing approval in the Stage 5 form):** Stage 6 is authorized for local synthetic development only: no real data, no production and no hosted environment. The owner approved all of Claude's recommendations for this stage and asked that each adopted decision be recorded as approved under the 2026-12-02 standing approval. Stage 6 acceptance and the merge into `main` stay with the owner. Branch: `stage-6/orders`, from `origin/main` at `38c1ab6` (merge of PR #10).
+
+**Scope (stage-plan row 6 and the v1.5 overlay; the USD and 3DS wording of the old master text is superseded):** a durable checkout that creates an immutable KWD order and its temporary warehouse holds in one transaction; the order appearing at once in a minimal Finance inbox, with the manual message-receipt confirmation kept apart from a link-open event; basic Sales handoff plumbing after `PAID_VERIFIED`; manual supplier work (preliminary check, purchase order, confirmation, failure and compensation); hold expiry, bounded extension and reconciliation. Manual wallet verification itself is Stage 7; full dashboards are Stage 9. Source scenarios H01 to H10 and V27 to V42 apply, plus last-piece races, all-item rollback, price tampering, duplicate keys, expiry, pending and late-payment simulations.
+
+**Starting state, checked in the schema and migrations:** Stage 2 already holds the tables and most database rules: orders with versions, items and delivery locations; the order status guard; the open-order limit; checkout idempotency (`user_id, checkout_key`); allocations and reservations with their triggers (allocation must match the item and group warehouse, reservations need an open order and an active allocation, extension limit, confirmation only after verified payment, reserved quantity applied by the reservation trigger and never by direct movements); message receipt confirmations (Finance role and actor checks); transfer claims; wallet credit verifications deriving the payment state; sales handoffs; supplier checks, purchase orders, confirmations and failures; refunds; the ledger. Stage 5 added supplier freshness (`offer_eligibility()`), journaled stock and price versions. The gaps that decide the units below:
+1. There is no checkout service or route: no routing of lines to sources, no reservation service, no reference generator and no order-creation transaction.
+2. There is no order policy management and no scheduled expiry; `order_policies` is read by triggers only.
+3. Staff routes today read one order only; there is no Finance inbox, no receipt confirmation route, no Sales queue.
+4. There are no supplier check, purchase order or confirmation routes.
+5. The storefront "Confirm order" button is disabled and the greeting page and WhatsApp link do not exist.
+
+**Rules for every unit:**
+- New migrations only; no applied migration is edited. `store_app` keeps column-level grants; new triggers and functions carry tests, negative controls and `GRANT EXECUTE`.
+- Customer routes use the customer session and a verified phone; the order is read by its owner only and a foreign or missing order answers `not_found`. Staff routes use `StaffSessionGuard` and `PermissionGuard` with the existing permissions (`orders:read_unpaid`, `orders:read_paid`, `orders:read_fulfilment`, `payments:verify`); Sales sees paid orders only, except the supplier check rule of 2026-11-25 for orders with supplier items.
+- Prices, quantities, status and totals are read from the database; client values for them are refused. Money is whole fils in KWD; the carrier fee is never stored as an amount.
+- Every write that retries is idempotent by key and records an audit row. A warehouse hold changes `reserved` only through the reservation triggers; a supplier offer is never a reservation.
+- No business value is invented: hold duration, extension, open-order limit and supplier windows come from `order_policies` and staff settings, and tests use clearly synthetic values. Checkout refuses with `checkout_unavailable` while no policy is active.
+- Tests per unit run on a fresh disposable database; `store_dev` is not touched unless a backup is taken first. The Finance and Sales numbers, the fee notice and Finance message wording and the "Confirm order" text are not changed.
+
+| Unit | Scope | Tests | Acceptance evidence |
+|---|---|---|---|
+| S6.1 | Source routing and atomic warehouse reservation: a service that, inside one transaction, splits each line over eligible sources, locks inventory rows in a fixed order, writes groups, allocations and reservations, and fails the whole order when any line cannot be covered | DB and concurrency tests: last piece race (5 available, 3 succeeds and a competing 4 fails), all-item rollback, two orders locking the same rows in opposite line order (no deadlock), hybrid split, dropshipping line with no reservation, inactive location, archived variant, ineligible offer | Reserved equals the sum of active reservations after every test; no oversell under concurrency; a failed line leaves nothing behind |
+| S6.2 | Checkout: customer route that turns the cart into an order with version, items and price snapshot, a CSPRNG public reference, the delivery choice and address (encrypted), consent and the fee notice version, then clears the cart; idempotent by checkout key | API and DB tests: client price and total ignored, price tampering, cart of another user, unverified phone, no policy, open-order limit, replayed key (200 same order) and conflicting key (409), reference format and uniqueness retry, delivery without address, archived item, stale price version | One order per key; totals equal the sum of snapshot lines in fils; no secret or internal id in responses |
+| S6.3 | Own orders and the Finance inbox: customer reads own orders and the data for the greeting and prefilled message; Finance lists new orders at once (with or without any WhatsApp message), opens one by reference, records the manual receipt confirmation, and the link-open event is stored apart | API and DB tests: IDOR across customers, a wrong or reused reference, link-open never sets message confirmed, receipt confirmation only by Finance, sender phone compared with the verified order phone, listing order and paging, no PII beyond the role | The order is visible to Finance with no message sent; the confirmed state changes only through the confirmation route |
+| S6.4 | Sales handoff plumbing: after `PAID_VERIFIED` the order enters the Sales queue automatically; Sales reads paid orders and the fulfilment scope; the optional Sales WhatsApp link is prepared for Finance and its send is a separate manual event | API and DB tests: unpaid order absent from the queue, queue entry created once, Sales cannot change payment status, fulfilment scope hides contact data, a distinct Sales number, link event is not a handoff | Handoff appears once per paid order; Sales cannot see or change anything outside its scope |
+| S6.5 | Manual supplier work: the preliminary non-binding check before payment for orders with supplier items, the purchase order, confirmation, rejection and unknown outcomes, failure records and a new order version under the same reference when an item is replaced | API and DB tests: Sales-only access, supplier receives no customer data, an unknown outcome stays unknown, a duplicate operation key gives one purchase order, version supersede keeps the old version, amount change follows the recorded rule | A confirmation needs staff, reference, quantity, cost and evidence; no supplier data reaches the customer; history is kept |
+| S6.6 | Policy and hold lifecycle: staff route to add order policy versions (`config:edit`), bounded extension, expiry with reconciliation (never an unconditional release while a payment is uncertain), late payment after release re-evaluated or flagged for refund | DB and API tests: expiry edges, extension limit, uncertain payment keeps the hold, release returns reserved stock exactly once, late payment never oversells, two concurrent expiry runs | Reserved stock returns once; no hold released while a claim or credit is uncertain |
+| S6.7 | Storefront: enable "Confirm order" (text unchanged) against the checkout route, the greeting page, the prefilled Finance WhatsApp link with the approved template and a retry button; failure states | Storefront unit tests, mutation checks, axe, keyboard use, 360 px layout, performance and size budgets; browser test of browse to confirmed order on the disposable stack | The reference is shown; the link carries only the approved fields; the order exists without opening the link |
+| S6.8 | Security review of the whole Stage 6 diff against `main` (AGENTS.md rule 12), fix of every Critical and High finding, end-of-stage report and a pull request to `main` for the owner | Review record, regression tests for each fix, full suite on a fresh disposable database | No open Critical or High finding; the pull request is not merged |
+
+**Adopted by Claude, approved by the owner under the 2026-12-02 standing approval:**
+- Public reference: `KW-` plus two groups of four characters from an alphabet without look-alike characters (the database pattern excludes I, L, O and U), drawn from a CSPRNG; a collision retries a bounded number of times and then fails with a server error.
+- Routing, with no invented weights (Q15): a warehouse variant uses warehouse stock only; a dropshipping variant uses eligible supplier offers only; a hybrid variant takes warehouse stock first and the remainder from eligible offers, cheapest recorded cost first, then offer id. A line is never covered by an offer that `offer_eligibility()` rejects, and no source is substituted silently.
+- A line is covered from as few locations as possible: the location with the most available stock first, then location id; split only when one location cannot cover the quantity.
+- Inventory rows are locked in ascending id order inside the order transaction so two orders cannot deadlock; a shortage on any line rolls back the whole order and answers `insufficient_stock` with the line that failed.
+- Checkout creates the order and holds in one transaction and leaves payment status at its initial value; nothing in Stage 6 verifies money (Stage 7).
+- The Finance inbox is a plain list ordered by creation time with a status filter and paging; richer dashboards stay in Stage 9.
+- The WhatsApp link is built in the storefront from server data and the approved template version; the server never treats the message as authoritative.
+- **Open items for the owner:** hold duration, extension bound, open-order limit, shortage response window, preliminary check time limit and supplier SLAs are operational values; local work uses synthetic policy rows only, and nothing here becomes a default.
+
+## S6.1 — Source routing and atomic warehouse reservation — 2026-12-02
+
+**Scope:** `allocateOrder(tx, orderId)` in `apps/api/src/orders/allocation.ts`. Inside the caller's transaction it reads the newest version of an open order, locks the variants (share) and the stock rows, plans every line, and writes groups, allocations and reservations. Any line it cannot cover throws `AllocationError` (`insufficient_stock` with the item id, `variant_unavailable`, `order_not_open`, `order_not_found`, `already_allocated`) and the caller's transaction rolls back every earlier line. Checkout (S6.2) will call it; there is no route yet.
+
+**Database:** one new migration, `20261202150000_allocation_lock`. `store_app` may insert into `inventory` but cannot update it, and PostgreSQL requires an update privilege for any row lock, so the service could not lock stock rows itself. The migration adds `app.lock_stock_for_allocation(uuid[])`, a `SECURITY DEFINER` function (fixed `search_path`, execute revoked from `PUBLIC` and granted to `store_app`) that returns id, variant, warehouse and free stock of rows at active locations of active warehouses, ordered by id with `FOR UPDATE`, and refuses to run without `app.actor_id`. Reservation rows themselves are written by the existing triggers (`stock_reservations_before_insert`, `stock_reservations_movements`), so `reserved` only changes through the journal.
+
+**Routing rules:** a warehouse variant uses warehouse stock only; a dropshipping variant uses supplier offers only; a hybrid variant takes warehouse stock first and the rest from one eligible offer. The location with the most free stock is used first, so a line is split only when no single location covers it. Offers must pass `offer_eligibility()` at the time of the call, fit their minimum and maximum quantity, and are tried cheapest recorded cost first, then offer id. Supplier allocations never create a reservation.
+
+**Adopted by Claude, approved by the owner under the 2026-12-02 standing approval:**
+- The stock lock is a definer function because granting `UPDATE` on `inventory` to the application role would let it edit balances directly; the function can only lock and read.
+- A line is covered by at most one supplier offer; splitting a line across offers is not done.
+- Public reference alphabet: the database pattern is the 32-character Crockford set (digits and letters without I, L, O and U); the Stage 6 plan text was corrected to say so.
+- The plan's `no_items` refusal was removed: the database already refuses an order version with no items (`order version total mismatch`), so it was unreachable.
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Prettier, oxlint `--deny-warnings`, `tsc`, `nest build` | Clean; 0 warnings; build exit 0 |
+| T2 | `allocation.db-spec.ts` on a fresh disposable database | 15 passed: reservation and movement written; 5 available, 3 succeeds and a competing 4 fails; whole order rolled back on a short later line; most-free location first and split only when needed; supplier allocation with no reservation; hybrid split with the cheapest eligible offer; stale offers and quantity limits skipped; warehouse variant never uses a supplier and dropshipping never uses stock; inactive warehouse and archived variant; missing, closed and repeated orders; newest version only; 9 concurrent orders for 5 pieces give exactly 5 holds; 10 orders with opposite line orders do not deadlock; function privileges and the actor check; every balance equals its journal |
+| T3 | Whole suites on the same database | Unit 126 passed; database 37 files, 567 passed (552 before) |
+| M1 | 13 mutations of the service (order status, location order, hybrid first, offer minimum and maximum, variant status, cost order, repeat check, eligibility join, zero-stock rows, group key, take quantity, newest version) | 13 of 13 killed after three survivors were handled: a mode check made redundant by eligibility was removed from the code, and tests were added for zero-stock rows and for the newest version |
+| N1 | Negative controls on the lock function (replaced in the disposable database, then the schema was reset) | Without `FOR UPDATE`, without the actor check and with inactive warehouses included, the spec fails each time; without the `ORDER BY` it still passes |
+
+**Not proven by a test:** the `ORDER BY` in the lock function. Every caller locks the same rows in the same plan order, so removing the clause changes nothing the spec can observe; it is kept as a documented guarantee against deadlock and is recorded here as a surviving control.
+
+**Problems found and fixed on the way:** the lock first failed with `permission denied for table inventory` (above); active warehouses need synthetic address, phone and email values to satisfy the readiness check; a supplier observation with status `AVAILABLE` must carry no quantity; a second order version needs a consent time; the first version of the group key included the allocation id and would have made one group per allocation.
+
+## S6.2 — Checkout and order creation — 2026-12-03
+
+**Scope:** `POST /checkout` for a signed-in customer (customer session guard, the global origin and JSON guards), in `apps/api/src/orders/` (`checkout.input.ts`, `checkout.service.ts`, `checkout.controller.ts`, `orders.module.ts`). One transaction turns the server-side cart into an order and its holds:
+1. lock the customer's cart row, then look for an order under the same checkout key;
+2. require a verified, not removed phone;
+3. read every cart line with its current KWD price version, active variant, active product and live category, and refuse the whole order if any line is missing or above the line limit;
+4. insert the order (the database picks the policy and the phone index and enforces the open-order limit), the immutable first version with the consent time, the items with their price snapshot, and for delivery the address sealed by `FieldCipher` with the fee notice version;
+5. call `allocateOrder` (S6.1), clear the cart, record an audit row, and return the order view.
+
+**Request:** `{ checkoutKey, deliveryMethod: PICKUP | DELIVERY, consent: true, address?, feeNoticeVersion? }`. Every other field (prices, totals, status, user id, items) is refused with `invalid_request`. A delivery request must carry the address (area, block, street, building required; avenue, floor, apartment, notes optional; lengths and control characters checked) and the current fee notice version `owner-2026-12-01`; a pickup request carries neither. The response has the public reference (`KW-` plus two groups of four characters from the database alphabet), the four statuses, the products total and items in whole fils, `currency: KWD`, the earliest hold expiry and the creation time; it has no internal ids, no address and no phone. 201 for a new order, 200 for a replay.
+
+**Errors:** 400 `invalid_request`; 401 `not_signed_in`; 403 `phone_not_verified`; 409 with `reason`: `cart_empty`, `unavailable`, `insufficient_stock`, `open_order_limit`, `checkout_unavailable` (no active policy), `fee_notice_outdated`, `checkout_key_conflict` (same key with a different delivery choice).
+
+**Public availability fix (found while writing this unit):** the public catalog and the cart treated a dropshipping variant as available whenever it had an active offer from an active supplier, while S5.6 made stale or unknown offer data not eligible and S6.1 routes only eligible offers. A customer could add an item and then fail at checkout. `VARIANT_VIEW` now asks `offer_eligibility()`, so a variant is available only when an offer has fresh availability and a fresh cost. The cart, public catalog and catalog admin specs now create a fresh observation and cost for their offers, and the public spec has a stale-offer product.
+
+**Adopted by Claude, approved by the owner under the 2026-12-02 standing approval:**
+- Replay is by checkout key per customer: the same key returns the same order (200) with no new hold, and a different delivery choice under that key is refused. The cart row lock taken first serialises two requests of one customer, so parallel requests with one key give one 201 and 200s for the others.
+- The order reference is generated in the application from a CSPRNG with the database alphabet (40 bits); a collision retries up to five times and then fails as a server error.
+- The consent time is the time of the confirm request; the consent text itself and "Confirm order" wording are unchanged and not stored.
+- A hold's expiry comes from the active order policy through the existing trigger; this unit stores no duration of its own.
+- The customer's contact name is not collected by this route (the schema has no order name column); it stays an open item for the owner with the Finance message rules.
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Prettier, oxlint `--deny-warnings`, `tsc`, `nest build` | Clean; 0 warnings; build exit 0 |
+| T2 | Input and reference unit spec | 6 passed (accepted and refused bodies, address limits, control characters, reference pattern and variety); unit suite 132 passed |
+| T3 | `checkout.db-spec.ts` (HTTP against the real app and database) | 16 passed: order, holds, cart cleared and audit row; client money, status and unknown fields refused; price in force at checkout (a later future-dated price ignored); replay and key conflict; five parallel requests give one order; encrypted address and notice version, never returned; delivery input checks; visitor, unconfirmed phone, foreign and missing origin refused; empty cart; own cart only; unsold line leaves everything untouched; insufficient stock leaves the cart and every stock row untouched; archived product, archived category and quantity above the limit refused; seven customers for four pieces give exactly four orders; supplier line without a reservation; open-order limit |
+| T4 | Whole database suite on a fresh disposable database | 38 files, 583 passed (567 before) |
+| M1 | 24 mutations of the checkout service, input, controller and the catalog view | 20 killed at first; four survivors: a replay-on-race branch that cannot be reached because the cart lock serialises one customer (the branch was removed), the cart lock itself, the verified-phone filter, and the line order. The last three now have tests (parallel replays, an unconfirmed phone row, the order of items) and are killed |
+
+**Problems found and fixed on the way:** parallel requests with one key first answered `cart_empty` because they waited on the cart lock and then found it empty, so the existing-order check now runs after the lock; the test policy rows first overrode the policy of later specs (the latest `active_from` wins), so the fixtures now create theirs one minute in the past, like the other specs.
+
+**Known gaps for later units:** `checkout_unavailable` (no active policy) cannot be reached in a shared test database, so its mapping is not exercised; own-order reading, the Finance inbox and the greeting data are S6.3; the storefront button is S6.7.
+
+## S6.3 — Own orders and the Finance inbox — 2026-12-03
+
+**Scope (`apps/api/src/orders/`):** the customer reads their own orders, and Finance sees every new order at once and records the manual message-receipt confirmation. The order view moved from the checkout service into `order-view.ts` so all three routes share it.
+
+| Route | Access | Behaviour |
+|---|---|---|
+| `GET /orders`, `GET /orders/:reference` | signed-in customer | The customer's own orders only (newest first, 50 at most) and one order with its items and the active Finance WhatsApp number from the contact channel policy (or null); the reference is normalised to upper case; a foreign, unknown or malformed reference answers `not_found` |
+| `POST /orders/:reference/chat-link-opened` | signed-in customer | Stores a link-open event for an own order (204). It never changes any status |
+| `GET /staff/finance/orders` | `orders:read_unpaid` | Inbox list: reference, the statuses, delivery choice, KWD products total, time; filters `communication` and `payment` (known enum values only), `limit` 1 to 100 (default 25) and `offset`; newest first with a total. No phone and no address |
+| `GET /staff/finance/orders/:reference` | `orders:read_unpaid` | The order view plus the internal id (for the existing contact and order routes), the number and last time of link opens, and the confirmations with confirmer and time |
+| `POST /staff/finance/orders/:reference/message-receipt` | `orders:read_unpaid` and, in the database, an active Finance role | Body `{ senderPhone }` only. The phone is normalised, hashed with the blind-index key version of the order's verified phone and compared with the order's stored index. A match records a confirmation and the order becomes `MESSAGE_MANUALLY_CONFIRMED`; a mismatch is recorded and sets `CONTACT_EXCEPTION` (unless a match already exists). A second matching confirmation answers 409 `already_confirmed`; a closed order answers 409 `order_closed`; every call writes an audit row |
+
+**Rules kept:** a saved order is visible to Finance without any WhatsApp message (acceptance scenario 1); a link open never produces a confirmed message (scenario 2); a wrong or reused reference is not found and no other customer's order is readable (scenario 3); the sender phone is checked against the verified order phone (the prefilled text is never authoritative). The database keeps deciding who may confirm: the store owner can read the inbox but cannot record a confirmation because the trigger requires a Finance role.
+
+**Adopted by Claude, approved by the owner under the 2026-12-02 standing approval:**
+- Finance receives the sender phone as typed by staff; the server never stores it, only whether it matched.
+- The inbox is a plain list (status filters, paging, newest first); richer dashboards stay in Stage 9.
+- The customer view carries the active Finance WhatsApp number from the existing policy so the storefront can open the chat; no number is hard-coded and none was changed.
+- A mismatched sender phone is recorded as an exception rather than refused, so Finance has a trace of the wrong attempt.
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Prettier, oxlint `--deny-warnings`, `tsc`, `nest build` | Clean; 0 warnings; build exit 0 |
+| T2 | `orders-inbox.db-spec.ts` (real checkout, then the routes) on a fresh disposable database | 8 passed: Finance sees a new order with no message and the lists carry no phone digits; a customer reads only their own orders and cannot read, list or mark a foreign one; two link opens counted and nothing confirmed; wrong then right sender phone, a repeat refused, and audit rows; wrong references, bad phones and unknown fields; Sales and the warehouse keeper refused, visitors and customer cookies unauthorised, the owner can read but not confirm; a cancelled order refuses confirmation; filters, paging, order and bad query values |
+| T3 | Whole suites on the same database | Unit 132 passed; database 39 files, 591 passed (583 before) |
+| M1 | 27 mutations of the new code (reference parsing, ownership filters, phone comparison, ordering, filters, offset, audit, error mapping, guards, status code, input limits) | 22 killed at first. Of the five survivors one is equivalent (the end anchor of the reference pattern: a longer text finds no order anyway) and one was a faulty mutation (its text matched the unique-violation message); the other three (contact policy order, payment filter, very long offsets) got tests and are killed |
+
+**Problems found and fixed on the way:** my first version of the contact policy test fetched the order before inserting the policy, so it passed only when old rows existed; the fixture order was corrected and checked on a fresh database. The first full run failed in `identity-rbac.db-spec.ts` because my staff fixtures left an active store owner behind and that spec counts owners; the spec now removes its sessions, credentials, role grants and roles.
+
+**Not covered here:** the contact name of the customer, the Finance message wording and the greeting are unchanged; staff-initiated Sales messages and the Sales queue are S6.4.
+
+## Owner decision H — reservation rules and the Finance alert — 2026-12-03
+
+**Status: approved by the owner on 2026-12-03** (pasted decision, Stage 6). The reservation rules are applied in S6.6; the Finance alert is built now (below).
+
+**Reservation rules (apply in S6.6, replacing every placeholder value):**
+1. Stock is reserved when the customer presses Confirm order (already true since S6.2).
+2. The system cannot see WhatsApp. Finance marks the order "WhatsApp received" in the Finance inbox (the S6.3 message-receipt route). If Finance has not marked it within 15 minutes of Confirm order, the reservation is released. Tests required: marked at 14 minutes keeps the reservation, not marked at 15 minutes releases it.
+3. After WhatsApp received and a correct payment, the reservation stays until Sales releases or delivers the order.
+4. On a payment amount mismatch the reservation stays until Finance resolves it. If settled, the goods go to the customer; if not settled, the reservation is kept at most 7 hours from the mismatch and then released.
+5. The 15 minutes and the 7 hours are configuration values (policy rows), not constants in code. Tests are required for each case.
+
+**Points that S6.6 must settle with this decision (recorded now so they are not lost):**
+- Rule 4 gives 7 hours from the mismatch; the earlier CR11 text gave a 24-hour default settlement window counted from the customer notification. The owner decision replaces the default value; the start point (mismatch time) differs from the notification time, so S6.6 will count from the recorded mismatch.
+- Rule 3 says "reserved until Sales releases or delivers". The existing database confirms a reservation (and deducts stock) when payment is verified. S6.6 keeps the reservation holding until a Sales action and does not release it by time after payment.
+- The owner decision does not say how long an order may stay between "WhatsApp received" and payment. S6.6 will keep the reservation in that period (no time release) unless the owner says otherwise.
+
+**Finance alert (built now):** when a customer presses Confirm order, Finance gets an email at once with the order number, the total and the time left before the release. The address comes from `FINANCE_ALERT_EMAIL` in the local, untracked `.env`; `.env.example` holds a placeholder only. Locally the mail goes to Mailpit; there is no real mail provider.
+
+- `apps/api/src/notify/`: `FinanceAlertService.orderPlaced(order)` is called by the checkout service after the order transaction has committed and only for a new order (not a replay). It returns at once, builds the message, sends through a `Mailer` and swallows any failure (logged by error name only), so a missing, failing or hanging mail server never blocks an order. The text has the order number, the KWD total with three decimals, the placement time and the minutes left until the hold expires (taken from the earliest hold; an order with no warehouse hold says so). It carries no phone, address, name or item.
+- Settings: `FINANCE_ALERT_EMAIL` and `MAIL_FROM` (both must be valid single addresses, otherwise the alert is off), `SMTP_HOST` and `SMTP_PORT`. An empty host or recipient turns the alert off.
+- `compose.yaml`: a `mailpit` service (profile `mail`; image `axllent/mailpit` v1.34.1 pinned by digest, MIT licence; non-root, read-only, no capabilities, web page on `127.0.0.1:8025` only) and an internal `mail` network shared with the app and the tools container. `.gitignore` keeps `.env` ignored but allows `.env.example`.
+- New dependencies, recommended and recorded: `nodemailer` 10.6.3 (licence MIT-0, no dependencies of its own, 1.8 MB unpacked, server only so no storefront bundle change) and `@types/nodemailer` 8.0.2 (MIT, development only), both pinned exactly.
+
+**Adopted by Claude, approved by the owner under the 2026-12-02 standing approval:**
+- The alert is sent from the checkout service rather than from the controller so every path that creates an order alerts once.
+- Mail is plain text in English; Finance staff wording and any translation are the owner's choice later.
+- The alert does not retry; a missed alert is still visible in the Finance inbox, which stays the authoritative list.
+- The local `.env` was not created: the owner sets the real address there.
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Prettier, oxlint `--deny-warnings`, `tsc`, `nest build` | Clean; 0 warnings; build exit 0 |
+| T2 | `finance-alert.spec.ts` | 9 passed: amounts with three decimals, minutes left (never below zero), message content, no hold, no personal data, off without a mailer or address, failing, hanging and throwing mailers swallowed, settings parsing; unit suite 141 passed |
+| T3 | `checkout.db-spec.ts` (HTTP) with a recording mailer | 19 passed (16 before): one alert for a new order with the order number, total, the right recipient and 59 or 60 minutes left; none for a replay, an empty cart or bad input; a failing and a hanging mail server still give 201 within 2 seconds with the order and hold stored |
+| T4 | `smtp-alert.db-spec.ts` against a running Mailpit | 1 passed: the alert reaches Mailpit with the right subject and recipient. The test is skipped unless `MAILPIT_API` and `MAILPIT_SMTP_HOST` are set, so the standard run shows it as skipped |
+| T5 | Whole suites on a fresh disposable database | Unit 141 passed; database 39 files, 594 passed, 1 skipped (the Mailpit test) |
+| M1 | 14 mutations (time left rounding and floor, decimals, null guards, error swallowing, recipient, subject, total text, replay check, settings checks) | 12 killed. Two survivors are equivalent: the null guard (without it the send fails inside the swallowed promise and nothing is sent) and an `await` on a function that returns nothing |
+
+**Dependency audit note:** `npm audit --omit=dev` reports one critical advisory in `cross-spawn` (a Windows-only command injection in a transitive package). It is already in the lockfile at the previous commit and is not caused by `nodemailer`; it is recorded here for the owner and for the Stage 13 dependency review.
+
+## S6.4 — Sales handoff and queue — 2026-12-03
+
+**Starting point:** the database already creates the handoff. When Finance verifies funds (`wallet_credit_verifications`) and the payment becomes `PAID_VERIFIED` or `OVERPAID`, a trigger inserts one `sales_handoffs` row (unique per order), moves the fulfilment status from `WAITING_FINANCE` to `SALES_REVIEW` and writes a `sales.order_paid` outbox event. This unit adds the staff routes on top and checks that behaviour; it adds no migration.
+
+**Routes (`apps/api/src/orders/sales-queue.*`):**
+
+| Route | Access | Behaviour |
+|---|---|---|
+| `GET /staff/sales/orders` | `orders:read_paid` | The Sales queue: only orders that have a handoff; reference, statuses, delivery choice, KWD products total, handoff time; filter `fulfillment`, `limit` 1 to 100 (default 25), `offset`; newest handoff first, with a total. No phone and no address |
+| `GET /staff/sales/orders/:reference` | `orders:read_paid` | A handed-over order with its items, the internal id (for the existing contact route that applies the phone and place permissions), the handoff time and the number and last time of Sales link opens. An order with no handoff answers `not_found` |
+| `GET /staff/finance/orders/:reference/sales-message` | `orders:read_paid` | The prepared text for the optional Sales WhatsApp message and the active Sales number from the contact policy (or null): order reference, products total, pickup or delivery, items with quantity and SKU. Before payment: 409 `not_paid` |
+| `POST /staff/finance/orders/:reference/sales-link-opened` | `orders:read_paid` and, in the database, an active Finance role | Records that Finance opened the Sales chat (204, audited). It never creates a handoff or changes a status. Before payment: 409 `not_paid`; Sales and the store owner: 403 |
+
+**Rules kept:** only verified payment hands an order to Sales (CR12); the dashboard is authoritative and the WhatsApp message is supplementary and manual; the Sales number is the one in the policy and the policy already forces it to differ from the Finance number; Sales has no route that changes a payment status, verifies funds or confirms a message (those routes answer 403 to Sales and no write route exists under `/staff/sales`); contact data stays behind the existing `customers:read_*` permissions.
+
+**Adopted by Claude, approved by the owner under the 2026-12-02 standing approval:**
+- The text of the Sales message is plain English staff text with no name, phone or address; the owner can change the wording later (no approved template exists for this message).
+- The server returns the number and the text, not a ready link; the staff screen builds the chat link (Stage 9).
+- No outbox consumer exists yet, so the "internal notification" is the queue itself plus the outbox row; a consumer (mail or push for Sales) is left to Stage 9 unless the owner asks for an alert like the Finance one.
+- Sales sees an order with supplier items before payment only through the supplier check in S6.5; the queue shows paid orders only.
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Prettier, oxlint `--deny-warnings`, `tsc`, `nest build` | Clean; 0 warnings; build exit 0 |
+| T2 | `sales-queue.db-spec.ts` (real checkout, a verified payment by the existing fixture, then the routes) on a fresh disposable database | 6 passed: an unpaid order is absent from the queue and its detail is not found; a paid order has exactly one handoff and one outbox event, appears with `SALES_REVIEW`, shows no phone, and the owner can read it too; Sales cannot use Finance routes, the keeper and visitors are refused, no write route exists; filters, order, paging and bad values; the message is refused before payment, uses the active Sales number (different from the Finance number), carries the order, total, items and delivery choice and no address; the link-open event is refused before payment and for Sales and the owner, is counted, audited and changes no status |
+| T3 | Whole suites on the same database | Unit 141 passed; database 40 files, 600 passed, 1 skipped (the Mailpit test) |
+| M1 | 24 mutations of the new code (handoff join, order, filters, offset, paid check, policy order and column, message text, delivery choice, link insert, audit, count, handed time, guards, status code, input limits) | 21 killed at first; three survivors: the delivery text (now tested with a delivery order), the handed time (now asserted) and a database-error mapping that could never be reached because the service checks payment first (removed) |
+
+**Not covered here:** the supplier check before payment and supplier orders are S6.5; holds, expiry and the rules of owner decision H are S6.6; the storefront is S6.7.
+
+## S6.5 — Manual supplier operations — 2026-12-03
+
+**Scope (`apps/api/src/procurement/`, one migration):** Sales runs supplier work by hand, as decided on 2026-11-25: a non-binding availability check before payment, a purchase order and the supplier's confirmation after payment, failures, unknown outcomes, and a new order version when an item is replaced before payment. Suppliers receive no customer data; the store records staff, reference, quantity, cost and evidence.
+
+**Permission:** the new migration `20261203100000_supplier_operations_permission` adds `suppliers:operate` and grants it to the Sales family only. The database triggers already require an active Sales role for checks, purchase orders, confirmations and failures, so the store owner and Finance cannot operate suppliers even if the permission were granted to them (tested).
+
+| Route (all `suppliers:operate`) | Behaviour |
+|---|---|
+| `GET /staff/suppliers/orders`, `GET /staff/suppliers/orders/:reference` | Open orders that have supplier lines, before or after payment, newest first with paging; the detail has the order, each supplier line (supplier, offer SKU, quantity, latest check) and its purchase orders with confirmations, price difference and failures. No phone and no address |
+| `POST .../orders/:reference/checks` | A check on one supplier allocation: `AVAILABLE`, `PARTIAL` (with a quantity below the request), `UNAVAILABLE` or `UNKNOWN`. It is evidence only: it never reserves anything and never changes the order |
+| `POST .../orders/:reference/purchase-orders` | A purchase order for the lines of one supplier, only for a paid open order. The unit cost comes from the database (current offer cost), never from the request. The same merchant reference with the same lines replays (200); with other lines it is refused (409); a line already on a live purchase order is refused (409); a rejected one may be ordered again |
+| `POST .../purchase-orders/:id/confirmations` | One confirmation per item: accepted quantity, confirmed unit cost and evidence. The database derives the status (`CONFIRMED`, `PARTIAL`, `REJECTED`); the response shows the price difference against the ordered cost and changes nothing for the customer |
+| `POST .../purchase-orders/:id/failures` | A failure (`STOCK_REJECTED`, `TIMEOUT`, `PRICE_CHANGED`, `FULFILLMENT_FAILED`, `CANCELLED`) with quantity and evidence; it does not cancel anything |
+| `POST .../purchase-orders/:id/status` | Only `UNKNOWN` (from awaiting) and `ESCALATED` (from awaiting or unknown); a late confirmation is still accepted and sets the derived status |
+| `POST .../orders/:reference/versions` | Replaces the items of an unpaid order with a new immutable version under the same reference (consent flag and evidence reference required). It releases the old holds, supersedes the old allocations, prices the new lines from the database, keeps the delivery choice and address, and routes and reserves the new lines in the same transaction; any shortage leaves the order exactly as it was |
+
+**Adopted by Claude, approved by the owner under the 2026-12-02 standing approval:**
+- A replacement is allowed only while the order has not started payment (`AWAITING_WALLET_INSTRUCTIONS` or `AWAITING_TRANSFER`) and has no purchase order. The 2026-11-25 text also covers a failure found after payment, with amount differences settled under CR11 and refunds; the database rule and the refund lifecycle for that case belong to Stages 7 and 10, so it answers `payment_started` here. This is recorded as an open item for the owner.
+- The consent is a flag plus an evidence reference that goes to the audit row; the consent wording and the customer message are not part of this stage.
+- A confirmed cost above the ordered cost is recorded and shown as a difference. No loss threshold exists (the BD13 value is open), so nothing is approved or refused on price here and the customer is never charged more.
+- Order lines are priced by one shared function (`order-lines.ts`) used by checkout and by replacements.
+- Sales sees an order with supplier lines before payment, but contact data stays behind `customers:read_*`; the supplier work needs none.
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Prettier, oxlint `--deny-warnings`, `tsc`, `nest build` | Clean; 0 warnings; build exit 0 |
+| T2 | `procurement.db-spec.ts` (real checkout, the payment fixture, then the routes) on a fresh disposable database | 16 passed: listing and contact-free detail; Sales-only access (owner, Finance, keeper refused, permission seeded for Sales only); checks, partial limits and audit; purchase order only after payment, replay, conflicts and duplicates; refusals (too many, foreign or warehouse allocations, two suppliers, no cost left, bad bodies); status from confirmations with price difference; failures; unknown, escalated and a late confirmation; the database still refuses a non-Sales role that holds the permission; replacement with holds released, versions and allocations, the customer's own view and refusals that change nothing |
+| T3 | Whole suites on the same database | Unit 141 passed; database 41 files, 616 passed, 1 skipped (the Mailpit test) |
+| M1 | 39 mutations of the service, input and controller | 27 killed at first. Twelve survivors: two were unreachable code and were removed (an order id comparison made redundant by the line comparison, and a purchase order count that cannot be non-zero before payment); nine got tests (open filter, order, warehouse allocations, two suppliers, subset replay, missing cost, the Sales role check, evidence spaces, list order); one is equivalent (the input rule that a partial check needs a quantity repeats a database check with the same 400) |
+
+**Not covered here:** the shortage choices for the customer, refunds and the response window (Stages 7 and 10); supplier price-loss approval (BD13 value open); holds, expiry and owner decision H are S6.6; the storefront is S6.7.
+
+## S6.6 — Hold release and policy settings (owner decision H) — 2026-12-03
+
+**Scope:** owner decision H of 2026-12-03 (recorded above) applied to the warehouse holds, with the 15 minutes and the 7 hours as configuration values.
+
+**Configuration (no value is in the code):** the 15 minutes is `order_policies.reservation_minutes` (a hold's expiry is set from the policy in force when the order is created, by the existing trigger) and the 7 hours is `payment_policies.settlement_window_minutes`. New routes under `/staff/config` (permission `config:edit`, fresh second factor, store owner only; the database also requires the store owner role) list and add versions of both policies: `GET` and `POST /staff/config/order-policy`, `GET` and `POST /staff/config/payment-policy`. Versions are numbered under an advisory lock, an optional `activeFrom` schedules a policy, every value has a range check, and each change is audited. To apply the owner's values the owner adds an order policy with `reservationMinutes: 15` and a payment policy with `settlementWindowMinutes: 420`; the extension values, the open-order limit are separate required inputs and were not part of the decision, so nothing sets them by default.
+
+**Release rules (`apps/api/src/holds/hold-release.service.ts`):** `releaseDue(now)` releases warehouse reservations and cancels their allocations in one transaction, as the system actor, once per reservation:
+1. **No WhatsApp mark in time (rule 2):** an order whose payment has not started is released when its hold expiry has passed, unless Finance recorded a matching message receipt at or before that expiry. A mark at 14 minutes keeps the hold; a mark at 16 minutes, a mark from the wrong sender phone and no mark all release it.
+2. **Paid (rule 3):** a verified payment (exact or over) is never released by time; the reservation stays until a Sales action.
+3. **Mismatch (rule 4):** an underpaid order keeps its hold for the settlement window counted from the first underpayment record (not from the customer notice), then releases; if Finance settles the rest within the window the order is paid and the hold stays.
+4. **Resolving:** an order whose payment status shows a claim, review or exception is left alone, and an order that is no longer open is left to the process that closed it.
+A release writes the stock journal movement through the existing triggers, an audit row with actor kind `SERVICE` and the reason (`no_message` or `underpaid_window`), and leaves the order open. The order view now carries `holds` (`ACTIVE`, `RELEASED` or `NONE`) so Finance, Sales and the customer can see a released hold.
+
+**Schedule:** the app runs `releaseDue` every `HOLD_SWEEP_SECONDS` (set to 30 in `compose.yaml`; unset or invalid turns it off, which is the case in tests). Runs never overlap in one process and a failure is logged by error name and retried at the next tick. Two processes may run together because each reservation is released through a guarded update. The seconds value is a technical interval, not a business value.
+
+**System actor:** the stock journal needs an acting user for every movement. Migration `20261203110000_system_actor` adds one inactive-credential staff user (`System`, fixed id) that cannot sign in and holds no role; it is used only by the release job. Audit rows still say `SERVICE` with no user.
+
+**Adopted by Claude, approved by the owner under the 2026-12-02 standing approval:**
+- The hold is compared with the time Finance marked the message, not with the time of the sweep, so a late mark cannot save a hold that was already due.
+- Between "WhatsApp received" and payment the owner decision sets no limit; the hold is kept with no time release. Open item for the owner.
+- After an underpayment is released the order stays open. The cancellation and the full refund of the received amount (CR11) belong to the refund lifecycle in Stages 7 and 10; a late transfer after a release, and a late WhatsApp mark after a release, are the late-money cases of Stage 8. Until then the order view shows `holds: RELEASED` so nobody hands over goods that are no longer reserved.
+- "Until Sales releases or delivers" needs a Sales release and delivery action; that action is Stage 9 work, so a paid hold stays reserved until then.
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Prettier, oxlint `--deny-warnings`, `tsc`, `nest build` | Clean; 0 warnings; build exit 0 |
+| T2 | `hold-release.db-spec.ts` on a fresh disposable database | 12 passed: the 15 minutes come from the policy (14:59 kept, 15:00 released, once); a mark at 14 minutes keeps, a mark at 16, a wrong sender and no mark release; paid and overpaid orders are kept 30 days on; marked-but-unpaid and claimed orders are kept; an underpaid order is kept at 1 hour and at 7 hours less a second and released at 7 hours; a settled one is kept; the window follows the payment policy in force (60 minutes) and starts at the first mismatch while a future policy is ignored; a mixed order loses only the warehouse hold; closed orders are left alone; two sweeps together release six holds once each; the order view shows active, released and none |
+| T3 | `policies.db-spec.ts` | 4 passed: the owner sets 15 and 420 (rows and audit checked); four parallel requests get four consecutive versions; Finance and Sales are refused, visitors unauthorised and a stale second factor needs step-up; every range, the date format and unknown fields are refused |
+| T4 | `hold-release.spec.ts` (schedule) | 2 passed: off without a valid number; runs each tick, never twice at once, survives a failure and stops on shutdown |
+| T5 | Whole suites on a fresh disposable database | Unit 143 passed; database 43 files, 632 passed, 1 skipped (the Mailpit test) |
+| M1 | 31 mutations (release conditions, boundaries, policy lookup and order, batch, allocation cancel, reasons, audit, holds view, policy numbering and lock, audit type, list order, permission, every range and the date check) | 28 killed at first; three survivors (first versus latest mismatch, the policy in force at the sweep time, the scheduled start of a policy) got tests and are killed. Two controls cannot be observed and are kept on purpose: `SKIP LOCKED` (without it the second sweep waits and then finds nothing) and the guarded update (the first sweep decides) |
+
+**Problems found and fixed on the way:** an earlier fixture counter was read after awaits and made two concurrent orders share a journal key; the policy tests first left a newer default policy that changed the expiry of later specs, so they back-date their policies and remove the rows created with the default start; a mutation run that accepted an out-of-range value left a policy behind, so the disposable database is reset after mutation runs.
+
+## S6.7 — Confirm order in the storefront — 2026-12-03
+
+**Scope:** the storefront can now place an order and send the approved Finance message. No wording the owner approved was changed: the "Confirm order" button text, the fee notice (version `owner-2026-12-01`) and the Finance message template are used as they were; the old line "confirming comes in a later update" was removed because it is no longer true.
+
+**Checkout page (`pages/CheckoutPage.tsx`):** after the review step the button posts to `POST /checkout` with the delivery choice, the consent flag, a checkout key and, for delivery, the trimmed non-empty address fields and the fee notice version. The key is created at the first confirm and kept for retries, so a retry after a network failure replays the same order; a new review creates a new key. The button is disabled and `aria-busy` while the request runs. Refusals show a text and, for stock and cart problems, a link to the cart: unavailable or short stock or empty cart, open order limit, checkout not available, fee notice changed, signed out, phone not verified, and a generic text for anything else (the text says a retry creates no duplicate). On success the browser goes to the order page and the cart is refreshed.
+
+**Order page (`pages/OrderPage.tsx`, route `/orders/KW-XXXX-XXXX`):** loads the customer's own order and the Finance WhatsApp number from `GET /orders/:reference`. It shows the reference (left-to-right inside Arabic text), the products total, that the order is saved and visible to Finance even if no message is sent, and one state line: the time until which the items are reserved, the Finance receipt, or a warning that the reservation ended. It shows the exact ready message (built from the server order with the real reference and the same template as the review step), a button that opens `https://wa.me/<number>?text=<message>` in a new tab and records the open, and, after the first open, a retry button. With no usable Finance number it says the order is saved and Finance will make contact. A signed-out visitor is sent to sign in with a return address; a missing order shows the not-found page; a failed load has a retry. The API order items now carry the variant attributes so the message labels match the review step.
+
+**Adopted by Claude, approved by the owner under the 2026-12-02 standing approval:**
+- The message is built from the server order, not from the browser cart, and the open event is recorded best-effort: a failed record never blocks opening WhatsApp.
+- The reserved-until time is shown as a clock time in the browser's time zone, not as a live countdown (no layout movement, nothing to announce every second).
+- The order page greets the customer without a name. The "personalized greeting" of CR09 needs a contact name, which checkout does not collect yet; this stays an open item for the owner.
+- A one-off script `apps/api/scripts/seed-e2e-customer.ts` (`npm run db:seed-e2e -- --synthetic <file>`) creates, only when none exists, synthetic order, payment and contact-channel policies (15 minutes, 420 minutes, two synthetic numbers) and a synthetic signed-in customer, and writes the session token to a file (mode 600, not printed). It is for the disposable test stack only; real values are set through the policy routes and the contact policy.
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Storefront Prettier, oxlint `--deny-warnings`, `tsc`, build | Clean; 0 warnings |
+| T2 | Storefront Vitest | 108 passed (87 before; 21 new): body for pickup and delivery, trimmed address, one request while busy, same key on retry and a new key after a new review, every refusal text, the cart empties and the badge disappears, the order page content and message, the WhatsApp link attributes and the exact text, the open record and retry, a failing record, no usable number, received, released and delivery states, sign-in, not found, failed load, Arabic, and the reference alphabet |
+| T3 | API suites on a fresh disposable database | Unit 143 passed; database 43 files, 632 passed, 1 skipped (the Mailpit test) |
+| M1 | 33 mutations of the checkout page, the order page, the API client and the router (one more had no matching text) | 32 killed at first; the survivor (the route accepted look-alike letters in a reference) now has a test. A rerun of three more found one more equivalent check, a null test made redundant by the link builder, which was removed; a double-click guard made redundant by the disabled button had been removed before the run |
+| T4 | Playwright on the disposable stack (API, storefront and a synthetic signed-in customer) | 12 passed, 2 mobile-only skipped: the existing 5 tests plus the new browse, add to cart, review, confirm, order page, WhatsApp link and retry test on both phone and desktop; axe clean on the review and the order page; no sideways scroll at 360 px; the cart is empty afterwards |
+| T5 | Throttled phone | LCP 1896 ms, CLS 0.000, INP 48 ms (limit 2500 ms) |
+| T6 | Budget | First-page JS 73.1 KiB gzip (limit 200), 2.3 KiB more than before |
+
+**Open items for the owner:**
+- The banner on every page still says that no order or payment can be completed yet (`home.notice`). Orders can now be placed, but money is still verified by hand and nothing is collected by the site. The banner is customer-facing text about payment, so it is left unchanged until you decide its new wording.
+- The contact name for the greeting (see above).
+- The Finance email alert needs `FINANCE_ALERT_EMAIL` in the local `.env`; the e2e run did not set it, so no mail was sent there.
+
+## S6.8 — Security review of the Stage 6 diff and end-of-stage report — 2026-12-03
+
+**Scope:** the whole Stage 6 diff against `main` (AGENTS.md rule 12): 67 files, about 9,300 added lines, 19 commits before this unit. Reviewed by reading the routes, services, SQL, migrations, the storefront pages and the compose and environment changes, and by scanning the diff for dangerous patterns.
+
+**Result:** 0 Critical, 0 High, 0 Medium. Four Low or informational notes, none needing a fix in this stage.
+
+**Checked:**
+- **Sign-in, origin and content type:** every new route needs the right kind of session (customer routes refuse staff cookies and the reverse); every new write route is behind the global origin and JSON guard. A new matrix test (`stage6-routes.db-spec.ts`, 25 cases) proves it for all 11 new GET routes and all 12 new POST routes, and fails when any of six controllers loses its guards.
+- **Authorization and object access:** a customer reads and marks only their own orders (the reference alone is not authorization); Finance, Sales and supplier routes each need their own permission, and the database repeats the role checks (Finance for receipts and the Sales link, Sales for supplier work, store owner for policies). Sales and the store owner cannot do each other's writes.
+- **Injection:** every query binds its values; references and ids are checked by strict patterns before any query, and hostile references answer not found with no database text. No raw-string SQL, no dynamic code, no HTML injection (the storefront renders text only) and no storage of order data in the browser.
+- **Money and stock:** prices, totals and status come only from the database; the stock lock is a definer function with a fixed search path, an actor check and no execute right for `PUBLIC`; reservations change `reserved` only through the journal triggers; the hold release runs as a system user and every release is audited.
+- **Data exposure:** responses carry no phone, address or internal ids beyond the order reference and catalog ids; the Finance alert mail has the reference, total and times only; logs name the error class only; the delivery address is encrypted and never returned.
+- **New components:** `nodemailer` has no known advisory; Mailpit is pinned by digest, non-root, read-only, with its page on loopback only. `npm audit --omit=dev` shows 0 findings for the storefront and one critical advisory for the API in `cross-spawn` (a Windows-only issue reached through the Prisma command line and a build helper of `argon2`, both before this stage); it is recorded for the Stage 13 dependency review.
+
+**Notes (not fixed):**
+1. Customer order responses include the internal SKU of each item. A buyer sees what they bought, so this is not a leak; it can be removed if the owner prefers.
+2. The mail transport sends without TLS because the only target is the local catcher. A real mail provider (Stage 14) needs TLS and authentication.
+3. `GET /staff/finance/orders/:reference/sales-message` and the Sales link route answer 409 for an unpaid order, so Sales can tell that an unpaid order exists. Sales may see paid and supplier orders anyway.
+4. Checkout and the open-link route have no rate limits of their own; the open-order limit bounds orders and abuse controls are Stage 8.
+
+| Step | Action | Result |
+|---|---|---|
+| R1 | Read of the new routes, services, SQL and pages and a pattern scan of the diff | No Critical, High or Medium finding |
+| R2 | `stage6-routes.db-spec.ts` | 25 passed; six guard-removal mutations all killed |
+| R3 | Full API suites on a fresh disposable database | Prettier, oxlint (0 warnings), `tsc` and `nest build` clean; unit 143 passed; database 44 files, 657 passed, 1 skipped (the Mailpit test) |
+| R4 | Storefront | Prettier, oxlint, `tsc` clean; Vitest 108 passed; build 73.1 KiB gzip first-page JS (limit 200) |
+| R5 | Playwright on the disposable stack | 12 passed, 2 mobile-only skipped; axe clean; no sideways scroll at 360 px; LCP 1896 ms, CLS 0.000, INP 48 ms |
+| R6 | `verify_docs.py` (default, self-test, Arabic scan) | All pass |
+
+### End-of-stage report
+
+```text
+Stage: 6 — orders, holds, Finance inbox and Sales handoff (local synthetic data only)
+Work completed: S6.1 source routing and atomic warehouse reservation; S6.2 checkout and order creation (plus a fix so public availability follows supplier offer eligibility); S6.3 own orders and the Finance inbox; the Finance email alert and the Mailpit catcher; S6.4 Sales queue and the optional Sales message; S6.5 manual supplier operations and order versions; S6.6 hold release and policy settings (owner decision H); S6.7 confirm order in the storefront; S6.8 security review.
+Files changed: 67 before this unit (API orders, procurement, holds, policies, notify modules; three migrations: allocation lock, supplier operations permission and system actor; storefront checkout and order pages; compose and environment files; verification.md).
+Tests added: allocation 15, checkout 19, own orders and Finance inbox 8, Sales queue 6, procurement 16, hold release 12, policies 4, route matrix 25, mail alert 9 plus 1 skipped, schedule 2, checkout input 6, storefront 21, browser 1 (on two screen sizes).
+Commands executed: Prettier, oxlint --deny-warnings, tsc, nest build, API unit and database suites on fresh disposable databases, storefront Vitest and build, Playwright, verify_docs.py in three modes, mutation scripts per unit.
+Results (Passed/Failed/Not run): all Passed except the Mailpit test, which is skipped unless Mailpit is running and passed separately against a running Mailpit.
+Security review and risks: no Critical, High or Medium; four Low notes above. Open operational values remain with the owner (see below).
+Database/migrations checked: new migrations 20261202150000_allocation_lock, 20261203100000_supplier_operations_permission and 20261203110000_system_actor, each with its checksum registered; no applied migration was edited.
+Known issues: the page banner still says no order or payment can be completed; no contact name for the greeting; no time limit between "WhatsApp received" and payment; replacements after payment, late money after a release and the Sales release or delivery action belong to Stages 7 to 9; real SMTP needs TLS.
+Acceptance gate: Pass for local synthetic development, pending the owner's review.
+Approval required before next stage: the owner's acceptance of Stage 6 and the merge of the pull request; Stage 7 is not authorized.
+```

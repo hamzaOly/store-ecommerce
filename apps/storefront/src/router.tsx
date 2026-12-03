@@ -19,6 +19,7 @@ export type Route =
   | { name: 'signIn'; next: string }
   | { name: 'verifyPhone'; next: string }
   | { name: 'checkout' }
+  | { name: 'order'; reference: string }
   | { name: 'notFound' };
 
 function hasControl(value: string): boolean {
@@ -71,6 +72,13 @@ export function parseRoute(pathname: string, search: string): Route {
   }
   if (pathname === '/checkout') {
     return { name: 'checkout' };
+  }
+  const order =
+    /^\/orders\/(KW-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4})$/.exec(
+      pathname,
+    );
+  if (order !== null && order[1] !== undefined) {
+    return { name: 'order', reference: order[1] };
   }
   if (pathname === '/sign-in' || pathname === '/verify-phone') {
     const next = safeNext(new URLSearchParams(search).get('next'));

@@ -102,8 +102,9 @@ export const VARIANT_VIEW = Prisma.sql`
       ) stock
       CROSS JOIN LATERAL (
         SELECT EXISTS (
-          SELECT 1 FROM app.supplier_offers o JOIN app.suppliers s ON s.id = o.supplier_id
-           WHERE o.variant_id = v.id AND o.active AND s.status = 'ACTIVE'
+          SELECT 1 FROM app.supplier_offers o
+           WHERE o.variant_id = v.id
+             AND EXISTS (SELECT 1 FROM app.offer_eligibility(o.id) e WHERE e.eligible)
         ) AS ok
       ) offer
      WHERE v.status = 'ACTIVE'

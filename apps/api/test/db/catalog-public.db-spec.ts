@@ -131,12 +131,28 @@ describe('public catalog API (db)', () => {
     ids.suppliers.push(id);
     return id;
   };
-  const offer = (supplierId: string, variantId: string, active = true) =>
-    db.query(
+  const offer = async (
+    supplierId: string,
+    variantId: string,
+    active = true,
+    fresh = true,
+  ) => {
+    const offerId = await one<string>(
       `INSERT INTO app.supplier_offers (supplier_id, variant_id, external_sku, lead_time_days, active, updated_at)
-       VALUES ($1, $2, $3, 9, $4, now())`,
+       VALUES ($1, $2, $3, 9, $4, now()) RETURNING id`,
       [supplierId, variantId, `EXT-${t}-${variantId.slice(-6)}`, active],
     );
+    await db.query(
+      `INSERT INTO app.supplier_availability_observations (offer_id, status, quantity, observed_at, valid_until, operation_key, created_by)
+       VALUES ($1, 'AVAILABLE', NULL, now() - interval '1 minute', now() + $4::interval, $2, $3)`,
+      [offerId, `obs-${offerId}`, ids.user, fresh ? '1 day' : '-1 second'],
+    );
+    await db.query(
+      `INSERT INTO app.supplier_offer_costs (offer_id, cost_fils, currency, valid_from, valid_until, created_by)
+       VALUES ($1, 100, 'KWD', now() - interval '1 minute', now() + interval '1 day', $2)`,
+      [offerId, ids.user],
+    );
+  };
   const listed = async (query: string) =>
     (await get(`/catalog/products?${query}`).expect(200)).body as {
       items: Card[];
@@ -200,6 +216,14 @@ describe('public catalog API (db)', () => {
     );
     await price(dropIdle, 800, '-1 day');
     await offer(goodSupplier, dropIdle, false);
+
+    const dropStale = await variant(
+      await product(slug('drop-stale'), root, 'لوز'),
+      'DROPSHIPPING',
+      'dropstale',
+    );
+    await price(dropStale, 850, '-1 day');
+    await offer(goodSupplier, dropStale, true, false);
 
     const hybrid = await variant(
       await product(slug('hybrid'), root, 'زيت'),
@@ -265,6 +289,14 @@ describe('public catalog API (db)', () => {
       ids.inventory,
     ]);
     await db.query(
+      'DELETE FROM app.supplier_availability_observations WHERE offer_id IN (SELECT id FROM app.supplier_offers WHERE variant_id = ANY($1))',
+      [ids.variants],
+    );
+    await db.query(
+      'DELETE FROM app.supplier_offer_costs WHERE offer_id IN (SELECT id FROM app.supplier_offers WHERE variant_id = ANY($1))',
+      [ids.variants],
+    );
+    await db.query(
       'DELETE FROM app.supplier_offers WHERE variant_id = ANY($1)',
       [ids.variants],
     );
@@ -319,12 +351,13 @@ describe('public catalog API (db)', () => {
       [slug('drop'), 500, true],
       [slug('drop-off'), 700, false],
       [slug('drop-idle'), 800, false],
+      [slug('drop-stale'), 850, false],
       [slug('hybrid'), 900, true],
       [slug('stock'), 1250, true],
       [slug('multi'), 2000, true],
       [slug('empty'), 3000, false],
     ]);
-    expect(page).toMatchObject({ total: 7, page: 1, pageSize: 24 });
+    expect(page).toMatchObject({ total: 8, page: 1, pageSize: 24 });
     const desc = await listed(`category=c-${t}&sort=price_desc`);
     expect(desc.items.map((i) => i.slug)[0]).toBe(slug('empty'));
     const kids = await listed(`category=c-${t}-kids`);
