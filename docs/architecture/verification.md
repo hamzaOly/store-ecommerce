@@ -5429,3 +5429,29 @@ Adopted by Claude, owner-approved by H (2026-12-03). Implements the delete rule 
 **Gates (disposable database):** Prettier, oxlint `--deny-warnings`, `tsc`, `nest build`, `db:verify-migrations` clean; unit 156 passed; database suite green after the privilege test update (catalog-inventory 26 passed, catalog-admin and route inventory 21 passed).
 
 **Limit:** product images are not erased with the product. A product that has images is archived, never deleted, until the image store gets a delete path (Stage 13). Deleting product images from the staff UI is not part of this unit.
+
+## S9.2 to S9.4 — Staff app, catalog screens and the immediate update proof — 2026-12-03
+
+Adopted by Claude, owner-approved by H (2026-12-03). The three parts were built and tested together because the browser test needs all of them; they are recorded separately below.
+
+**Deviation from the plan (S9.2):** the plan said "new app `apps/staff`". A new package would need a new dependency install and lock file. The staff screens are instead a second build target inside the storefront package: `staff.html`, `src/staff/`, `vite.staff.config.ts`, output `dist-staff/`, served on port 5174 by a new `staff-ui` compose service that shares the storefront network namespace. The customer build has its own entry only, and a check of the customer bundle found no staff text. No dependency was added. The compose `app` service now allows the origins of port 5174.
+
+**S9.2 built:** sign in with login, password and authenticator code; session check on load; sign out; a step-up prompt that repeats the action after a fresh code (the API answers `step_up_required`); every unsafe request is sent as JSON (the origin guard requires it, found by the first browser run, where a delete without a body failed). Styling is neutral.
+
+**S9.3 built:** product list with search, status filter and paging; create and edit a product (slug is fixed after creation); add, edit attributes, archive, restore and delete an item; set a price in KWD (up to three decimals, whole fils only, converted by a tested helper); archive, restore and delete a product with a second confirming click. Delete shows the real outcome ("archived instead" when the item is used). Not built: product images (limit recorded in S9.1), category management screens, fulfillment mode change after creation (the API refuses it when stock or offers exist).
+
+**S9.4 proof of "immediately":** the browser test signs in as staff (synthetic owner session from `db:seed-e2e`), creates a product, adds an item, sets a price, and reads the storefront product page and the public API in a second browser context; then it renames the product and changes the price in the staff screen and reads the storefront again, with no reload of the staff page (a marker on the page survives) and no storefront rebuild; then it deletes a used product and the storefront answers 404, and deletes an unused product and it disappears from the staff list and the storefront. The API sends `Cache-Control: no-store` and the storefront has no client cache, so no cache is invalidated; the test is the guard if one is added later.
+
+| # | Check | Result |
+|---|---|---|
+| T1 | Helpers: KWD text to fils (valid, zero, four decimals, negative, exponent, empty) and back; attribute lines | Pass |
+| T2 | Sign in sends login, password, code with the cookie option; a failed sign in shows one generic message | Pass |
+| T3 | The item screen shows the current price; a price change that needs a fresh code asks for it, then repeats once with the same amount; a bad price is refused without a call | Pass |
+| T4 | Delete needs a second click, reports an archive instead of a delete, returns to the list after a real delete, and sends JSON for a body-less delete | Pass |
+| T5 | Browser: the save-then-read test above, the unused product test and a visitor without a session (sign in form only, no accessibility violations) on mobile and desktop | 6 passed |
+| T6 | The synthetic staff seed writes an owner session with mode 0600 and a hash-only token | Pass |
+| T7 | Whole browser suite (customer and staff) | 18 passed, 2 mobile-only skips |
+
+**Gates (disposable database):** Prettier, oxlint `--deny-warnings`, `tsc`, both builds, customer budget (73.1 KiB of 200 KiB); storefront unit 119 passed; API unit 156 passed; API database 55 files, 740 passed, 1 skipped; `db:verify-migrations` OK.
+
+**Limit:** the browser test uses a seeded staff session, not the sign in form with a real authenticator code (the sign in route is covered by the existing database tests and the form by unit tests). A real code needs a staff account with an enrolled secret; it is left for the owner's manual run.
