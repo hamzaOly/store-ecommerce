@@ -5021,3 +5021,32 @@ Gaps that decide the units:
 | T4 | Whole suites on a fresh disposable database | Unit 149 passed; database 47 files, 679 passed, 1 skipped (the Mailpit test) |
 | N1 | Negative control: the new trigger dropped in the disposable database | The Finance-only status test fails; the schema was reset afterwards |
 | M1 | 33 mutations of the claims and evidence code, the store, the controller and the body limit | 23 killed at first; five survivors got tests (closed orders, status kept for other states, the stored media type, the inline header, the store key pattern) and are killed; five more are equivalent because a database check or a second check gives the same answer (a claim needs a reference or a receipt, a trimmed reference, a positive amount, the receipt key check and the evidence key check on read) and are kept as defence in depth |
+
+## S7.3 — Verification of credited funds — 2026-12-03
+
+**Scope (`apps/api/src/payments/verifications.*`, no migration):** Finance records the money that was actually credited. The database already derives the payment status from the sum of verified credits, writes the mismatch row and hands a paid order to Sales (S6.4); this unit adds the route and the checks around it.
+
+| Route (under `/staff/finance/orders/:reference/verifications`) | Access | Behaviour |
+|---|---|---|
+| `POST` `{ walletCode, transactionReference, amountFils, creditedAt, evidence: { data }, claimId? }` | `payments:verify` with a fresh second factor, and an active Finance role in the database | Records one verified credit. The evidence image is required and gets the same checks and cleaning as every receipt. The answer is the credit, the new totals (`paymentStatus`, required, received and difference in fils, whether the order was handed to Sales) and `replayed`. 201 for a new credit, 200 for a replay |
+| `GET` | `orders:read_unpaid` | The credits of an order and the same totals |
+| `GET :id/evidence` | `orders:read_unpaid` | The evidence file (type from the key, `nosniff`, no cache, inline), audited; an id of another order, a malformed id or a missing file answers not found |
+
+**Rules:**
+- Money is whole fils in KWD; the amount must be 1 to 1,000,000,000; the credit time must be an instant in UTC, not before 2020, not before the order existed and not in the future (the database also refuses the future).
+- A transaction reference is unique per wallet, case-insensitively, across all orders. The same reference with the same amount on the same order is a replay (no second credit, no second file); another amount answers `reference_conflict`; another order answers `reference_reused`. Two orders racing for one reference give one credit and one refusal.
+- Several transfers are summed by the database: a short payment gives `UNDERPAID` with a mismatch of the shortfall, the rest completes it to `PAID_VERIFIED` and one handoff; an excess gives `OVERPAID`, proceeds to Sales and keeps the excess in the mismatch row. Two transfers arriving together for one order end in the right total and one handoff.
+- A credit on a cancelled order is recorded and the order becomes `REFUND_DUE` without a handoff (the order is never revived); a closed order refuses credits.
+- A claim that is linked must belong to the same order; the wallet must be the latest active version.
+
+**Adopted by Claude, approved by the owner under the 2026-12-03 standing approval:**
+- A credit that is dated before the order was created is refused (it cannot be the payment for it).
+- The Sales handoff stays the database's job; the route only reports it.
+- Evidence is required for every verification, so no credit exists without a file and a hash.
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Prettier, oxlint `--deny-warnings`, `tsc`, `nest build` | Clean; 0 warnings; build exit 0 |
+| T2 | `verifications.db-spec.ts` on a fresh disposable database | 10 passed: an exact payment with stored evidence and hash, audit, Sales queue and one handoff; replay, case-insensitive replay, conflicts and reuse across orders and wallets; a short payment completed by the rest; an overpayment; parallel transfers and parallel identical requests; two orders racing for one reference; every value and file check with nothing left behind; Finance only with step-up (owner, Sales, keeper, visitors, customers refused); evidence access with audit and no leak across orders; a cancelled order becomes `REFUND_DUE` and a closed one is refused |
+| T3 | Whole suites on the same database | Unit 149 passed; database 48 files, 689 passed, 1 skipped (the Mailpit test) |
+| M1 | 27 mutations of the service, the input and the controller | 21 killed at first; the race between orders got a test and is killed; the others are equivalent because another check gives the same answer (the closed-order check repeats the database trigger, the two database-error mappings cover races that the earlier checks already catch, and the reference trim repeats a database check) |
