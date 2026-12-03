@@ -4849,3 +4849,48 @@ A release writes the stock journal movement through the existing triggers, an au
 - The banner on every page still says that no order or payment can be completed yet (`home.notice`). Orders can now be placed, but money is still verified by hand and nothing is collected by the site. The banner is customer-facing text about payment, so it is left unchanged until you decide its new wording.
 - The contact name for the greeting (see above).
 - The Finance email alert needs `FINANCE_ALERT_EMAIL` in the local `.env`; the e2e run did not set it, so no mail was sent there.
+
+## S6.8 — Security review of the Stage 6 diff and end-of-stage report — 2026-12-03
+
+**Scope:** the whole Stage 6 diff against `main` (AGENTS.md rule 12): 67 files, about 9,300 added lines, 19 commits before this unit. Reviewed by reading the routes, services, SQL, migrations, the storefront pages and the compose and environment changes, and by scanning the diff for dangerous patterns.
+
+**Result:** 0 Critical, 0 High, 0 Medium. Four Low or informational notes, none needing a fix in this stage.
+
+**Checked:**
+- **Sign-in, origin and content type:** every new route needs the right kind of session (customer routes refuse staff cookies and the reverse); every new write route is behind the global origin and JSON guard. A new matrix test (`stage6-routes.db-spec.ts`, 25 cases) proves it for all 11 new GET routes and all 12 new POST routes, and fails when any of six controllers loses its guards.
+- **Authorization and object access:** a customer reads and marks only their own orders (the reference alone is not authorization); Finance, Sales and supplier routes each need their own permission, and the database repeats the role checks (Finance for receipts and the Sales link, Sales for supplier work, store owner for policies). Sales and the store owner cannot do each other's writes.
+- **Injection:** every query binds its values; references and ids are checked by strict patterns before any query, and hostile references answer not found with no database text. No raw-string SQL, no dynamic code, no HTML injection (the storefront renders text only) and no storage of order data in the browser.
+- **Money and stock:** prices, totals and status come only from the database; the stock lock is a definer function with a fixed search path, an actor check and no execute right for `PUBLIC`; reservations change `reserved` only through the journal triggers; the hold release runs as a system user and every release is audited.
+- **Data exposure:** responses carry no phone, address or internal ids beyond the order reference and catalog ids; the Finance alert mail has the reference, total and times only; logs name the error class only; the delivery address is encrypted and never returned.
+- **New components:** `nodemailer` has no known advisory; Mailpit is pinned by digest, non-root, read-only, with its page on loopback only. `npm audit --omit=dev` shows 0 findings for the storefront and one critical advisory for the API in `cross-spawn` (a Windows-only issue reached through the Prisma command line and a build helper of `argon2`, both before this stage); it is recorded for the Stage 13 dependency review.
+
+**Notes (not fixed):**
+1. Customer order responses include the internal SKU of each item. A buyer sees what they bought, so this is not a leak; it can be removed if the owner prefers.
+2. The mail transport sends without TLS because the only target is the local catcher. A real mail provider (Stage 14) needs TLS and authentication.
+3. `GET /staff/finance/orders/:reference/sales-message` and the Sales link route answer 409 for an unpaid order, so Sales can tell that an unpaid order exists. Sales may see paid and supplier orders anyway.
+4. Checkout and the open-link route have no rate limits of their own; the open-order limit bounds orders and abuse controls are Stage 8.
+
+| Step | Action | Result |
+|---|---|---|
+| R1 | Read of the new routes, services, SQL and pages and a pattern scan of the diff | No Critical, High or Medium finding |
+| R2 | `stage6-routes.db-spec.ts` | 25 passed; six guard-removal mutations all killed |
+| R3 | Full API suites on a fresh disposable database | Prettier, oxlint (0 warnings), `tsc` and `nest build` clean; unit 143 passed; database 44 files, 657 passed, 1 skipped (the Mailpit test) |
+| R4 | Storefront | Prettier, oxlint, `tsc` clean; Vitest 108 passed; build 73.1 KiB gzip first-page JS (limit 200) |
+| R5 | Playwright on the disposable stack | 12 passed, 2 mobile-only skipped; axe clean; no sideways scroll at 360 px; LCP 1896 ms, CLS 0.000, INP 48 ms |
+| R6 | `verify_docs.py` (default, self-test, Arabic scan) | All pass |
+
+### End-of-stage report
+
+```text
+Stage: 6 — orders, holds, Finance inbox and Sales handoff (local synthetic data only)
+Work completed: S6.1 source routing and atomic warehouse reservation; S6.2 checkout and order creation (plus a fix so public availability follows supplier offer eligibility); S6.3 own orders and the Finance inbox; the Finance email alert and the Mailpit catcher; S6.4 Sales queue and the optional Sales message; S6.5 manual supplier operations and order versions; S6.6 hold release and policy settings (owner decision H); S6.7 confirm order in the storefront; S6.8 security review.
+Files changed: 67 before this unit (API orders, procurement, holds, policies, notify modules; three migrations: allocation lock, supplier operations permission and system actor; storefront checkout and order pages; compose and environment files; verification.md).
+Tests added: allocation 15, checkout 19, own orders and Finance inbox 8, Sales queue 6, procurement 16, hold release 12, policies 4, route matrix 25, mail alert 9 plus 1 skipped, schedule 2, checkout input 6, storefront 21, browser 1 (on two screen sizes).
+Commands executed: Prettier, oxlint --deny-warnings, tsc, nest build, API unit and database suites on fresh disposable databases, storefront Vitest and build, Playwright, verify_docs.py in three modes, mutation scripts per unit.
+Results (Passed/Failed/Not run): all Passed except the Mailpit test, which is skipped unless Mailpit is running and passed separately against a running Mailpit.
+Security review and risks: no Critical, High or Medium; four Low notes above. Open operational values remain with the owner (see below).
+Database/migrations checked: new migrations 20261202150000_allocation_lock, 20261203100000_supplier_operations_permission and 20261203110000_system_actor, each with its checksum registered; no applied migration was edited.
+Known issues: the page banner still says no order or payment can be completed; no contact name for the greeting; no time limit between "WhatsApp received" and payment; replacements after payment, late money after a release and the Sales release or delivery action belong to Stages 7 to 9; real SMTP needs TLS.
+Acceptance gate: Pass for local synthetic development, pending the owner's review.
+Approval required before next stage: the owner's acceptance of Stage 6 and the merge of the pull request; Stage 7 is not authorized.
+```
