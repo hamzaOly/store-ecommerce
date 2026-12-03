@@ -5150,3 +5150,41 @@ Two older tests were adjusted because cancellation now releases stock: the hold-
 ### End-of-stage report
 
 Stage 7 delivers: wallet methods with protected payee details (S7.1), payment instructions, claims and a private evidence store (S7.2), verification of credited funds with replay and reference protection (S7.3), mismatches, the underpayment notice, the exceptions list and Finance cancellation with database-enforced effects (S7.4), stock re-take or refund for payments after a hold release (S7.5), and this review (S7.6). Two migrations were added (`20261203120000_payment_transition_authority`, `20261203130000_order_cancel_effects`). Stage 7 acceptance and the merge stay with the owner; Stage 8 has not been started.
+
+## Stage 8 plan — abuse limits and proportionate risk controls — 2026-12-03
+
+**Status:** planned only. No code, no migration and no test has been written for Stage 8. The owner has not yet authorized the units; each one needs approval. Branch: `stage-8/abuse-controls`, from `origin/main` at `b1ccb61` (Stage 7 merged by the owner).
+
+**Scope (stage-plan row 8):** limits against abuse of holds and callbacks, privacy-approved risk telemetry for checkout, and proportionate fraud actions. Evidence required: changed network or session, session ownership, automation and rate abuse, concurrent login and step-up. No claim of screen, device or behaviour spying, and no raw IP address stored.
+
+**Starting state, checked in the code:**
+- Rate limits exist only per network for sign-in and verification buckets (`staff_sign_in`, `staff_step_up`, `staff_invite`, `social_sign_in`, `code_verify`) plus a `global` bucket of 300 requests a minute that fails open. The key is an HMAC fingerprint of the address, so no raw IP is stored; an overflow writes the `rate_limit.exceeded` security event once.
+- Checkout, order open-link, cart writes, claims, verifications and cancellation have no limit of their own (S6.8 and S7 notes). The open-order limit is a policy row (50 in local seed; the real value is pending for H).
+- Sessions (`user_sessions`) hold no network fingerprint, and no limit on concurrent sessions exists. Step-up lasts 15 minutes. Security events (`security_events`) already take a subject, a network fingerprint and JSON details.
+- There is no inbound supplier callback route in release one: supplier purchase orders and confirmations are entered by staff (`procurement`). The hold release process is internal and already rate-bound by its sweep interval.
+- The late payment after a release is done (S7.5). The late WhatsApp mark after a release (Stage 8 case in the S6 notes) is not yet tested.
+
+**Rules for every unit:**
+- New migrations only; no raw IP, no device or screen data, no free-text user agent; only the existing keyed network fingerprint and counters.
+- Limits are keyed by user as well as network, because many Kuwait mobile customers share one carrier address; a limit never blocks Finance, Sales or the hold release process from finishing work on an order that already exists.
+- Every limit value is a policy row or a named constant with a synthetic default and is listed below as pending for H; no real threshold is invented as final.
+- Refusals use the existing `rate_limited` answer with `Retry-After`; every block and every action is a security event with the subject and the reason, never a secret or a payee detail.
+- Tests per unit on a fresh disposable database, negative controls for new triggers, mutation checks, and a record here; commit and push per unit after Prettier, lint, `tsc` and the tests pass.
+
+| Unit | Scope | Tests | Acceptance evidence |
+|---|---|---|---|
+| S8.1 | Limits for money-path routes: new buckets for checkout, order open-link, cart writes, and per-actor buckets for claims, verifications, cancellation and notices; keys use the signed-in user first and the network second | Burst over the limit gets 429 with `Retry-After`; another user on the same network and the same user on another network are handled as designed; the store failing closed for money routes; the global bucket unchanged | No money-path route is unlimited; sign-in and OTP limits are untouched |
+| S8.2 | Hold abuse: count per user the orders that ended with a released, never-messaged hold; above a policy limit in a policy window further checkouts answer a clear refusal until the window passes; Finance can see the flag | DB and API tests: threshold edge, window edge, orders in progress untouched, a messaged or paid order does not count, policy row change, concurrent checkouts racing for the count, no effect on staff routes | A customer cannot hoard stock by placing and abandoning orders; legitimate customers are not blocked |
+| S8.3 | Supplier and callback limits: confirm that no inbound callback exists; bound the staff supplier routes per actor and make the confirmation and cancellation routes replay-safe; a contract note for future adapter callbacks (signature, replay window, per-supplier limit) with no endpoint built | Route inventory test that fails if a new unauthenticated or callback-style route appears without a limit; replay and burst tests on the procurement routes | No unbounded supplier route; a future callback needs its own review |
+| S8.4 | Risk telemetry and proportionate actions: store the network fingerprint on a new session; record a security event when a customer session changes network, when many sessions open for one user, or when sign-ins fail in bursts; limit concurrent customer sessions (oldest revoked) and staff sessions; require fresh phone verification for checkout after a network change with high velocity; staff network change asks for step-up, not a silent block | Changed network, session ownership (another user's cart, order and session ids answer not found), automation bursts, concurrent login, step-up expiry edges, session revocation, no raw address in the database or logs | Every action is proportionate and explained by an event; nothing identifies a device or watches behaviour |
+| S8.5 | Late WhatsApp mark after a release: the mark after the hold was released is accepted, recorded and audited; stock is taken again only when the payment completes (S7.5); the order view tells the truth meanwhile | Mark before and after the expiry edge, repeated mark, mark on a cancelled order, mark then payment with and without stock | No order shows reserved stock it does not hold; no double hold |
+| S8.6 | Constraints carried from earlier stages: a static test that fails when the application or a migration uses PostgreSQL XML functions (`xpath`, `xmlparse`, `xmltable`) on untrusted input; a note that a real SMS provider stays for Stage 14 | Test scans `src` and migrations; mutation check by adding a forbidden call | The Stage 2 design constraint is enforced by a test |
+| S8.7 | Security review of the whole Stage 8 diff against `main` (AGENTS.md rule 12), fix of every Critical and High finding, end-of-stage report and a pull request to `main` that is not merged | Review record, route inventory, full suites and Playwright on a fresh disposable stack | No open Critical or High finding |
+
+**Recommendations by Claude, pending owner decision:**
+- Defaults to confirm or replace (all synthetic until H decides): checkout 10 a minute per user; order open-link 30 a minute per user; cart writes 60 a minute per user; Finance and Sales write routes 30 a minute per actor; hold abuse threshold 5 released unmessaged holds in 24 hours per user; at most 5 concurrent customer sessions and 2 concurrent staff sessions.
+- Privacy: keep only the keyed network fingerprint, counters and event types; no raw IP, no user agent text, no device or screen data. Any customer-facing privacy or consent wording about this telemetry is a legal text and stays with H.
+- A flagged customer is asked to verify the phone again, not banned; account bans and manual fraud decisions stay with staff in Stage 9.
+- No inbound supplier callback is built in release one.
+
+**Still pending for H and not touched here:** the home page banner text, the time between "WhatsApp received" and payment, extension durations and the open-order limit, the real Finance WhatsApp number and email, the real wallet names and payee details, and the values above.
