@@ -82,6 +82,7 @@ services:
       NPM_CONFIG_CACHE: /npm-cache
       NPM_CONFIG_UPDATE_NOTIFIER: "false"
       NPM_CONFIG_FUND: "false"
+      DEV_FINANCE_WHATSAPP_E164: ${DEV_FINANCE_WHATSAPP_E164:-}
     secrets:
       - pg_migrator_password
       - pg_app_password

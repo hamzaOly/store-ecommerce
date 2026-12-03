@@ -580,7 +580,7 @@ describe('release of expired stock holds (db)', () => {
   it('leaves orders that are no longer open to the process that closed them', async () => {
     const o = await order();
     await db.query(
-      `UPDATE app.orders SET status = 'CANCELLED' WHERE reference = $1`,
+      `UPDATE app.orders SET status = 'CLOSED' WHERE reference = $1`,
       [o.reference],
     );
     const at = await expiry(o.reference);

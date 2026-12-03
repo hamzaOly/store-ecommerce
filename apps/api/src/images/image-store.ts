@@ -13,15 +13,25 @@ export interface ImageStore {
 
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const KEY = new RegExp(`^products/${UUID}/${UUID}\\.(png|jpg)$`);
+const EVIDENCE_KEY = new RegExp(`^evidence/${UUID}/${UUID}\\.(png|jpg)$`);
+
+export const EVIDENCE_STORE = Symbol('EVIDENCE_STORE');
 
 export function isImageKey(key: string): boolean {
   return KEY.test(key);
 }
 
+export function isEvidenceKey(key: string): boolean {
+  return EVIDENCE_KEY.test(key);
+}
+
 export class FilesystemImageStore implements ImageStore {
   private readonly root: string;
 
-  constructor(root: string) {
+  constructor(
+    root: string,
+    private readonly pattern: RegExp = KEY,
+  ) {
     if (!isAbsolute(root)) {
       throw new Error('image directory must be absolute');
     }
@@ -29,7 +39,7 @@ export class FilesystemImageStore implements ImageStore {
   }
 
   private path(key: string): string {
-    if (!KEY.test(key)) {
+    if (!this.pattern.test(key)) {
       throw new Error('invalid image key');
     }
     const target = resolve(this.root, key);
@@ -73,6 +83,13 @@ export function imageStoreFromEnv(env: NodeJS.ProcessEnv): ImageStore {
   const dir = env.IMAGE_STORE_DIR;
   return dir !== undefined && dir !== ''
     ? new FilesystemImageStore(dir)
+    : new MissingImageStore();
+}
+
+export function evidenceStoreFromEnv(env: NodeJS.ProcessEnv): ImageStore {
+  const dir = env.EVIDENCE_STORE_DIR;
+  return dir !== undefined && dir !== ''
+    ? new FilesystemImageStore(dir, EVIDENCE_KEY)
     : new MissingImageStore();
 }
 

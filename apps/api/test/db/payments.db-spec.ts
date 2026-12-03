@@ -1023,6 +1023,7 @@ describe('underpayment notices (db)', () => {
       await actor(owner, d.finance);
       await rejects(owner, CHECK, NOTICE, [order, d.finance]);
       await owner.query(VERIFY, credit(d, order, 1000));
+      await owner.query('DELETE FROM app.underpayment_notices');
       await owner.query('DELETE FROM app.payment_policies');
       await rejects(owner, CHECK, NOTICE, [order, d.finance]);
     }));

@@ -4894,3 +4894,259 @@ Known issues: the page banner still says no order or payment can be completed; n
 Acceptance gate: Pass for local synthetic development, pending the owner's review.
 Approval required before next stage: the owner's acceptance of Stage 6 and the merge of the pull request; Stage 7 is not authorized.
 ```
+
+## Owner decision — Stage 6 accepted, Stage 7 authorized — 2026-12-03
+
+- Stage 6 is accepted by the owner. Pull request #11 was merged into `main` by the owner (merge commit `348ad35`).
+- All "Adopted by Claude" items of Stage 6 are approved as recommended.
+- The four Low notes of S6.8 are accepted as recommended: the internal SKU stays in customer order responses; TLS for mail stays for Stage 14; checkout and link-open abuse limits stay for Stage 8.
+- Owner decision H (2026-12-03) is confirmed as applied in S6.6 and is not implemented again. The tests that cover it exist in `hold-release.db-spec.ts`: a hold marked at 14 minutes is kept and one with no mark is released at 15 minutes (the 15 minutes come from the order policy row), a late mark and a wrong sender phone release, a paid and an overpaid order are kept until Sales acts, an underpaid order is kept for 7 hours from the first mismatch and released at 7 hours (the 7 hours come from the payment policy row), and a settled one is kept.
+- The Finance email alert (`FINANCE_ALERT_EMAIL`, Mailpit, sent in the background, never blocks the order) is confirmed as done and is not implemented again.
+- **Stage 7 is authorized for local synthetic development only:** no real data, no production, no hosted environment and no real money. The owner approved all of Claude's recommendations for this stage (standing approval 2026-12-03) and asked that each adopted decision be recorded as approved under that approval. Stage 7 acceptance and the merge into `main` stay with the owner. Branch: `stage-7/wallet-verification`, from `origin/main` at `348ad35`.
+- Guardrails restated by the owner: no change without asking to the "Confirm order" text, the delivery fee notice, the Finance and Sales message wording, the site banner (`home.notice`), the real Finance and Sales numbers, and the OTP limits and sender. Secrets and personal data (the owner's phone number, the Finance email, payee details) stay in the local `.env` and never in Git.
+
+## Local Finance WhatsApp number for testing — 2026-12-03
+
+**Request (owner, standing approval 2026-12-03):** use the owner's own test number as the Finance WhatsApp number on the local stack without it ever reaching Git.
+
+**What exists:** the Finance number is a row of `contact_channel_policies`, and the local seed script `apps/api/scripts/seed-e2e-customer.ts` fills it with a synthetic number when no policy exists.
+
+**What changed:**
+- The seed reads `DEV_FINANCE_WHATSAPP_E164` from its environment. `compose.yaml` passes the value from the local `.env` to the tools container (`DEV_FINANCE_WHATSAPP_E164: ${DEV_FINANCE_WHATSAPP_E164:-}`). `.env.example` has the empty variable with a three-word comment; the owner's `.env` was neither created nor edited.
+- Empty or missing: nothing changes (the synthetic numbers are used when there is no policy). A valid E.164 number from any country (separators are tidied): the seed adds a new latest policy version with that Finance number unless the latest policy already has it. A bad value stops the seed before the database is touched, and the message never repeats the value.
+- The Sales number stays synthetic and is moved aside if the owner's number equals it, because the database refuses equal Finance and Sales numbers.
+- `rewriteRelativeImportExtensions` was added to `tsconfig.json` so scripts and their tests can import each other with the `.ts` extension that Node needs; the build output is unchanged.
+- The number appears in no tracked file, fixture, log, commit or pull request; tests use obviously synthetic numbers.
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Prettier, oxlint `--deny-warnings`, `tsc`, `nest build` | Clean; 0 warnings; build exit 0 |
+| T2 | `dev-finance-number.spec.ts` | 4 passed: empty and missing keep the synthetic numbers; valid numbers from other countries and with separators are used; Finance and Sales never share a number; bad values are refused without echoing them |
+| T3 | `seed-e2e.db-spec.ts` (every case runs inside a rolled-back transaction) | 6 passed: empty value adds nothing and leaves another policy alone; no policy gives the synthetic one; a valid number becomes the latest policy and older rows stay; the same number is not added twice; a bad value touches nothing; the token file is private (mode 600) |
+| T4 | The real script against the disposable database with a synthetic number | The new latest policy had that number; a second run with an empty value added nothing |
+| M1 | 14 mutations of the helper and the seed | 14 of 14 killed after one survivor (adding a synthetic policy whenever the latest differs) got an exact test |
+
+## Stage 7 plan — manual Finance verification of KWD wallet payments — 2026-12-03
+
+**Authorization (owner, 2026-12-03, standing approval):** Stage 7 is authorized for local synthetic development only: no real data, no production, no hosted environment and no real money. The owner approved all of Claude's recommendations for this stage and asked that each adopted decision be recorded as approved under the 2026-12-03 standing approval. Stage 7 acceptance and the merge into `main` stay with the owner. Branch: `stage-7/wallet-verification`, from `origin/main` at `348ad35`.
+
+**Scope (stage-plan row 7 as reassigned by the v1.5 overlay, CR04, CR10, CR11, CR15, CR17):** no card and no gateway. Finance verifies the funds that were actually credited, in whole KWD fils. A screenshot or a claim is never enough: a verification records the amount, the wallet, the transaction reference, a pointer to evidence, the Finance staff member and the time. An exact match sets `PAID_VERIFIED` and the database hands the order to Sales (S6.4). An overpayment proceeds and the excess is recorded for refund. An underpayment keeps the hold for the settlement window counted from the first mismatch (owner decision H: 7 hours, a policy row, replacing the 24-hour default) and several transfers inside the window are summed. A transfer after cancellation never revives the order and is flagged for a full refund. Every mismatch is an auditable exception visible to the Owner and Admin. The Admin manages wallet choices and the protected payee details. Receipts and evidence use the same image validation as Stage 5. Refund execution, accounting reports and customer-facing payment screens stay in Stages 9 and 10.
+
+**Starting state, checked in the schema and migrations:** Stage 2 already holds the tables (`wallet_methods`, `transfer_claims`, `wallet_credit_verifications`, `payment_mismatches`, `underpayment_notices`, `payment_policies`, `sales_handoffs`) and most rules:
+- a verification needs an active Finance role and the actor as author, an open or cancelled order, the latest active version of the wallet, and a credit time that is not in the future; the transaction reference is unique per wallet (case-insensitive) across all orders;
+- the payment status is derived from the sum of verified credits (`UNDERPAID`, `PAID_VERIFIED`, `OVERPAID`; a credit on a cancelled order gives `REFUND_DUE`) and cannot be edited by hand once a credit exists; a mismatch row is written by trigger; a paid order gets its one sales handoff;
+- a claim needs an active Finance role and either a customer reference or a receipt.
+Gaps that decide the units:
+1. There are no routes: no wallet management, no claim, no instructions, no verification, no exception list, no cancellation.
+2. There is no store for receipts and evidence files.
+3. A cancelled order keeps its holds and its payment status does not become `REFUND_DUE` when credits already exist; nothing cancels an order.
+4. A payment that arrives after the hold was released would hand an order to Sales with no stock.
+
+**Rules for every unit:**
+- New migrations only; `store_app` keeps column-level grants; new triggers and functions carry tests, negative controls and `GRANT EXECUTE`.
+- Money is whole fils in KWD only. Staff routes use `StaffSessionGuard` and `PermissionGuard`; verifications need `payments:verify` with a fresh second factor; the database repeats the Finance role check. A missing or foreign resource answers `not_found`.
+- Every write is audited with the actor; secrets and payee details never appear in logs or audit details; evidence files are validated, stored by server-made keys and served only to staff.
+- No real wallet name, payee detail, amount threshold or wording is invented: tests use clearly synthetic values; Finance's payment instructions are returned as data (wallet, payee, amount, reference) and not as prose.
+- Tests per unit run on a fresh disposable database; `store_dev` is not touched unless a backup is taken first.
+
+| Unit | Scope | Tests | Acceptance evidence |
+|---|---|---|---|
+| S7.1 | Wallet methods: the store owner adds versions of a wallet (code, names, active flag, payee details encrypted); Finance reads the active wallets with the payee details (audited); a public list gives customers the wallet names only | API and DB tests for permissions, step-up, versioning, encryption (no plaintext in the database, no payee in the public list or in any audit row), the latest-version rule and bad input | Payee details are readable only by Finance, every read is audited, inactive wallets are not offered |
+| S7.2 | Evidence store and claims: a private evidence store with the Stage 5 image rules; Finance records that the instructions were sent (`AWAITING_TRANSFER`) and a customer claim (reference and or receipt, `CUSTOMER_CLAIMED_TRANSFER`); receipts are served to staff only | Validator cases (valid, truncated, oversized, wrong type), traversal, permissions, IDOR across orders, status transitions and refusals, receipt access audited | A claim never changes money status beyond `CUSTOMER_CLAIMED_TRANSFER`; unsafe files are refused |
+| S7.3 | Verification: Finance records the credited amount, wallet, reference, credit time and evidence image; replay by reference is idempotent; summed transfers; the database derives the status and the handoff | Exact, short, over and several-transfer cases, reference reuse across orders, amount and time bounds, missing step-up, wrong role, concurrent verifications of one order and of one reference, audit rows | Money in integer fils everywhere; a reused reference never double-credits; exact payment reaches the Sales queue once |
+| S7.4 | Mismatches and cancellation: Finance records the underpayment notice; an exceptions list for the Owner and Admin (underpaid, overpaid with the excess, late payment) with the settlement deadline from the first mismatch; Finance cancels an unpaid order, or an underpaid one after the window; a cancellation releases the holds and marks the received money `REFUND_DUE` | DB and API tests for the window edges, cancel refusals (paid orders, window still open), hold release and stock journal on cancel, `REFUND_DUE`, owner visibility, concurrency of cancel against a verification | Every mismatch appears once in the list with required, received and difference; a cancelled order is never revived |
+| S7.5 | Late payment after the hold was released: before a credit is recorded on such an order the stock is taken again (new allocation and hold, or only the supplier lines); if stock is short the order is cancelled and the money is flagged for a full refund; never an oversell | Race of a late payment against a competing order for the last piece, shortage, supplier-only, mixed order, repeated credit | No order reaches Sales without its stock; shortage ends in `REFUND_DUE` |
+| S7.6 | Security review of the whole Stage 7 diff against `main` (AGENTS.md rule 12), fix of every Critical and High finding, end-of-stage report and a pull request to `main` for the owner | Review record, route matrix, regression tests for each fix, full suite on a fresh disposable database | No open Critical or High finding; the pull request is not merged |
+
+**Adopted by Claude, approved by the owner under the 2026-12-03 standing approval:**
+- Claims and verifications are recorded by Finance staff from what the customer sends on WhatsApp; there is no customer upload route in release one.
+- Recording a claim and the instructions needs `orders:read_unpaid` plus the Finance role; a verification needs `payments:verify` with a fresh second factor; the exceptions list needs `orders:read_unpaid` (Finance and the store owner).
+- The exceptions list is built from the existing records (mismatch, notice, verification, cancellation) and not from a new table, so there is one source of truth.
+- Evidence files are PNG or JPEG only, cleaned of metadata, stored under a separate directory (`EVIDENCE_STORE_DIR`); the built-in scanner stays a structural check and the real scanner and storage remain a Stage 13 deployment decision.
+- Cancelling an order is a Finance action with a reason; the effects (hold release, stock journal, `REFUND_DUE`) are enforced by a database trigger so no route can forget them.
+- A payment that arrives for an order whose hold was released tries to take the stock again before the credit is recorded; if it cannot, the order is cancelled and the full amount is flagged for refund (Q06).
+- Overpayment: the order proceeds and the excess is shown in the exceptions list as refund pending; creating and executing the refund belongs to Stage 10.
+
+## S7.1 — Wallet methods — 2026-12-03
+
+**Scope (`apps/api/src/payments/`):** the wallets a customer can pay into, with the payee details kept protected. No migration: `wallet_methods` already holds versions, the encrypted payee and the author check (store owner role).
+
+| Route | Access | Behaviour |
+|---|---|---|
+| `POST /staff/config/wallet-methods` | `config:edit` with a fresh second factor (store owner) | Adds a new version of a wallet code: code (lower case letters, digits, `_`, `-`), Arabic and English names, an active flag and the payee details (1 to 500 characters, encrypted before they reach the database). Versions of one code are numbered one after another under a lock. The answer never contains the payee |
+| `GET /staff/config/wallet-methods` | `config:edit` | Every version of every wallet (200 at most), without the payee |
+| `GET /staff/finance/wallet-methods` | `orders:read_unpaid` (Finance and the store owner) | The latest version of each wallet that is active, with the payee decrypted; each look writes one audit row per wallet; a row that cannot be decrypted is shown with a null payee instead of breaking the list |
+| `GET /payment-methods` | public | Code and the two names of each active wallet (latest version), nothing else |
+
+**Rules kept:** the latest version of a code decides whether a wallet is offered (an inactive latest version hides it, the same rule the database applies when a credit is verified); audit rows carry the code and version but never the payee; no real wallet name or payee detail exists anywhere in the code or the tests.
+
+**Adopted by Claude, approved by the owner under the 2026-12-03 standing approval:**
+- A new wallet version always starts now; there is no scheduled start, because the database trigger that checks a credit looks at the latest version only.
+- Finance reads the payee details through an audited route instead of from the wallet list, so every look at protected data leaves a trace.
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Prettier, oxlint `--deny-warnings`, `tsc`, `nest build` | Clean; 0 warnings; build exit 0 |
+| T2 | `wallet-methods.db-spec.ts` on a fresh disposable database | 6 passed: versions and the absence of the payee in every answer, the database column and every audit row; Finance sees the active wallets with payee and each look is audited, an unreadable row does not break the list; the public list has names only; Finance, Sales and visitors refused and a stale second factor needs step-up; every value check; four parallel requests give versions 1 to 4 |
+| T3 | Whole suites on the same database | Unit 147 passed; database 46 files, 670 passed, 1 skipped (the Mailpit test) |
+| M1 | 21 mutations of the input, the service and the controllers | 20 killed at first; the survivor (the Arabic name was not checked for control characters) got a test and is killed |
+
+**Problem found on the way:** the local seed picked the "latest" contact policy by start time including policies that start in the future, so a scheduled policy hid its own result in the full suite; it now looks only at policies already in force, with a test.
+
+## S7.2 — Payment instructions, claims and the evidence store — 2026-12-03
+
+**Scope (`apps/api/src/payments/`, one migration, a store for evidence):** Finance records what the customer sends on WhatsApp. There is no customer upload route in release one.
+
+| Route (all under `/staff/finance/orders/:reference`, permission `orders:read_unpaid`) | Behaviour |
+|---|---|
+| `POST instructions-sent` `{ walletCode }` | Allowed only for an open order whose message Finance already confirmed and whose payment is awaiting instructions or awaiting transfer. Moves the order to `AWAITING_TRANSFER` and returns data, not prose: the reference, the products total in fils, `KWD`, and the wallet with its payee decrypted. Every call is audited and the look at the payee is audited too. A second call is allowed and changes nothing |
+| `POST claims` `{ walletCode, customerReference?, claimedAmountFils?, receipt?: { data } }` | A customer reference and or a receipt image are required. The receipt is checked like a product image (PNG or JPEG, signature and structure, sizes, no trailing data), cleaned of metadata, scanned, stored under `evidence/<order>/<uuid>.png|jpg` and recorded with its SHA-256, media type and size. An order that is waiting for instructions or a transfer becomes `CUSTOMER_CLAIMED_TRANSFER`; any other status is left as it is. A cancelled order accepts the claim without changing anything; a closed order is refused |
+| `GET claims`, `GET claims/:claimId/receipt` | The claims of an order and the receipt file (type from the stored key, `nosniff`, no cache, audited on every view); a claim of another order, one without a receipt or a malformed id answers not found |
+
+**Migration `20261203120000_payment_transition_authority`:** a trigger on `orders` refuses any change of `payment_status` by the application role unless the acting user has an active Finance role (the migrator that loads history is exempt, and the status changes made inside other triggers are not affected). Before, any staff user could move an order to `AWAITING_TRANSFER`.
+
+**Evidence store:** `EVIDENCE_STORE_DIR` (absolute path, modes 640 and 750, strict key pattern, path containment) next to the product image store, with its own key pattern so an evidence key can never open a product image and the other way round; without the variable evidence routes answer 503. The two routes that carry a receipt use the same larger JSON limit as the product image upload; every other route keeps 16 KB. The scanner is the same structural check (a real scanner and the storage volume are Stage 13 deployment decisions).
+
+**Adopted by Claude, approved by the owner under the 2026-12-03 standing approval:**
+- Instructions are returned as data (wallet, payee, amount, reference); the wording Finance sends to the customer stays the owner's to decide.
+- The store owner holds `orders:read_unpaid` but not the Finance role, so the owner can read but not record claims or instructions; the database gives the 403.
+- An order that already has verified credits keeps its derived status when a further claim arrives (the customer paying the rest).
+- The existing Stage 2 test that moved an order to `AWAITING_TRANSFER` as a plain staff user now expects the refusal.
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Prettier, oxlint `--deny-warnings`, `tsc`, `nest build` | Clean; 0 warnings; build exit 0 |
+| T2 | `claims.db-spec.ts` on a fresh disposable database | 9 passed: instructions only after the message mark, status move, replay, audit and no payee in audit rows; wallet, body and state refusals; reference-only claim, status and audit; a cleaned PNG and a JPEG stored with the right key, hash, media type and size, served with the right headers and audited; a receipt over 16 KB accepted and text, SVG, PDF, truncated, trailing-data and tiny files, and a rejecting scanner refused with nothing stored; every value check; Finance only, no leak across orders, late claim after cancellation, closed order refused, other statuses kept; a missing store answers 503 with nothing recorded; only an active Finance actor can change a payment status |
+| T3 | `image-store.spec.ts` | 17 passed (15 before): evidence and product keys are kept apart, traversal is refused, no store without a directory |
+| T4 | Whole suites on a fresh disposable database | Unit 149 passed; database 47 files, 679 passed, 1 skipped (the Mailpit test) |
+| N1 | Negative control: the new trigger dropped in the disposable database | The Finance-only status test fails; the schema was reset afterwards |
+| M1 | 33 mutations of the claims and evidence code, the store, the controller and the body limit | 23 killed at first; five survivors got tests (closed orders, status kept for other states, the stored media type, the inline header, the store key pattern) and are killed; five more are equivalent because a database check or a second check gives the same answer (a claim needs a reference or a receipt, a trimmed reference, a positive amount, the receipt key check and the evidence key check on read) and are kept as defence in depth |
+
+## S7.3 — Verification of credited funds — 2026-12-03
+
+**Scope (`apps/api/src/payments/verifications.*`, no migration):** Finance records the money that was actually credited. The database already derives the payment status from the sum of verified credits, writes the mismatch row and hands a paid order to Sales (S6.4); this unit adds the route and the checks around it.
+
+| Route (under `/staff/finance/orders/:reference/verifications`) | Access | Behaviour |
+|---|---|---|
+| `POST` `{ walletCode, transactionReference, amountFils, creditedAt, evidence: { data }, claimId? }` | `payments:verify` with a fresh second factor, and an active Finance role in the database | Records one verified credit. The evidence image is required and gets the same checks and cleaning as every receipt. The answer is the credit, the new totals (`paymentStatus`, required, received and difference in fils, whether the order was handed to Sales) and `replayed`. 201 for a new credit, 200 for a replay |
+| `GET` | `orders:read_unpaid` | The credits of an order and the same totals |
+| `GET :id/evidence` | `orders:read_unpaid` | The evidence file (type from the key, `nosniff`, no cache, inline), audited; an id of another order, a malformed id or a missing file answers not found |
+
+**Rules:**
+- Money is whole fils in KWD; the amount must be 1 to 1,000,000,000; the credit time must be an instant in UTC, not before 2020, not before the order existed and not in the future (the database also refuses the future).
+- A transaction reference is unique per wallet, case-insensitively, across all orders. The same reference with the same amount on the same order is a replay (no second credit, no second file); another amount answers `reference_conflict`; another order answers `reference_reused`. Two orders racing for one reference give one credit and one refusal.
+- Several transfers are summed by the database: a short payment gives `UNDERPAID` with a mismatch of the shortfall, the rest completes it to `PAID_VERIFIED` and one handoff; an excess gives `OVERPAID`, proceeds to Sales and keeps the excess in the mismatch row. Two transfers arriving together for one order end in the right total and one handoff.
+- A credit on a cancelled order is recorded and the order becomes `REFUND_DUE` without a handoff (the order is never revived); a closed order refuses credits.
+- A claim that is linked must belong to the same order; the wallet must be the latest active version.
+
+**Adopted by Claude, approved by the owner under the 2026-12-03 standing approval:**
+- A credit that is dated before the order was created is refused (it cannot be the payment for it).
+- The Sales handoff stays the database's job; the route only reports it.
+- Evidence is required for every verification, so no credit exists without a file and a hash.
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Prettier, oxlint `--deny-warnings`, `tsc`, `nest build` | Clean; 0 warnings; build exit 0 |
+| T2 | `verifications.db-spec.ts` on a fresh disposable database | 10 passed: an exact payment with stored evidence and hash, audit, Sales queue and one handoff; replay, case-insensitive replay, conflicts and reuse across orders and wallets; a short payment completed by the rest; an overpayment; parallel transfers and parallel identical requests; two orders racing for one reference; every value and file check with nothing left behind; Finance only with step-up (owner, Sales, keeper, visitors, customers refused); evidence access with audit and no leak across orders; a cancelled order becomes `REFUND_DUE` and a closed one is refused |
+| T3 | Whole suites on the same database | Unit 149 passed; database 48 files, 689 passed, 1 skipped (the Mailpit test) |
+| M1 | 27 mutations of the service, the input and the controller | 21 killed at first; the race between orders got a test and is killed; the others are equivalent because another check gives the same answer (the closed-order check repeats the database trigger, the two database-error mappings cover races that the earlier checks already catch, and the reference trim repeats a database check) |
+
+## S7.4 — Mismatches, underpayment notice and cancellation — 2026-12-03
+
+**Scope (`apps/api/src/payments/mismatches.*`, migration `20261203130000_order_cancel_effects`):** every payment mismatch is visible to the Owner and to Finance, Finance can send the underpayment notice, and Finance can cancel an order that was not paid or whose settlement window ran out.
+
+| Route | Access | Behaviour |
+|---|---|---|
+| `GET /staff/payment-exceptions?kind&outcome&limit&offset` | `orders:read_unpaid` (Owner, Admin, Finance) | One row per order with a mismatch or a due refund: required, received and difference in fils, number of credits, first mismatch time, settlement deadline, whether the window has elapsed, the notice if any. `kind` is `UNDERPAID`, `OVERPAID` or `REFUND_DUE`; `outcome` is `OPEN`, `SETTLED`, `EXCESS_PENDING` or `REFUND_DUE`. Unknown parameters, a limit outside 1 to 100 and a malformed offset answer 400 |
+| `POST /staff/finance/orders/:reference/underpayment-notice` | Finance role (enforced by the database) | Records the notice once for an open underpaid order; the deadline comes from the payment policy; a repeat returns the same notice with `replayed: true` |
+| `POST /staff/finance/orders/:reference/cancel` `{ reason }` | `payments:verify` with a fresh second factor | `NOT_PAID` needs an open order with no credits; `UNDERPAID_WINDOW` needs an underpaid order whose window (from the first underpaid mismatch, latest policy by `active_from`) has elapsed. Paid and overpaid orders are refused; refunds belong to Stage 10 |
+
+**Database (new migration only):** `orders_cancel_authority` allows the change to `CANCELLED` only for the system release process or an active Finance member; `orders_cancel_effects` releases the stock holds and supersedes the active allocations in the same transaction, so a cancelled order never keeps stock. A credit that arrives later still turns the order into `REFUND_DUE` through the S6.4 triggers.
+
+**Adopted by Claude, approved by the owner under the 2026-12-03 standing approval:**
+- The exceptions list is built from the existing records; no new table.
+- Cancellation is a Finance action with step-up; the effects are enforced by the trigger, not by the route.
+- The window is measured from the first underpaid mismatch, with the latest policy by `active_from` (7 hours today).
+- An overpayment shows as `EXCESS_PENDING` until Stage 10 handles the refund.
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Prettier, oxlint `--deny-warnings`, `tsc`, `nest build` | Clean; 0 warnings; build exit 0 |
+| T2 | `mismatches.db-spec.ts` on a fresh disposable database | 7 passed: notice once with both deadlines and Finance only; exceptions list with filters, paging, bounds and the window flag; cancel for not paid and for an elapsed window; refusals for paid, overpaid, credited and open-window orders; late credit after cancel gives `REFUND_DUE` with no handoff; cancel racing a verification ends consistent; database authority and effects |
+| T3 | Negative controls | Without `orders_cancel_authority` 2 of 7 fail; without `orders_cancel_effects` 5 of 7 fail; schema reset afterwards |
+| T4 | Whole suites on a fresh database | Unit 149 passed; database 49 files, 696 passed, 1 skipped (the Mailpit test) |
+| M1 | 28 mutations of the service, the input and the controller | 26 killed; one anchor was a no-op by design and one survivor is equivalent (the kind filter in the window query, because an underpaid order's first mismatch is always `UNDERPAID`) |
+
+Two older tests were adjusted because cancellation now releases stock: the hold-release test that simulated a closed order uses `CLOSED`, and the notice test removes notices before it removes policies.
+
+## S7.5 — Payment after the hold was released — 2026-12-03
+
+**Scope (`apps/api/src/payments/verifications.service.ts`, no migration):** a verified credit can arrive after the hold release process freed the stock of a still open order. Before the credit that completes the payment is recorded, the service checks that the order still has stock.
+
+**Rule:** when the order is open, the credit brings the total to the required amount or more, and the order has no active allocation, the order is allocated again with the same allocation service as checkout (row locks on stock, all or nothing). If it succeeds the credit is recorded as usual, the database derives the status and hands the order to Sales, and `stock.retaken` is audited. If the stock is gone or the item can no longer be sold, the order is cancelled first with the reason `STOCK_UNAVAILABLE` (audited as `order.cancel`), and the credit that follows is recorded on the cancelled order, which the S6.4 triggers turn into `REFUND_DUE` without a Sales handoff. A credit that does not complete the payment never takes stock; supplier orders keep their active allocation and are not touched.
+
+**Adopted by Claude, approved by the owner under the 2026-12-03 standing approval:**
+- Stock is re-taken only when the credit completes the payment, so a partial late transfer cannot lock stock for an order that may never be paid.
+- A shortage ends in a full refund due, never in a partial fulfilment; nothing reaches Sales without stock.
+- The refund itself stays a Stage 10 matter.
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Prettier, oxlint `--deny-warnings`, `tsc`, `nest build` | Clean; 0 warnings; build exit 0 |
+| T2 | `late-payment.db-spec.ts` on a fresh disposable database | 6 passed: stock taken again and kept by the next sweep; shortage cancels and marks `REFUND_DUE`; archived item cancels; two late payments for the last piece give one paid order and one refund; supplier order untouched, partial then completing then excess payments take stock once; a cancelled order is never revived |
+| T3 | Whole suites on a fresh database | Unit 149 passed; database 50 files, 702 passed, 1 skipped (the Mailpit test) |
+| M1 | 11 mutations of the re-take step | 8 killed at first; the archived-item branch and the cancel reason got a test and are killed; two are equivalent (the instance check is repeated by the reason check, and a no-op statement) |
+
+## S7.6 — Security review of the Stage 7 diff and end-of-stage report — 2026-12-03
+
+**Review (AGENTS.md rule 12):** a read-only review of the whole diff against `origin/main` (40 files, 14 commits) covered path traversal and file access, SQL injection, authorization, data exposure, business-logic races and secrets. Result: **no high-confidence finding and no open Critical or High item**; nothing was changed because of the review.
+
+| Area | What was checked | Result |
+|---|---|---|
+| Files | Evidence keys are made by the server (`evidence/<order>/<uuid>.(png\|jpg)`), the store checks a strict pattern and the root prefix, files are cleaned PNG or JPEG, served to staff only with the type from the key and an audit row | Clean |
+| SQL | Every new query is a parameterized template; no user text reaches SQL text | Clean |
+| Authorization | Each new route has the staff session and permission guards; money actions need `payments:verify` with step-up; the database repeats the Finance role for payment status, credits, claims, notices and cancellation; foreign or malformed ids answer not found | Clean; each route spec asserts 401 and 403 cases (wallet methods 3 and 3, claims 2 and 5, verifications 3 and 4, mismatches 4 and 4) |
+| Data exposure | The public wallet list returns code and names only; the payee is decrypted only on Finance routes and every read is audited; audit details hold no payee | Clean |
+| Business logic | A late credit never revives a cancelled order; a late payment re-takes stock or ends in `REFUND_DUE`; reference reuse is blocked across orders and wallets, including the race | Clean, covered by tests |
+| Secrets | The local Finance number is read from the environment only, validated as E.164 and never written to a tracked file | Clean |
+
+**Evidence (disposable stack, fresh database):**
+
+| Step | Result |
+|---|---|
+| API Prettier, oxlint `--deny-warnings`, `tsc`, `nest build` | Clean; build exit 0 |
+| API unit | 25 files, 149 passed |
+| API database | 50 files, 702 passed, 1 skipped (the Mailpit test) |
+| Storefront Prettier, oxlint, Vitest | Clean; 6 files, 108 passed |
+| Playwright e2e (phone and desktop, axe, signed-in order flow) | 12 passed, 2 mobile-only skipped. The first run used the owner's local test Finance number from `.env` and failed one assertion that expects the synthetic number; the run was repeated with the variable empty and passed |
+| `verify_docs.py` default, `--scan-arabic`, `--self-test` | All PASS (2616 self-checks; 18 technical files, 0 Arabic characters) |
+| Mutation checks | S7.1 to S7.5 as recorded in each unit; all survivors are equivalent and explained |
+
+**Adopted by Claude, pending owner review:**
+- No separate route matrix test was added; the per-route 401 and 403 assertions in each spec serve as the matrix.
+- The review was read-only and run once at the end of the stage; any later change to Stage 7 code needs a new review of that change.
+- The e2e run blanks `DEV_FINANCE_WHATSAPP_E164` so the synthetic number is used; with the local number set, the order page correctly shows that number instead.
+
+**Recommendations approved by H on 2026-12-03:**
+- Claims and verifications are recorded by Finance from what the customer sends; no customer upload route in release one.
+- Permissions: instructions and claims need `orders:read_unpaid` plus the Finance role; verification and cancellation need `payments:verify` with a fresh second factor; the exceptions list needs `orders:read_unpaid`.
+- The exceptions list is built from existing records; no new table.
+- Evidence is PNG or JPEG, cleaned, in a separate store; the real scanner and storage stay a Stage 13 decision.
+- Cancellation is a Finance action with a reason and its effects are enforced by a database trigger.
+- A late payment tries to take stock again when it completes the payment; a shortage cancels the order and flags a full refund.
+- An overpayment proceeds, the excess is shown as refund pending, and the refund itself belongs to Stage 10.
+- The order page greets the customer without a name until a contact name is collected.
+- Stage 7 stays local and synthetic; no real wallet, payee, scanner or storage was set up.
+
+**Still pending for H (not decided by Claude):**
+- The home page banner text (`home.notice`).
+- The time allowed between "WhatsApp received" and payment.
+- Extension durations and the open-order limit.
+- The real Finance WhatsApp number and email.
+- The real wallet names and payee details.
+
+**Later stages, not changed here:** Sales release and delivery action (Stage 9), refund lifecycle and thresholds (Stage 10), real evidence scanner and storage and the `EVIDENCE_STORE_DIR` volume in deployment (Stage 13), real SMTP TLS (Stage 14).
+
+### End-of-stage report
+
+Stage 7 delivers: wallet methods with protected payee details (S7.1), payment instructions, claims and a private evidence store (S7.2), verification of credited funds with replay and reference protection (S7.3), mismatches, the underpayment notice, the exceptions list and Finance cancellation with database-enforced effects (S7.4), stock re-take or refund for payments after a hold release (S7.5), and this review (S7.6). Two migrations were added (`20261203120000_payment_transition_authority`, `20261203130000_order_cancel_effects`). Stage 7 acceptance and the merge stay with the owner; Stage 8 has not been started.
