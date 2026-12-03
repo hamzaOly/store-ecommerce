@@ -4992,3 +4992,32 @@ Gaps that decide the units:
 | M1 | 21 mutations of the input, the service and the controllers | 20 killed at first; the survivor (the Arabic name was not checked for control characters) got a test and is killed |
 
 **Problem found on the way:** the local seed picked the "latest" contact policy by start time including policies that start in the future, so a scheduled policy hid its own result in the full suite; it now looks only at policies already in force, with a test.
+
+## S7.2 — Payment instructions, claims and the evidence store — 2026-12-03
+
+**Scope (`apps/api/src/payments/`, one migration, a store for evidence):** Finance records what the customer sends on WhatsApp. There is no customer upload route in release one.
+
+| Route (all under `/staff/finance/orders/:reference`, permission `orders:read_unpaid`) | Behaviour |
+|---|---|
+| `POST instructions-sent` `{ walletCode }` | Allowed only for an open order whose message Finance already confirmed and whose payment is awaiting instructions or awaiting transfer. Moves the order to `AWAITING_TRANSFER` and returns data, not prose: the reference, the products total in fils, `KWD`, and the wallet with its payee decrypted. Every call is audited and the look at the payee is audited too. A second call is allowed and changes nothing |
+| `POST claims` `{ walletCode, customerReference?, claimedAmountFils?, receipt?: { data } }` | A customer reference and or a receipt image are required. The receipt is checked like a product image (PNG or JPEG, signature and structure, sizes, no trailing data), cleaned of metadata, scanned, stored under `evidence/<order>/<uuid>.png|jpg` and recorded with its SHA-256, media type and size. An order that is waiting for instructions or a transfer becomes `CUSTOMER_CLAIMED_TRANSFER`; any other status is left as it is. A cancelled order accepts the claim without changing anything; a closed order is refused |
+| `GET claims`, `GET claims/:claimId/receipt` | The claims of an order and the receipt file (type from the stored key, `nosniff`, no cache, audited on every view); a claim of another order, one without a receipt or a malformed id answers not found |
+
+**Migration `20261203120000_payment_transition_authority`:** a trigger on `orders` refuses any change of `payment_status` by the application role unless the acting user has an active Finance role (the migrator that loads history is exempt, and the status changes made inside other triggers are not affected). Before, any staff user could move an order to `AWAITING_TRANSFER`.
+
+**Evidence store:** `EVIDENCE_STORE_DIR` (absolute path, modes 640 and 750, strict key pattern, path containment) next to the product image store, with its own key pattern so an evidence key can never open a product image and the other way round; without the variable evidence routes answer 503. The two routes that carry a receipt use the same larger JSON limit as the product image upload; every other route keeps 16 KB. The scanner is the same structural check (a real scanner and the storage volume are Stage 13 deployment decisions).
+
+**Adopted by Claude, approved by the owner under the 2026-12-03 standing approval:**
+- Instructions are returned as data (wallet, payee, amount, reference); the wording Finance sends to the customer stays the owner's to decide.
+- The store owner holds `orders:read_unpaid` but not the Finance role, so the owner can read but not record claims or instructions; the database gives the 403.
+- An order that already has verified credits keeps its derived status when a further claim arrives (the customer paying the rest).
+- The existing Stage 2 test that moved an order to `AWAITING_TRANSFER` as a plain staff user now expects the refusal.
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Prettier, oxlint `--deny-warnings`, `tsc`, `nest build` | Clean; 0 warnings; build exit 0 |
+| T2 | `claims.db-spec.ts` on a fresh disposable database | 9 passed: instructions only after the message mark, status move, replay, audit and no payee in audit rows; wallet, body and state refusals; reference-only claim, status and audit; a cleaned PNG and a JPEG stored with the right key, hash, media type and size, served with the right headers and audited; a receipt over 16 KB accepted and text, SVG, PDF, truncated, trailing-data and tiny files, and a rejecting scanner refused with nothing stored; every value check; Finance only, no leak across orders, late claim after cancellation, closed order refused, other statuses kept; a missing store answers 503 with nothing recorded; only an active Finance actor can change a payment status |
+| T3 | `image-store.spec.ts` | 17 passed (15 before): evidence and product keys are kept apart, traversal is refused, no store without a directory |
+| T4 | Whole suites on a fresh disposable database | Unit 149 passed; database 47 files, 679 passed, 1 skipped (the Mailpit test) |
+| N1 | Negative control: the new trigger dropped in the disposable database | The Finance-only status test fails; the schema was reset afterwards |
+| M1 | 33 mutations of the claims and evidence code, the store, the controller and the body limit | 23 killed at first; five survivors got tests (closed orders, status kept for other states, the stored media type, the inline header, the store key pattern) and are killed; five more are equivalent because a database check or a second check gives the same answer (a claim needs a reference or a receipt, a trimmed reference, a positive amount, the receipt key check and the evidence key check on read) and are kept as defence in depth |
