@@ -55,7 +55,7 @@ export class World {
   admin = '';
   app!: INestApplication<App>;
   sweeper!: HoldReleaseService;
-  private sessions!: SessionService;
+  sessions!: SessionService;
   private phones!: PhoneIndex;
   private product = '';
   private counter = 0;

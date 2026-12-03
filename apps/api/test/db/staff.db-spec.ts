@@ -541,6 +541,11 @@ describe('staff sign-in, MFA and recovery over HTTP (db)', () => {
       { code: code(owner.secret) },
       stale,
     ).expect(200);
+    const marked = await migrator.query<{ len: number | null }>(
+      `SELECT octet_length(mfa_network_fingerprint) AS len FROM app.user_sessions WHERE token_hash = $1`,
+      [createHash('sha256').update(token).digest()],
+    );
+    expect(marked.rows[0].len).toBe(32);
     clock.tick();
     await get('/staff/auth/session', stale).expect(200).expect({
       audience: 'STAFF',
