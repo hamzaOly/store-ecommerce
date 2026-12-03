@@ -18,9 +18,16 @@ import {
   type ScanVerdict,
 } from '../../src/images/image-store.js';
 import { pngBytes } from '../../src/images/image-fixtures.js';
-import { RATE_LIMIT_STORE } from '../../src/ratelimit/rate-limits.js';
+import {
+  RATE_LIMIT_POLICIES,
+  RATE_LIMIT_STORE,
+  RATE_LIMITS,
+} from '../../src/ratelimit/rate-limits.js';
 import { MemoryImageStore } from '../support/memory-image-store.js';
-import { MemoryRateLimitStore } from '../support/memory-rate-limit.js';
+import {
+  MemoryRateLimitStore,
+  RELAXED_LIMITS,
+} from '../support/memory-rate-limit.js';
 
 export const ORIGIN = 'https://store.test';
 const CUSTOMER = '__Host-store_session';
@@ -36,6 +43,8 @@ export type Placed = {
 };
 
 export class World {
+  constructor(private readonly strictLimits = false) {}
+
   readonly t = randomBytes(3).toString('hex');
   readonly store = new MemoryImageStore();
   readonly verdict: { value: ScanVerdict } = { value: 'CLEAN' };
@@ -96,6 +105,8 @@ export class World {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(RATE_LIMIT_STORE)
       .useValue(new MemoryRateLimitStore())
+      .overrideProvider(RATE_LIMIT_POLICIES)
+      .useValue(this.strictLimits ? RATE_LIMITS : RELAXED_LIMITS)
       .overrideProvider(EVIDENCE_STORE)
       .useValue(this.store)
       .overrideProvider(IMAGE_SCANNER)

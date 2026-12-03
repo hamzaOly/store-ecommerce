@@ -16,6 +16,7 @@ import { MyOrdersController } from './my-orders.controller.js';
 import { MyOrdersService } from './my-orders.service.js';
 import { SalesQueueController } from './sales-queue.controller.js';
 import { SalesQueueService } from './sales-queue.service.js';
+import { RateLimitModule } from '../ratelimit/rate-limit.module.js';
 
 @Module({
   imports: [
@@ -24,6 +25,7 @@ import { SalesQueueService } from './sales-queue.service.js';
     CryptoModule,
     AuditModule,
     NotifyModule,
+    RateLimitModule,
   ],
   controllers: [
     CheckoutController,

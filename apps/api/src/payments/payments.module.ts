@@ -21,6 +21,7 @@ import {
   WalletMethodsFinanceController,
 } from './wallet-methods.controller.js';
 import { WalletMethodsService } from './wallet-methods.service.js';
+import { RateLimitModule } from '../ratelimit/rate-limit.module.js';
 
 @Module({
   imports: [
@@ -29,6 +30,7 @@ import { WalletMethodsService } from './wallet-methods.service.js';
     AuditModule,
     CryptoModule,
     ImagesModule,
+    RateLimitModule,
   ],
   controllers: [
     WalletMethodsAdminController,

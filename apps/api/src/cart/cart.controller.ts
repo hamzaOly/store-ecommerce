@@ -16,6 +16,7 @@ import { fields, invalid } from '../auth/body.js';
 import { clearOptions, cookieOptions, readCookie } from '../auth/cookies.js';
 import { SESSION_POLICY } from '../auth/session-policy.js';
 import { SessionService } from '../auth/session.service.js';
+import { ActorLimiter } from '../ratelimit/actor-limiter.js';
 import {
   CART,
   CartFullError,
@@ -53,6 +54,7 @@ export class CartController {
   constructor(
     private readonly carts: CartService,
     private readonly sessions: SessionService,
+    private readonly limiter: ActorLimiter,
   ) {}
 
   @Get()
@@ -101,6 +103,15 @@ export class CartController {
     quantity: number,
   ) {
     const owner = await this.owner(req, res);
+    const subject =
+      'userId' in owner
+        ? { userId: owner.userId }
+        : owner.token === undefined
+          ? null
+          : { token: owner.token };
+    if (subject !== null) {
+      await this.limiter.consume('cart_write', subject, req, res);
+    }
     const result = await this.carts
       .setQuantity(owner, id, quantity)
       .catch(failure);

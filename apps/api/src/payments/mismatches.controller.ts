@@ -19,9 +19,11 @@ import { referenceOf } from '../orders/reference.js';
 import { StaffSessionGuard } from '../staff/staff-session.guard.js';
 import { parseCancel, parseExceptionQuery } from './mismatches.input.js';
 import { MismatchesService } from './mismatches.service.js';
+import { ActorRateLimitGuard } from '../ratelimit/actor-rate-limit.guard.js';
+import { RateLimit } from '../ratelimit/rate-limits.js';
 
 @Controller('staff')
-@UseGuards(StaffSessionGuard, PermissionGuard)
+@UseGuards(StaffSessionGuard, PermissionGuard, ActorRateLimitGuard)
 export class MismatchesController {
   constructor(private readonly mismatches: MismatchesService) {}
 
@@ -38,6 +40,7 @@ export class MismatchesController {
   }
 
   @Post('finance/orders/:reference/underpayment-notice')
+  @RateLimit('finance_write')
   @Requires('orders:read_unpaid')
   @HttpCode(HttpStatus.OK)
   notice(@Req() req: AuthorizedRequest, @Param('reference') reference: string) {
@@ -45,6 +48,7 @@ export class MismatchesController {
   }
 
   @Post('finance/orders/:reference/cancel')
+  @RateLimit('finance_write')
   @Requires('payments:verify')
   @HttpCode(HttpStatus.OK)
   cancel(

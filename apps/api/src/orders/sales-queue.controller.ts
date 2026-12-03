@@ -23,9 +23,11 @@ import {
   type SalesItem,
   type SalesMessage,
 } from './sales-queue.service.js';
+import { ActorRateLimitGuard } from '../ratelimit/actor-rate-limit.guard.js';
+import { RateLimit } from '../ratelimit/rate-limits.js';
 
 @Controller('staff')
-@UseGuards(StaffSessionGuard, PermissionGuard)
+@UseGuards(StaffSessionGuard, PermissionGuard, ActorRateLimitGuard)
 @Requires('orders:read_paid')
 export class SalesQueueController {
   constructor(private readonly sales: SalesQueueService) {}
@@ -55,6 +57,7 @@ export class SalesQueueController {
   }
 
   @Post('finance/orders/:reference/sales-link-opened')
+  @RateLimit('sales_write')
   @HttpCode(HttpStatus.NO_CONTENT)
   async opened(
     @Req() req: AuthorizedRequest,

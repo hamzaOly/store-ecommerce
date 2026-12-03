@@ -21,13 +21,16 @@ import { referenceOf } from '../orders/reference.js';
 import { StaffSessionGuard } from '../staff/staff-session.guard.js';
 import { parseVerification } from './verifications.input.js';
 import { VerificationsService } from './verifications.service.js';
+import { ActorRateLimitGuard } from '../ratelimit/actor-rate-limit.guard.js';
+import { RateLimit } from '../ratelimit/rate-limits.js';
 
 @Controller('staff/finance/orders/:reference/verifications')
-@UseGuards(StaffSessionGuard, PermissionGuard)
+@UseGuards(StaffSessionGuard, PermissionGuard, ActorRateLimitGuard)
 export class VerificationsController {
   constructor(private readonly verifications: VerificationsService) {}
 
   @Post()
+  @RateLimit('finance_write')
   @Requires('payments:verify')
   async verify(
     @Req() req: AuthorizedRequest,
