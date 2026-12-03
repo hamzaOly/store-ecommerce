@@ -5050,3 +5050,31 @@ Gaps that decide the units:
 | T2 | `verifications.db-spec.ts` on a fresh disposable database | 10 passed: an exact payment with stored evidence and hash, audit, Sales queue and one handoff; replay, case-insensitive replay, conflicts and reuse across orders and wallets; a short payment completed by the rest; an overpayment; parallel transfers and parallel identical requests; two orders racing for one reference; every value and file check with nothing left behind; Finance only with step-up (owner, Sales, keeper, visitors, customers refused); evidence access with audit and no leak across orders; a cancelled order becomes `REFUND_DUE` and a closed one is refused |
 | T3 | Whole suites on the same database | Unit 149 passed; database 48 files, 689 passed, 1 skipped (the Mailpit test) |
 | M1 | 27 mutations of the service, the input and the controller | 21 killed at first; the race between orders got a test and is killed; the others are equivalent because another check gives the same answer (the closed-order check repeats the database trigger, the two database-error mappings cover races that the earlier checks already catch, and the reference trim repeats a database check) |
+
+## S7.4 — Mismatches, underpayment notice and cancellation — 2026-12-03
+
+**Scope (`apps/api/src/payments/mismatches.*`, migration `20261203130000_order_cancel_effects`):** every payment mismatch is visible to the Owner and to Finance, Finance can send the underpayment notice, and Finance can cancel an order that was not paid or whose settlement window ran out.
+
+| Route | Access | Behaviour |
+|---|---|---|
+| `GET /staff/payment-exceptions?kind&outcome&limit&offset` | `orders:read_unpaid` (Owner, Admin, Finance) | One row per order with a mismatch or a due refund: required, received and difference in fils, number of credits, first mismatch time, settlement deadline, whether the window has elapsed, the notice if any. `kind` is `UNDERPAID`, `OVERPAID` or `REFUND_DUE`; `outcome` is `OPEN`, `SETTLED`, `EXCESS_PENDING` or `REFUND_DUE`. Unknown parameters, a limit outside 1 to 100 and a malformed offset answer 400 |
+| `POST /staff/finance/orders/:reference/underpayment-notice` | Finance role (enforced by the database) | Records the notice once for an open underpaid order; the deadline comes from the payment policy; a repeat returns the same notice with `replayed: true` |
+| `POST /staff/finance/orders/:reference/cancel` `{ reason }` | `payments:verify` with a fresh second factor | `NOT_PAID` needs an open order with no credits; `UNDERPAID_WINDOW` needs an underpaid order whose window (from the first underpaid mismatch, latest policy by `active_from`) has elapsed. Paid and overpaid orders are refused; refunds belong to Stage 10 |
+
+**Database (new migration only):** `orders_cancel_authority` allows the change to `CANCELLED` only for the system release process or an active Finance member; `orders_cancel_effects` releases the stock holds and supersedes the active allocations in the same transaction, so a cancelled order never keeps stock. A credit that arrives later still turns the order into `REFUND_DUE` through the S6.4 triggers.
+
+**Adopted by Claude, approved by the owner under the 2026-12-03 standing approval:**
+- The exceptions list is built from the existing records; no new table.
+- Cancellation is a Finance action with step-up; the effects are enforced by the trigger, not by the route.
+- The window is measured from the first underpaid mismatch, with the latest policy by `active_from` (7 hours today).
+- An overpayment shows as `EXCESS_PENDING` until Stage 10 handles the refund.
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Prettier, oxlint `--deny-warnings`, `tsc`, `nest build` | Clean; 0 warnings; build exit 0 |
+| T2 | `mismatches.db-spec.ts` on a fresh disposable database | 7 passed: notice once with both deadlines and Finance only; exceptions list with filters, paging, bounds and the window flag; cancel for not paid and for an elapsed window; refusals for paid, overpaid, credited and open-window orders; late credit after cancel gives `REFUND_DUE` with no handoff; cancel racing a verification ends consistent; database authority and effects |
+| T3 | Negative controls | Without `orders_cancel_authority` 2 of 7 fail; without `orders_cancel_effects` 5 of 7 fail; schema reset afterwards |
+| T4 | Whole suites on a fresh database | Unit 149 passed; database 49 files, 696 passed, 1 skipped (the Mailpit test) |
+| M1 | 28 mutations of the service, the input and the controller | 26 killed; one anchor was a no-op by design and one survivor is equivalent (the kind filter in the window query, because an underpaid order's first mismatch is always `UNDERPAID`) |
+
+Two older tests were adjusted because cancellation now releases stock: the hold-release test that simulated a closed order uses `CLOSED`, and the notice test removes notices before it removes policies.
