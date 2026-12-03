@@ -176,6 +176,12 @@ describe('staff catalog management (db)', () => {
       carts.rows.map((r) => r.cart_id),
     ]);
     await db.query(
+      `DELETE FROM app.supplier_availability_observations WHERE offer_id IN (SELECT id FROM app.supplier_offers WHERE external_sku LIKE 'X-${t}%')`,
+    );
+    await db.query(
+      `DELETE FROM app.supplier_offer_costs WHERE offer_id IN (SELECT id FROM app.supplier_offers WHERE external_sku LIKE 'X-${t}%')`,
+    );
+    await db.query(
       `DELETE FROM app.supplier_offers WHERE external_sku LIKE 'X-${t}%'`,
     );
     await db.query(
@@ -661,9 +667,17 @@ describe('staff catalog management (db)', () => {
       `INSERT INTO app.suppliers (code, name_ar, name_en, status, updated_at) VALUES ($1, 'ar', 'en', 'ACTIVE', now()) ON CONFLICT (code) DO UPDATE SET status = 'ACTIVE' RETURNING id`,
       [`SUP-${t}`],
     );
-    await db.query(
-      `INSERT INTO app.supplier_offers (supplier_id, variant_id, external_sku, lead_time_days, min_quantity, active, updated_at) VALUES ($1, $2, $3, 1, 1, true, now())`,
+    const offer = await one(
+      `INSERT INTO app.supplier_offers (supplier_id, variant_id, external_sku, lead_time_days, min_quantity, active, updated_at) VALUES ($1, $2, $3, 1, 1, true, now()) RETURNING id`,
       [supplier, made.id, `X-${t}-2`],
+    );
+    await db.query(
+      `INSERT INTO app.supplier_availability_observations (offer_id, status, quantity, observed_at, valid_until, operation_key, created_by) VALUES ($1, 'AVAILABLE', NULL, now() - interval '1 minute', now() + interval '1 day', $2, $3)`,
+      [offer, `obs-${offer}`, admin],
+    );
+    await db.query(
+      `INSERT INTO app.supplier_offer_costs (offer_id, cost_fils, currency, valid_from, valid_until, created_by) VALUES ($1, 100, 'KWD', now() - interval '1 minute', now() + interval '1 day', $2)`,
+      [offer, admin],
     );
     await db.query(
       `INSERT INTO app.variant_prices (variant_id, amount_fils, currency, valid_from, created_by) VALUES ($1, 2500, 'KWD', now() - interval '1 day', $2)`,
