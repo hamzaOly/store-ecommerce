@@ -26,6 +26,7 @@ function order(overrides: Partial<OrderView> = {}): OrderView {
     productsTotalFils: 4750,
     currency: 'KWD',
     items: [],
+    holds: 'ACTIVE',
     holdsUntil: '2026-12-03T10:15:00.000Z',
     createdAt: '2026-12-03T10:00:00.000Z',
     ...overrides,

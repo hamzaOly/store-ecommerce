@@ -20,6 +20,7 @@ export type OrderView = {
     unitPriceFils: number;
     lineTotalFils: number;
   }[];
+  holds: 'ACTIVE' | 'RELEASED' | 'NONE';
   holdsUntil: string | null;
   createdAt: string;
 };
@@ -72,11 +73,15 @@ export async function loadOrderView(
     SELECT variant_id AS "variantId", sku, name_ar AS "nameAr", name_en AS "nameEn", quantity,
            unit_price_fils AS unit, line_total_fils AS line
       FROM app.order_items WHERE version_id = ${head[0].versionId}::uuid ORDER BY id`;
-  const holds = await tx.$queryRaw<{ until: Date | null }[]>`
-    SELECT min(r.expires_at) AS until
+  const holds = await tx.$queryRaw<
+    { until: Date | null; active: bigint; released: bigint }[]
+  >`
+    SELECT min(r.expires_at) FILTER (WHERE r.status IN ('ACTIVE', 'EXTENDED')) AS until,
+           count(*) FILTER (WHERE r.status IN ('ACTIVE', 'EXTENDED')) AS active,
+           count(*) FILTER (WHERE r.status = 'RELEASED') AS released
       FROM app.stock_reservations r
       JOIN app.fulfillment_allocations a ON a.id = r.allocation_id
-     WHERE a.order_id = ${orderId}::uuid AND r.status IN ('ACTIVE', 'EXTENDED')`;
+     WHERE a.order_id = ${orderId}::uuid`;
   const h = head[0];
   return {
     reference: h.reference,
@@ -96,7 +101,13 @@ export async function loadOrderView(
       unitPriceFils: safe(i.unit),
       lineTotalFils: safe(i.line),
     })),
-    holdsUntil: holds[0]?.until?.toISOString() ?? null,
+    holds:
+      Number(holds[0].active) > 0
+        ? 'ACTIVE'
+        : Number(holds[0].released) > 0
+          ? 'RELEASED'
+          : 'NONE',
+    holdsUntil: holds[0].until?.toISOString() ?? null,
     createdAt: h.createdAt.toISOString(),
   };
 }

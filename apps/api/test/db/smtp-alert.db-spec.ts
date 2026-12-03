@@ -27,6 +27,7 @@ describe.skipIf(API === '' || HOST === '')(
         productsTotalFils: 6250,
         currency: 'KWD',
         items: [],
+        holds: 'ACTIVE',
         holdsUntil: new Date(Date.now() + 15 * 60_000).toISOString(),
         createdAt: new Date().toISOString(),
       };
