@@ -5227,3 +5227,22 @@ Status: requirement only; nothing is built for it in Stage 8.
 | T4 | Whole API suites on a fresh database | Unit 153 passed; database 51 files, 710 passed, 1 skipped (the Mailpit test) |
 | T5 | Storefront Vitest and Playwright on the disposable stack | 108 passed; e2e 12 passed, 2 mobile-only skipped; first-page JS 73.1 KiB gzip |
 | M1 | 24 mutations of the limiter, the guard, the values, the decorators and the cart | 22 killed at first; the survivor (the claims guard) got the claims test and is killed; one anchor had no matching text |
+
+## S8.2 — Stock hoarding limit at checkout — 2026-12-03
+
+**Scope (`apps/api/src/orders/hold-abuse.ts`, `checkout.service.ts`, `audit/security-event.service.ts`; no migration):** a customer who places orders and lets their holds run out without ever sending the message can no longer keep blocking stock.
+
+**Rule:** inside the checkout transaction, after the cart row is locked (so one customer's checkouts are serialized) and after the replay check, the service counts the customer's orders whose hold was released in the last 24 hours, that still wait for payment (`AWAITING_WALLET_INSTRUCTIONS` or `AWAITING_TRANSFER`) and that have no matching message receipt. If the fifth newest such release is inside the window, the checkout answers 429 `checkout_paused` with `retryAfterSeconds` (the time until that release is 24 hours old, so the pause ends as soon as the count drops below five). The refusal writes the security event `checkout.paused` with the user and no network value. A replay of an old checkout key still works, other customers are not affected, and nothing else (orders already placed, Finance and Sales work, the release process) is touched. Orders with a matching message, a claim or a payment never count.
+
+**Adopted by Claude, owner-approved by H (2026-12-03):**
+- Five released holds in 24 hours, as a named constant `HOLD_ABUSE`; the real numbers stay a decision for H and a change is one line.
+- The customer is paused, not banned; the paused customer sees the generic checkout failure text until H approves a specific one (customer-facing wording).
+- Finance sees the pause through the security event; a staff screen for events belongs to Stage 9 (as noted since S3), so no new route was added here.
+- A message from a non-matching phone does not stop the count; only a matching one does.
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Prettier, oxlint `--deny-warnings`, `tsc`, `nest build` | Clean; 0 warnings; build exit 0 |
+| T2 | `hold-abuse.db-spec.ts` on a fresh disposable database | 5 passed: the pause after five with the retry time, the event and the other customer unaffected; four allowed, an old key replayed, only the window counted; messaged and held orders not counted; the fifth newest release decides the wait; claimed orders and non-matching messages |
+| T3 | Whole API suites on the same database | Unit 153 passed; database 52 files, 715 passed, 1 skipped (the Mailpit test) |
+| M1 | 16 mutations of the rule and the service, then 3 more after new tests | 13 killed at first; three survivors (the waiting-status filter, the matching-phone test and the order of releases) got tests and are killed |
