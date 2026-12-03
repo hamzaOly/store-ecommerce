@@ -8,6 +8,7 @@ import type {
 } from '../audit/security-event.service.js';
 import type { NetworkFingerprint } from '../crypto/network.js';
 import { HealthController } from '../health/health.controller.js';
+import { ProcurementController } from '../procurement/procurement.controller.js';
 import { CartController } from '../cart/cart.controller.js';
 import { CheckoutController } from '../orders/checkout.controller.js';
 import { FinanceInboxController } from '../orders/finance-inbox.controller.js';
@@ -38,6 +39,14 @@ const EXPECTED: Record<string, Bucket> = {
   'POST auth/otp/verify': 'code_verify',
   'POST auth/phone/verify': 'code_verify',
   'POST checkout': 'checkout',
+  'PUT cart/items/:variantId': 'cart_write',
+  'DELETE cart/items/:variantId': 'cart_write',
+  'POST staff/suppliers/orders/:reference/checks': 'supplier_write',
+  'POST staff/suppliers/orders/:reference/purchase-orders': 'supplier_write',
+  'POST staff/suppliers/orders/:reference/versions': 'supplier_write',
+  'POST staff/suppliers/purchase-orders/:id/confirmations': 'supplier_write',
+  'POST staff/suppliers/purchase-orders/:id/failures': 'supplier_write',
+  'POST staff/suppliers/purchase-orders/:id/status': 'supplier_write',
   'POST orders/:reference/chat-link-opened': 'order_link',
   'POST staff/finance/orders/:reference/message-receipt': 'finance_write',
   'POST staff/finance/orders/:reference/sales-link-opened': 'sales_write',
@@ -63,6 +72,7 @@ function buckets(): Map<string, Bucket> {
     VerificationsController,
     MismatchesController,
     CartController,
+    ProcurementController,
   ]) {
     const base = Reflect.getMetadata(PATH_METADATA, controller) as string;
     const proto = controller.prototype as unknown as Record<string, object>;
@@ -136,6 +146,12 @@ describe('rate limit buckets', () => {
         networkMax: 300,
       },
       sales_write: {
+        max: 30,
+        windowSeconds: 60,
+        failClosed: true,
+        networkMax: 300,
+      },
+      supplier_write: {
         max: 30,
         windowSeconds: 60,
         failClosed: true,
@@ -252,6 +268,7 @@ describe('RateLimitGuard', () => {
       'order_link',
       'finance_write',
       'sales_write',
+      'supplier_write',
     ] as const) {
       await expect(setup(bucket, down).run()).rejects.toMatchObject({
         status: 503,

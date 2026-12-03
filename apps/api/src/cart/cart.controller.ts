@@ -17,6 +17,7 @@ import { clearOptions, cookieOptions, readCookie } from '../auth/cookies.js';
 import { SESSION_POLICY } from '../auth/session-policy.js';
 import { SessionService } from '../auth/session.service.js';
 import { ActorLimiter } from '../ratelimit/actor-limiter.js';
+import { RateLimit } from '../ratelimit/rate-limits.js';
 import {
   CART,
   CartFullError,
@@ -66,6 +67,7 @@ export class CartController {
   }
 
   @Put('items/:variantId')
+  @RateLimit('cart_write')
   @HttpCode(HttpStatus.OK)
   async set(
     @Param('variantId') id: string,
@@ -87,6 +89,7 @@ export class CartController {
   }
 
   @Delete('items/:variantId')
+  @RateLimit('cart_write')
   @HttpCode(HttpStatus.OK)
   async remove(
     @Param('variantId') id: string,

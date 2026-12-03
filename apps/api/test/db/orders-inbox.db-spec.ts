@@ -10,8 +10,14 @@ import { AppModule } from '../../src/app.module.js';
 import { SessionService } from '../../src/auth/session.service.js';
 import { configureApp } from '../../src/configure-app.js';
 import { PhoneIndex } from '../../src/crypto/phone.js';
-import { RATE_LIMIT_STORE } from '../../src/ratelimit/rate-limits.js';
-import { MemoryRateLimitStore } from '../support/memory-rate-limit.js';
+import {
+  RATE_LIMIT_POLICIES,
+  RATE_LIMIT_STORE,
+} from '../../src/ratelimit/rate-limits.js';
+import {
+  MemoryRateLimitStore,
+  RELAXED_LIMITS,
+} from '../support/memory-rate-limit.js';
 
 const ORIGIN = 'https://store.test';
 const CUSTOMER = '__Host-store_session';
@@ -192,6 +198,8 @@ describe('own orders and the Finance inbox (db)', () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(RATE_LIMIT_STORE)
       .useValue(new MemoryRateLimitStore())
+      .overrideProvider(RATE_LIMIT_POLICIES)
+      .useValue(RELAXED_LIMITS)
       .compile();
     const nest = moduleRef.createNestApplication<NestExpressApplication>({
       bodyParser: false,

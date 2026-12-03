@@ -11,6 +11,7 @@ export type Bucket =
   | 'cart_write'
   | 'finance_write'
   | 'sales_write'
+  | 'supplier_write'
   | 'global';
 
 export type Limit = {
@@ -41,6 +42,12 @@ export const RATE_LIMITS: Readonly<Record<Bucket, Limit>> = {
     networkMax: 300,
   },
   sales_write: {
+    max: 30,
+    windowSeconds: 60,
+    failClosed: true,
+    networkMax: 300,
+  },
+  supplier_write: {
     max: 30,
     windowSeconds: 60,
     failClosed: true,

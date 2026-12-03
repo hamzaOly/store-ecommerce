@@ -86,6 +86,19 @@ describe('limits on the money paths (db)', () => {
     expect((await w.post(instructions, {}, w.staff.finance2)).status).toBe(429);
   });
 
+  it('limits supplier routes per actor and keeps them apart from Sales links', async () => {
+    const path = '/staff/suppliers/orders/KW-0000-0000/checks';
+    let refusedAt = 0;
+    for (let i = 1; i <= 40 && refusedAt === 0; i += 1) {
+      if ((await w.post(path, {}, w.staff.sales)).status === 429) {
+        refusedAt = i;
+      }
+    }
+    expect(refusedAt).toBe(31);
+    const keeper = await burst(() => w.post(path, {}, w.staff.keeper), 35);
+    expect(keeper.every((s) => s === 403)).toBe(true);
+  });
+
   it('counts Sales link opens apart from Finance writes', async () => {
     const path = '/staff/finance/orders/KW-0000-0000/sales-link-opened';
     const first = await burst(() => w.post(path, {}, w.staff.sales), 30);
