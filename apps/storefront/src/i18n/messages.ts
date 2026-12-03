@@ -117,8 +117,37 @@ const ar = {
     'تفتح الرسالة جاهزة في واتساب وترسلها أنت بنفسك. لا تتضمن اسمك أو عنوانك.',
   'checkout.referencePending': 'يُضاف عند التأكيد',
   'checkout.confirm': 'تأكيد الطلب',
-  'checkout.confirmSoon': 'تأكيد الطلب والدفع متاحان في تحديث لاحق.',
   'checkout.feeTitle': 'رسوم التوصيل',
+  'checkout.confirming': 'جارٍ تأكيد الطلب…',
+  'checkout.error.stock':
+    'بعض المنتجات لم تعد متاحة بالكمية الموجودة في سلتك. راجع السلة ثم حاول مرة أخرى.',
+  'checkout.error.limit':
+    'لديك طلبات مفتوحة كثيرة. أكمل طلباتك الحالية أو انتظر قبل طلب جديد.',
+  'checkout.error.unavailable': 'تأكيد الطلبات غير متاح الآن. حاول لاحقاً.',
+  'checkout.error.notice':
+    'تغيّر إشعار رسوم التوصيل. أعد تحميل الصفحة وراجع طلبك من جديد.',
+  'checkout.error.signIn': 'انتهت جلستك. سجّل الدخول من جديد ثم أكمل الطلب.',
+  'checkout.error.phone': 'تحقق من رقم هاتفك قبل تأكيد الطلب.',
+  'checkout.error.generic':
+    'تعذّر تأكيد الطلب. يمكنك المحاولة مرة أخرى دون تكرار الطلب.',
+  'order.title': 'تم حفظ طلبك',
+  'order.reference': 'رقم الطلب',
+  'order.total': 'مجموع المنتجات',
+  'order.saved': 'طلبك محفوظ ويراه فريق المالية حتى لو لم ترسل رسالة واتساب.',
+  'order.holdActive':
+    'المنتجات محجوزة لك حتى {time}. أرسل رسالة واتساب قبل ذلك ليستمر الحجز.',
+  'order.holdReleased':
+    'انتهى حجز المنتجات لأن فريق المالية لم يستلم رسالتك في الوقت المحدد. تواصل مع فريق المالية عبر واتساب لمعرفة المتاح.',
+  'order.received': 'استلم فريق المالية رسالتك وسيرسل لك تعليمات الدفع.',
+  'order.sendTitle': 'أرسل الرسالة إلى فريق المالية',
+  'order.messageTitle': 'نص الرسالة الجاهزة',
+  'order.send': 'فتح واتساب وإرسال الرسالة',
+  'order.retry': 'لم يفتح واتساب؟ افتحه مرة أخرى',
+  'order.noContact':
+    'رقم فريق المالية غير متاح الآن. طلبك محفوظ وسيتواصل معك فريق المالية.',
+  'order.loadError': 'تعذّر تحميل الطلب.',
+  'order.needSignIn': 'سجّل الدخول لعرض طلبك.',
+  'order.continue': 'متابعة التسوق',
 } as const;
 
 export type MessageKey = keyof typeof ar;
@@ -245,8 +274,42 @@ const en: Record<MessageKey, string> = {
     'The message opens ready in WhatsApp and you send it yourself. It does not include your name or address.',
   'checkout.referencePending': 'added on confirmation',
   'checkout.confirm': 'Confirm order',
-  'checkout.confirmSoon': 'Confirming and paying come in a later update.',
   'checkout.feeTitle': 'Delivery fee',
+  'checkout.confirming': 'Confirming your order…',
+  'checkout.error.stock':
+    'Some items are no longer available in the quantity in your cart. Review your cart and try again.',
+  'checkout.error.limit':
+    'You have too many open orders. Finish your current orders or wait before placing a new one.',
+  'checkout.error.unavailable':
+    'Order confirmation is not available right now. Please try later.',
+  'checkout.error.notice':
+    'The delivery fee notice has changed. Reload the page and review your order again.',
+  'checkout.error.signIn':
+    'Your session has ended. Sign in again, then finish your order.',
+  'checkout.error.phone':
+    'Verify your phone number before you confirm an order.',
+  'checkout.error.generic':
+    'We could not confirm your order. You can try again without creating a duplicate.',
+  'order.title': 'Your order is saved',
+  'order.reference': 'Order reference',
+  'order.total': 'Products total',
+  'order.saved':
+    'Your order is saved and the finance team can see it even if you do not send the WhatsApp message.',
+  'order.holdActive':
+    'Your items are reserved until {time}. Send the WhatsApp message before then to keep the reservation.',
+  'order.holdReleased':
+    'The reservation ended because the finance team did not receive your message in time. Contact the finance team on WhatsApp to see what is still available.',
+  'order.received':
+    'The finance team received your message and will send you the payment instructions.',
+  'order.sendTitle': 'Send the message to the finance team',
+  'order.messageTitle': 'The ready message',
+  'order.send': 'Open WhatsApp and send the message',
+  'order.retry': 'WhatsApp did not open? Open it again',
+  'order.noContact':
+    'The finance team number is not available right now. Your order is saved and the finance team will contact you.',
+  'order.loadError': 'The order could not be loaded.',
+  'order.needSignIn': 'Sign in to see your order.',
+  'order.continue': 'Continue shopping',
 };
 
 export const MESSAGES: Record<Locale, Record<MessageKey, string>> = { ar, en };

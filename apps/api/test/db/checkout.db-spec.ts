@@ -81,7 +81,7 @@ describe('checkout API (db)', () => {
     counter += 1;
     const sku = `CK-${t}-${counter}`.toUpperCase();
     const id = await one(
-      `INSERT INTO app.product_variants (product_id, sku, fulfillment_mode, attributes, updated_at) VALUES ($1, $2, $3::app.fulfillment_mode, '{}', now()) RETURNING id`,
+      `INSERT INTO app.product_variants (product_id, sku, fulfillment_mode, attributes, updated_at) VALUES ($1, $2, $3::app.fulfillment_mode, '{"size": "L"}', now()) RETURNING id`,
       [inProduct, sku, mode],
     );
     await db.query(
@@ -287,6 +287,7 @@ describe('checkout API (db)', () => {
         expect.objectContaining({
           variantId: stocked.id,
           sku: stocked.sku,
+          attributes: { size: 'L' },
           quantity: 3,
           unitPriceFils: 1250,
           lineTotalFils: 3750,

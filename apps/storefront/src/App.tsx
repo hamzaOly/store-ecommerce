@@ -4,6 +4,7 @@ import { CartPage } from './pages/CartPage';
 import { CatalogPage } from './pages/CatalogPage';
 import { CheckoutPage } from './pages/CheckoutPage';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { OrderPage } from './pages/OrderPage';
 import { ProductPage } from './pages/ProductPage';
 import { SearchBox } from './SearchBox';
 import { SignInPage } from './pages/SignInPage';
@@ -110,6 +111,9 @@ export function App() {
           <SignInPage key="verify" mode="verify" next={route.next} />
         )}
         {route.name === 'checkout' && <CheckoutPage />}
+        {route.name === 'order' && (
+          <OrderPage key={route.reference} reference={route.reference} />
+        )}
         {route.name === 'notFound' && <NotFoundPage />}
       </main>
     </div>

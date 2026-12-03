@@ -102,6 +102,7 @@ describe('Finance alert', () => {
             sku: 'SECRET-SKU',
             nameAr: 'a',
             nameEn: 'Secret product',
+            attributes: {},
             quantity: 1,
             unitPriceFils: 1,
             lineTotalFils: 1,

@@ -16,6 +16,7 @@ export type OrderView = {
     sku: string;
     nameAr: string;
     nameEn: string;
+    attributes: Record<string, unknown>;
     quantity: number;
     unitPriceFils: number;
     lineTotalFils: number;
@@ -65,14 +66,16 @@ export async function loadOrderView(
       sku: string;
       nameAr: string;
       nameEn: string;
+      attributes: Record<string, unknown>;
       quantity: number;
       unit: bigint;
       line: bigint;
     }[]
   >`
-    SELECT variant_id AS "variantId", sku, name_ar AS "nameAr", name_en AS "nameEn", quantity,
-           unit_price_fils AS unit, line_total_fils AS line
-      FROM app.order_items WHERE version_id = ${head[0].versionId}::uuid ORDER BY id`;
+    SELECT i.variant_id AS "variantId", i.sku, i.name_ar AS "nameAr", i.name_en AS "nameEn",
+           v.attributes, i.quantity, i.unit_price_fils AS unit, i.line_total_fils AS line
+      FROM app.order_items i JOIN app.product_variants v ON v.id = i.variant_id
+     WHERE i.version_id = ${head[0].versionId}::uuid ORDER BY i.id`;
   const holds = await tx.$queryRaw<
     { until: Date | null; active: bigint; released: bigint }[]
   >`
@@ -97,6 +100,7 @@ export async function loadOrderView(
       sku: i.sku,
       nameAr: i.nameAr,
       nameEn: i.nameEn,
+      attributes: i.attributes,
       quantity: i.quantity,
       unitPriceFils: safe(i.unit),
       lineTotalFils: safe(i.line),

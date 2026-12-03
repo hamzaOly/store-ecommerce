@@ -126,6 +126,7 @@ export class ApiRefusal extends ApiError {
   constructor(
     status: number,
     readonly code: string,
+    readonly reason: string | null = null,
   ) {
     super(status);
   }
@@ -144,15 +145,19 @@ async function send<T>(
   });
   if (!res.ok) {
     let code = 'error';
+    let reason: string | null = null;
     try {
-      const data = (await res.json()) as { error?: unknown };
+      const data = (await res.json()) as { error?: unknown; reason?: unknown };
       if (typeof data.error === 'string') {
         code = data.error;
+      }
+      if (typeof data.reason === 'string') {
+        reason = data.reason;
       }
     } catch {
       code = 'error';
     }
-    throw new ApiRefusal(res.status, code);
+    throw new ApiRefusal(res.status, code, reason);
   }
   if (res.status === 204) {
     return undefined as T;
@@ -197,4 +202,55 @@ export const authApi = {
       code,
     }),
   signOut: () => send<unknown>('POST', '/auth/sign-out', {}),
+};
+
+export type OrderItem = {
+  variantId: string;
+  sku: string;
+  nameAr: string;
+  nameEn: string;
+  attributes: Record<string, unknown>;
+  quantity: number;
+  unitPriceFils: number;
+  lineTotalFils: number;
+};
+
+export type Order = {
+  reference: string;
+  status: string;
+  communicationStatus: string;
+  paymentStatus: string;
+  fulfillmentStatus: string;
+  deliveryMethod: 'PICKUP' | 'DELIVERY';
+  productsTotalFils: number;
+  currency: string;
+  items: OrderItem[];
+  holds: 'ACTIVE' | 'RELEASED' | 'NONE';
+  holdsUntil: string | null;
+  createdAt: string;
+};
+
+export type MyOrder = { order: Order; financeWhatsappE164: string | null };
+
+export type CheckoutRequest =
+  | { checkoutKey: string; deliveryMethod: 'PICKUP'; consent: true }
+  | {
+      checkoutKey: string;
+      deliveryMethod: 'DELIVERY';
+      consent: true;
+      feeNoticeVersion: string;
+      address: Record<string, string>;
+    };
+
+export const orderApi = {
+  checkout: (body: CheckoutRequest) =>
+    send<{ order: Order }>('POST', '/checkout', body),
+  get: (reference: string, signal?: AbortSignal) =>
+    getJson<MyOrder>(`/orders/${encodeURIComponent(reference)}`, signal),
+  linkOpened: (reference: string) =>
+    send<undefined>(
+      'POST',
+      `/orders/${encodeURIComponent(reference)}/chat-link-opened`,
+      {},
+    ),
 };

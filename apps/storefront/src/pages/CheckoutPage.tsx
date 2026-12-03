@@ -1,10 +1,16 @@
-import { useState, type FormEvent } from 'react';
-import { FINANCE_TEXT, financeMessage, type Method } from '../checkout/message';
+import { useRef, useState, type FormEvent } from 'react';
+import { ApiRefusal, orderApi, type CheckoutRequest } from '../api';
+import {
+  FEE_NOTICE_VERSION,
+  FINANCE_TEXT,
+  financeMessage,
+  type Method,
+} from '../checkout/message';
 import { PageHeading } from '../Heading';
 import { useLocale } from '../i18n/locale';
 import type { MessageKey } from '../i18n/messages';
 import { FieldError } from '../FieldError';
-import { Link } from '../router';
+import { Link, useRouter } from '../router';
 import { Price } from '../Price';
 import { useStore } from '../store';
 import { CHOICE, FIELD, LABEL, PRIMARY, SECONDARY } from '../ui';
@@ -49,15 +55,45 @@ export function addressProblems(
   return problems;
 }
 
+export function checkoutError(error: unknown): MessageKey {
+  if (!(error instanceof ApiRefusal)) {
+    return 'checkout.error.generic';
+  }
+  if (error.status === 401) {
+    return 'checkout.error.signIn';
+  }
+  if (error.status === 403 && error.code === 'phone_not_verified') {
+    return 'checkout.error.phone';
+  }
+  const reason = error.reason ?? '';
+  if (['insufficient_stock', 'unavailable', 'cart_empty'].includes(reason)) {
+    return 'checkout.error.stock';
+  }
+  if (reason === 'open_order_limit') {
+    return 'checkout.error.limit';
+  }
+  if (reason === 'checkout_unavailable') {
+    return 'checkout.error.unavailable';
+  }
+  if (reason === 'fee_notice_outdated') {
+    return 'checkout.error.notice';
+  }
+  return 'checkout.error.generic';
+}
+
 export function CheckoutPage() {
   const { locale, t } = useLocale();
-  const { session, cart } = useStore();
+  const { session, cart, refresh } = useStore();
+  const { navigate } = useRouter();
   const [method, setMethod] = useState<Method>('PICKUP');
   const [address, setAddress] = useState<Address>(EMPTY);
   const [problems, setProblems] = useState<
     Partial<Record<FieldName, MessageKey>>
   >({});
   const [reviewing, setReviewing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<MessageKey | null>(null);
+  const key = useRef<string | null>(null);
 
   if (session.status === 'loading' || cart === null) {
     return <p aria-live="polite">{t('catalog.loading')}</p>;
@@ -101,6 +137,39 @@ export function CheckoutPage() {
     const found = method === 'DELIVERY' ? addressProblems(address) : {};
     setProblems(found);
     setReviewing(Object.keys(found).length === 0);
+    setFailure(null);
+    key.current = null;
+  };
+
+  const confirm = () => {
+    key.current ??= crypto.randomUUID();
+    const base = {
+      checkoutKey: key.current,
+      consent: true,
+    } as const;
+    const body: CheckoutRequest =
+      method === 'PICKUP'
+        ? { ...base, deliveryMethod: 'PICKUP' }
+        : {
+            ...base,
+            deliveryMethod: 'DELIVERY',
+            feeNoticeVersion: FEE_NOTICE_VERSION,
+            address: Object.fromEntries(
+              FIELDS.map((f) => [f.name, address[f.name].trim()]).filter(
+                ([, value]) => value !== '',
+              ),
+            ),
+          };
+    setBusy(true);
+    setFailure(null);
+    orderApi
+      .checkout(body)
+      .then(({ order }) => {
+        navigate(`/orders/${order.reference}`);
+        refresh().catch(() => undefined);
+      })
+      .catch((error: unknown) => setFailure(checkoutError(error)))
+      .finally(() => setBusy(false));
   };
 
   const message = financeMessage({
@@ -243,15 +312,28 @@ export function CheckoutPage() {
           </p>
           <button
             type="button"
-            disabled
-            aria-describedby="confirm-soon"
+            onClick={confirm}
+            disabled={busy}
+            aria-busy={busy}
             className={`${PRIMARY} mt-6 w-full sm:w-auto`}
           >
             {t('checkout.confirm')}
           </button>
-          <p id="confirm-soon" className="mt-2 text-caption text-subtle">
-            {t('checkout.confirmSoon')}
+          <p aria-live="polite" className="mt-2 text-caption text-subtle">
+            {busy ? t('checkout.confirming') : ''}
           </p>
+          {failure !== null && (
+            <div role="alert" className="mt-2 text-coral">
+              <p>{t(failure)}</p>
+              {failure === 'checkout.error.stock' && (
+                <p className="mt-2">
+                  <Link to="/cart" className={SECONDARY}>
+                    {t('cart.title')}
+                  </Link>
+                </p>
+              )}
+            </div>
+          )}
         </section>
       )}
     </div>
