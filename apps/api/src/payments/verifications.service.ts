@@ -5,6 +5,7 @@ import { runAsActor } from '../database/actor-context.js';
 import { databaseCode } from '../database/db-error.js';
 import { PrismaService } from '../database/prisma.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
+import { AllocationError, allocateOrder } from '../orders/allocation.js';
 import { activeWallet, lockOrder } from './claims.service.js';
 import { EvidenceService } from './evidence.service.js';
 import type { VerificationInput } from './verifications.input.js';
@@ -177,6 +178,7 @@ export class VerificationsService {
         throw notFound();
       }
     }
+    await this.retake(tx, actor, order, input.amountFils);
     const saved = await this.evidence.save(order.id, input.evidence);
     const rows = await tx.$queryRaw<{ id: string }[]>`
       INSERT INTO app.wallet_credit_verifications (order_id, wallet_method_id, wallet_code, transaction_reference, amount_fils, credited_at, evidence_object_key, evidence_sha256, evidence_media_type, evidence_size_bytes, claim_id, verified_by)
@@ -201,6 +203,54 @@ export class VerificationsService {
       payment,
       replayed: false,
     };
+  }
+
+  private async retake(
+    tx: Tx,
+    actor: string,
+    order: { id: string; status: string },
+    amount: number,
+  ): Promise<void> {
+    if (order.status !== 'OPEN') {
+      return;
+    }
+    const pay = await summary(tx, order.id);
+    if (pay.receivedFils + amount < pay.requiredFils) {
+      return;
+    }
+    const live = await tx.$queryRaw<{ n: bigint }[]>`
+      SELECT count(*) AS n FROM app.fulfillment_allocations
+       WHERE order_id = ${order.id}::uuid AND state = 'ACTIVE'`;
+    if (Number(live[0].n) > 0) {
+      return;
+    }
+    try {
+      await allocateOrder(tx, order.id);
+    } catch (error) {
+      if (
+        !(error instanceof AllocationError) ||
+        (error.reason !== 'insufficient_stock' &&
+          error.reason !== 'variant_unavailable')
+      ) {
+        throw error;
+      }
+      await tx.$executeRaw`
+        UPDATE app.orders SET status = 'CANCELLED', updated_at = now() WHERE id = ${order.id}::uuid`;
+      await recordAudit(tx, {
+        actorId: actor,
+        entityType: 'order',
+        entityId: order.id,
+        action: 'order.cancel',
+        details: { reason: 'STOCK_UNAVAILABLE' },
+      });
+      return;
+    }
+    await recordAudit(tx, {
+      actorId: actor,
+      entityType: 'order',
+      entityId: order.id,
+      action: 'stock.retaken',
+    });
   }
 
   private async view(tx: Tx, id: string): Promise<VerificationView> {

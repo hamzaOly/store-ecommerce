@@ -270,13 +270,21 @@ export class World {
       mode?: 'DROPSHIPPING' | 'WAREHOUSE';
       price?: number;
       onHand?: number;
+      variant?: { id: string; inventory: string | null };
     } = {},
-  ): Promise<Placed & { inventory: string | null }> {
-    const v = await this.variant(
-      options.mode ?? 'DROPSHIPPING',
-      options.price ?? 600,
-      options.onHand ?? 50,
-    );
+  ): Promise<
+    Placed & {
+      inventory: string | null;
+      variant: { id: string; inventory: string | null };
+    }
+  > {
+    const v =
+      options.variant ??
+      (await this.variant(
+        options.mode ?? 'DROPSHIPPING',
+        options.price ?? 600,
+        options.onHand ?? 50,
+      ));
     const who = await this.customer();
     const cart = await this.one(
       `INSERT INTO app.carts (user_id, updated_at) VALUES ($1, now()) RETURNING id`,
@@ -307,6 +315,7 @@ export class World {
       id: row.rows[0].id,
       createdAt: row.rows[0].at,
       inventory: v.inventory,
+      variant: v,
     };
   }
 
