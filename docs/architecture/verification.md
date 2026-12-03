@@ -5316,3 +5316,20 @@ Status: requirement only; nothing is built for it in Stage 8.
 | T2 | `late-mark.db-spec.ts` on a fresh disposable database | 6 passed: a timely mark with an active hold that survives the next sweep; a late mark with no stock taken, one audit row, the customer view and the instructions saying `RELEASED`; the late payment taking the stock back or ending in `REFUND_DUE` with the mark kept; a repeated mark and a closed order refused; a mark from another phone; an order without stock holds saying `NONE` |
 | T3 | Whole API suites on the same database | Unit 153 passed; database 55 files, 734 passed, 1 skipped (the Mailpit test) |
 | M1 | 10 mutations of the hold state and the two answers | All killed; two survivors of the first pass (the holds count test and the `NONE` case) got tests. One timing test in `supplier-admin.db-spec.ts` failed once under load and passed on rerun; it is unrelated and is noted here |
+
+## S8.6 — No XML functions, and the SMS provider note — 2026-12-03
+
+**Scope (`apps/api/test/no-xml.spec.ts`; no application change):**
+- The Stage 2 design constraint from the threat model ("the application must not pass untrusted XML to PostgreSQL XML functions") is now a test. It reads every application source file (not the generated client and not the specs), every script and every migration, and fails when any of them uses an XML function (`xpath`, `xmlparse`, `xmltable`, the `xmlelement` family, the `*_to_xml` functions, `xml_is_well_formed`, `xmlexists`) or casts to the `xml` type. It also checks that the scan really covers the migrations and the sources, and that each forbidden form is caught.
+- The real SMS provider for phone codes stays a Stage 14 production decision (it needs a provider contract, real credentials and wording, which are H's). Nothing was added or changed for it.
+
+**Adopted by Claude, owner-approved by H (2026-12-03):** the test is part of the unit suite, so every future change is checked. A planted `xpath` call in one source file and in one migration failed the test, and both files were restored.
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Prettier, oxlint `--deny-warnings`, `tsc` | Clean; 0 warnings |
+| T2 | `no-xml.spec.ts` | 3 passed |
+| T3 | Whole API suites on a fresh database | Unit 156 passed; database 55 files, 734 passed, 1 skipped (the Mailpit test) |
+| M1 | Two planted XML calls (source and migration) | Both made the test fail |
+
+**One flaky test fixed:** `sessions.db-spec.ts` ("records session events without token data") listed every `session.*` event for its network fingerprints, and loopback fingerprints are shared with other specs, so the new S8.4 event types could appear in it when specs ran in parallel. The query now leaves out `session.network_changed` and `session.limit_revoked`; the three types it checks are unchanged. The storefront and the Playwright tests were not rerun for this unit because no application or storefront file changed since S8.5.
