@@ -5246,3 +5246,25 @@ Status: requirement only; nothing is built for it in Stage 8.
 | T2 | `hold-abuse.db-spec.ts` on a fresh disposable database | 5 passed: the pause after five with the retry time, the event and the other customer unaffected; four allowed, an old key replayed, only the window counted; messaged and held orders not counted; the fifth newest release decides the wait; claimed orders and non-matching messages |
 | T3 | Whole API suites on the same database | Unit 153 passed; database 52 files, 715 passed, 1 skipped (the Mailpit test) |
 | M1 | 16 mutations of the rule and the service, then 3 more after new tests | 13 killed at first; three survivors (the waiting-status filter, the matching-phone test and the order of releases) got tests and are killed |
+
+## S8.3 — Supplier routes, callbacks and the route inventory — 2026-12-03
+
+**Scope (`apps/api/src/procurement/*`, `ratelimit/rate-limits.ts`, `cart/cart.controller.ts`, `test/db/route-inventory.db-spec.ts`; no migration):**
+- **No inbound supplier callback exists in release one.** A search of the source finds no callback or webhook route or handler; supplier purchase orders, confirmations, failures and status marks are entered by staff only. No endpoint was built for a future adapter callback.
+- **Supplier routes are bounded.** The six write routes under `/staff/suppliers` (checks, purchase orders, versions, confirmations, failures, status) use the new `supplier_write` bucket: 30 a minute per actor and 300 a minute per network, refusing when the store is down. They are replay-safe already: a repeated purchase order for the same lines answers 200 with `replayed`, and a second confirmation of one item is refused by a unique key (`already_confirmed`).
+- **A correction to S8.1.** The two cart routes had the actor check in the handler but no `@RateLimit('cart_write')`, so the per-network cap of 600 a minute was not applied. They are now marked and the route table in `rate-limit.spec.ts` covers them.
+- **Route inventory** (`route-inventory.db-spec.ts`, runs against the real application): it reads every controller and fails when (a) any route path looks like a callback or webhook, (b) a write route has no bucket and is not on the reviewed list of 41 staff, session and code-request routes, so a new unlimited write route must be reviewed on purpose, (c) a write route has no session guard (only the code request, sign-in and invite routes and the cart are open by design), or (d) a route with an actor bucket does not carry the actor guard.
+
+**Contract note for a future adapter callback (not built):** it needs its own review before any route exists: a signature over the body with a per-supplier key, a replay window with a stored nonce, a per-supplier rate bucket that fails closed, idempotent handling by supplier reference, and an audit row; it must not reach the order state directly.
+
+**Adopted by Claude, owner-approved by H (2026-12-03):**
+- `supplier_write` takes the same synthetic 30 a minute as the other staff write buckets.
+- The reviewed list is a snapshot: the unlimited admin routes (catalog, pricing, inventory, warehouses, suppliers, accounts) stay as they are because they are staff-only behind permissions and step-up, and are not abuse paths for stock or money.
+- Other specs that issue many staff requests use `RELAXED_LIMITS`; only the limits spec uses the real values.
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Prettier, oxlint `--deny-warnings`, `tsc`, `nest build` | Clean; 0 warnings; build exit 0 |
+| T2 | `rate-limit.spec.ts`, `money-limits.db-spec.ts` (9) and `route-inventory.db-spec.ts` (4) | All passed: the supplier bucket refuses the 31st request and a refused staff member is not counted; the inventory checks pass |
+| T3 | Whole API suites on a fresh database | Unit 153 passed; database 53 files, 720 passed, 1 skipped (the Mailpit test) |
+| M1 | 9 mutations of the supplier controller, the cart routes and the value | 9 killed |
