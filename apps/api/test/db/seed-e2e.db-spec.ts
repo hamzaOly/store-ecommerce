@@ -27,7 +27,7 @@ describe('local test seed (db)', () => {
   const latest = async () =>
     (
       await db.query<{ finance: string; sales: string }>(
-        `SELECT finance_whatsapp_e164 AS finance, sales_whatsapp_e164 AS sales FROM app.contact_channel_policies ORDER BY active_from DESC, version DESC LIMIT 1`,
+        `SELECT finance_whatsapp_e164 AS finance, sales_whatsapp_e164 AS sales FROM app.contact_channel_policies WHERE active_from <= clock_timestamp() ORDER BY active_from DESC, version DESC LIMIT 1`,
       )
     ).rows[0];
   const run = async (env: NodeJS.ProcessEnv) => {
@@ -93,6 +93,29 @@ describe('local test seed (db)', () => {
     expect(result.added).toBe(1);
     const after = await latest();
     expect(after.finance).not.toBe(number);
+  });
+
+  it('ignores policies that are not in force yet', async () => {
+    await db.query('BEGIN');
+    try {
+      await db.query(
+        `INSERT INTO app.contact_channel_policies (version, finance_whatsapp_e164, sales_whatsapp_e164, active_from, created_by)
+         VALUES ((SELECT coalesce(max(version), 0) + 1 FROM app.contact_channel_policies), '+96550000055', '+96550000056', clock_timestamp() + interval '1 day', '00000000-0000-4000-8000-000000000001')`,
+      );
+      const before = await db.query<{ n: string }>(
+        'SELECT count(*) AS n FROM app.contact_channel_policies',
+      );
+      await seedE2eCustomer(db, file, {
+        DEV_FINANCE_WHATSAPP_E164: '+96550000057',
+      });
+      const after = await db.query<{ n: string }>(
+        'SELECT count(*) AS n FROM app.contact_channel_policies',
+      );
+      expect(Number(after.rows[0].n) - Number(before.rows[0].n)).toBe(1);
+      expect((await latest()).finance).toBe('+96550000057');
+    } finally {
+      await db.query('ROLLBACK');
+    }
   });
 
   it('does not add a policy when the latest one already has the number', async () => {

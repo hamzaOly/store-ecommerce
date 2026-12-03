@@ -37,6 +37,7 @@ export async function seedE2eCustomer(
   }
   const latest = await client.query<{ number: string }>(
     `SELECT finance_whatsapp_e164 AS number FROM app.contact_channel_policies
+      WHERE active_from <= clock_timestamp()
       ORDER BY active_from DESC, version DESC LIMIT 1`,
   );
   const current = latest.rows[0]?.number;

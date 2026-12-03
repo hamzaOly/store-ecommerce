@@ -9,6 +9,7 @@ import { HealthController } from './health/health.controller.js';
 import { IdentityModule } from './identity/identity.module.js';
 import { OrdersModule } from './orders/orders.module.js';
 import { HoldsModule } from './holds/holds.module.js';
+import { PaymentsModule } from './payments/payments.module.js';
 import { PoliciesModule } from './policies/policies.module.js';
 import { ProcurementModule } from './procurement/procurement.module.js';
 import { RateLimitModule } from './ratelimit/rate-limit.module.js';
@@ -28,6 +29,7 @@ import { StaffModule } from './staff/staff.module.js';
     OrdersModule,
     ProcurementModule,
     PoliciesModule,
+    PaymentsModule,
     HoldsModule,
   ],
   controllers: [HealthController],
