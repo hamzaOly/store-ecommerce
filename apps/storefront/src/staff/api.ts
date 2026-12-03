@@ -50,6 +50,40 @@ export type ProductFields = {
   descriptionEn: string;
 };
 
+export type OrderRow = {
+  reference: string;
+  status: string;
+  paymentStatus: string;
+  productsTotalFils: number;
+  currency: string;
+  deliveryMethod: string;
+  createdAt: string;
+};
+
+export type OrderLine = {
+  sku: string;
+  nameEn: string;
+  quantity: number;
+  unitPriceFils: number;
+  lineTotalFils: number;
+};
+
+export type OrderDetail = {
+  reference: string;
+  status: string;
+  communicationStatus: string;
+  paymentStatus: string;
+  fulfillmentStatus: string;
+  deliveryMethod: string;
+  productsTotalFils: number;
+  holds: string;
+  holdsUntil: string | null;
+  createdAt: string;
+  items: OrderLine[];
+};
+
+export type QueueKind = 'finance' | 'sales';
+
 export class StaffApiError extends Error {
   constructor(
     readonly status: number,
@@ -186,6 +220,36 @@ export const staffApi = {
     ),
   eraseVariant: (id: string) =>
     call<Outcome>('DELETE', `/catalog/variants/${encodeURIComponent(id)}`),
+  orders: (
+    kind: QueueKind,
+    offset: number,
+    signal?: AbortSignal,
+  ): Promise<{ items: OrderRow[]; total: number }> =>
+    call<{
+      items: (Omit<OrderRow, 'createdAt'> & {
+        createdAt?: string;
+        handedAt?: string;
+      })[];
+      total: number;
+    }>(
+      'GET',
+      `/${kind}/orders?limit=20&offset=${String(offset)}`,
+      undefined,
+      signal,
+    ).then((page) => ({
+      total: page.total,
+      items: page.items.map(({ handedAt, ...row }) => ({
+        ...row,
+        createdAt: row.createdAt ?? handedAt ?? '',
+      })),
+    })),
+  order: (kind: QueueKind, reference: string, signal?: AbortSignal) =>
+    call<{ order: OrderDetail }>(
+      'GET',
+      `/${kind}/orders/${encodeURIComponent(reference)}`,
+      undefined,
+      signal,
+    ).then((detail) => detail.order),
   prices: (variantId: string, signal?: AbortSignal) =>
     call<{ items: PriceVersion[] }>(
       'GET',

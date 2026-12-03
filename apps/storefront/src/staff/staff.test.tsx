@@ -283,3 +283,77 @@ describe('staff catalog', () => {
     ).toBeInTheDocument();
   });
 });
+
+describe('staff order screens', () => {
+  const ROW = {
+    reference: 'KW-AAAA-BBBB',
+    status: 'OPEN',
+    paymentStatus: 'AWAITING_WALLET_INSTRUCTIONS',
+    productsTotalFils: 3500,
+    currency: 'KWD',
+    deliveryMethod: 'PICKUP',
+    createdAt: '2026-12-03T10:00:00.000Z',
+  };
+  const ORDER = {
+    ...ROW,
+    communicationStatus: 'ORDER_CREATED',
+    fulfillmentStatus: 'WAITING_FINANCE',
+    holds: 'ACTIVE',
+    holdsUntil: null,
+    items: [
+      {
+        sku: 'TEA-1',
+        nameEn: 'Tea',
+        quantity: 2,
+        unitPriceFils: 1750,
+        lineTotalFils: 3500,
+      },
+    ],
+  };
+
+  function routes(url: URL) {
+    const path = url.pathname.replace('/api/staff', '');
+    if (path === '/auth/session') {
+      return { body: { mfaFresh: true } };
+    }
+    if (path === '/catalog/categories') {
+      return { body: { items: [] } };
+    }
+    if (path === '/catalog/products') {
+      return { body: { items: [], total: 0 } };
+    }
+    if (path === '/finance/orders') {
+      return { body: { items: [ROW], total: 1 } };
+    }
+    if (path === '/finance/orders/KW-AAAA-BBBB') {
+      return { body: { id: 'x', order: ORDER } };
+    }
+    if (path === '/sales/orders') {
+      return { status: 403, body: { error: 'forbidden' } };
+    }
+    return undefined;
+  }
+
+  it('lists the Finance inbox and opens an order', async () => {
+    const calls = mockApi(routes);
+    render(<StaffApp />);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Finance inbox' }),
+    );
+    expect(await screen.findByText('KW-AAAA-BBBB')).toBeInTheDocument();
+    expect(screen.getByText('3.500 KWD')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Open KW-AAAA-BBBB' }));
+    expect(await screen.findByText('TEA-1')).toBeInTheDocument();
+    expect(screen.getByText('ACTIVE')).toBeInTheDocument();
+    expect(calls.requests.every((r) => r.method === 'GET')).toBe(true);
+  });
+
+  it('says plainly when a role may not see the Sales queue', async () => {
+    mockApi(routes);
+    render(<StaffApp />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Sales queue' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'do not have permission',
+    );
+  });
+});

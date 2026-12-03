@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { StaffApiError, staffApi } from './api';
 import { CatalogScreen } from './CatalogScreen';
+import { OrdersScreen } from './OrdersScreen';
 import { SignIn } from './SignIn';
 import { useStaffLoad } from './useStaffLoad';
 
 export function StaffApp() {
   const [round, setRound] = useState(0);
+  const [tab, setTab] = useState<'catalog' | 'finance' | 'sales'>('catalog');
   const session = useStaffLoad(
     (signal) => staffApi.session(signal),
     `session:${round}`,
@@ -47,8 +49,28 @@ export function StaffApp() {
           Sign out
         </button>
       </header>
+      <nav aria-label="Sections" className="bar">
+        {(
+          [
+            ['catalog', 'Catalog'],
+            ['finance', 'Finance inbox'],
+            ['sales', 'Sales queue'],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            aria-current={tab === id ? 'page' : undefined}
+            onClick={() => setTab(id)}
+          >
+            {label}
+          </button>
+        ))}
+      </nav>
       <main>
-        <CatalogScreen />
+        {tab === 'catalog' ? <CatalogScreen /> : null}
+        {tab === 'finance' ? <OrdersScreen kind="finance" /> : null}
+        {tab === 'sales' ? <OrdersScreen kind="sales" /> : null}
       </main>
     </>
   );
