@@ -5268,3 +5268,31 @@ Status: requirement only; nothing is built for it in Stage 8.
 | T2 | `rate-limit.spec.ts`, `money-limits.db-spec.ts` (9) and `route-inventory.db-spec.ts` (4) | All passed: the supplier bucket refuses the 31st request and a refused staff member is not counted; the inventory checks pass |
 | T3 | Whole API suites on a fresh database | Unit 153 passed; database 53 files, 720 passed, 1 skipped (the Mailpit test) |
 | M1 | 9 mutations of the supplier controller, the cart routes and the value | 9 killed |
+
+## S8.4 — Session network, concurrent sessions and proportionate actions — 2026-12-03
+
+**Scope (migration `20261203140000_session_network`, `auth/session.service.ts`, `auth/session-policy.ts`, both session guards, `staff/staff-auth.service.ts`):** privacy-approved risk telemetry and proportionate actions for sessions. Only the existing keyed network fingerprint (HMAC of the address) is used: no raw address, no user agent, no device or screen data.
+
+**Database:** two nullable `bytea` columns on `user_sessions`: `network_fingerprint` (the network the session was last seen on) and `mfa_network_fingerprint` (the network at the last second factor). `store_app` may update both; nothing else changed, and the existing triggers (revocation is final, MFA time never moves back) are untouched.
+
+**Behaviour:**
+- Every session records the fingerprint at creation and at rotation. The two session guards pass the request address to `authenticate`.
+- **Network change:** when the fingerprint of a request differs from the stored one, the session keeps working, the stored value is updated and one `session.network_changed` security event is written (INFO for a customer, WARNING for staff). A staying or returning request writes nothing more; a new change writes one.
+- **Staff step-up:** a staff session counts as freshly verified only while the current network equals the network of the last second factor. After a network change the next money or account action answers `step_up_required` until the member enters the code again on the new network. This is a step-up, not a block or a sign-out.
+- **Concurrent sessions:** at most 5 active customer sessions and 2 active staff sessions per user. Creating one beyond the cap revokes the oldest and writes `session.limit_revoked` (WARNING) for each; the count is made under a per-user advisory lock so parallel sign-ins end at the cap, and idle-expired sessions do not count.
+- **Not built:** the plan item "fresh phone verification at checkout after a network change with high velocity" has no approved threshold for "high velocity", so only the event is recorded for customers. Sign-in bursts are already events (`rate_limit.exceeded`, S8.1) and failed staff sign-ins keep their existing events.
+
+**Adopted by Claude, owner-approved by H (2026-12-03):**
+- The caps 5 and 2 (the synthetic values H approved).
+- A customer's network change is information only; a staff network change needs a new second factor.
+- A key rotation of the network fingerprint will show up as one change event per session; that is accepted.
+- Pending for H: any threshold that would turn a customer network change plus velocity into a forced phone check, and customer-facing wording about it.
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Prettier, oxlint `--deny-warnings`, `tsc`, `nest build`, `db:verify-migrations` | Clean; 0 warnings; build exit 0 |
+| T2 | `session-network.db-spec.ts` on a fresh disposable database | 8 passed: one event per change and none for staying or returning; only a 32-byte keyed value stored and no address in sessions or events; staff step-up after a change and after the second factor on the new network; cap of five customer sessions with the oldest revoked and one event each; cap of two staff sessions; eight parallel sign-ins end at five and idle sessions are not counted; rotation keeps the network; both guards read the address over HTTP |
+| T3 | Whole API suites on the same database | Unit 153 passed; database 54 files, 728 passed, 1 skipped (the Mailpit test) |
+| M1 | 20 mutations of the session service, the policy, the guards and the step-up | 19 killed at first; the survivor (the step-up not saving its network) got an assertion in `staff.db-spec.ts` and is killed |
+
+**Note found on the way:** `npm run db:check` reports that `schema.prisma` lacks `supplier_offer_costs.valid_until`, which an earlier migration (`20261202140000_supplier_freshness`) added and the code reads with raw SQL. It is older than Stage 8 and does not touch this migration; it is left for the owner's review of the schema file.
