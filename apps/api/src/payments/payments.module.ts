@@ -12,6 +12,8 @@ import { ClaimsService } from './claims.service.js';
 import { EvidenceService } from './evidence.service.js';
 import { VerificationsController } from './verifications.controller.js';
 import { VerificationsService } from './verifications.service.js';
+import { MismatchesController } from './mismatches.controller.js';
+import { MismatchesService } from './mismatches.service.js';
 import { StaffSessionGuard } from '../staff/staff-session.guard.js';
 import {
   PaymentMethodsController,
@@ -34,11 +36,13 @@ import { WalletMethodsService } from './wallet-methods.service.js';
     PaymentMethodsController,
     ClaimsController,
     VerificationsController,
+    MismatchesController,
   ],
   providers: [
     WalletMethodsService,
     ClaimsService,
     VerificationsService,
+    MismatchesService,
     EvidenceService,
     {
       provide: EVIDENCE_STORE,

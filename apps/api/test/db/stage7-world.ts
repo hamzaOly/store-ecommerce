@@ -17,6 +17,7 @@ import {
   type ImageScanner,
   type ScanVerdict,
 } from '../../src/images/image-store.js';
+import { pngBytes } from '../../src/images/image-fixtures.js';
 import { RATE_LIMIT_STORE } from '../../src/ratelimit/rate-limits.js';
 import { MemoryImageStore } from '../support/memory-image-store.js';
 import { MemoryRateLimitStore } from '../support/memory-rate-limit.js';
@@ -328,6 +329,27 @@ export class World {
       this.staff.owner,
     ).expect(201);
     return code;
+  }
+
+  credit(
+    p: Placed,
+    wallet: string,
+    amountFils: number,
+    extra: object = {},
+    as = 'finance',
+  ) {
+    return this.post(
+      `/staff/finance/orders/${p.reference}/verifications`,
+      {
+        walletCode: wallet,
+        transactionReference: `TX-${randomBytes(5).toString('hex')}`,
+        amountFils,
+        creditedAt: new Date(p.createdAt.getTime() + 1).toISOString(),
+        evidence: { data: pngBytes(32, 32).toString('base64') },
+        ...extra,
+      },
+      this.staff[as],
+    );
   }
 
   reserved = (inventory: string) =>
