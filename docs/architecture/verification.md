@@ -4619,3 +4619,37 @@ An unknown variant answers 404, a repeated amount 409 `unchanged`, a version old
 **Not proven by a test:** the `ORDER BY` in the lock function. Every caller locks the same rows in the same plan order, so removing the clause changes nothing the spec can observe; it is kept as a documented guarantee against deadlock and is recorded here as a surviving control.
 
 **Problems found and fixed on the way:** the lock first failed with `permission denied for table inventory` (above); active warehouses need synthetic address, phone and email values to satisfy the readiness check; a supplier observation with status `AVAILABLE` must carry no quantity; a second order version needs a consent time; the first version of the group key included the allocation id and would have made one group per allocation.
+
+## S6.2 — Checkout and order creation — 2026-12-03
+
+**Scope:** `POST /checkout` for a signed-in customer (customer session guard, the global origin and JSON guards), in `apps/api/src/orders/` (`checkout.input.ts`, `checkout.service.ts`, `checkout.controller.ts`, `orders.module.ts`). One transaction turns the server-side cart into an order and its holds:
+1. lock the customer's cart row, then look for an order under the same checkout key;
+2. require a verified, not removed phone;
+3. read every cart line with its current KWD price version, active variant, active product and live category, and refuse the whole order if any line is missing or above the line limit;
+4. insert the order (the database picks the policy and the phone index and enforces the open-order limit), the immutable first version with the consent time, the items with their price snapshot, and for delivery the address sealed by `FieldCipher` with the fee notice version;
+5. call `allocateOrder` (S6.1), clear the cart, record an audit row, and return the order view.
+
+**Request:** `{ checkoutKey, deliveryMethod: PICKUP | DELIVERY, consent: true, address?, feeNoticeVersion? }`. Every other field (prices, totals, status, user id, items) is refused with `invalid_request`. A delivery request must carry the address (area, block, street, building required; avenue, floor, apartment, notes optional; lengths and control characters checked) and the current fee notice version `owner-2026-12-01`; a pickup request carries neither. The response has the public reference (`KW-` plus two groups of four characters from the database alphabet), the four statuses, the products total and items in whole fils, `currency: KWD`, the earliest hold expiry and the creation time; it has no internal ids, no address and no phone. 201 for a new order, 200 for a replay.
+
+**Errors:** 400 `invalid_request`; 401 `not_signed_in`; 403 `phone_not_verified`; 409 with `reason`: `cart_empty`, `unavailable`, `insufficient_stock`, `open_order_limit`, `checkout_unavailable` (no active policy), `fee_notice_outdated`, `checkout_key_conflict` (same key with a different delivery choice).
+
+**Public availability fix (found while writing this unit):** the public catalog and the cart treated a dropshipping variant as available whenever it had an active offer from an active supplier, while S5.6 made stale or unknown offer data not eligible and S6.1 routes only eligible offers. A customer could add an item and then fail at checkout. `VARIANT_VIEW` now asks `offer_eligibility()`, so a variant is available only when an offer has fresh availability and a fresh cost. The cart, public catalog and catalog admin specs now create a fresh observation and cost for their offers, and the public spec has a stale-offer product.
+
+**Adopted by Claude, approved by the owner under the 2026-12-02 standing approval:**
+- Replay is by checkout key per customer: the same key returns the same order (200) with no new hold, and a different delivery choice under that key is refused. The cart row lock taken first serialises two requests of one customer, so parallel requests with one key give one 201 and 200s for the others.
+- The order reference is generated in the application from a CSPRNG with the database alphabet (40 bits); a collision retries up to five times and then fails as a server error.
+- The consent time is the time of the confirm request; the consent text itself and "Confirm order" wording are unchanged and not stored.
+- A hold's expiry comes from the active order policy through the existing trigger; this unit stores no duration of its own.
+- The customer's contact name is not collected by this route (the schema has no order name column); it stays an open item for the owner with the Finance message rules.
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Prettier, oxlint `--deny-warnings`, `tsc`, `nest build` | Clean; 0 warnings; build exit 0 |
+| T2 | Input and reference unit spec | 6 passed (accepted and refused bodies, address limits, control characters, reference pattern and variety); unit suite 132 passed |
+| T3 | `checkout.db-spec.ts` (HTTP against the real app and database) | 16 passed: order, holds, cart cleared and audit row; client money, status and unknown fields refused; price in force at checkout (a later future-dated price ignored); replay and key conflict; five parallel requests give one order; encrypted address and notice version, never returned; delivery input checks; visitor, unconfirmed phone, foreign and missing origin refused; empty cart; own cart only; unsold line leaves everything untouched; insufficient stock leaves the cart and every stock row untouched; archived product, archived category and quantity above the limit refused; seven customers for four pieces give exactly four orders; supplier line without a reservation; open-order limit |
+| T4 | Whole database suite on a fresh disposable database | 38 files, 583 passed (567 before) |
+| M1 | 24 mutations of the checkout service, input, controller and the catalog view | 20 killed at first; four survivors: a replay-on-race branch that cannot be reached because the cart lock serialises one customer (the branch was removed), the cart lock itself, the verified-phone filter, and the line order. The last three now have tests (parallel replays, an unconfirmed phone row, the order of items) and are killed |
+
+**Problems found and fixed on the way:** parallel requests with one key first answered `cart_empty` because they waited on the cart lock and then found it empty, so the existing-order check now runs after the lock; the test policy rows first overrode the policy of later specs (the latest `active_from` wins), so the fixtures now create theirs one minute in the past, like the other specs.
+
+**Known gaps for later units:** `checkout_unavailable` (no active policy) cannot be reached in a shared test database, so its mapping is not exercised; own-order reading, the Finance inbox and the greeting data are S6.3; the storefront button is S6.7.
