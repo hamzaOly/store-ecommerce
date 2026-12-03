@@ -4894,3 +4894,13 @@ Known issues: the page banner still says no order or payment can be completed; n
 Acceptance gate: Pass for local synthetic development, pending the owner's review.
 Approval required before next stage: the owner's acceptance of Stage 6 and the merge of the pull request; Stage 7 is not authorized.
 ```
+
+## Owner decision — Stage 6 accepted, Stage 7 authorized — 2026-12-03
+
+- Stage 6 is accepted by the owner. Pull request #11 was merged into `main` by the owner (merge commit `348ad35`).
+- All "Adopted by Claude" items of Stage 6 are approved as recommended.
+- The four Low notes of S6.8 are accepted as recommended: the internal SKU stays in customer order responses; TLS for mail stays for Stage 14; checkout and link-open abuse limits stay for Stage 8.
+- Owner decision H (2026-12-03) is confirmed as applied in S6.6 and is not implemented again. The tests that cover it exist in `hold-release.db-spec.ts`: a hold marked at 14 minutes is kept and one with no mark is released at 15 minutes (the 15 minutes come from the order policy row), a late mark and a wrong sender phone release, a paid and an overpaid order are kept until Sales acts, an underpaid order is kept for 7 hours from the first mismatch and released at 7 hours (the 7 hours come from the payment policy row), and a settled one is kept.
+- The Finance email alert (`FINANCE_ALERT_EMAIL`, Mailpit, sent in the background, never blocks the order) is confirmed as done and is not implemented again.
+- **Stage 7 is authorized for local synthetic development only:** no real data, no production, no hosted environment and no real money. The owner approved all of Claude's recommendations for this stage (standing approval 2026-12-03) and asked that each adopted decision be recorded as approved under that approval. Stage 7 acceptance and the merge into `main` stay with the owner. Branch: `stage-7/wallet-verification`, from `origin/main` at `348ad35`.
+- Guardrails restated by the owner: no change without asking to the "Confirm order" text, the delivery fee notice, the Finance and Sales message wording, the site banner (`home.notice`), the real Finance and Sales numbers, and the OTP limits and sender. Secrets and personal data (the owner's phone number, the Finance email, payee details) stay in the local `.env` and never in Git.
