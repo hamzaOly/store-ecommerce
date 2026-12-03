@@ -11,7 +11,7 @@ import {
 export type DetachedEvent = {
   type: string;
   severity: Severity;
-  network: string;
+  network: string | null;
   reason: string;
   userId?: string | null;
 };
@@ -33,7 +33,8 @@ export class SecurityEventService {
           severity: event.severity,
           correlationId: randomUUID(),
           userId: event.userId ?? null,
-          network: this.networks.of(event.network),
+          network:
+            event.network === null ? null : this.networks.of(event.network),
           reason: event.reason,
         }),
       );

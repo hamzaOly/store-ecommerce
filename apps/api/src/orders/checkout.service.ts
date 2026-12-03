@@ -1,7 +1,13 @@
 import { randomBytes } from 'node:crypto';
-import { ForbiddenException, Injectable } from '@nestjs/common';
+import {
+  ForbiddenException,
+  HttpException,
+  HttpStatus,
+  Injectable,
+} from '@nestjs/common';
 import { recordAudit } from '../audit/audit-trail.js';
 import { conflict, mapError, type Rule } from '../admin/errors.js';
+import { SecurityEventService } from '../audit/security-event.service.js';
 import { FieldCipher } from '../crypto/field-cipher.js';
 import { runAsActor } from '../database/actor-context.js';
 import { PrismaService } from '../database/prisma.service.js';
@@ -10,6 +16,7 @@ import { FinanceAlertService } from '../notify/finance-alert.service.js';
 import { AllocationError, allocateOrder } from './allocation.js';
 import { FEE_NOTICE_VERSION, type CheckoutInput } from './checkout.input.js';
 import { priceLines, type PricedLine, type WantedLine } from './order-lines.js';
+import { assertNotHoarding, CheckoutPausedError } from './hold-abuse.js';
 import { loadOrderView, type OrderView } from './order-view.js';
 
 type Tx = Prisma.TransactionClient;
@@ -35,6 +42,7 @@ export class CheckoutService {
     private readonly prisma: PrismaService,
     private readonly cipher: FieldCipher,
     private readonly alerts: FinanceAlertService,
+    private readonly events: SecurityEventService,
   ) {}
 
   async place(
@@ -50,6 +58,23 @@ export class CheckoutService {
       }
       return result;
     } catch (error) {
+      if (error instanceof CheckoutPausedError) {
+        await this.events.record({
+          type: 'checkout.paused',
+          severity: 'WARNING',
+          network: null,
+          reason: 'hold_abuse',
+          userId,
+        });
+        throw new HttpException(
+          {
+            error: 'checkout_paused',
+            retryAfterSeconds: error.retryAfterSeconds,
+          },
+          HttpStatus.TOO_MANY_REQUESTS,
+          { cause: error },
+        );
+      }
       if (error instanceof AllocationError) {
         throw conflict(
           error.reason === 'insufficient_stock'
@@ -91,6 +116,7 @@ export class CheckoutService {
     if (again !== null) {
       return again;
     }
+    await assertNotHoarding(tx, userId);
     const phone = await tx.$queryRaw<{ id: string }[]>`
       SELECT id FROM app.user_phones
        WHERE user_id = ${userId}::uuid AND verified_at IS NOT NULL AND removed_at IS NULL
