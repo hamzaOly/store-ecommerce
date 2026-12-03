@@ -4585,7 +4585,7 @@ An unknown variant answers 404, a repeated amount 409 `unchanged`, a version old
 | S6.8 | Security review of the whole Stage 6 diff against `main` (AGENTS.md rule 12), fix of every Critical and High finding, end-of-stage report and a pull request to `main` for the owner | Review record, regression tests for each fix, full suite on a fresh disposable database | No open Critical or High finding; the pull request is not merged |
 
 **Adopted by Claude, approved by the owner under the 2026-12-02 standing approval:**
-- Public reference: `KW-` plus two groups of four characters from an alphabet without look-alike characters (no 0, O, 1, I, L), drawn from a CSPRNG; a collision retries a bounded number of times and then fails with a server error.
+- Public reference: `KW-` plus two groups of four characters from an alphabet without look-alike characters (the database pattern excludes I, L, O and U), drawn from a CSPRNG; a collision retries a bounded number of times and then fails with a server error.
 - Routing, with no invented weights (Q15): a warehouse variant uses warehouse stock only; a dropshipping variant uses eligible supplier offers only; a hybrid variant takes warehouse stock first and the remainder from eligible offers, cheapest recorded cost first, then offer id. A line is never covered by an offer that `offer_eligibility()` rejects, and no source is substituted silently.
 - A line is covered from as few locations as possible: the location with the most available stock first, then location id; split only when one location cannot cover the quantity.
 - Inventory rows are locked in ascending id order inside the order transaction so two orders cannot deadlock; a shortage on any line rolls back the whole order and answers `insufficient_stock` with the line that failed.
@@ -4593,3 +4593,29 @@ An unknown variant answers 404, a repeated amount 409 `unchanged`, a version old
 - The Finance inbox is a plain list ordered by creation time with a status filter and paging; richer dashboards stay in Stage 9.
 - The WhatsApp link is built in the storefront from server data and the approved template version; the server never treats the message as authoritative.
 - **Open items for the owner:** hold duration, extension bound, open-order limit, shortage response window, preliminary check time limit and supplier SLAs are operational values; local work uses synthetic policy rows only, and nothing here becomes a default.
+
+## S6.1 — Source routing and atomic warehouse reservation — 2026-12-02
+
+**Scope:** `allocateOrder(tx, orderId)` in `apps/api/src/orders/allocation.ts`. Inside the caller's transaction it reads the newest version of an open order, locks the variants (share) and the stock rows, plans every line, and writes groups, allocations and reservations. Any line it cannot cover throws `AllocationError` (`insufficient_stock` with the item id, `variant_unavailable`, `order_not_open`, `order_not_found`, `already_allocated`) and the caller's transaction rolls back every earlier line. Checkout (S6.2) will call it; there is no route yet.
+
+**Database:** one new migration, `20261202150000_allocation_lock`. `store_app` may insert into `inventory` but cannot update it, and PostgreSQL requires an update privilege for any row lock, so the service could not lock stock rows itself. The migration adds `app.lock_stock_for_allocation(uuid[])`, a `SECURITY DEFINER` function (fixed `search_path`, execute revoked from `PUBLIC` and granted to `store_app`) that returns id, variant, warehouse and free stock of rows at active locations of active warehouses, ordered by id with `FOR UPDATE`, and refuses to run without `app.actor_id`. Reservation rows themselves are written by the existing triggers (`stock_reservations_before_insert`, `stock_reservations_movements`), so `reserved` only changes through the journal.
+
+**Routing rules:** a warehouse variant uses warehouse stock only; a dropshipping variant uses supplier offers only; a hybrid variant takes warehouse stock first and the rest from one eligible offer. The location with the most free stock is used first, so a line is split only when no single location covers it. Offers must pass `offer_eligibility()` at the time of the call, fit their minimum and maximum quantity, and are tried cheapest recorded cost first, then offer id. Supplier allocations never create a reservation.
+
+**Adopted by Claude, approved by the owner under the 2026-12-02 standing approval:**
+- The stock lock is a definer function because granting `UPDATE` on `inventory` to the application role would let it edit balances directly; the function can only lock and read.
+- A line is covered by at most one supplier offer; splitting a line across offers is not done.
+- Public reference alphabet: the database pattern is the 32-character Crockford set (digits and letters without I, L, O and U); the Stage 6 plan text was corrected to say so.
+- The plan's `no_items` refusal was removed: the database already refuses an order version with no items (`order version total mismatch`), so it was unreachable.
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Prettier, oxlint `--deny-warnings`, `tsc`, `nest build` | Clean; 0 warnings; build exit 0 |
+| T2 | `allocation.db-spec.ts` on a fresh disposable database | 15 passed: reservation and movement written; 5 available, 3 succeeds and a competing 4 fails; whole order rolled back on a short later line; most-free location first and split only when needed; supplier allocation with no reservation; hybrid split with the cheapest eligible offer; stale offers and quantity limits skipped; warehouse variant never uses a supplier and dropshipping never uses stock; inactive warehouse and archived variant; missing, closed and repeated orders; newest version only; 9 concurrent orders for 5 pieces give exactly 5 holds; 10 orders with opposite line orders do not deadlock; function privileges and the actor check; every balance equals its journal |
+| T3 | Whole suites on the same database | Unit 126 passed; database 37 files, 567 passed (552 before) |
+| M1 | 13 mutations of the service (order status, location order, hybrid first, offer minimum and maximum, variant status, cost order, repeat check, eligibility join, zero-stock rows, group key, take quantity, newest version) | 13 of 13 killed after three survivors were handled: a mode check made redundant by eligibility was removed from the code, and tests were added for zero-stock rows and for the newest version |
+| N1 | Negative controls on the lock function (replaced in the disposable database, then the schema was reset) | Without `FOR UPDATE`, without the actor check and with inactive warehouses included, the spec fails each time; without the `ORDER BY` it still passes |
+
+**Not proven by a test:** the `ORDER BY` in the lock function. Every caller locks the same rows in the same plan order, so removing the clause changes nothing the spec can observe; it is kept as a documented guarantee against deadlock and is recorded here as a surviving control.
+
+**Problems found and fixed on the way:** the lock first failed with `permission denied for table inventory` (above); active warehouses need synthetic address, phone and email values to satisfy the readiness check; a supplier observation with status `AVAILABLE` must carry no quantity; a second order version needs a consent time; the first version of the group key included the allocation id and would have made one group per allocation.
