@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import pg from 'pg';
+import { devNumbers } from './dev-finance-number.ts';
 
 const SECRET = '/run/secrets/pg_migrator_password';
 const SYSTEM = '00000000-0000-4000-8000-000000000001';
@@ -16,7 +17,9 @@ async function absent(client: pg.Client, table: string): Promise<boolean> {
 export async function seedE2eCustomer(
   client: pg.Client,
   tokenFile: string,
+  env: NodeJS.ProcessEnv = process.env,
 ): Promise<void> {
+  const numbers = devNumbers(env.DEV_FINANCE_WHATSAPP_E164);
   await client.query(`SELECT set_config('app.actor_id', $1, false)`, [SYSTEM]);
   if (await absent(client, 'order_policies')) {
     await client.query(
@@ -32,11 +35,19 @@ export async function seedE2eCustomer(
       [SYSTEM],
     );
   }
-  if (await absent(client, 'contact_channel_policies')) {
+  const latest = await client.query<{ number: string }>(
+    `SELECT finance_whatsapp_e164 AS number FROM app.contact_channel_policies
+      ORDER BY active_from DESC, version DESC LIMIT 1`,
+  );
+  const current = latest.rows[0]?.number;
+  if (
+    current === undefined ||
+    (numbers.custom && current !== numbers.finance)
+  ) {
     await client.query(
       `INSERT INTO app.contact_channel_policies (version, finance_whatsapp_e164, sales_whatsapp_e164, active_from, created_by)
-       VALUES (1, '+96550000001', '+96550000002', now() - interval '1 minute', $1)`,
-      [SYSTEM],
+       VALUES ((SELECT coalesce(max(version), 0) + 1 FROM app.contact_channel_policies), $1, $2, clock_timestamp(), $3)`,
+      [numbers.finance, numbers.sales, SYSTEM],
     );
   }
   const user = await client.query<{ id: string }>(
