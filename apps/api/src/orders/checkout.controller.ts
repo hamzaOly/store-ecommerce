@@ -13,7 +13,8 @@ import {
   type AuthedRequest,
 } from '../auth/customer-session.guard.js';
 import { parseCheckout } from './checkout.input.js';
-import { CheckoutService, type OrderView } from './checkout.service.js';
+import { CheckoutService } from './checkout.service.js';
+import type { OrderView } from './order-view.js';
 
 @Controller('checkout')
 @UseGuards(CustomerSessionGuard)

@@ -10,6 +10,7 @@ import { PrismaService } from '../database/prisma.service.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { AllocationError, allocateOrder } from './allocation.js';
 import { FEE_NOTICE_VERSION, type CheckoutInput } from './checkout.input.js';
+import { loadOrderView, type OrderView } from './order-view.js';
 
 type Tx = Prisma.TransactionClient;
 
@@ -21,28 +22,6 @@ const RULES: Rule[] = [
   ['open order limit reached', 'open_order_limit'],
   ['no active order policy', 'checkout_unavailable'],
 ];
-
-export type OrderView = {
-  reference: string;
-  status: string;
-  communicationStatus: string;
-  paymentStatus: string;
-  fulfillmentStatus: string;
-  deliveryMethod: string;
-  productsTotalFils: number;
-  currency: string;
-  items: {
-    variantId: string;
-    sku: string;
-    nameAr: string;
-    nameEn: string;
-    quantity: number;
-    unitPriceFils: number;
-    lineTotalFils: number;
-  }[];
-  holdsUntil: string | null;
-  createdAt: string;
-};
 
 type Line = {
   variantId: string;
@@ -58,14 +37,6 @@ export function newReference(): string {
   const part = (): string =>
     Array.from(randomBytes(4), (b) => ALPHABET[b & 31]).join('');
   return `KW-${part()}-${part()}`;
-}
-
-function safe(value: bigint | number): number {
-  const n = Number(value);
-  if (!Number.isSafeInteger(n)) {
-    throw new RangeError('amount out of range');
-  }
-  return n;
 }
 
 @Injectable()
@@ -111,7 +82,7 @@ export class CheckoutService {
     if (rows[0].method !== input.method) {
       throw conflict('checkout_key_conflict');
     }
-    return { order: await this.view(tx, rows[0].id), replayed: true };
+    return { order: await loadOrderView(tx, rows[0].id), replayed: true };
   }
 
   private async run(
@@ -156,7 +127,7 @@ export class CheckoutService {
       action: 'create',
       details: { deliveryMethod: input.method, lines: lines.length },
     });
-    return { order: await this.view(tx, orderId), replayed: false };
+    return { order: await loadOrderView(tx, orderId), replayed: false };
   }
 
   private async lines(tx: Tx, cart: string | null): Promise<Line[]> {
@@ -243,71 +214,5 @@ export class CheckoutService {
     await tx.$executeRaw`
       INSERT INTO app.order_versions (order_id, version_number, delivery_method, address_ciphertext, address_key_version, delivery_fee_notice_version, products_total_fils, consented_at)
       VALUES (${orderId}::uuid, 1, 'DELIVERY', ${new Uint8Array(sealed.ciphertext)}, ${sealed.keyVersion}, ${input.feeNotice}, ${total}, now())`;
-  }
-
-  async view(tx: Tx, orderId: string): Promise<OrderView> {
-    const head = await tx.$queryRaw<
-      {
-        reference: string;
-        status: string;
-        communication: string;
-        payment: string;
-        fulfillment: string;
-        method: string;
-        total: bigint;
-        currency: string;
-        versionId: string;
-        createdAt: Date;
-      }[]
-    >`
-      SELECT o.reference, o.status::text AS status, o.communication_status::text AS communication,
-             o.payment_status::text AS payment, o.fulfillment_status::text AS fulfillment,
-             v.delivery_method::text AS method, v.products_total_fils AS total, v.currency,
-             v.id AS "versionId", o.created_at AS "createdAt"
-        FROM app.orders o
-        JOIN app.order_versions v ON v.order_id = o.id
-       WHERE o.id = ${orderId}::uuid
-       ORDER BY v.version_number DESC LIMIT 1`;
-    const items = await tx.$queryRaw<
-      {
-        variantId: string;
-        sku: string;
-        nameAr: string;
-        nameEn: string;
-        quantity: number;
-        unit: bigint;
-        line: bigint;
-      }[]
-    >`
-      SELECT variant_id AS "variantId", sku, name_ar AS "nameAr", name_en AS "nameEn", quantity,
-             unit_price_fils AS unit, line_total_fils AS line
-        FROM app.order_items WHERE version_id = ${head[0].versionId}::uuid ORDER BY id`;
-    const holds = await tx.$queryRaw<{ until: Date | null }[]>`
-      SELECT min(r.expires_at) AS until
-        FROM app.stock_reservations r
-        JOIN app.fulfillment_allocations a ON a.id = r.allocation_id
-       WHERE a.order_id = ${orderId}::uuid AND r.status IN ('ACTIVE', 'EXTENDED')`;
-    const h = head[0];
-    return {
-      reference: h.reference,
-      status: h.status,
-      communicationStatus: h.communication,
-      paymentStatus: h.payment,
-      fulfillmentStatus: h.fulfillment,
-      deliveryMethod: h.method,
-      productsTotalFils: safe(h.total),
-      currency: h.currency,
-      items: items.map((i) => ({
-        variantId: i.variantId,
-        sku: i.sku,
-        nameAr: i.nameAr,
-        nameEn: i.nameEn,
-        quantity: i.quantity,
-        unitPriceFils: safe(i.unit),
-        lineTotalFils: safe(i.line),
-      })),
-      holdsUntil: holds[0]?.until?.toISOString() ?? null,
-      createdAt: h.createdAt.toISOString(),
-    };
   }
 }

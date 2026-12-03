@@ -1,14 +1,30 @@
 import { Module } from '@nestjs/common';
+import { AuditModule } from '../audit/audit.module.js';
 import { AuthModule } from '../auth/auth.module.js';
 import { CustomerSessionGuard } from '../auth/customer-session.guard.js';
+import { AuthzService } from '../authz/authz.service.js';
+import { PermissionGuard } from '../authz/permission.guard.js';
 import { CryptoModule } from '../crypto/crypto.module.js';
 import { DatabaseModule } from '../database/database.module.js';
+import { StaffSessionGuard } from '../staff/staff-session.guard.js';
 import { CheckoutController } from './checkout.controller.js';
 import { CheckoutService } from './checkout.service.js';
+import { FinanceInboxController } from './finance-inbox.controller.js';
+import { FinanceInboxService } from './finance-inbox.service.js';
+import { MyOrdersController } from './my-orders.controller.js';
+import { MyOrdersService } from './my-orders.service.js';
 
 @Module({
-  imports: [DatabaseModule, AuthModule, CryptoModule],
-  controllers: [CheckoutController],
-  providers: [CheckoutService, CustomerSessionGuard],
+  imports: [DatabaseModule, AuthModule, CryptoModule, AuditModule],
+  controllers: [CheckoutController, MyOrdersController, FinanceInboxController],
+  providers: [
+    CheckoutService,
+    MyOrdersService,
+    FinanceInboxService,
+    CustomerSessionGuard,
+    StaffSessionGuard,
+    AuthzService,
+    PermissionGuard,
+  ],
 })
 export class OrdersModule {}
