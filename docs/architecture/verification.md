@@ -4724,3 +4724,33 @@ An unknown variant answers 404, a repeated amount 409 `unchanged`, a version old
 | M1 | 14 mutations (time left rounding and floor, decimals, null guards, error swallowing, recipient, subject, total text, replay check, settings checks) | 12 killed. Two survivors are equivalent: the null guard (without it the send fails inside the swallowed promise and nothing is sent) and an `await` on a function that returns nothing |
 
 **Dependency audit note:** `npm audit --omit=dev` reports one critical advisory in `cross-spawn` (a Windows-only command injection in a transitive package). It is already in the lockfile at the previous commit and is not caused by `nodemailer`; it is recorded here for the owner and for the Stage 13 dependency review.
+
+## S6.4 — Sales handoff and queue — 2026-12-03
+
+**Starting point:** the database already creates the handoff. When Finance verifies funds (`wallet_credit_verifications`) and the payment becomes `PAID_VERIFIED` or `OVERPAID`, a trigger inserts one `sales_handoffs` row (unique per order), moves the fulfilment status from `WAITING_FINANCE` to `SALES_REVIEW` and writes a `sales.order_paid` outbox event. This unit adds the staff routes on top and checks that behaviour; it adds no migration.
+
+**Routes (`apps/api/src/orders/sales-queue.*`):**
+
+| Route | Access | Behaviour |
+|---|---|---|
+| `GET /staff/sales/orders` | `orders:read_paid` | The Sales queue: only orders that have a handoff; reference, statuses, delivery choice, KWD products total, handoff time; filter `fulfillment`, `limit` 1 to 100 (default 25), `offset`; newest handoff first, with a total. No phone and no address |
+| `GET /staff/sales/orders/:reference` | `orders:read_paid` | A handed-over order with its items, the internal id (for the existing contact route that applies the phone and place permissions), the handoff time and the number and last time of Sales link opens. An order with no handoff answers `not_found` |
+| `GET /staff/finance/orders/:reference/sales-message` | `orders:read_paid` | The prepared text for the optional Sales WhatsApp message and the active Sales number from the contact policy (or null): order reference, products total, pickup or delivery, items with quantity and SKU. Before payment: 409 `not_paid` |
+| `POST /staff/finance/orders/:reference/sales-link-opened` | `orders:read_paid` and, in the database, an active Finance role | Records that Finance opened the Sales chat (204, audited). It never creates a handoff or changes a status. Before payment: 409 `not_paid`; Sales and the store owner: 403 |
+
+**Rules kept:** only verified payment hands an order to Sales (CR12); the dashboard is authoritative and the WhatsApp message is supplementary and manual; the Sales number is the one in the policy and the policy already forces it to differ from the Finance number; Sales has no route that changes a payment status, verifies funds or confirms a message (those routes answer 403 to Sales and no write route exists under `/staff/sales`); contact data stays behind the existing `customers:read_*` permissions.
+
+**Adopted by Claude, approved by the owner under the 2026-12-02 standing approval:**
+- The text of the Sales message is plain English staff text with no name, phone or address; the owner can change the wording later (no approved template exists for this message).
+- The server returns the number and the text, not a ready link; the staff screen builds the chat link (Stage 9).
+- No outbox consumer exists yet, so the "internal notification" is the queue itself plus the outbox row; a consumer (mail or push for Sales) is left to Stage 9 unless the owner asks for an alert like the Finance one.
+- Sales sees an order with supplier items before payment only through the supplier check in S6.5; the queue shows paid orders only.
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Prettier, oxlint `--deny-warnings`, `tsc`, `nest build` | Clean; 0 warnings; build exit 0 |
+| T2 | `sales-queue.db-spec.ts` (real checkout, a verified payment by the existing fixture, then the routes) on a fresh disposable database | 6 passed: an unpaid order is absent from the queue and its detail is not found; a paid order has exactly one handoff and one outbox event, appears with `SALES_REVIEW`, shows no phone, and the owner can read it too; Sales cannot use Finance routes, the keeper and visitors are refused, no write route exists; filters, order, paging and bad values; the message is refused before payment, uses the active Sales number (different from the Finance number), carries the order, total, items and delivery choice and no address; the link-open event is refused before payment and for Sales and the owner, is counted, audited and changes no status |
+| T3 | Whole suites on the same database | Unit 141 passed; database 40 files, 600 passed, 1 skipped (the Mailpit test) |
+| M1 | 24 mutations of the new code (handoff join, order, filters, offset, paid check, policy order and column, message text, delivery choice, link insert, audit, count, handed time, guards, status code, input limits) | 21 killed at first; three survivors: the delivery text (now tested with a delivery order), the handed time (now asserted) and a database-error mapping that could never be reached because the service checks payment first (removed) |
+
+**Not covered here:** the supplier check before payment and supplier orders are S6.5; holds, expiry and the rules of owner decision H are S6.6; the storefront is S6.7.
