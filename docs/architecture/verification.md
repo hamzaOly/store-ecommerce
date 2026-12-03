@@ -4754,3 +4754,35 @@ An unknown variant answers 404, a repeated amount 409 `unchanged`, a version old
 | M1 | 24 mutations of the new code (handoff join, order, filters, offset, paid check, policy order and column, message text, delivery choice, link insert, audit, count, handed time, guards, status code, input limits) | 21 killed at first; three survivors: the delivery text (now tested with a delivery order), the handed time (now asserted) and a database-error mapping that could never be reached because the service checks payment first (removed) |
 
 **Not covered here:** the supplier check before payment and supplier orders are S6.5; holds, expiry and the rules of owner decision H are S6.6; the storefront is S6.7.
+
+## S6.5 — Manual supplier operations — 2026-12-03
+
+**Scope (`apps/api/src/procurement/`, one migration):** Sales runs supplier work by hand, as decided on 2026-11-25: a non-binding availability check before payment, a purchase order and the supplier's confirmation after payment, failures, unknown outcomes, and a new order version when an item is replaced before payment. Suppliers receive no customer data; the store records staff, reference, quantity, cost and evidence.
+
+**Permission:** the new migration `20261203100000_supplier_operations_permission` adds `suppliers:operate` and grants it to the Sales family only. The database triggers already require an active Sales role for checks, purchase orders, confirmations and failures, so the store owner and Finance cannot operate suppliers even if the permission were granted to them (tested).
+
+| Route (all `suppliers:operate`) | Behaviour |
+|---|---|
+| `GET /staff/suppliers/orders`, `GET /staff/suppliers/orders/:reference` | Open orders that have supplier lines, before or after payment, newest first with paging; the detail has the order, each supplier line (supplier, offer SKU, quantity, latest check) and its purchase orders with confirmations, price difference and failures. No phone and no address |
+| `POST .../orders/:reference/checks` | A check on one supplier allocation: `AVAILABLE`, `PARTIAL` (with a quantity below the request), `UNAVAILABLE` or `UNKNOWN`. It is evidence only: it never reserves anything and never changes the order |
+| `POST .../orders/:reference/purchase-orders` | A purchase order for the lines of one supplier, only for a paid open order. The unit cost comes from the database (current offer cost), never from the request. The same merchant reference with the same lines replays (200); with other lines it is refused (409); a line already on a live purchase order is refused (409); a rejected one may be ordered again |
+| `POST .../purchase-orders/:id/confirmations` | One confirmation per item: accepted quantity, confirmed unit cost and evidence. The database derives the status (`CONFIRMED`, `PARTIAL`, `REJECTED`); the response shows the price difference against the ordered cost and changes nothing for the customer |
+| `POST .../purchase-orders/:id/failures` | A failure (`STOCK_REJECTED`, `TIMEOUT`, `PRICE_CHANGED`, `FULFILLMENT_FAILED`, `CANCELLED`) with quantity and evidence; it does not cancel anything |
+| `POST .../purchase-orders/:id/status` | Only `UNKNOWN` (from awaiting) and `ESCALATED` (from awaiting or unknown); a late confirmation is still accepted and sets the derived status |
+| `POST .../orders/:reference/versions` | Replaces the items of an unpaid order with a new immutable version under the same reference (consent flag and evidence reference required). It releases the old holds, supersedes the old allocations, prices the new lines from the database, keeps the delivery choice and address, and routes and reserves the new lines in the same transaction; any shortage leaves the order exactly as it was |
+
+**Adopted by Claude, approved by the owner under the 2026-12-02 standing approval:**
+- A replacement is allowed only while the order has not started payment (`AWAITING_WALLET_INSTRUCTIONS` or `AWAITING_TRANSFER`) and has no purchase order. The 2026-11-25 text also covers a failure found after payment, with amount differences settled under CR11 and refunds; the database rule and the refund lifecycle for that case belong to Stages 7 and 10, so it answers `payment_started` here. This is recorded as an open item for the owner.
+- The consent is a flag plus an evidence reference that goes to the audit row; the consent wording and the customer message are not part of this stage.
+- A confirmed cost above the ordered cost is recorded and shown as a difference. No loss threshold exists (the BD13 value is open), so nothing is approved or refused on price here and the customer is never charged more.
+- Order lines are priced by one shared function (`order-lines.ts`) used by checkout and by replacements.
+- Sales sees an order with supplier lines before payment, but contact data stays behind `customers:read_*`; the supplier work needs none.
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Prettier, oxlint `--deny-warnings`, `tsc`, `nest build` | Clean; 0 warnings; build exit 0 |
+| T2 | `procurement.db-spec.ts` (real checkout, the payment fixture, then the routes) on a fresh disposable database | 16 passed: listing and contact-free detail; Sales-only access (owner, Finance, keeper refused, permission seeded for Sales only); checks, partial limits and audit; purchase order only after payment, replay, conflicts and duplicates; refusals (too many, foreign or warehouse allocations, two suppliers, no cost left, bad bodies); status from confirmations with price difference; failures; unknown, escalated and a late confirmation; the database still refuses a non-Sales role that holds the permission; replacement with holds released, versions and allocations, the customer's own view and refusals that change nothing |
+| T3 | Whole suites on the same database | Unit 141 passed; database 41 files, 616 passed, 1 skipped (the Mailpit test) |
+| M1 | 39 mutations of the service, input and controller | 27 killed at first. Twelve survivors: two were unreachable code and were removed (an order id comparison made redundant by the line comparison, and a purchase order count that cannot be non-zero before payment); nine got tests (open filter, order, warehouse allocations, two suppliers, subset replay, missing cost, the Sales role check, evidence spaces, list order); one is equivalent (the input rule that a partial check needs a quantity repeats a database check with the same 400) |
+
+**Not covered here:** the shortage choices for the customer, refunds and the response window (Stages 7 and 10); supplier price-loss approval (BD13 value open); holds, expiry and owner decision H are S6.6; the storefront is S6.7.
