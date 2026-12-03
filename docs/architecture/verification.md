@@ -5296,3 +5296,23 @@ Status: requirement only; nothing is built for it in Stage 8.
 | M1 | 20 mutations of the session service, the policy, the guards and the step-up | 19 killed at first; the survivor (the step-up not saving its network) got an assertion in `staff.db-spec.ts` and is killed |
 
 **Note found on the way:** `npm run db:check` reports that `schema.prisma` lacks `supplier_offer_costs.valid_until`, which an earlier migration (`20261202140000_supplier_freshness`) added and the code reads with raw SQL. It is older than Stage 8 and does not touch this migration; it is left for the owner's review of the schema file.
+
+## S8.5 — Message mark after the hold was released — 2026-12-03
+
+**Scope (`orders/finance-inbox.service.ts`, `orders/order-view.ts`, `payments/claims.service.ts`; no migration):** a mark that the customer's message arrived can come after the hold release process freed the stock. The behaviour was never tested; this unit tests it and makes the answer to Finance truthful.
+
+**Behaviour, now fixed by tests:**
+- A late mark is accepted and recorded exactly like a timely one: the confirmation row, the audit row, and for a matching phone the status `MESSAGE_MANUALLY_CONFIRMED`; a mark from another phone is recorded as unmatched and does not confirm the order. A second matching mark answers `already_confirmed` and a mark on a cancelled order answers `order_closed`.
+- It takes no stock and starts no hold. The reservation rules are not changed: stock is taken again only when the payment completes (S7.5), or the order is cancelled with the money flagged for refund.
+- The mark answer and the payment instructions answer now carry `holds` (`ACTIVE`, `RELEASED` or `NONE`, from one shared function `holdState` that the customer order view uses too), so Finance sees before asking the customer to pay that the stock is not held right now. The customer's own order view already said `RELEASED`.
+
+**Adopted by Claude, owner-approved by H (2026-12-03):**
+- No automatic re-reservation at the mark: it would change the reservation rules, which stay for H.
+- The instructions are still allowed after a release; the flag is information for Finance. Blocking them, or making Finance wait for stock, is a process decision left for H.
+
+| Step | Action | Result |
+|---|---|---|
+| T1 | Prettier, oxlint `--deny-warnings`, `tsc`, `nest build` | Clean; 0 warnings; build exit 0 |
+| T2 | `late-mark.db-spec.ts` on a fresh disposable database | 6 passed: a timely mark with an active hold that survives the next sweep; a late mark with no stock taken, one audit row, the customer view and the instructions saying `RELEASED`; the late payment taking the stock back or ending in `REFUND_DUE` with the mark kept; a repeated mark and a closed order refused; a mark from another phone; an order without stock holds saying `NONE` |
+| T3 | Whole API suites on the same database | Unit 153 passed; database 55 files, 734 passed, 1 skipped (the Mailpit test) |
+| M1 | 10 mutations of the hold state and the two answers | All killed; two survivors of the first pass (the holds count test and the `NONE` case) got tests. One timing test in `supplier-admin.db-spec.ts` failed once under load and passed on rerun; it is unrelated and is noted here |
