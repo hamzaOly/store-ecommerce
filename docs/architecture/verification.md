@@ -5874,3 +5874,47 @@ Owner-delegated (2026-12-05). Review of the whole Stage 12 diff against `main` (
 - The "Adopted by Claude, pending owner review" decisions of Stage 12 stay pending. The merge does not approve them, and the "Pending for the owner" list of the S12.7 report stays open.
 - Stage 12 is not authorized for anything beyond local synthetic development: no real data, no production, no hosted environment and no real money.
 - **Stage 13 is not authorized and has not been started.** It needs a separate authorization from the owner. Stage 11 stays deferred.
+
+## Stage 13 plan — proposal for owner review — 2026-12-05
+
+**Proposal only. Stage 13 is not authorized and has not been started.** It needs the owner's decisions below and a separate authorization. Branch for the work, when authorized: `stage-13/regression-hardening`, cut from `main` (`978ca57`).
+
+### What the plan row asks for
+
+Mixed-source, multi-supplier and multi-warehouse fault and concurrency regression; full staging regression; ASVS and API security review; SCA, ZAP and Semgrep; load and recovery; an independent authorized penetration test. Acceptance: the H01–H10 and V27–V42 source scenarios, mandatory checks passing, a 90% coverage target for critical logic with every inventory and payment transition, no unresolved Critical or High finding, no duplicate effects and no oversell, and a successful restore.
+
+### Already deferred to Stage 13 by earlier decisions
+
+- Independent review items 3, 6 and 8–12 (granter lock race; data-modifying CTE case; a test without `try/finally`; SQLSTATE-only negative tests; a test that does not isolate the disabled-user condition; missing negative cases; `orders.db-spec.ts` `base()` actor).
+- SR-L3: `reset-app-schema.sh` has no guard on the project name.
+- Deployment-bound items: trusted proxy handling, security headers at the real host, a dedicated production image, a real malware scanner and production storage for images and evidence, Google and Apple sign-in, passkeys, and manual screen-reader testing.
+
+### Proposed parts (local, synthetic data only)
+
+| Part | Content | Needs |
+|---|---|---|
+| S13.1 | Refresh the scenarios V32, V34, V36, V37 and V40 from USD, capture and 3DS wording to the release-one KWD manual-wallet model, as documentation | Owner review of the new wording |
+| S13.2 | Concurrency and fault tests for V27–V31, V33, V35, V38, V39 and V41: last piece across locations, duplicate supplier operation after a crash, partial confirmation, cross-source permissions; negative controls and mutation checks | Nothing new |
+| S13.3 | Close the carried review items 3, 6 and 8–12 and SR-L3 | Nothing new |
+| S13.4 | A coverage report for the critical logic (payment, inventory, refund transitions) against the 90% target, and tests for the gaps | Owner approval to add a coverage tool |
+| S13.5 | Static and dependency scans (Semgrep and SCA) on the local code, findings triaged | Owner approval to install or pull each tool |
+| S13.6 | ASVS and API security review of the whole API against `main`, written up | Nothing new |
+| S13.7 | Load and recovery on the local stack: a load run within local limits, backup, restore of a disposable database, and a check that the restored data is complete | Nothing new |
+| S13.8 | End-of-stage report, security review, pull request without merge | Nothing new |
+
+### Not proposed as local work (recorded as pending for the owner)
+
+- The independent authorized penetration test: it needs an outside party and an authorized target.
+- ZAP against a real host, security headers, trusted proxy, production image, real malware scanner and production storage: they depend on a real deployment.
+- Google and Apple sign-in (a domain, HTTPS callbacks and provider accounts; Apple's paid account is a financial decision), passkeys, and manual screen-reader testing.
+
+### Questions for the owner
+
+1. Does "staging" mean the local disposable test stack (`store-reset-test`)? Claude proposes yes, because no hosted environment exists.
+2. May a coverage tool and Semgrep and SCA tooling be installed or pulled, each named before use?
+3. May S13.1 rewrite the five scenarios as documentation, with the wording left for the owner to review?
+4. Are the deployment-bound and external items above accepted as pending until a real environment exists?
+
+### Terms Claude would follow if authorized (same as Stages 10 and 12)
+
+Work on `stage-13/regression-hardening`; never touch `main` except `git switch main` and `git pull --ff-only`; no force push and no merge; code comments of at most three words; tests on a fresh disposable database; negative controls and mutation checks for every new rule; backup before touching `store_dev`; no secrets or real numbers; record each part in this file as owner-delegated. Stop and ask only for legal or financial text, real numbers, money amounts or reservation rules, or a test that cannot be made to pass. At the end: security review, push and a pull request with the pending items, without merging.
