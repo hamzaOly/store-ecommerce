@@ -1,4 +1,8 @@
-import { parseAuditQuery, parseSecurityQuery } from './audit-read.input.js';
+import {
+  parseAuditExport,
+  parseAuditQuery,
+  parseSecurityQuery,
+} from './audit-read.input.js';
 
 const ID = '0197c6a0-0000-7000-8000-000000000001';
 
@@ -72,5 +76,26 @@ describe('audit read queries', () => {
     { entityType: 'order' },
   ])('rejects security query %j', (query) => {
     expect(() => parseSecurityQuery(query)).toThrow();
+  });
+
+  it('needs a whole window for an export and takes no paging', () => {
+    const ok = parseAuditExport({
+      from: '2026-12-01',
+      to: '2026-12-05',
+      action: 'payment.verified',
+    });
+    expect(ok.from).toBe('2026-12-01');
+    expect(Object.keys(ok)).not.toContain('limit');
+  });
+
+  it.each([
+    {},
+    { from: '2026-12-01' },
+    { to: '2026-12-05' },
+    { from: '2026-12-01', to: '2026-12-05', limit: '10' },
+    { from: '2026-12-01', to: '2026-12-05', offset: '1' },
+    { from: '2025-01-01', to: '2026-12-05' },
+  ])('rejects the export query %j', (query) => {
+    expect(() => parseAuditExport(query)).toThrow();
   });
 });

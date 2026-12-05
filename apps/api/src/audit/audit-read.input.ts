@@ -162,3 +162,23 @@ export function parseSecurityQuery(
     subjectUserId: uuid(query.subjectUserId),
   };
 }
+
+export type AuditExport = Omit<
+  AuditQuery,
+  'from' | 'to' | 'limit' | 'offset'
+> & {
+  from: string;
+  to: string;
+};
+
+export function parseAuditExport(query: Record<string, unknown>): AuditExport {
+  if ('limit' in query || 'offset' in query) {
+    throw invalid();
+  }
+  const parsed = parseAuditQuery(query);
+  if (parsed.from === null || parsed.to === null) {
+    throw invalid();
+  }
+  const { limit: _limit, offset: _offset, ...rest } = parsed;
+  return { ...rest, from: parsed.from, to: parsed.to };
+}

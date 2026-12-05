@@ -363,7 +363,7 @@ export const staffApi = {
     reference: string,
     body: { requestKey: string; reason: RefundReason; amountFils?: number },
   ) =>
-    call<{ refund: Refund; replayed: boolean }>(
+    call<{ refund: { id: string; status: string }; replayed: boolean }>(
       'POST',
       `/orders/${encodeURIComponent(reference)}/refunds`,
       body,

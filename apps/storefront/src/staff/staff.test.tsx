@@ -668,4 +668,28 @@ describe('staff reports', () => {
       'permission',
     );
   });
+
+  it('says so when the user may not read the refunds', async () => {
+    mockApi((url) => {
+      const path = url.pathname.replace('/api/staff', '');
+      if (path === '/auth/session') {
+        return { body: { mfaFresh: true } };
+      }
+      if (path === '/refunds') {
+        return { status: 403, body: { error: 'forbidden' } };
+      }
+      if (path === '/catalog/categories') {
+        return { body: { items: [] } };
+      }
+      if (path === '/catalog/products') {
+        return { body: { items: [], total: 0 } };
+      }
+      return undefined;
+    });
+    render(<StaffApp />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Refunds' }));
+    expect(
+      await screen.findByText('You do not have permission to see refunds.'),
+    ).toBeInTheDocument();
+  });
 });

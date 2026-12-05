@@ -1,10 +1,17 @@
-import { Injectable } from '@nestjs/common';
+import { HttpException, Injectable } from '@nestjs/common';
 import { runAsActor } from '../database/actor-context.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { FINANCE_AUDIT_EVENTS } from './audit-events.js';
-import type { AuditQuery, SecurityQuery } from './audit-read.input.js';
+import { csvCell } from '../reports/reports.input.js';
+import { recordAudit } from './audit-trail.js';
+import type {
+  AuditExport,
+  AuditQuery,
+  SecurityQuery,
+} from './audit-read.input.js';
 
 const ZONE = 'Asia/Kuwait';
+const CSV_LIMIT = 10_000;
 
 type Page<T> = { items: T[]; limit: number; offset: number; hasMore: boolean };
 
@@ -106,6 +113,59 @@ export class AuditReadService {
         correlationId: r.correlation_id,
         details: r.details,
       }));
+    });
+  }
+
+  csv(actor: string, q: AuditExport): Promise<string> {
+    return runAsActor(this.prisma.client, actor, async (tx) => {
+      const rows = await tx.$queryRaw<AuditRow[]>`
+        SELECT id, occurred_at, actor_kind::text AS actor_kind, actor_id, entity_type, entity_id,
+               action, result::text AS result, correlation_id, details
+          FROM app.audit_logs
+         WHERE occurred_at >= (${q.from}::date)::timestamp AT TIME ZONE ${ZONE}::text
+           AND occurred_at < ((${q.to}::date + 1)::timestamp AT TIME ZONE ${ZONE}::text)
+           AND (${q.entityType}::text IS NULL OR entity_type = ${q.entityType}::text)
+           AND (${q.action}::text IS NULL OR action = ${q.action}::text)
+           AND (${q.actorId}::uuid IS NULL OR actor_id = ${q.actorId}::uuid)
+           AND (${q.entityId}::uuid IS NULL OR entity_id = ${q.entityId}::uuid)
+           AND (${q.result}::text IS NULL OR result::text = ${q.result}::text)
+         ORDER BY occurred_at, id
+         LIMIT ${CSV_LIMIT + 1}`;
+      if (rows.length > CSV_LIMIT) {
+        throw new HttpException({ error: 'range_too_large' }, 422);
+      }
+      await recordAudit(tx, {
+        actorId: actor,
+        entityType: 'report',
+        entityId: actor,
+        action: 'report.export',
+        details: {
+          report: 'audit_logs',
+          from: q.from,
+          to: q.to,
+          rows: rows.length,
+        },
+      });
+      const lines = [
+        'id,occurred_at,actor_kind,actor_id,entity_type,entity_id,action,result,correlation_id,details',
+      ];
+      for (const r of rows) {
+        lines.push(
+          [
+            r.id,
+            r.occurred_at.toISOString(),
+            r.actor_kind,
+            r.actor_id ?? '',
+            csvCell(r.entity_type),
+            r.entity_id,
+            csvCell(r.action),
+            r.result,
+            r.correlation_id,
+            csvCell(JSON.stringify(r.details)),
+          ].join(','),
+        );
+      }
+      return `${lines.join('\n')}\n`;
     });
   }
 }
