@@ -5697,7 +5697,7 @@ Branch `stage-12/audit-governance`, cut from `main` after PR #18 (`be6e626`). Au
 | S12.2 | One migration: reject `DELETE` and `TRUNCATE` on both tables, audit role grants, with negative controls and mutation checks | tested, committed |
 | S12.3 | Read routes for the audit log and security events (filter, paging) for the Store Owner; Finance reads payment and refund events only; one grant | tested, committed |
 | S12.4 | Personal data in audit details masked at write, one shared helper, a test that no raw phone, email or address is stored | tested, committed |
-| S12.5 | CSV export for the Store Owner only, audited; Sales refused the refund list and shown only that an order was refunded | planned |
+| S12.5 | CSV export for the Store Owner only, audited; Sales refused the refund list and shown only that an order was refunded | tested, committed |
 | S12.6 | Staff screen for the audit log and security events, neutral styling, owner review of the look | planned |
 | S12.7 | Security review against `main`, end-of-stage report, pull request | planned |
 
@@ -5795,3 +5795,21 @@ Owner-delegated (2026-12-05) under the Stage 12 plan, following the owner's deci
 **Mutation checks (11 of 11 killed):** numbers not masked in text; emails not masked in text; `address` removed from the personal keys; a secret key allowed; lists not scrubbed; `recordAudit` not scrubbing; the security event writer not scrubbing; the audit constraint dropped; the security constraint dropped; the audit constraint without its number rule; the audit constraint without its key rule. One attempt to cover the contact view through a route test was removed: the fixture customer has a ciphertext that cannot be decrypted (a fixture issue, not a change), and `staff-permissions.db-spec.ts` already pins the contact view row.
 
 **Adopted by Claude, pending owner review:** masking by rename (`phoneMasked`) instead of storing the raw key; failing the write on a secret key; the number and email patterns above; the constraints `NOT VALID` so existing rows stay untouched; names left unmasked.
+
+### S12.5 audit export and Sales access to refunds — 2026-12-05
+
+Owner-delegated (2026-12-05) under the Stage 12 plan, following the owner's decisions: CSV export by the Store Owner only with every export written to the log; Sales is not allowed to read the refund list and sees only that an order was refunded, with no amounts and no payment details. No migration.
+
+**Audit export:** `GET /staff/audit-logs.csv` needs `audit:read_all` (Store Owner). It takes the same filters as the list except paging, and both `from` and `to` are required (Kuwait calendar days, window below 366 days). The columns are `id, occurred_at, actor_kind, actor_id, entity_type, entity_id, action, result, correlation_id, details`; text cells go through the same formula-neutralising quoting as the postings export, and the details are the already masked JSON. The export row is written in the same transaction (`report.export`, entity `report`, details `report: audit_logs`, the window and the row count), so no export exists without its row. An export of more than 10,000 rows is refused with 422 `range_too_large` instead of being cut, because a silently shortened audit export is worse than none.
+
+**Sales and refunds:**
+- The two read routes (`GET /staff/orders/:reference/refunds`, `GET /staff/refunds`) now need `refunds:approve`, `refunds:approve_large` or `refunds:execute` (Finance and the Store Owner). Sales and every other role get 403.
+- Sales keeps `refunds:request` for supplier shortages, as before. The reply of that request to a caller without a read permission is now only `{ replayed, refund: { id, status } }`: no amount, no reason, no approvals, no reference. Finance and the Store Owner still get the full view.
+- What Sales sees of a refund is the payment status of the order. The Sales queue and the Sales order view already carry `paymentStatus`, so `REFUNDED` and `PARTIAL_REFUND` show, and no refund field exists in those views; a test pins both.
+- The staff refunds screen already answers a refused list with "You do not have permission to see refunds."; a test was added. The screen never used the amount in the reply of a request, so its type was narrowed and nothing else changed.
+
+**Evidence (tools container, fresh database, migrations 47 of 47):** audit read tests now 13 (four export tests: the CSV with its header, every line parsing to ten cells with valid JSON details and the export row recorded with the right count; the Store Owner only with Finance, Sales, the keeper and no session refused; a whole window required, paging and a window above a year refused; more than 10,000 rows refused with 422 and a narrower export accepted); refund tests changed so the shortage amounts are read as Finance and Sales gets the minimal reply; a new test that Sales gets 403 on both lists and the keeper on one, and a new test that Sales sees `REFUNDED` and no refund field. Database suite 807 passed and 1 skipped (801 before plus 6); API unit 213 passed (206 before plus 7); storefront unit 132 passed (131 before plus 1); customer bundle 73.1 KiB gzip; oxlint, `tsc` and Prettier clean in both apps; `verify_docs.py` default mode passes. The browser tests are not rerun for this part and run with S12.6, which adds a screen.
+
+**Mutation checks (7 of 7 killed):** Sales allowed to list refunds; Sales given the full reply; Finance allowed to export; no cap on the export; the export not audited; the export accepting paging; the details cell not quoted.
+
+**Adopted by Claude, pending owner review:** refusing an over-large export instead of truncating it; the 10,000-row cap, the same as the postings export; Finance and Sales cannot export; the minimal reply for any caller without a refund read permission, not only Sales.
