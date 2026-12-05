@@ -5696,7 +5696,7 @@ Branch `stage-12/audit-governance`, cut from `main` after PR #18 (`be6e626`). Au
 | S12.1 | Event coverage test: a list of the events the plan requires against the actions the code writes, failing when one is missing | tested, committed |
 | S12.2 | One migration: reject `DELETE` and `TRUNCATE` on both tables, audit role grants, with negative controls and mutation checks | tested, committed |
 | S12.3 | Read routes for the audit log and security events (filter, paging) for the Store Owner; Finance reads payment and refund events only; one grant | tested, committed |
-| S12.4 | Personal data in audit details masked at write, one shared helper, a test that no raw phone, email or address is stored | planned |
+| S12.4 | Personal data in audit details masked at write, one shared helper, a test that no raw phone, email or address is stored | tested, committed |
 | S12.5 | CSV export for the Store Owner only, audited; Sales refused the refund list and shown only that an order was refunded | planned |
 | S12.6 | Staff screen for the audit log and security events, neutral styling, owner review of the look | planned |
 | S12.7 | Security review against `main`, end-of-stage report, pull request | planned |
@@ -5773,3 +5773,25 @@ Owner-delegated (2026-12-05) under the Stage 12 plan. Access as the owner decide
 **Mutation checks (12 of 12 killed):** the Finance scope removed; the scope always "all"; Finance allowed on security events; Sales allowed on the audit log; the fingerprint returned; no extra row for `hasMore`; oldest first; the result filter removed; the actor filter removed; the day window removed from the audit log; the severity filter removed; the day window removed from the events. Two mutants were repeated: one shortcut for the event window did not apply the first time (pattern mismatch) and the filters on events had no assertion until two were added.
 
 **Adopted by Claude, pending owner review:** the exact Finance list above, including `wallet.payee_view` as a payment event; no audit row for a read; a day window and paging instead of a full dump; the fingerprint is not returned even to the Store Owner.
+
+### S12.4 personal data in audit details — 2026-12-05
+
+Owner-delegated (2026-12-05) under the Stage 12 plan, following the owner's decision: personal data (phone, email, address) is partly masked in the audit log and the full value stays with the Store Owner only; secrets are never written at all.
+
+**What the code wrote before the change (checked in every audit write):** no raw phone, email or address. Details held ids, codes, amounts and field names (the contact view keeps field names only). One free-text value did reach the log as typed: the supplier evidence reference of an order version (up to 500 characters, entered by staff). This part makes that safe and keeps it safe.
+
+- **`apps/api/src/audit/mask.ts`:** one helper, `scrubDetails`, used by `recordAudit`, by the security event writer and by the two raw audit inserts (hold release and contact view).
+  - A key named `phone`, `email`, `address` or `location` (any case) is renamed to `<key>Masked` and its value masked: a phone keeps the country digits and the last two (`+965******34`), an email keeps its first letter and its domain (`a***@example.com`), anything else keeps one character. A value that is not text becomes `***`.
+  - In any other text, at any depth including lists, an email and an international number written with a plus and 8 to 15 digits are masked in place.
+  - A secret key (`password`, `token`, `otp`, `secret`, `card`, `authorization`, `cookie`, `session`) at any depth makes the write fail, so the mistake is found in tests and not stored.
+  - Identifiers, references, SKUs, slugs, amounts and uuids are left as they are (a test pins this).
+- **Migration** `20261205140000_audit_personal_data` (checksum added): a `CHECK` on `audit_logs` and on `security_events` refusing the top-level keys `email` and `location` and any text value, at any depth, that contains an email or a plus-prefixed number of 8 to 15 digits. The existing check already refused `password`, `token`, `otp`, `secret`, `phone`, `address` and `card`. The new checks are `NOT VALID`: they guard every new row and do not rescan the rows already stored.
+- The Store Owner reads a full value from the order through the existing `contact.view` route, which is audited and shows field names only in its own row.
+
+**Limits, stated plainly:** a local number written without a plus (8 digits) inside free text is not recognised, because SKUs and references also look like that and would be damaged; a name is not treated as personal data in this part. Both are owner decisions if the owner wants them tightened.
+
+**Evidence (tools container, fresh database, migrations 47 of 47):** `mask.spec.ts` 11 tests (maskers, key renaming, text and list masking, untouched identifiers, secret keys at any depth, input not changed, `recordAudit` and the security event writer); `audit-personal-data.db-spec.ts` 12 tests (ten refusals across the two tables, masked forms accepted, and after a real order, message receipt, credit and verification no audit row or security event holds an email or a number); database suite 801 passed and 1 skipped (789 before plus 12); API unit 206 passed (195 before plus 11); oxlint 0 warnings and 0 errors; `tsc` clean; Prettier clean; `verify_docs.py` default mode passes.
+
+**Mutation checks (11 of 11 killed):** numbers not masked in text; emails not masked in text; `address` removed from the personal keys; a secret key allowed; lists not scrubbed; `recordAudit` not scrubbing; the security event writer not scrubbing; the audit constraint dropped; the security constraint dropped; the audit constraint without its number rule; the audit constraint without its key rule. One attempt to cover the contact view through a route test was removed: the fixture customer has a ciphertext that cannot be decrypted (a fixture issue, not a change), and `staff-permissions.db-spec.ts` already pins the contact view row.
+
+**Adopted by Claude, pending owner review:** masking by rename (`phoneMasked`) instead of storing the raw key; failing the write on a secret key; the number and email patterns above; the constraints `NOT VALID` so existing rows stay untouched; names left unmasked.
