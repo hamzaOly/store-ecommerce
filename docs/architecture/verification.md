@@ -5568,3 +5568,15 @@ A transfer that is only sent, unknown or failed changes nothing; only a verified
 **Mutation checks (2 of 2 killed):** replacing the full-refund comparison by a strict one fails three tests; removing the cancelled-order branch first survived and led to the sixth test, which now fails without it.
 
 **Known limit, pending owner:** a new credit verified after a refund recomputes the status from credits only (the Stage 7 trigger is unchanged, as it concerns money received). Such a late payment after a full refund needs the owner's rule and is not handled here.
+
+### S10.3 shortage amount and refund destination — 2026-12-05
+
+Owner-approved by H (2026-12-05). Closes SR-L1 and the wallet part of SR-L2 from the Stage 2 review. One migration `20261205110000_refund_destination`.
+
+- **SR-L1 (Q07):** for the reason `SUPPLIER_SHORTAGE` the request carries no amount; the route computes it from the supplier failures of the order (affected quantity times the unit price kept in the order snapshot) minus earlier non-failed shortage requests of the same order, under the order row lock. It answers 409 `no_shortage` when nothing is left. A caller amount for this reason is refused (400). The credit cap in the database still applies. The computation lives in the route, not in a trigger, because the Stage 2 tests insert shortage requests with arbitrary amounts; a caller that bypasses the route is not an application path.
+- **SR-L2 (destination):** a database trigger refuses a refund execution that names a wallet the customer did not pay with, unless the Store Owner approved the request (`refund_executions_destination`, 409 `destination_not_paying_wallet`). With no threshold set every refund has an Owner approval, so the rule only bites once the owner sets a threshold. Pending owner: whether a different destination below the threshold needs its own Owner step, and the verified-phone confirmation of SR-L2, which needs a customer flow and is left out.
+- **Not done:** returned or replaced stock, and any partial resolution of a failure by an alternative (no schema).
+
+**Evidence:** `test/db/refund-shortage.db-spec.ts` (5 tests: computed amount and repeat refusal, idempotent key, who may ask, paying wallet only, another wallet with the Owner approval) and the updated `refund-routes.db-spec.ts`; `refunds.input.spec.ts` gained a shortage case. Fresh database: API unit 160, API database 762 passed and 1 skipped, oxlint, tsc and Prettier clean. A second run on a database that already held test data failed unrelated configuration tests, which is why every gate runs on a freshly reset database.
+
+**Mutation checks (2 of 2 killed):** computing the shortage without the earlier requests, and swapping the Owner exemption in the destination trigger for a Finance approval.
