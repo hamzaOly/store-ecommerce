@@ -5597,3 +5597,17 @@ Owner-approved by H (2026-12-05). No migration; the reports only read. All four 
 **Evidence:** `test/db/reports.db-spec.ts` (5 tests: open refunds appear and leave, profit arithmetic with refund and supplier cost, safe CSV with the audit entry, supplier reconciliation, permissions and query checks) and `src/reports/reports.input.spec.ts` (3 tests). Fresh database: API unit 163, API database 767 passed and 1 skipped, oxlint, tsc and Prettier clean. `policies.db-spec.ts` was made independent of the number of policy rows: its order policy listing is capped at 20 rows, and every new test world adds one, so the test now creates its policy with a start time one hour ahead.
 
 **Mutation checks (2 of 2 killed):** adding supplier cost to profit instead of subtracting it (the first test data had no supplier cost, so the test now confirms a purchase order) and opening the reports to a role that lacks `costs:read`.
+
+### S10.5 refund and report screens — 2026-12-05
+
+Owner-approved by H (2026-12-05). Two new tabs in the staff app (neutral styling, English labels only; the staff language, direction and visual design stay pending owner).
+
+- **Refunds:** a request form (order reference, reason, amount in KWD; the amount field disappears for a supplier shortage because the system computes it; a request key is generated per form and renewed after a success so a retry cannot double-request), a list with a status filter and paging, and per-row actions that follow the state: Finance approval, Owner approval, and a form to record the transfer result (wallet code, transfer reference and a proof image sent as base64). The fresh authenticator code is asked for through the same prompt as the catalog screens. Server answers such as the credit cap, wrong state and reused reference show as short messages.
+- **Reports:** period form (day or month, Kuwait calendar), revenue and profit table with totals and the server notes, open refunds with age, supplier reconciliation, and a link to the postings CSV.
+- **Pending owner:** the wording and the flow of these action screens, how a Finance user is told that the amount is above the threshold, and the proof image handling beyond the file picker.
+- **Bug found by the new tests:** `showKwd` printed negative amounts as `0.-300 KWD`; it now prints `-0.300 KWD`. Refunds and expenses are negative in the reports, so this would have shown on every refund line.
+- **Layout fix:** five navigation buttons overflowed a 360 px phone and shifted the catalog form; the bar now wraps.
+
+**Evidence:** storefront unit tests 131 (was 121): list, request in fils with a generated key, no amount for a shortage, bad amount refused before sending, Finance approval after a step-up, Owner approval only in its state, transfer record, proof as base64, report tables and CSV link, and a 403 message. Browser tests on a fresh database with the seeded staff session: 22 passed and 2 skipped (mobile-only), including two new tests with accessibility checks on the reports and refunds screens. oxlint, tsc and Prettier clean; the customer bundle stays at 73.1 KiB gzip. Note for local runs: after rebuilding the API, restart the `app` container, because `up -d` keeps the old process.
+
+**Mutation checks (2 of 2 killed, 1 equivalent):** removing the sign from `showKwd`, and sending the Finance approval to the Owner route. Changing how the shortage amount is left out produced the same request and is not counted.
