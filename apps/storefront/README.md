@@ -65,3 +65,16 @@ docker compose -p $P --profile tools --profile app --profile web --profile e2e d
 - **Accessibility:** axe checks with the WCAG 2.0–2.2 A and AA rules.
 - **Performance:** the `mobile` project throttles the CPU to 4× and the network to 1.6 Mbps with 150 ms latency, then checks LCP < 2.5 s, CLS < 0.1 and INP < 200 ms.
 - **Size budget:** `npm run budget` fails above 200 KiB of gzipped JavaScript.
+
+## Staff UI (Stage 9)
+
+The staff screens are a second bundle in this package: `staff.html`, `src/staff/` and `vite.staff.config.ts`. They build to `dist-staff/` and are served on port 5174 by the `staff-ui` service, so the customer bundle never contains staff code and the customer budget check does not include it.
+
+```sh
+docker compose --profile tools run --rm --no-deps web npm run build:staff
+docker compose --profile app --profile web up -d app storefront staff-ui
+```
+
+Open `http://localhost:5174/staff.html`. The page signs in with the staff login, password and authenticator code and keeps the session in the `__Host-store_staff` cookie. A change that needs a fresh code asks for one and then repeats the action. The styling is neutral by design.
+
+The browser tests also cover the staff screens. Seed a synthetic staff session with `node scripts/seed-e2e-customer.ts --synthetic <customer-token-file> <staff-token-file>` in the API tooling container and pass the file content to the `e2e` service as `E2E_STAFF_TOKEN`; without it the staff tests are skipped.

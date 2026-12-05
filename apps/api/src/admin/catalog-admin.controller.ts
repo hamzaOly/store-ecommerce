@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   NotFoundException,
@@ -189,5 +190,15 @@ export class CatalogAdminController {
       id(target),
       'ACTIVE',
     );
+  }
+
+  @Delete('products/:id')
+  eraseProduct(@Req() req: AuthorizedRequest, @Param('id') target: string) {
+    return this.catalog.eraseProduct(req.principal.userId, id(target));
+  }
+
+  @Delete('variants/:id')
+  eraseVariant(@Req() req: AuthorizedRequest, @Param('id') target: string) {
+    return this.catalog.eraseVariant(req.principal.userId, id(target));
   }
 }

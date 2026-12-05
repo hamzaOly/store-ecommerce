@@ -5369,3 +5369,132 @@ Status: requirement only; nothing is built for it in Stage 8.
 ### End-of-stage report
 
 Stage 8 delivers: limits for the money paths per actor and per network (S8.1), a pause on checkout for stock hoarding (S8.2), bounded supplier routes, the route inventory test and the finding that no callback route exists (S8.3), the session network fingerprint, the staff step-up after a network change and the session caps with one migration `20261203140000_session_network` (S8.4), the hold state shown on a late message mark and on the instructions (S8.5), the XML function test (S8.6) and this review (S8.7). Stage 8 acceptance and the merge stay with the owner; Stage 9 has not been started.
+
+## Stage 9 plan — staff UI — 2026-12-03
+
+Branch `stage-9/staff-ui`, cut from `main` after PR #13. Authorization: owner-approved by H (2026-12-03), approve-all for Stage 9 on this branch; no merge, no `main` change, Stage 10 not started. Values that are not decided by the owner are synthetic and marked "pending owner". Visual styling stays neutral (design pause): the approved storefront DESIGN.md applies to `apps/storefront` only.
+
+### Scope of this branch
+
+The stage-plan row for Stage 9 is wide (supplier and warehouse operations UI, source-aware groups, shipments, tracking, structured delivery reports, role matrix, refund authorization). This branch delivers the owner requirement first, then the Finance and Sales screens that the earlier stages left as API only. Items that need schema or owner decisions are listed as deferred, not silently dropped.
+
+| Part | Content | Status |
+|---|---|---|
+| S9.1 | API: erase or archive for products and variants (new migration, new routes, audit) | planned |
+| S9.2 | New app `apps/staff` (separate bundle and port), staff sign-in with the second factor, session and permission aware navigation, compose services | planned |
+| S9.3 | Catalog screens: list, create, edit, variants, price, archive, restore, delete | planned |
+| S9.4 | Immediate storefront update proven by a browser test | planned |
+| S9.5 | Finance inbox and payment verification screens, Sales queue screen (use the Stage 6 and 7 routes) | planned |
+| S9.6 | Security events and exceptions screen (read only) | planned |
+| S9.7 | Security review of the branch against `main`, end-of-stage report, pull request | planned |
+
+**Deferred, not in this branch:** supplier and warehouse operations screens beyond what exists as API, shipments, tracking and structured carrier reports (need a carrier decision and new tables), refund authorization screens (Stage 10 lifecycle), the role matrix test across every screen (done for the screens built here only). Each needs an owner decision or a later stage.
+
+### Owner requirement and how it is met
+
+Staff can add, edit and delete products and items; on Save the customer storefront shows the change with no refresh of the staff page, no storefront rebuild and no restart.
+
+**Delete rule (S9.1):** the route first tries a real delete inside a savepoint. Every table that references a product or a variant (order items, cart items, prices, stock rows, images, costs, supplier offers) keeps a `RESTRICT` foreign key, so the database itself refuses the delete when the item was ever used; the route then archives the item instead and answers `ARCHIVED`. An unused item answers `DELETED`. The store application role gets `DELETE` on `products` and `product_variants` only; nothing else gains a delete grant. Old orders, reservations and price history are never touched. The audit row records which of the two happened.
+
+**"Immediately", precisely:** the API answers every request with `Cache-Control: no-store`, and the storefront keeps no client cache (every page load calls the API). There is therefore no cache to invalidate; the guarantee is "the next storefront request reads the committed row". It is tested in two layers: a database test (create, edit, archive, delete, then read through the public catalog service) and a Playwright test that signs in as staff, saves a change in the staff UI, and reloads nothing on the staff side while a second browser page on the storefront reads the new name, price and availability. If a cache is ever added to the catalog routes, this test must fail until Save invalidates it; the plan names the invalidation point as the catalog admin service write path.
+
+### Synthetic values, pending owner
+
+| Item | Synthetic value used | Status |
+|---|---|---|
+| Staff screen language | English labels with Arabic data fields shown as stored; full Arabic and RTL staff UI later | pending owner |
+| Home page banner text | not built here | pending owner |
+| Real limits | the Stage 8 synthetic limits stay | pending owner |
+| Real Finance and Sales numbers, emails, wallet names and payee details | none used | pending owner |
+
+## S9.1 — Erase or archive for products and variants — 2026-12-03
+
+Adopted by Claude, owner-approved by H (2026-12-03). Implements the delete rule of the Stage 9 plan.
+
+**Built:** migration `20261203150000_catalog_erase` (`GRANT DELETE ON products, product_variants TO store_app`, nothing else), `DELETE /staff/catalog/products/:id` and `DELETE /staff/catalog/variants/:id` behind the existing `catalog:edit` permission, session guard and origin guard. The service locks the row, tries the delete inside a savepoint and, when a `RESTRICT` foreign key refuses it (PostgreSQL code 23001 or 23503), rolls back to the savepoint and archives the item (a product archive also archives its active variants). The answer is `{ "outcome": "DELETED" }` or `{ "outcome": "ARCHIVED" }`. The audit row says `erase` or `archive` with the reason `in_use`.
+
+**Why the database decides:** the list of tables that make an item "used" is not repeated in code. Orders, reservations, carts, prices, stock rows, images, costs and supplier offers all keep their `RESTRICT` keys, so a table added later protects itself.
+
+| # | Check | Result |
+|---|---|---|
+| T1 | An unused product and its variant are deleted, both rows are gone, the audit shows `create` then `erase`, a second delete answers 404 | Pass |
+| T2 | A product whose variant has a price is archived with its variant, rows stay, audit shows `archive`; a repeat delete stays `ARCHIVED` | Pass |
+| T3 | An unused variant is deleted; a variant in a cart is archived; unknown and malformed ids answer 404 | Pass |
+| T4 | The two new routes answer 401 without a session and 403 for Finance, Sales, warehouse, product management and a user without a role | Pass |
+| T5 | The route inventory lists both routes as reviewed unbucketed write routes (staff catalog routes are not money paths) | Pass |
+| T6 | The old privilege test that expected a denied delete on products now expects denied deletes on images, prices, categories and inventory | Pass |
+
+**Mutation checks:** M1 treat every database error as not in use (delete never falls back to archive): killed by T2 and T3. M2 archive a used product without its variants: killed by T2. M3 skip the variant delete before the product delete: killed by T1.
+
+**Gates (disposable database):** Prettier, oxlint `--deny-warnings`, `tsc`, `nest build`, `db:verify-migrations` clean; unit 156 passed; database suite green after the privilege test update (catalog-inventory 26 passed, catalog-admin and route inventory 21 passed).
+
+**Limit:** product images are not erased with the product. A product that has images is archived, never deleted, until the image store gets a delete path (Stage 13). Deleting product images from the staff UI is not part of this unit.
+
+## S9.2 to S9.4 — Staff app, catalog screens and the immediate update proof — 2026-12-03
+
+Adopted by Claude, owner-approved by H (2026-12-03). The three parts were built and tested together because the browser test needs all of them; they are recorded separately below.
+
+**Deviation from the plan (S9.2):** the plan said "new app `apps/staff`". A new package would need a new dependency install and lock file. The staff screens are instead a second build target inside the storefront package: `staff.html`, `src/staff/`, `vite.staff.config.ts`, output `dist-staff/`, served on port 5174 by a new `staff-ui` compose service that shares the storefront network namespace. The customer build has its own entry only, and a check of the customer bundle found no staff text. No dependency was added. The compose `app` service now allows the origins of port 5174.
+
+**S9.2 built:** sign in with login, password and authenticator code; session check on load; sign out; a step-up prompt that repeats the action after a fresh code (the API answers `step_up_required`); every unsafe request is sent as JSON (the origin guard requires it, found by the first browser run, where a delete without a body failed). Styling is neutral.
+
+**S9.3 built:** product list with search, status filter and paging; create and edit a product (slug is fixed after creation); add, edit attributes, archive, restore and delete an item; set a price in KWD (up to three decimals, whole fils only, converted by a tested helper); archive, restore and delete a product with a second confirming click. Delete shows the real outcome ("archived instead" when the item is used). Not built: product images (limit recorded in S9.1), category management screens, fulfillment mode change after creation (the API refuses it when stock or offers exist).
+
+**S9.4 proof of "immediately":** the browser test signs in as staff (synthetic owner session from `db:seed-e2e`), creates a product, adds an item, sets a price, and reads the storefront product page and the public API in a second browser context; then it renames the product and changes the price in the staff screen and reads the storefront again, with no reload of the staff page (a marker on the page survives) and no storefront rebuild; then it deletes a used product and the storefront answers 404, and deletes an unused product and it disappears from the staff list and the storefront. The API sends `Cache-Control: no-store` and the storefront has no client cache, so no cache is invalidated; the test is the guard if one is added later.
+
+| # | Check | Result |
+|---|---|---|
+| T1 | Helpers: KWD text to fils (valid, zero, four decimals, negative, exponent, empty) and back; attribute lines | Pass |
+| T2 | Sign in sends login, password, code with the cookie option; a failed sign in shows one generic message | Pass |
+| T3 | The item screen shows the current price; a price change that needs a fresh code asks for it, then repeats once with the same amount; a bad price is refused without a call | Pass |
+| T4 | Delete needs a second click, reports an archive instead of a delete, returns to the list after a real delete, and sends JSON for a body-less delete | Pass |
+| T5 | Browser: the save-then-read test above, the unused product test and a visitor without a session (sign in form only, no accessibility violations) on mobile and desktop | 6 passed |
+| T6 | The synthetic staff seed writes an owner session with mode 0600 and a hash-only token | Pass |
+| T7 | Whole browser suite (customer and staff) | 18 passed, 2 mobile-only skips |
+
+**Gates (disposable database):** Prettier, oxlint `--deny-warnings`, `tsc`, both builds, customer budget (73.1 KiB of 200 KiB); storefront unit 119 passed; API unit 156 passed; API database 55 files, 740 passed, 1 skipped; `db:verify-migrations` OK.
+
+**Limit:** the browser test uses a seeded staff session, not the sign in form with a real authenticator code (the sign in route is covered by the existing database tests and the form by unit tests). A real code needs a staff account with an enrolled secret; it is left for the owner's manual run.
+
+## S9.5 and S9.6 — Finance and Sales screens, security events — 2026-12-03
+
+Adopted by Claude, owner-approved by H (2026-12-03).
+
+**S9.5 built (read only):** staff navigation with Catalog, Finance inbox and Sales queue. The two order screens list orders (paging, 20 per page), open one order and show its status fields, stock hold state, total and lines. They use the existing Stage 6 and 7 routes; the server decides access, and a role without the permission sees a plain "no permission" message (T2). Every request from these screens is a GET (T1).
+
+**Not built, decision for H:** the action screens (confirm the WhatsApp message receipt, record a verified credit with an evidence image, cancel for a mismatch, mark instructions sent, Sales release and delivery). They move money state and carry customer-facing and Finance wording, so they are left for the owner's review of the wording and the evidence flow instead of being invented here. The routes already exist and are tested; the screens are pure client work.
+
+**S9.6 deferred to Stage 12:** the staff screen for security events needs a new read privilege on `security_events` (the application role can only insert today) and a decision about which fields staff may see (user ids, reasons, network values). That is the audit access and reporting work of Stage 12, so no privilege was added here.
+
+| # | Check | Result |
+|---|---|---|
+| T1 | The Finance inbox lists an order, opens it and shows lines, hold state and total; no non-GET request is made | Pass |
+| T2 | A 403 from the Sales queue shows "You do not have permission" | Pass |
+| T3 | Whole browser suite after the navigation change | 18 passed, 2 mobile-only skips |
+
+**Gates:** Prettier, oxlint `--deny-warnings`, `tsc`, both builds, customer budget 73.1 KiB; storefront unit 121 passed.
+
+## S9.7 — Security review of the Stage 9 diff and end-of-stage report — 2026-12-03
+
+Adopted by Claude, owner-approved by H (2026-12-03). Read-only review of the whole diff against `origin/main` (35 files). Result: **no high-confidence finding and no open Critical or High item.**
+
+| Area | What was checked | Result |
+|---|---|---|
+| Delete authority | The two new DELETE routes sit under the class-level session guard, permission guard and `catalog:edit`; the origin guard applies to DELETE and demands a JSON body type; the migration grants `DELETE` on `products` and `product_variants` only, and a database test proves every other delete stays denied | Clean |
+| Data loss | Every foreign key to `products` and `product_variants` is `RESTRICT` (nine checked, no cascade), so a used item cannot be erased; the service falls back to archive and writes the audit row; audit rows have no key to the deleted row and survive | Clean |
+| SQL | All new queries are parameterized template queries; no string building | Clean |
+| Staff UI | No `dangerouslySetInnerHTML`, no `innerHTML`, no `eval`, no browser storage; the session stays in the HttpOnly `__Host-` cookie that scripts cannot read; ids are URL-encoded; all text from the server is rendered by React escaping; the sign in form shows one generic failure message and the server keeps its own limits | Clean |
+| Separation | The staff bundle is a separate build output on a separate port; the customer bundle contains no staff text (checked) and the customer budget is unchanged at 73.1 KiB; port 5174 is published on 127.0.0.1 only | Clean |
+| Local seed | The staff session seed runs only with `--synthetic`, writes the token with mode 0600 and stores only its hash; its credential row holds a placeholder hash that no password can match, so the account cannot sign in with a password; it is a local test tool and must never run against a real database | Observation |
+
+**Observation:** the allowed origins for port 5174 were added to the compose development environment only; a hosted environment needs its own staff origin (Stage 14).
+
+**Evidence (disposable database):** API unit 156 passed; API database 55 files, 740 passed, 1 skipped; storefront unit 121 passed; browser suite 18 passed, 2 mobile-only skips (customer and staff, both viewports, accessibility checks on the staff sign in page); Prettier, oxlint `--deny-warnings`, `tsc`, `nest build`, both web builds, `db:verify-migrations` clean; `verify_docs.py` default, `--scan-arabic` and `--self-test` pass. Mutation checks on erase or archive (S9.1): three mutations, all killed.
+
+**Pending for H (not decided by Claude):** the wording and flow of the Finance and Sales action screens (confirm receipt, verify credit with evidence, cancel for mismatch, release and delivery); staff screen language (English labels now, Arabic and RTL later); product images in the staff UI; the staff security events screen (Stage 12 access rules); a real authenticator-code sign in run by hand; the visual design of the staff screens (design pause); everything listed as pending at the end of Stage 8.
+
+**Deferred beyond this branch:** supplier and warehouse operations screens, shipments, tracking and structured carrier reports (carrier decision and tables), refund authorization screens (Stage 10), a role matrix test over every future screen.
+
+### End-of-stage report
+
+Stage 9 on this branch delivers: erase-or-archive for products and items with one grant-only migration (S9.1); a staff app as a separate bundle with sign in, step-up and neutral styling (S9.2); catalog screens to add, edit, price, archive, restore and delete (S9.3); a browser test that proves a Save shows on the storefront with no refresh and no build (S9.4); read-only Finance and Sales order screens (S9.5); this review (S9.7). S9.6 is deferred to Stage 12. Stage 9 acceptance and the merge stay with the owner; Stage 10 has not been started.

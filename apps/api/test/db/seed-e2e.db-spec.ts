@@ -1,9 +1,10 @@
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import pg from 'pg';
 import { seedE2eCustomer } from '../../scripts/seed-e2e-customer.ts';
+import { seedE2eStaff } from '../../scripts/seed-e2e-staff.ts';
 
 describe('local test seed (db)', () => {
   const db = new pg.Client({
@@ -165,5 +166,27 @@ describe('local test seed (db)', () => {
     const mode = statSync(file).mode & 0o777;
     expect(mode).toBe(0o600);
     expect(readFileSync(file, 'utf8')).toMatch(/^[A-Za-z0-9_-]{43}$/);
+  });
+
+  it('writes a staff owner session that opens a staff route, and nothing else', async () => {
+    await db.query('BEGIN');
+    try {
+      await seedE2eStaff(db, file);
+      const token = readFileSync(file, 'utf8');
+      expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+      expect(statSync(file).mode & 0o777).toBe(0o600);
+      const hash = createHash('sha256').update(token).digest();
+      const row = await db.query<{ family: string; audience: string }>(
+        `SELECT r.family::text AS family, s.audience::text AS audience
+           FROM app.user_sessions s
+           JOIN app.user_roles ur ON ur.user_id = s.user_id
+           JOIN app.roles r ON r.id = ur.role_id
+          WHERE s.token_hash = $1`,
+        [hash],
+      );
+      expect(row.rows).toEqual([{ family: 'STORE_OWNER', audience: 'STAFF' }]);
+    } finally {
+      await db.query('ROLLBACK');
+    }
   });
 });
