@@ -5662,3 +5662,19 @@ Answers of the owner to the questions raised before Stage 11. They are recorded 
 - **Values and wording:** discount values, quotas and customer-facing texts, including the coupon entry on the storefront, are decided after launch.
 - Not changed by this record: the Stage 0 documents (`requirements.md` row R10 and the Stage 11 row of `stage-plan.md`) still describe Stage 11 as planned. Any change to them needs a separate decision of the owner.
 - **Stage 11 is not authorized and has not been started.**
+
+## Owner decisions — Stage 12 scope and access — 2026-12-05
+
+Decisions of the owner for Stage 12 (audit governance, staff access and reports). They are recorded as given and are not implemented. "Admin" means the Store Owner role; there is no separate Admin role.
+
+1. **Retention:** two years for now, for development, then archive. The final period is set after a legal review in Kuwait before launch (Stage 14).
+2. **Who reads the audit log and the security events:** the Store Owner only. Finance sees its own financial events only (payment and refund).
+3. **Refund list:** Sales is not allowed to read the refund list. Sales sees only that an order was refunded, with no amounts and no payment details.
+4. **Export:** CSV. Only the Store Owner exports, and every export is written to the audit log.
+5. **Personal data (phone, email, address):** partly masked in the audit log and shown in full to the Store Owner only. Secrets are never allowed to be written at all.
+6. **Shipments and carrier reports:** outside Stage 12. They go to the after-launch list (v2).
+7. **Screen:** follows `DESIGN.md`; the owner reviews it in S12.6.
+
+Not changed by this record: the audit log today has an append-only rule for updates only, and the database rejects a fixed list of secret keys but does not mask personal data. Both are work for Stage 12. The Stage 0 documents are not changed.
+
+**Stage 12 is not authorized and has not been started.**
