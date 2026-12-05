@@ -5,6 +5,7 @@ import {
   OnModuleDestroy,
   OnModuleInit,
 } from '@nestjs/common';
+import { scrubDetails } from '../audit/mask.js';
 import { runAsActor } from '../database/actor-context.js';
 import { PrismaService } from '../database/prisma.service.js';
 
@@ -104,7 +105,7 @@ export class HoldReleaseService implements OnModuleInit, OnModuleDestroy {
         await tx.$executeRaw`
           INSERT INTO app.audit_logs (actor_kind, actor_id, entity_type, entity_id, action, result, correlation_id, details)
           VALUES ('SERVICE', NULL, 'order', ${orderId}::uuid, 'hold.released', 'SUCCEEDED', ${randomUUID()}::uuid,
-                  ${JSON.stringify({ reason })}::jsonb)`;
+                  ${JSON.stringify(scrubDetails({ reason }))}::jsonb)`;
       }
       return due.map((d) => ({
         reservationId: d.reservationId,
