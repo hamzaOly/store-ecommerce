@@ -103,6 +103,54 @@ export type RefundStatus =
   | 'UNKNOWN'
   | 'FAILED';
 
+export type AuditItem = {
+  id: string;
+  occurredAt: string;
+  actorKind: string;
+  actorId: string | null;
+  entityType: string;
+  entityId: string;
+  action: string;
+  result: string;
+  correlationId: string;
+  details: Record<string, unknown>;
+};
+
+export type SecurityItem = {
+  id: string;
+  occurredAt: string;
+  eventType: string;
+  severity: string;
+  subjectUserId: string | null;
+  networkRecorded: boolean;
+  correlationId: string;
+  details: Record<string, unknown>;
+};
+
+export type Paged<T> = {
+  items: T[];
+  limit: number;
+  offset: number;
+  hasMore: boolean;
+};
+
+export type Filter = Record<string, string>;
+
+export const AUDIT_PAGE = 25;
+
+function queryOf(filter: Filter, offset: number): string {
+  const params = new URLSearchParams({
+    limit: String(AUDIT_PAGE),
+    offset: String(offset),
+  });
+  for (const [key, value] of Object.entries(filter)) {
+    if (value !== '') {
+      params.set(key, value);
+    }
+  }
+  return params.toString();
+}
+
 export type Refund = {
   id: string;
   orderReference: string;
@@ -400,6 +448,36 @@ export const staffApi = {
       undefined,
       signal,
     ),
+  permissions: (signal?: AbortSignal) =>
+    call<{ permissions: string[] }>(
+      'GET',
+      '/me/permissions',
+      undefined,
+      signal,
+    ),
+  auditLogs: (filter: Filter, offset: number, signal?: AbortSignal) =>
+    call<Paged<AuditItem>>(
+      'GET',
+      `/audit-logs?${queryOf(filter, offset)}`,
+      undefined,
+      signal,
+    ),
+  securityEvents: (filter: Filter, offset: number, signal?: AbortSignal) =>
+    call<Paged<SecurityItem>>(
+      'GET',
+      `/security-events?${queryOf(filter, offset)}`,
+      undefined,
+      signal,
+    ),
+  auditCsvUrl: (filter: Filter) => {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(filter)) {
+      if (value !== '') {
+        params.set(key, value);
+      }
+    }
+    return `/api/staff/audit-logs.csv?${params.toString()}`;
+  },
   postingsUrl: (from: string, to: string) =>
     `/api/staff/reports/postings.csv?${new URLSearchParams({ from, to }).toString()}`,
 };

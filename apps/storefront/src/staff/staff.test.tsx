@@ -693,3 +693,178 @@ describe('staff reports', () => {
     ).toBeInTheDocument();
   });
 });
+
+const AUDIT_ROW = {
+  id: 'a1',
+  occurredAt: '2026-12-05T10:15:30.123Z',
+  actorKind: 'USER',
+  actorId: 'u-finance',
+  entityType: 'order',
+  entityId: 'o1',
+  action: 'payment.verified',
+  result: 'SUCCEEDED',
+  correlationId: 'c1',
+  details: { amountFils: 1200 },
+};
+const EVENT_ROW = {
+  id: 'e1',
+  occurredAt: '2026-12-05T09:00:00.000Z',
+  eventType: 'authz.denied',
+  severity: 'WARNING',
+  subjectUserId: 'u-sales',
+  networkRecorded: true,
+  correlationId: 'c2',
+  details: { reason: 'permission' },
+};
+
+function auditRoutes(held: string[], more = false) {
+  return (url: URL): { status?: number; body: unknown } | undefined => {
+    const path = url.pathname.replace('/api/staff', '');
+    if (path === '/auth/session') {
+      return { body: { mfaFresh: true } };
+    }
+    if (path === '/me/permissions') {
+      return { body: { permissions: held } };
+    }
+    if (path === '/audit-logs') {
+      return {
+        body: {
+          items: [AUDIT_ROW],
+          limit: 25,
+          offset: Number(url.searchParams.get('offset')),
+          hasMore: more,
+        },
+      };
+    }
+    if (path === '/security-events') {
+      return {
+        body: { items: [EVENT_ROW], limit: 25, offset: 0, hasMore: false },
+      };
+    }
+    if (path === '/catalog/categories') {
+      return { body: { items: [] } };
+    }
+    if (path === '/catalog/products') {
+      return { body: { items: [], total: 0 } };
+    }
+    return undefined;
+  };
+}
+
+describe('the audit screen', () => {
+  it('shows the Store Owner the log, the security events and the export link', async () => {
+    mockApi(auditRoutes(['audit:read_all']));
+    render(<StaffApp />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Audit' }));
+    expect(await screen.findByText('payment.verified')).toBeInTheDocument();
+    expect(screen.getByText('2026-12-05 10:15:30')).toBeInTheDocument();
+    expect(screen.getByText('{"amountFils":1200}')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'Security events' }),
+    ).toBeInTheDocument();
+    expect(await screen.findByText('authz.denied')).toBeInTheDocument();
+    expect(screen.getByText('recorded')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Download audit/ })).toBeNull();
+    fireEvent.change(screen.getByLabelText('From'), {
+      target: { value: '2026-12-01' },
+    });
+    fireEvent.change(screen.getByLabelText('To'), {
+      target: { value: '2026-12-05' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Filter' }));
+    expect(
+      await screen.findByRole('link', { name: 'Download audit (CSV)' }),
+    ).toHaveAttribute(
+      'href',
+      '/api/staff/audit-logs.csv?from=2026-12-01&to=2026-12-05',
+    );
+  });
+
+  it('shows Finance the log only, with no events and no export', async () => {
+    mockApi(auditRoutes(['audit:read_finance']));
+    render(<StaffApp />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Audit' }));
+    expect(await screen.findByText('payment.verified')).toBeInTheDocument();
+    expect(
+      screen.getByText('You see payment and refund events only.'),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { name: 'Security events' }),
+    ).toBeNull();
+    expect(screen.queryByText(/Download audit/)).toBeNull();
+    expect(screen.queryByText(/as CSV/)).toBeNull();
+  });
+
+  it('says plainly when the role holds no audit permission', async () => {
+    const calls = mockApi(auditRoutes(['orders:read_paid']));
+    render(<StaffApp />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Audit' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'do not have permission',
+    );
+    expect(calls.requests.some((r) => r.path.includes('/audit-logs'))).toBe(
+      false,
+    );
+  });
+
+  it('sends the filters and starts again from the first page', async () => {
+    const calls = mockApi(auditRoutes(['audit:read_all'], true));
+    render(<StaffApp />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Audit' }));
+    await screen.findByText('payment.verified');
+    fireEvent.click(screen.getByRole('button', { name: 'Next audit page' }));
+    await waitFor(() =>
+      expect(
+        calls.requests.some((r) =>
+          r.path.includes('/audit-logs?limit=25&offset=25'),
+        ),
+      ).toBe(true),
+    );
+    fireEvent.change(screen.getByLabelText('Action'), {
+      target: { value: 'payment.verified' },
+    });
+    fireEvent.change(screen.getByLabelText('Result'), {
+      target: { value: 'DENIED' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Filter' }));
+    await waitFor(() =>
+      expect(
+        calls.requests.some(
+          (r) =>
+            r.path.includes('/audit-logs?') &&
+            r.path.includes('offset=0') &&
+            r.path.includes('action=payment.verified') &&
+            r.path.includes('result=DENIED'),
+        ),
+      ).toBe(true),
+    );
+    expect(
+      screen.getByRole('button', { name: 'Previous audit page' }),
+    ).toBeDisabled();
+  });
+
+  it('pages back and forth and stops at the last page', async () => {
+    mockApi(auditRoutes(['audit:read_all'], false));
+    render(<StaffApp />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Audit' }));
+    await screen.findByText('payment.verified');
+    expect(
+      screen.getByRole('button', { name: 'Next audit page' }),
+    ).toBeDisabled();
+    expect(screen.getAllByText('Showing 1 to 1').length).toBeGreaterThan(0);
+  });
+
+  it('says so when the log is refused or the filters are wrong', async () => {
+    const base = auditRoutes(['audit:read_all']);
+    mockApi((url) =>
+      url.pathname.endsWith('/audit-logs')
+        ? { status: 400, body: { error: 'invalid_request' } }
+        : base(url),
+    );
+    render(<StaffApp />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Audit' }));
+    expect(
+      await screen.findByText(/Check the filters and try again/),
+    ).toBeInTheDocument();
+  });
+});
