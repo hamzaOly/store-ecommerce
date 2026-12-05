@@ -5698,7 +5698,7 @@ Branch `stage-12/audit-governance`, cut from `main` after PR #18 (`be6e626`). Au
 | S12.3 | Read routes for the audit log and security events (filter, paging) for the Store Owner; Finance reads payment and refund events only; one grant | tested, committed |
 | S12.4 | Personal data in audit details masked at write, one shared helper, a test that no raw phone, email or address is stored | tested, committed |
 | S12.5 | CSV export for the Store Owner only, audited; Sales refused the refund list and shown only that an order was refunded | tested, committed |
-| S12.6 | Staff screen for the audit log and security events, neutral styling, owner review of the look | planned |
+| S12.6 | Staff screen for the audit log and security events, neutral styling, owner review of the look | tested, committed |
 | S12.7 | Security review against `main`, end-of-stage report, pull request | planned |
 
 ### Adopted by Claude, pending owner review
@@ -5813,3 +5813,22 @@ Owner-delegated (2026-12-05) under the Stage 12 plan, following the owner's deci
 **Mutation checks (7 of 7 killed):** Sales allowed to list refunds; Sales given the full reply; Finance allowed to export; no cap on the export; the export not audited; the export accepting paging; the details cell not quoted.
 
 **Adopted by Claude, pending owner review:** refusing an over-large export instead of truncating it; the 10,000-row cap, the same as the postings export; Finance and Sales cannot export; the minimal reply for any caller without a refund read permission, not only Sales.
+
+### S12.6 staff audit screen — 2026-12-05
+
+Owner-delegated (2026-12-05) under the Stage 12 plan. A new "Audit" tab in the staff app. Structure and behaviour only, with the neutral styling of the other staff screens; the owner reviews the look. No API change and no migration.
+
+**Screen:**
+- The screen asks `GET /staff/me/permissions` first. Without `audit:read_all` or `audit:read_finance` it shows "You do not have permission to see the audit records." and calls no audit route.
+- Audit log: a filter form (From, To, Action, Entity type, Entity id, Actor id, Result), a table (time in UTC, actor, entity, action, result, details) and Previous and Next. Finance sees the hint "You see payment and refund events only."
+- Security events: shown only with `audit:read_all`, with its own filters (Event type, Severity) and paging. The network value is never shown, only whether one was recorded.
+- CSV: the link "Download audit (CSV)" appears only with `audit:read_all` and only when From and To are set; otherwise a hint says to set them. The link points to the export route, so the audit row of the export is written by the API.
+- A refused or malformed query shows a message; Retry reloads.
+
+**Evidence (tools container, fresh database, migrations 47 of 47):** storefront unit 138 passed (132 before plus 6: Store Owner sees both lists and the CSV link, Finance sees the log only with its hint and no link, a role without permission sees the refusal and no call is made, the filters reach the API, the CSV link needs both dates, a 403 shows the message); staff bundle and customer bundle 73.1 KiB gzip; oxlint, `tsc` and Prettier clean. Browser tests: 24 passed and 2 mobile-only skipped (22 and 2 before plus the audit test on desktop and mobile), with axe finding no violation on the new screen.
+
+**Mutation checks (8 of 8 killed):** the permission check removed; the CSV link shown to Finance; the link shown without dates; the events section shown to Finance; the network value displayed; the filters not sent; the paging not sent; the refusal message dropped.
+
+**Problems found and fixed on the way:** two pagers had the same accessible name, so each now has its own label; the browser test matched the label "To" inside "Actor id", so it now matches exactly; the first browser run failed mostly because the test stack had no demo catalog and the seeded staff session had passed its step-up window, so the stack was reseeded (not a product defect); the filter button click timed out on the phone layout, so the test submits the form with Enter.
+
+**Adopted by Claude, pending owner review:** times shown in UTC as `YYYY-MM-DD HH:MM:SS`; the CSV link needs both dates because the export requires them; the events section hidden rather than disabled for Finance; neutral styling kept.
