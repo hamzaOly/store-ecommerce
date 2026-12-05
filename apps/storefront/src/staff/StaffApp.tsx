@@ -2,12 +2,16 @@ import { useState } from 'react';
 import { StaffApiError, staffApi } from './api';
 import { CatalogScreen } from './CatalogScreen';
 import { OrdersScreen } from './OrdersScreen';
+import { RefundsScreen } from './RefundsScreen';
+import { ReportsScreen } from './ReportsScreen';
 import { SignIn } from './SignIn';
 import { useStaffLoad } from './useStaffLoad';
 
 export function StaffApp() {
   const [round, setRound] = useState(0);
-  const [tab, setTab] = useState<'catalog' | 'finance' | 'sales'>('catalog');
+  const [tab, setTab] = useState<
+    'catalog' | 'finance' | 'sales' | 'refunds' | 'reports'
+  >('catalog');
   const session = useStaffLoad(
     (signal) => staffApi.session(signal),
     `session:${round}`,
@@ -55,6 +59,8 @@ export function StaffApp() {
             ['catalog', 'Catalog'],
             ['finance', 'Finance inbox'],
             ['sales', 'Sales queue'],
+            ['refunds', 'Refunds'],
+            ['reports', 'Reports'],
           ] as const
         ).map(([id, label]) => (
           <button
@@ -71,6 +77,8 @@ export function StaffApp() {
         {tab === 'catalog' ? <CatalogScreen /> : null}
         {tab === 'finance' ? <OrdersScreen kind="finance" /> : null}
         {tab === 'sales' ? <OrdersScreen kind="sales" /> : null}
+        {tab === 'refunds' ? <RefundsScreen /> : null}
+        {tab === 'reports' ? <ReportsScreen /> : null}
       </main>
     </>
   );

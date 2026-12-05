@@ -13,6 +13,8 @@ import { PaymentsModule } from './payments/payments.module.js';
 import { PoliciesModule } from './policies/policies.module.js';
 import { ProcurementModule } from './procurement/procurement.module.js';
 import { RateLimitModule } from './ratelimit/rate-limit.module.js';
+import { RefundsModule } from './refunds/refunds.module.js';
+import { ReportsModule } from './reports/reports.module.js';
 import { StaffModule } from './staff/staff.module.js';
 
 @Module({
@@ -30,6 +32,8 @@ import { StaffModule } from './staff/staff.module.js';
     ProcurementModule,
     PoliciesModule,
     PaymentsModule,
+    RefundsModule,
+    ReportsModule,
     HoldsModule,
   ],
   controllers: [HealthController],

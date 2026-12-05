@@ -5498,3 +5498,147 @@ Adopted by Claude, owner-approved by H (2026-12-03). Read-only review of the who
 ### End-of-stage report
 
 Stage 9 on this branch delivers: erase-or-archive for products and items with one grant-only migration (S9.1); a staff app as a separate bundle with sign in, step-up and neutral styling (S9.2); catalog screens to add, edit, price, archive, restore and delete (S9.3); a browser test that proves a Save shows on the storefront with no refresh and no build (S9.4); read-only Finance and Sales order screens (S9.5); this review (S9.7). S9.6 is deferred to Stage 12. Stage 9 acceptance and the merge stay with the owner; Stage 10 has not been started.
+
+## Stage 10 plan — refunds and reports — 2026-12-05
+
+Branch `stage-10/refunds-reports`, cut from `main` after PR #14. Authorization: owner-approved by H (2026-12-05), approve-all for Stage 10 on this branch with the split below; no merge, no `main` change, Stage 11 not started. Values the owner has not decided are synthetic and marked "pending owner". Money amounts and the reservation rules are not changed by this stage.
+
+### What already exists
+
+The Stage 2 migrations `20261129220000_refunds` and `20261129230000_ledger` already enforce, in the database: refund requests capped by verified credits, Finance approval by someone other than the requester, Store Owner approval above the threshold (always when no policy is active), execution transitions with a unique outbound reference and proof for completion, immutable postings, and automatic `CUSTOMER_RECEIPT` and `CUSTOMER_REFUND` postings. There is no route, service or screen for refunds, no payment status after a refund, and no report.
+
+### Parts
+
+| Part | Content | Status |
+|---|---|---|
+| S10.1 | Refund routes: request, list, Finance approval, Owner approval, execution with proof, refund policy (threshold) route; audit, idempotent request key, step-up | planned |
+| S10.2 | Payment status after a refund derived by the database (`PARTIAL_REFUND`, `REFUNDED`, excess settled) | planned |
+| S10.3 | SR-L1 and SR-L2: system-computed shortage amount and a refund destination check against the paying wallet | planned |
+| S10.4 | Reports: revenue and profit from postings, supplier cost reconciliation, accounting export | planned |
+| S10.5 | Staff screens for refunds and the reports, neutral styling | planned |
+| S10.6 | Security review against `main`, end-of-stage report, pull request | planned |
+
+### Adopted by Claude, pending owner review
+
+- The refund threshold stays unset. With no active policy every refund needs Owner approval (the existing database rule); the route only lets the Store Owner create a policy row. Nothing is seeded except synthetic demo values marked "pending owner".
+- `CANCELLED` stays final. The question of `CANCELLED` to `CLOSED` after a refund is left to the owner.
+- Legal refund deadlines (G2) are not coded; the report lists open refunds by age so the owner can apply a deadline later.
+- Accounting categories and the export format are synthetic: one CSV with posting kind, amount in fils and the order reference, marked "pending owner".
+
+### Test method
+
+Every part: unit, database, e2e where a screen exists, lint, type check, Prettier and `verify_docs.py` in all three modes, each on a fresh disposable database. Negative controls and mutation checks for every new trigger. The e2e uses synthetic staff sessions; no real numbers, wallets or payee details appear in any file.
+
+### S10.1 refund routes — 2026-12-05
+
+Owner-approved by H (2026-12-05), approve-all for Stage 10. No migration: the Stage 2 database rules already decide who may request, approve and execute, so the routes only call them and map their errors.
+
+| Route | Permission | Notes |
+|---|---|---|
+| `POST /staff/orders/:reference/refunds` | `refunds:request` | `{ requestKey, amountFils, reason }`; 201 on create, 200 on replay of the same key, 409 `request_key_reused` when the key was used with other values |
+| `GET /staff/orders/:reference/refunds`, `GET /staff/refunds?status&limit&offset` | any refund permission | approvals and executions included; the payee is never returned |
+| `POST /staff/refunds/:id/finance-approval` | `refunds:approve` (step-up) | refused for the requester (`own_request`) and outside the right state (`wrong_state`) |
+| `POST /staff/refunds/:id/owner-approval` | `refunds:approve_large` (step-up) | only after Finance approval when the amount is above the threshold |
+| `POST /staff/refunds/:id/executions` | `refunds:execute` (step-up) | `TRANSFER_SENT` needs a wallet and an outbound reference, `VERIFIED_COMPLETE` needs a proof image, `FAILED` carries no reference; a reused reference answers `reference_reused` |
+| `GET /staff/refunds/:id/executions/:execution/proof` | `refunds:execute` | audited read of the proof image |
+| `GET`/`POST /staff/config/refund-policy` | `config:edit` | versioned threshold in fils; no policy means Owner approval for every refund (pending owner: the real threshold) |
+
+**Evidence:** `test/db/refund-routes.db-spec.ts` (11 tests: policy, idempotent request, credit cap and input checks, who may ask, Finance-only approval, Owner approval above the threshold, execution with proof and the posting, reused reference, capacity freed after a failure, lists, step-up) and `src/refunds/refunds.input.spec.ts` (3 tests). Full runs: API unit 159, API database 751 passed and 1 skipped, oxlint, tsc and Prettier clean. The new routes sit under the `finance_write` bucket, so the route inventory is unchanged. The test removes its own refund rows and policies at the end, because the older refund tests expect a database with no policy.
+
+**Mutation checks (3 of 3 killed):** dropping the stored proof key, sending the Owner approval as a Finance approval, and breaking the mapping of the credit cap error each fail at least one test.
+
+**Not changed:** payment status after a refund (S10.2), the shortage amount and the destination check (S10.3).
+
+### S10.2 payment status after a refund — 2026-12-05
+
+Owner-approved by H (2026-12-05). One migration `20261205100000_refund_payment_status` adds an after-insert trigger on `refund_executions`. It acts only on `VERIFIED_COMPLETE` and recomputes the order payment status from the verified credits and the completed refunds of that order (the order row is locked first). The trigger runs at trigger depth 2, so the existing guards that stop direct payment status changes stay in force.
+
+| Situation after the refund | Payment status |
+|---|---|
+| completed refunds cover all credits | `REFUNDED` |
+| order is `CANCELLED` and credits remain | `PARTIAL_REFUND` |
+| credits minus refunds equal the order price (the excess was returned) | `PAID_VERIFIED` |
+| credits minus refunds still exceed the price | `OVERPAID` |
+| credits minus refunds fall below the price | `PARTIAL_REFUND` |
+
+A transfer that is only sent, unknown or failed changes nothing; only a verified complete refund does. `CANCELLED` stays final (CANCELLED to CLOSED is left to the owner).
+
+**Evidence:** `test/db/refund-status.db-spec.ts` (6 tests: full, partial then full, overpayment settled, unverified refunds ignored, cancelled order, cancelled overpaid order). Fresh database runs: API unit 159, API database 757 passed and 1 skipped, oxlint, tsc, Prettier clean. `npm run db:check` still reports only the older `supplier_offer_costs.valid_until` difference noted in S8.4.
+
+**Mutation checks (2 of 2 killed):** replacing the full-refund comparison by a strict one fails three tests; removing the cancelled-order branch first survived and led to the sixth test, which now fails without it.
+
+**Known limit, pending owner:** a new credit verified after a refund recomputes the status from credits only (the Stage 7 trigger is unchanged, as it concerns money received). Such a late payment after a full refund needs the owner's rule and is not handled here.
+
+### S10.3 shortage amount and refund destination — 2026-12-05
+
+Owner-approved by H (2026-12-05). Closes SR-L1 and the wallet part of SR-L2 from the Stage 2 review. One migration `20261205110000_refund_destination`.
+
+- **SR-L1 (Q07):** for the reason `SUPPLIER_SHORTAGE` the request carries no amount; the route computes it from the supplier failures of the order (affected quantity times the unit price kept in the order snapshot) minus earlier non-failed shortage requests of the same order, under the order row lock. It answers 409 `no_shortage` when nothing is left. A caller amount for this reason is refused (400). The credit cap in the database still applies. The computation lives in the route, not in a trigger, because the Stage 2 tests insert shortage requests with arbitrary amounts; a caller that bypasses the route is not an application path.
+- **SR-L2 (destination):** a database trigger refuses a refund execution that names a wallet the customer did not pay with, unless the Store Owner approved the request (`refund_executions_destination`, 409 `destination_not_paying_wallet`). With no threshold set every refund has an Owner approval, so the rule only bites once the owner sets a threshold. Pending owner: whether a different destination below the threshold needs its own Owner step, and the verified-phone confirmation of SR-L2, which needs a customer flow and is left out.
+- **Not done:** returned or replaced stock, and any partial resolution of a failure by an alternative (no schema).
+
+**Evidence:** `test/db/refund-shortage.db-spec.ts` (5 tests: computed amount and repeat refusal, idempotent key, who may ask, paying wallet only, another wallet with the Owner approval) and the updated `refund-routes.db-spec.ts`; `refunds.input.spec.ts` gained a shortage case. Fresh database: API unit 160, API database 762 passed and 1 skipped, oxlint, tsc and Prettier clean. A second run on a database that already held test data failed unrelated configuration tests, which is why every gate runs on a freshly reset database.
+
+**Mutation checks (2 of 2 killed):** computing the shortage without the earlier requests, and swapping the Owner exemption in the destination trigger for a Finance approval.
+
+### S10.4 reports and the postings export — 2026-12-05
+
+Owner-approved by H (2026-12-05). No migration; the reports only read. All four routes need `costs:read` (Finance and the Store Owner), answer with `Cache-Control: no-store` like every API route, and are not rate limited because they are reads.
+
+| Route | Content |
+|---|---|
+| `GET /staff/reports/revenue?from&to&unit=day\|month` | per period: receipts, refunds, expenses (negative amounts from the immutable postings), confirmed supplier cost (accepted quantity times the confirmed unit cost) and profit = receipts + refunds + expenses − supplier cost; totals; periods follow the Asia/Kuwait calendar; window below 366 days |
+| `GET /staff/reports/suppliers` | per supplier: purchase orders, ordered, confirmed and received quantities, confirmed cost, unreceived and failed quantities |
+| `GET /staff/reports/open-refunds` | refunds not yet complete or failed with their age in hours and a count per status (the owner can apply a legal deadline later; G2 stays pending owner) |
+| `GET /staff/reports/postings.csv?from&to` | postings as CSV (at most 10 000 rows), cells starting with `= + - @` are prefixed with a quote, and an audit entry `report.export` records who exported which window |
+
+**Not in the profit line, pending owner:** the cost of warehouse stock (needs the owner's recognition rule) and tax. Supplier payables, deposits, invoices and credits have no tables yet, so the supplier report reconciles what the system holds: confirmations against receipts and failures. A statutory ledger claim is not made.
+
+**Evidence:** `test/db/reports.db-spec.ts` (5 tests: open refunds appear and leave, profit arithmetic with refund and supplier cost, safe CSV with the audit entry, supplier reconciliation, permissions and query checks) and `src/reports/reports.input.spec.ts` (3 tests). Fresh database: API unit 163, API database 767 passed and 1 skipped, oxlint, tsc and Prettier clean. `policies.db-spec.ts` was made independent of the number of policy rows: its order policy listing is capped at 20 rows, and every new test world adds one, so the test now creates its policy with a start time one hour ahead.
+
+**Mutation checks (2 of 2 killed):** adding supplier cost to profit instead of subtracting it (the first test data had no supplier cost, so the test now confirms a purchase order) and opening the reports to a role that lacks `costs:read`.
+
+### S10.5 refund and report screens — 2026-12-05
+
+Owner-approved by H (2026-12-05). Two new tabs in the staff app (neutral styling, English labels only; the staff language, direction and visual design stay pending owner).
+
+- **Refunds:** a request form (order reference, reason, amount in KWD; the amount field disappears for a supplier shortage because the system computes it; a request key is generated per form and renewed after a success so a retry cannot double-request), a list with a status filter and paging, and per-row actions that follow the state: Finance approval, Owner approval, and a form to record the transfer result (wallet code, transfer reference and a proof image sent as base64). The fresh authenticator code is asked for through the same prompt as the catalog screens. Server answers such as the credit cap, wrong state and reused reference show as short messages.
+- **Reports:** period form (day or month, Kuwait calendar), revenue and profit table with totals and the server notes, open refunds with age, supplier reconciliation, and a link to the postings CSV.
+- **Pending owner:** the wording and the flow of these action screens, how a Finance user is told that the amount is above the threshold, and the proof image handling beyond the file picker.
+- **Bug found by the new tests:** `showKwd` printed negative amounts as `0.-300 KWD`; it now prints `-0.300 KWD`. Refunds and expenses are negative in the reports, so this would have shown on every refund line.
+- **Layout fix:** five navigation buttons overflowed a 360 px phone and shifted the catalog form; the bar now wraps.
+
+**Evidence:** storefront unit tests 131 (was 121): list, request in fils with a generated key, no amount for a shortage, bad amount refused before sending, Finance approval after a step-up, Owner approval only in its state, transfer record, proof as base64, report tables and CSV link, and a 403 message. Browser tests on a fresh database with the seeded staff session: 22 passed and 2 skipped (mobile-only), including two new tests with accessibility checks on the reports and refunds screens. oxlint, tsc and Prettier clean; the customer bundle stays at 73.1 KiB gzip. Note for local runs: after rebuilding the API, restart the `app` container, because `up -d` keeps the old process.
+
+**Mutation checks (2 of 2 killed, 1 equivalent):** removing the sign from `showKwd`, and sending the Finance approval to the Owner route. Changing how the shortage amount is left out produced the same request and is not counted.
+
+### S10.6 security review and end-of-stage report — 2026-12-05
+
+Owner-approved by H (2026-12-05). Review of the whole branch against `main` (28 files, no dependency, compose, environment or Dockerfile change; no `innerHTML`, `eval`, unsafe raw SQL, browser storage or console output added).
+
+**Result: no high-confidence finding.** Checked:
+
+| Area | Finding |
+|---|---|
+| Authorization | Every new route sits behind the staff session guard and the permission guard. Approvals and executions need a fresh second factor; creating a request does not. The database still decides who may request, approve and execute (role family, the requester cannot approve, the Store Owner approval above the threshold), so a mistake in a route cannot widen access. The proof route and the policy route have their own permissions (`refunds:execute`, `config:edit`). |
+| Money integrity | The credit cap, the idempotent request key (order and key unique), the reused transfer reference check, the shortage amount under the order row lock, the destination rule and the payment status derivation all live in or next to the database; postings stay immutable and a verified refund posts once. |
+| Injection | All SQL uses tagged templates (the raw SQL policy test passes); identifiers in paths are validated as UUIDs or order references; the report dates are parsed strictly and bounded to 366 days; the CSV neutralizes `= + - @` and quotes separators, and its cells hold system values only. |
+| Data exposure | Refund views never carry the wallet payee; proof images are served only to Finance with an audit entry, from the cleaned copy in the evidence store. The reports need `costs:read`; every export is audited with its window and row count. |
+| Staff UI | React text rendering only, no storage of tokens, the cookie stays HttpOnly, the CSV link is same origin, the request key is a fresh UUID per form. |
+
+**Residual notes, not findings:**
+- Anyone holding a refund permission, Sales included, can list refunds of paid orders with their transfer references (no payee data). Acceptable for release one; revisit with the Stage 12 access rules.
+- An order can show `REFUNDED` while fulfilment continues, because the owner has not decided how refunds interact with fulfilment and closure.
+- A credit verified after a refund recomputes the status from credits only (S10.2).
+
+### End-of-stage report
+
+Stage 10 on this branch delivers: refund routes with idempotent requests, Finance and Owner approval, transfers with proof and the threshold policy (S10.1); the payment status after a refund, derived by one migration (S10.2); system-computed shortage refunds and the paying-wallet rule with one migration (S10.3); read-only revenue, supplier and open refund reports and a safe postings export (S10.4); staff screens for refunds and reports (S10.5); this review (S10.6).
+
+**Counts on fresh databases:** API unit 163, API database 767 passed and 1 skipped, storefront unit 131, browser tests 22 passed and 2 skipped (mobile-only), `verify_docs.py` passes in all three modes, oxlint, tsc and Prettier clean, customer bundle 73.1 KiB gzip. Mutation checks: 3 of 3 (S10.1), 2 of 2 (S10.2), 2 of 2 (S10.3), 2 of 2 (S10.4), 2 of 2 (S10.5).
+
+**Decisions adopted by Claude, pending owner review:** no seeded refund threshold (every refund needs the Owner until the owner sets one); `CANCELLED` stays final; payment status rules after a refund (S10.2 table); shortage amount computed by the route from failures priced at the order snapshot; refunds go only to a wallet the customer paid with unless the Owner approved; reports use the Kuwait calendar and leave warehouse stock cost out of profit; neutral English refund and report screens.
+
+**Items pending for H:** the real refund threshold and legal refund deadlines (G2); whether `CANCELLED` may become `CLOSED` after a refund; how a late credit after a full refund is treated; the verified-phone confirmation for a different refund destination (SR-L2); warehouse cost recognition, tax and accounting categories and the export format; supplier payables, deposits, invoices and credits (no tables yet); wording, flow, language and visual design of the refund and report screens; the Finance and Sales action screens still open from Stage 9.
+
+**Not done:** Stage 11 (not started), returns and restock, shipments and carrier reports, supplier and warehouse operation screens.

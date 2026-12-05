@@ -142,7 +142,12 @@ describe('order and payment policy settings (db)', () => {
     const made = (
       await post(
         '/staff/config/order-policy',
-        order({ reservationMinutes: 15 }),
+        order({
+          reservationMinutes: 15,
+          activeFrom: new Date(Date.now() + 3_600_000)
+            .toISOString()
+            .replace(/\.\d{3}Z$/, 'Z'),
+        }),
         staff.owner,
       ).expect(201)
     ).body as Json;
