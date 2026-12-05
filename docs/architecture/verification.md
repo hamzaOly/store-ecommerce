@@ -5699,7 +5699,7 @@ Branch `stage-12/audit-governance`, cut from `main` after PR #18 (`be6e626`). Au
 | S12.4 | Personal data in audit details masked at write, one shared helper, a test that no raw phone, email or address is stored | tested, committed |
 | S12.5 | CSV export for the Store Owner only, audited; Sales refused the refund list and shown only that an order was refunded | tested, committed |
 | S12.6 | Staff screen for the audit log and security events, neutral styling, owner review of the look | tested, committed |
-| S12.7 | Security review against `main`, end-of-stage report, pull request | planned |
+| S12.7 | Security review against `main`, end-of-stage report, pull request | tested, committed |
 
 ### Adopted by Claude, pending owner review
 
@@ -5832,3 +5832,38 @@ Owner-delegated (2026-12-05) under the Stage 12 plan. A new "Audit" tab in the s
 **Problems found and fixed on the way:** two pagers had the same accessible name, so each now has its own label; the browser test matched the label "To" inside "Actor id", so it now matches exactly; the first browser run failed mostly because the test stack had no demo catalog and the seeded staff session had passed its step-up window, so the stack was reseeded (not a product defect); the filter button click timed out on the phone layout, so the test submits the form with Enter.
 
 **Adopted by Claude, pending owner review:** times shown in UTC as `YYYY-MM-DD HH:MM:SS`; the CSV link needs both dates because the export requires them; the events section hidden rather than disabled for Finance; neutral styling kept.
+
+### S12.7 security review and end of Stage 12 — 2026-12-05
+
+Owner-delegated (2026-12-05). Review of the whole Stage 12 diff against `main` (18 API files, 3 migrations, the staff audit screen and the tests). Nothing was merged and Stage 13 was not started.
+
+**Review result: no finding at medium or high level.** Points checked:
+- Every filter value goes through a tagged SQL template with a type cast (`uuid`, `date`, `text`); no string building. The unit test that bans `$queryRawUnsafe` still passes.
+- The Finance scope is applied inside the query (`(entity_type, action)` against the Finance list), together with every filter, so a Finance caller cannot widen it with a filter; a test pins an action outside the list.
+- The routes need a staff session and a permission; Sales, the keeper and no session are refused; there are no write routes on the audit paths.
+- The security events route needs `audit:read_all`; the network fingerprint is never returned, only whether one exists.
+- The CSV cells that carry free text go through the formula-neutralising quoting of the reports export; the export is Store Owner only, capped, and writes its own audit row in the same transaction.
+- Details are scrubbed before a write (personal keys renamed and masked, secret keys refuse the write) and the two database constraints refuse an email, a `+` number or an `email` or `location` key from any other writer.
+- Delete and truncate on both tables are refused for the migration owner unless the explicit cleanup flag is set, and always for the app role. A table owner can still disable a trigger, so this protects against mistakes and scripts, not against a hostile owner; tamper-proof storage stays with Stage 14.
+- Role grants and revokes are written by the database, so a grant that skips the application still leaves a row.
+- The staff screen renders every value as text (no raw HTML), never shows the network value, and shows the CSV link only to the Store Owner.
+
+**Low-level observations (not fixed, for the owner):**
+- Audit and export routes need no fresh authenticator code. The step-up list is unchanged from Stage 9; adding `audit:read_all` to it is a policy choice.
+- Rows written before S12.4 are not rewritten (the constraints are `NOT VALID`), so an old row may still hold a phone or an email in clear text. A cleanup needs the cleanup flag and a decision on backfilling.
+- Reading the log is not itself logged; only an export is.
+- Names are not treated as personal data, and a local number without `+` inside free text is not masked.
+
+**Final gates (fresh disposable database, migrations 47 of 47):** API unit 213 passed; database suite 807 passed and 1 skipped; storefront unit 138 passed; browser tests 24 passed and 2 mobile-only skipped; oxlint, `tsc` and Prettier clean in both apps; `verify_docs.py` default mode passes.
+
+**Stage 12 delivered:** the event registry and its coverage test (S12.1); delete and truncate protection and database-written role audit (S12.2); the read routes with the Finance scope (S12.3); masking and the secret refusal (S12.4); the Store Owner CSV export and Sales without refund details (S12.5); the staff audit screen (S12.6).
+
+**Pending for the owner (never decided by Claude):**
+- The final retention period (Kuwait legal review in Stage 14) and the archive method.
+- Whether audit read and export need a fresh authenticator code.
+- Backfilling or leaving the rows written before masking.
+- Masking of names and bare local numbers.
+- The wording, flow, language and look of the audit screen.
+- Stage 11 (deferred) and the Stage 0 documents (R10 and the Stage 11 row) that still describe it.
+- Real refund threshold and legal refund deadlines; `CANCELLED` to `CLOSED` after a refund; a late credit after a full refund; verified-phone confirmation for a different refund destination (SR-L2); warehouse cost recognition, tax, accounting categories and export format; supplier payables, deposits, invoices and credits; the Finance and Sales action screens still open from Stage 9.
+- Older items: banner text, time windows, the real Finance number and email, real wallets and payees, real limits, and a manual sign-in with a real authenticator code.
