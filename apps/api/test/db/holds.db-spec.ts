@@ -643,6 +643,7 @@ async function removeAll(
     ['DELETE FROM app.products WHERE id = $1', [s.product]],
     ['DELETE FROM app.categories WHERE id = $1', [s.category]],
     ['DELETE FROM app.user_phones WHERE user_id = ANY($1)', [users]],
+    ['DELETE FROM app.audit_logs WHERE actor_id = ANY($1)', [users]],
     ['DELETE FROM app.users WHERE id = ANY($1)', [users]],
   ];
   for (const [sql, params] of steps) {

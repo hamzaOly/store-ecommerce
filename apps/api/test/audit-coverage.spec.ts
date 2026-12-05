@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   AUDIT_ACTIONS,
@@ -6,6 +6,7 @@ import {
   PLANNED_EVENTS,
   REQUIRED_EVENTS,
   REQUIRED_SECURITY_EVENTS,
+  TRIGGER_ACTIONS,
 } from '../src/audit/audit-events.js';
 
 function files(dir: string): string[] {
@@ -100,6 +101,9 @@ describe('audit event coverage', () => {
 
   it('writes every required event through a registered action', () => {
     const known = registered();
+    for (const t of TRIGGER_ACTIONS) {
+      known.add(`${t.entityType}:${t.action}`);
+    }
     const missing = REQUIRED_EVENTS.filter(
       (e) => !known.has(`${e.entityType}:${e.action}`),
     ).map((e) => e.event);
@@ -121,6 +125,18 @@ describe('audit event coverage', () => {
       ...REQUIRED_SECURITY_EVENTS.map((e) => e.event),
     ]);
     expect(KNOWN_GAPS.filter((g) => covered.has(g.event))).toEqual([]);
+  });
+
+  it('writes each trigger action in a migration', () => {
+    const sql = readdirSync('prisma/migrations')
+      .map((d) => join('prisma/migrations', d, 'migration.sql'))
+      .filter((f) => existsSync(f))
+      .map((f) => readFileSync(f, 'utf8'))
+      .join('\n');
+    const missing = TRIGGER_ACTIONS.filter(
+      (t) => !sql.includes(`'${t.action}'`),
+    );
+    expect(missing).toEqual([]);
   });
 
   it('records the security events for sign in, failure and sign out', () => {

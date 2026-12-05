@@ -175,6 +175,9 @@ async function removeDesk(client: pg.Client, d: Desk): Promise<void> {
     d.roles,
   ]);
   await client.query('DELETE FROM app.roles WHERE id = ANY($1)', [d.roles]);
+  await client.query('DELETE FROM app.audit_logs WHERE actor_id = ANY($1)', [
+    [d.admin, d.finance, d.sales, d.customer],
+  ]);
   await client.query('DELETE FROM app.users WHERE id = ANY($1)', [
     [d.admin, d.finance, d.sales, d.customer],
   ]);

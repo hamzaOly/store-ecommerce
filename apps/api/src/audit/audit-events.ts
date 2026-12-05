@@ -44,6 +44,14 @@ export const AUDIT_ACTIONS: Readonly<Record<string, readonly string[]>> = {
   report: ['report.export'],
 };
 
+export const TRIGGER_ACTIONS: readonly {
+  entityType: string;
+  action: string;
+}[] = [
+  { entityType: 'user_role', action: 'role.grant' },
+  { entityType: 'user_role', action: 'role.revoke' },
+];
+
 export type RequiredEvent = {
   event: string;
   entityType: string;
@@ -94,6 +102,16 @@ export const REQUIRED_EVENTS: readonly RequiredEvent[] = [
     entityType: 'order',
     action: 'supplier_po_*',
   },
+  {
+    event: 'ADMIN_PERMISSION_CHANGED',
+    entityType: 'user_role',
+    action: 'role.grant',
+  },
+  {
+    event: 'ADMIN_PERMISSION_CHANGED',
+    entityType: 'user_role',
+    action: 'role.revoke',
+  },
   { event: 'CONTACT_VIEWED', entityType: 'order', action: 'contact.view' },
   {
     event: 'PAYEE_VIEWED',
@@ -139,10 +157,6 @@ export const PLANNED_EVENTS: readonly string[] = [
 ];
 
 export const KNOWN_GAPS: readonly { event: string; reason: string }[] = [
-  {
-    event: 'ADMIN_PERMISSION_CHANGED',
-    reason: 'no route or trigger records role grants',
-  },
   { event: 'PROMOTION_CREATED', reason: 'Stage 11 deferred' },
   { event: 'PROMOTION_UPDATED', reason: 'Stage 11 deferred' },
 ];

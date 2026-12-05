@@ -413,6 +413,9 @@ describe('store_app grant authority (db)', () => {
     await owner.query('DELETE FROM app.warehouses WHERE id = $1', [
       b.warehouse,
     ]);
+    await owner.query('DELETE FROM app.audit_logs WHERE actor_id = ANY($1)', [
+      users,
+    ]);
     await owner.query('DELETE FROM app.users WHERE id = ANY($1)', [users]);
     await app.end();
     await owner.end();
@@ -551,6 +554,9 @@ async function owners(client: pg.Client): Promise<Owners> {
 async function removeOwners(client: pg.Client, o: Owners): Promise<void> {
   await client.query('DELETE FROM app.user_roles WHERE role_id = $1', [o.role]);
   await client.query('DELETE FROM app.roles WHERE id = $1', [o.role]);
+  await client.query('DELETE FROM app.audit_logs WHERE actor_id = ANY($1)', [
+    [o.founder, o.owner, o.partner, o.dormant],
+  ]);
   await client.query('DELETE FROM app.users WHERE id = ANY($1)', [
     [o.founder, o.owner, o.partner, o.dormant],
   ]);
