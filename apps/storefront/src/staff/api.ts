@@ -84,6 +84,91 @@ export type OrderDetail = {
 
 export type QueueKind = 'finance' | 'sales';
 
+export type RefundReason =
+  | 'OVERPAYMENT'
+  | 'LATE_PAYMENT'
+  | 'CANCELLED_ORDER'
+  | 'SUPPLIER_SHORTAGE'
+  | 'FAILED_DELIVERY'
+  | 'PAYMENT_ERROR'
+  | 'LEGAL_REMEDY';
+
+export type RefundStatus =
+  | 'REQUESTED'
+  | 'APPROVED_FINANCE'
+  | 'OWNER_APPROVAL_REQUIRED'
+  | 'APPROVED_OWNER'
+  | 'TRANSFER_SENT'
+  | 'VERIFIED_COMPLETE'
+  | 'UNKNOWN'
+  | 'FAILED';
+
+export type Refund = {
+  id: string;
+  orderReference: string;
+  requestKey: string;
+  amountFils: number;
+  reason: RefundReason;
+  status: RefundStatus;
+  ownerApprovalRequired: boolean;
+  requestedAt: string;
+  approvals: { kind: string; approvedAt: string }[];
+  executions: {
+    id: string;
+    outcome: string;
+    walletCode: string | null;
+    outboundReference: string | null;
+    hasProof: boolean;
+    executedAt: string;
+  }[];
+};
+
+export type ExecutionOutcome =
+  'TRANSFER_SENT' | 'VERIFIED_COMPLETE' | 'UNKNOWN' | 'FAILED';
+
+export type ExecutionBody = {
+  outcome: ExecutionOutcome;
+  walletCode?: string;
+  outboundReference?: string;
+  proof?: { data: string };
+};
+
+export type RevenueRow = {
+  period: string;
+  receiptsFils: number;
+  refundsFils: number;
+  expensesFils: number;
+  supplierCostFils: number;
+  profitFils: number;
+};
+
+export type RevenueReport = {
+  rows: RevenueRow[];
+  totals: Omit<RevenueRow, 'period'>;
+  notes: string[];
+};
+
+export type SupplierLine = {
+  supplierId: string;
+  supplierName: string;
+  purchaseOrders: number;
+  orderedQuantity: number;
+  confirmedQuantity: number;
+  confirmedCostFils: number;
+  receivedQuantity: number;
+  unreceivedQuantity: number;
+  failedQuantity: number;
+};
+
+export type OpenRefund = {
+  id: string;
+  orderReference: string;
+  amountFils: number;
+  reason: string;
+  status: string;
+  ageHours: number;
+};
+
 export class StaffApiError extends Error {
   constructor(
     readonly status: number,
@@ -261,4 +346,60 @@ export const staffApi = {
     call<unknown>('POST', `/variants/${encodeURIComponent(variantId)}/prices`, {
       amountFils,
     }),
+  refunds: (status: string, offset: number, signal?: AbortSignal) => {
+    const params = new URLSearchParams({ limit: '20' });
+    params.set('offset', String(offset));
+    if (status !== '') {
+      params.set('status', status);
+    }
+    return call<{ items: Refund[]; total: number }>(
+      'GET',
+      `/refunds?${params.toString()}`,
+      undefined,
+      signal,
+    );
+  },
+  requestRefund: (
+    reference: string,
+    body: { requestKey: string; reason: RefundReason; amountFils?: number },
+  ) =>
+    call<{ refund: Refund; replayed: boolean }>(
+      'POST',
+      `/orders/${encodeURIComponent(reference)}/refunds`,
+      body,
+    ),
+  approveRefund: (id: string, kind: 'finance' | 'owner') =>
+    call<Refund>(
+      'POST',
+      `/refunds/${encodeURIComponent(id)}/${kind}-approval`,
+      {},
+    ),
+  executeRefund: (id: string, body: ExecutionBody) =>
+    call<Refund>('POST', `/refunds/${encodeURIComponent(id)}/executions`, body),
+  revenue: (
+    range: { from: string; to: string; unit: 'day' | 'month' },
+    signal?: AbortSignal,
+  ) =>
+    call<RevenueReport>(
+      'GET',
+      `/reports/revenue?${new URLSearchParams(range).toString()}`,
+      undefined,
+      signal,
+    ),
+  supplierReport: (signal?: AbortSignal) =>
+    call<{ items: SupplierLine[] }>(
+      'GET',
+      '/reports/suppliers',
+      undefined,
+      signal,
+    ),
+  openRefunds: (signal?: AbortSignal) =>
+    call<{ items: OpenRefund[]; byStatus: Record<string, number> }>(
+      'GET',
+      '/reports/open-refunds',
+      undefined,
+      signal,
+    ),
+  postingsUrl: (from: string, to: string) =>
+    `/api/staff/reports/postings.csv?${new URLSearchParams({ from, to }).toString()}`,
 };

@@ -11,7 +11,9 @@ export function parseKwd(text: string): number | null {
 }
 
 export function showKwd(fils: number): string {
-  const whole = Math.trunc(fils / 1000);
-  const rest = String(fils % 1000).padStart(3, '0');
-  return `${whole}.${rest} KWD`;
+  const sign = fils < 0 ? '-' : '';
+  const size = Math.abs(fils);
+  const whole = Math.trunc(size / 1000);
+  const rest = String(size % 1000).padStart(3, '0');
+  return `${sign}${whole}.${rest} KWD`;
 }

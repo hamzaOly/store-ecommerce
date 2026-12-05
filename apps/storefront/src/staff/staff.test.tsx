@@ -59,6 +59,9 @@ describe('money and attribute helpers', () => {
   it('shows fils as KWD with three decimals', () => {
     expect(showKwd(1250)).toBe('1.250 KWD');
     expect(showKwd(5)).toBe('0.005 KWD');
+    expect(showKwd(-300)).toBe('-0.300 KWD');
+    expect(showKwd(-1250)).toBe('-1.250 KWD');
+    expect(showKwd(0)).toBe('0.000 KWD');
   });
 
   it('reads key=value lines and refuses bad lines', () => {
@@ -354,6 +357,315 @@ describe('staff order screens', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Sales queue' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'do not have permission',
+    );
+  });
+});
+
+type Seen = { path: string; body: unknown };
+
+const REFUND = {
+  id: 'r1',
+  orderReference: 'KW-AAAA-BBBB',
+  requestKey: 'k1',
+  amountFils: 300,
+  reason: 'PAYMENT_ERROR',
+  status: 'REQUESTED',
+  ownerApprovalRequired: false,
+  requestedAt: '2026-12-05T10:00:00.000Z',
+  approvals: [],
+  executions: [],
+};
+
+describe('staff refunds', () => {
+  function routes(state: {
+    status: string;
+    stepUp: boolean;
+    seen: { path: string; body: unknown }[];
+  }) {
+    return (url: URL, method: string, body: unknown) => {
+      const path = url.pathname.replace('/api/staff', '');
+      if (path === '/auth/session') {
+        return { body: { mfaFresh: false } };
+      }
+      if (path === '/refunds' && method === 'GET') {
+        return {
+          body: { items: [{ ...REFUND, status: state.status }], total: 1 },
+        };
+      }
+      if (path === '/auth/step-up') {
+        state.stepUp = false;
+        return { body: { mfaFresh: true } };
+      }
+      if (method === 'POST') {
+        if (state.stepUp && path.includes('/refunds/r1/')) {
+          return { status: 403, body: { error: 'step_up_required' } };
+        }
+        state.seen.push({ path, body });
+        return { body: { refund: REFUND, ...REFUND } };
+      }
+      if (path === '/catalog/categories') {
+        return { body: { items: [] } };
+      }
+      if (path === '/catalog/products') {
+        return { body: { items: [], total: 0 } };
+      }
+      return undefined;
+    };
+  }
+
+  async function open(state: Parameters<typeof routes>[0]) {
+    mockApi(routes(state));
+    render(<StaffApp />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Refunds' }));
+    await screen.findByText('KW-AAAA-BBBB');
+  }
+
+  it('lists refunds with the amount in KWD', async () => {
+    await open({ status: 'REQUESTED', stepUp: false, seen: [] as Seen[] });
+    expect(screen.getByText('0.300 KWD')).toBeInTheDocument();
+    expect(
+      screen.getByRole('cell', { name: 'PAYMENT_ERROR' }),
+    ).toBeInTheDocument();
+  });
+
+  it('sends the amount in fils with a generated key', async () => {
+    const state = { status: 'REQUESTED', stepUp: false, seen: [] as Seen[] };
+    await open(state);
+    fireEvent.change(screen.getByLabelText('Order reference'), {
+      target: { value: 'kw-aaaa-bbbb' },
+    });
+    fireEvent.change(screen.getByLabelText('Amount (KWD)'), {
+      target: { value: '0.300' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Request refund' }));
+    await waitFor(() => expect(state.seen).toHaveLength(1));
+    expect(state.seen[0]?.path).toBe('/orders/KW-AAAA-BBBB/refunds');
+    expect(state.seen[0]?.body).toEqual({
+      requestKey: expect.stringMatching(/^[0-9a-f-]{36}$/),
+      reason: 'PAYMENT_ERROR',
+      amountFils: 300,
+    });
+  });
+
+  it('asks for no amount when the reason is a supplier shortage', async () => {
+    const state = { status: 'REQUESTED', stepUp: false, seen: [] as Seen[] };
+    await open(state);
+    fireEvent.change(screen.getByLabelText('Reason'), {
+      target: { value: 'SUPPLIER_SHORTAGE' },
+    });
+    expect(screen.queryByLabelText('Amount (KWD)')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Order reference'), {
+      target: { value: 'KW-AAAA-BBBB' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Request refund' }));
+    await waitFor(() => expect(state.seen).toHaveLength(1));
+    expect(state.seen[0]?.body).not.toHaveProperty('amountFils');
+  });
+
+  it('refuses a bad amount before sending anything', async () => {
+    const state = { status: 'REQUESTED', stepUp: false, seen: [] as Seen[] };
+    await open(state);
+    fireEvent.change(screen.getByLabelText('Order reference'), {
+      target: { value: 'KW-AAAA-BBBB' },
+    });
+    fireEvent.change(screen.getByLabelText('Amount (KWD)'), {
+      target: { value: '1.2345' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Request refund' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'three decimals',
+    );
+    expect(state.seen).toHaveLength(0);
+  });
+
+  it('approves as Finance and asks for a new code first', async () => {
+    const state = { status: 'REQUESTED', stepUp: true, seen: [] as Seen[] };
+    await open(state);
+    fireEvent.click(screen.getByRole('button', { name: 'Approve as Finance' }));
+    fireEvent.change(await screen.findByLabelText('Authenticator code'), {
+      target: { value: '123456' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    await waitFor(() => expect(state.seen).toHaveLength(1));
+    expect(state.seen[0]?.path).toBe('/refunds/r1/finance-approval');
+  });
+
+  it('offers the Owner approval only in its state', async () => {
+    await open({
+      status: 'OWNER_APPROVAL_REQUIRED',
+      stepUp: false,
+      seen: [] as Seen[],
+    });
+    expect(
+      screen.getByRole('button', { name: 'Approve as Owner' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Approve as Finance' }),
+    ).toBeNull();
+  });
+
+  it('records a transfer and then the verified result with a proof', async () => {
+    const state = {
+      status: 'APPROVED_FINANCE',
+      stepUp: false,
+      seen: [] as Seen[],
+    };
+    await open(state);
+    fireEvent.click(screen.getByRole('button', { name: 'Record transfer' }));
+    fireEvent.change(screen.getByLabelText('Wallet code'), {
+      target: { value: 'w1' },
+    });
+    fireEvent.change(screen.getByLabelText('Transfer reference'), {
+      target: { value: 'OUT-1' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save result' }));
+    await waitFor(() => expect(state.seen).toHaveLength(1));
+    expect(state.seen[0]).toEqual({
+      path: '/refunds/r1/executions',
+      body: {
+        outcome: 'TRANSFER_SENT',
+        walletCode: 'w1',
+        outboundReference: 'OUT-1',
+      },
+    });
+  });
+
+  it('sends the proof image as base64', async () => {
+    const state = {
+      status: 'TRANSFER_SENT',
+      stepUp: false,
+      seen: [] as Seen[],
+    };
+    await open(state);
+    fireEvent.click(screen.getByRole('button', { name: 'Record transfer' }));
+    fireEvent.change(screen.getByLabelText('Proof image'), {
+      target: { files: [new File(['abc'], 'p.png', { type: 'image/png' })] },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save result' }));
+    await waitFor(() => expect(state.seen).toHaveLength(1));
+    expect(state.seen[0]?.body).toEqual({
+      outcome: 'VERIFIED_COMPLETE',
+      proof: { data: 'YWJj' },
+    });
+  });
+});
+
+describe('staff reports', () => {
+  it('shows the profit table, notes, open refunds and the csv link', async () => {
+    mockApi((url) => {
+      const path = url.pathname.replace('/api/staff', '');
+      if (path === '/auth/session') {
+        return { body: { mfaFresh: true } };
+      }
+      if (path === '/reports/revenue') {
+        return {
+          body: {
+            rows: [
+              {
+                period: '2026-12-01',
+                receiptsFils: 1200,
+                refundsFils: -300,
+                expensesFils: 0,
+                supplierCostFils: 240,
+                profitFils: 660,
+              },
+            ],
+            totals: {
+              receiptsFils: 1200,
+              refundsFils: -300,
+              expensesFils: 0,
+              supplierCostFils: 240,
+              profitFils: 660,
+            },
+            notes: ['Warehouse stock cost is not included.'],
+          },
+        };
+      }
+      if (path === '/reports/open-refunds') {
+        return {
+          body: {
+            items: [
+              {
+                id: 'r1',
+                orderReference: 'KW-AAAA-BBBB',
+                amountFils: 300,
+                reason: 'PAYMENT_ERROR',
+                status: 'REQUESTED',
+                ageHours: 5,
+              },
+            ],
+            byStatus: { REQUESTED: 1 },
+          },
+        };
+      }
+      if (path === '/reports/suppliers') {
+        return {
+          body: {
+            items: [
+              {
+                supplierId: 's1',
+                supplierName: 'Gulf Supply',
+                purchaseOrders: 1,
+                orderedQuantity: 2,
+                confirmedQuantity: 2,
+                confirmedCostFils: 240,
+                receivedQuantity: 1,
+                unreceivedQuantity: 1,
+                failedQuantity: 0,
+              },
+            ],
+          },
+        };
+      }
+      if (path === '/catalog/categories') {
+        return { body: { items: [] } };
+      }
+      if (path === '/catalog/products') {
+        return { body: { items: [], total: 0 } };
+      }
+      return undefined;
+    });
+    render(<StaffApp />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Reports' }));
+    expect(await screen.findByText('2026-12-01')).toBeInTheDocument();
+    expect(screen.getAllByText('0.660 KWD').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('-0.300 KWD').length).toBeGreaterThan(0);
+    expect(
+      screen.getByText('Warehouse stock cost is not included.'),
+    ).toBeInTheDocument();
+    expect(await screen.findByText('KW-AAAA-BBBB')).toBeInTheDocument();
+    expect(await screen.findByText('Gulf Supply')).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Download postings (CSV)' }),
+    ).toHaveAttribute(
+      'href',
+      expect.stringMatching(
+        /^\/api\/staff\/reports\/postings\.csv\?from=\d{4}-\d{2}-01&to=\d{4}-\d{2}-\d{2}$/,
+      ),
+    );
+  });
+
+  it('says so when the user may not read the reports', async () => {
+    mockApi((url) => {
+      const path = url.pathname.replace('/api/staff', '');
+      if (path === '/auth/session') {
+        return { body: { mfaFresh: true } };
+      }
+      if (path.startsWith('/reports/')) {
+        return { status: 403, body: { error: 'forbidden' } };
+      }
+      if (path === '/catalog/categories') {
+        return { body: { items: [] } };
+      }
+      if (path === '/catalog/products') {
+        return { body: { items: [], total: 0 } };
+      }
+      return undefined;
+    });
+    render(<StaffApp />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Reports' }));
+    expect((await screen.findAllByRole('alert'))[0]).toHaveTextContent(
+      'permission',
     );
   });
 });
