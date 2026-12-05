@@ -5918,3 +5918,31 @@ Mixed-source, multi-supplier and multi-warehouse fault and concurrency regressio
 ### Terms Claude would follow if authorized (same as Stages 10 and 12)
 
 Work on `stage-13/regression-hardening`; never touch `main` except `git switch main` and `git pull --ff-only`; no force push and no merge; code comments of at most three words; tests on a fresh disposable database; negative controls and mutation checks for every new rule; backup before touching `store_dev`; no secrets or real numbers; record each part in this file as owner-delegated. Stop and ask only for legal or financial text, real numbers, money amounts or reservation rules, or a test that cannot be made to pass. At the end: security review, push and a pull request with the pending items, without merging.
+
+## Owner decision — Stage 13 authorized — 2026-12-05
+
+After merging PR #21 the owner delegated Stage 13 on the same terms as Stage 12. Stage 13 runs on `stage-13/regression-hardening`, cut from `main` (`a5566b8`), with the terms of Stage 12 and the plan "Stage 13 plan — proposal for owner review".
+
+- Never touch `main` except `git switch main` and `git pull --ff-only`; no force push and no merge; code comments of at most three words.
+- Each part is recorded here as owner-delegated (2026-12-05). Claude stops and asks only for legal or financial texts, real numbers, money amounts or reservation rules, or a test that cannot be made to pass.
+- At the end: security review, push and a pull request with the pending items, without merging. Stage 14 is not started.
+
+**The four questions of the plan were not answered; Claude adopted these answers, pending owner review:**
+1. "Staging" is the local disposable test stack. No hosted environment is created.
+2. Scanning and coverage tools run only from pinned, disposable containers or `npx` runs and add no dependency to the repository. Each tool is named in its part before use. If a tool cannot be run that way, the part is recorded as pending.
+3. The five Stage 0 scenario rows (V32, V34, V36, V37, V40) are not edited, because they belong to Stage 0. Their release-one reading is added as a new section (S13.1).
+4. The deployment-bound and external items stay pending for the owner.
+
+## S13.1 release-one reading of five scenarios — 2026-12-05
+
+Owner-delegated (2026-12-05). Documentation only. The Stage 0 rows V32, V34, V36, V37 and V40 use the superseded USD, capture and 3DS wording; the Stage 0 table is left unchanged. Under `release-v1.5.md` they are read as below, and the tests of S13.2 use this reading.
+
+| ID | Release-one reading |
+|---|---|
+| V32 | Supplier stock rejection after Finance verified the payment: try an alternative source first; if none, a partial or whole refund in KWD fils through the Stage 10 refund flow (request, Finance approval, owner approval when large, manual transfer recorded); no second collection. |
+| V34 | Supplier price change: the order keeps its price and cost snapshots in fils; the customer price never changes after the order is confirmed. Who absorbs a loss, or a consented replacement, is a business decision that stays with the owner. |
+| V36 | Supplier failure after payment: stop the affected group, reroute to another source or refund in KWD; no second collection and no automatic restock for a supplier-sourced line. |
+| V37 | Refunds and reconciliation: partial and whole KWD refunds, and supplier credits and payables, reconcile separately; a refund with an unknown outcome keeps its row and holds the order from closing. Supplier payables, deposits and credits stay pending for the owner. |
+| V40 | No card authorization or capture exists in release one. The gate becomes: a claim is never `PAID`; an order is `PAID` only after Finance records credited funds; a transfer with an unknown outcome stays unresolved; no payment gateway is called. |
+
+Status: documented. Runtime proof comes from S13.2.
