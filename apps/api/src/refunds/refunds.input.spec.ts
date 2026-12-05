@@ -21,6 +21,26 @@ describe('refund input', () => {
     }
   });
 
+  it('takes no amount for a shortage', () => {
+    expect(
+      parseRefundRequest({ requestKey: 'k', reason: 'SUPPLIER_SHORTAGE' }),
+    ).toEqual({
+      requestKey: 'k',
+      amountFils: null,
+      reason: 'SUPPLIER_SHORTAGE',
+    });
+    expect(() =>
+      parseRefundRequest({
+        requestKey: 'k',
+        amountFils: 5,
+        reason: 'SUPPLIER_SHORTAGE',
+      }),
+    ).toThrow();
+    expect(() =>
+      parseRefundRequest({ requestKey: 'k', reason: 'OVERPAYMENT' }),
+    ).toThrow();
+  });
+
   it('checks the execution shape for each outcome', () => {
     expect(() => parseExecution({ outcome: 'TRANSFER_SENT' })).toThrow();
     expect(() =>

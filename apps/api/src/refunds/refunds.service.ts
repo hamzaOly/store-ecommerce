@@ -25,6 +25,10 @@ const RULES: Rule[] = [
   ['refund already has an outbound reference', 'reference_exists'],
   ['verified refund needs an outbound reference', 'reference_missing'],
   ['wallet method is not the active latest version', 'wallet_inactive'],
+  [
+    'refund destination is not a paying wallet',
+    'destination_not_paying_wallet',
+  ],
 ];
 
 export type RefundView = {
@@ -114,7 +118,8 @@ export class RefundsService {
       return null;
     }
     if (
-      Number(rows[0].amount) !== input.amountFils ||
+      (input.amountFils !== null &&
+        Number(rows[0].amount) !== input.amountFils) ||
       rows[0].reason !== input.reason
     ) {
       throw conflict('request_key_reused');
@@ -133,18 +138,36 @@ export class RefundsService {
     if (again !== null) {
       return again;
     }
+    const amount = input.amountFils ?? (await this.shortage(tx, order.id));
     const rows = await tx.$queryRaw<{ id: string }[]>`
       INSERT INTO app.refund_requests (order_id, request_key, amount_fils, reason, requested_by)
-      VALUES (${order.id}::uuid, ${input.requestKey}, ${input.amountFils}, ${input.reason}::app.refund_reason, ${actor}::uuid)
+      VALUES (${order.id}::uuid, ${input.requestKey}, ${amount}, ${input.reason}::app.refund_reason, ${actor}::uuid)
       RETURNING id`;
     await recordAudit(tx, {
       actorId: actor,
       entityType: 'refund',
       entityId: rows[0].id,
       action: 'refund.request',
-      details: { amountFils: input.amountFils, reason: input.reason },
+      details: { amountFils: amount, reason: input.reason },
     });
     return { refund: await this.view(tx, rows[0].id), replayed: false };
+  }
+
+  private async shortage(tx: Tx, orderId: string): Promise<number> {
+    const rows = await tx.$queryRaw<{ short: bigint; asked: bigint }[]>`
+      SELECT coalesce((SELECT sum(f.affected_quantity::bigint * oi.unit_price_fils)
+                         FROM app.supplier_failures f
+                         JOIN app.supplier_purchase_order_items i ON i.id = f.purchase_order_item_id
+                         JOIN app.fulfillment_allocations a ON a.id = i.allocation_id
+                         JOIN app.order_items oi ON oi.id = a.order_item_id
+                        WHERE a.order_id = ${orderId}::uuid), 0) AS short,
+             coalesce((SELECT sum(amount_fils) FROM app.refund_requests
+                        WHERE order_id = ${orderId}::uuid AND reason = 'SUPPLIER_SHORTAGE' AND status <> 'FAILED'), 0) AS asked`;
+    const left = Number(rows[0].short) - Number(rows[0].asked);
+    if (left <= 0) {
+      throw conflict('no_shortage');
+    }
+    return left;
   }
 
   async approve(

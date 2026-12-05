@@ -164,7 +164,11 @@ describe('refund routes (db)', () => {
   it('limits who may ask for a refund', async () => {
     const p = await paid();
     await ask(p, {}, 'sales').expect(403);
-    await ask(p, { reason: 'SUPPLIER_SHORTAGE' }, 'sales').expect(201);
+    await ask(
+      p,
+      { reason: 'SUPPLIER_SHORTAGE', amountFils: undefined },
+      'sales',
+    ).expect(409);
     await ask(p, {}, 'keeper').expect(403);
     await w
       .post(`/staff/orders/${p.reference}/refunds`, {}, undefined)

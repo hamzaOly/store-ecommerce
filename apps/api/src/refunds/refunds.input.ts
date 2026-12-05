@@ -48,7 +48,7 @@ function pick<T extends string>(value: unknown, allowed: readonly T[]): T {
 
 export type RefundRequestInput = {
   requestKey: string;
-  amountFils: number;
+  amountFils: number | null;
   reason: (typeof REFUND_REASONS)[number];
 };
 
@@ -58,11 +58,14 @@ export function parseRefundRequest(body: unknown): RefundRequestInput {
   if (!KEY.test(key)) {
     throw invalid();
   }
-  return {
-    requestKey: key,
-    amountFils: filsAmount(input.amountFils),
-    reason: pick(input.reason, REFUND_REASONS),
-  };
+  const reason = pick(input.reason, REFUND_REASONS);
+  if (reason === 'SUPPLIER_SHORTAGE') {
+    if (input.amountFils !== undefined) {
+      throw invalid();
+    }
+    return { requestKey: key, amountFils: null, reason };
+  }
+  return { requestKey: key, amountFils: filsAmount(input.amountFils), reason };
 }
 
 export function parseNoBody(body: unknown): void {
