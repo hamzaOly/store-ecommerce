@@ -5548,3 +5548,23 @@ Owner-approved by H (2026-12-05), approve-all for Stage 10. No migration: the St
 **Mutation checks (3 of 3 killed):** dropping the stored proof key, sending the Owner approval as a Finance approval, and breaking the mapping of the credit cap error each fail at least one test.
 
 **Not changed:** payment status after a refund (S10.2), the shortage amount and the destination check (S10.3).
+
+### S10.2 payment status after a refund — 2026-12-05
+
+Owner-approved by H (2026-12-05). One migration `20261205100000_refund_payment_status` adds an after-insert trigger on `refund_executions`. It acts only on `VERIFIED_COMPLETE` and recomputes the order payment status from the verified credits and the completed refunds of that order (the order row is locked first). The trigger runs at trigger depth 2, so the existing guards that stop direct payment status changes stay in force.
+
+| Situation after the refund | Payment status |
+|---|---|
+| completed refunds cover all credits | `REFUNDED` |
+| order is `CANCELLED` and credits remain | `PARTIAL_REFUND` |
+| credits minus refunds equal the order price (the excess was returned) | `PAID_VERIFIED` |
+| credits minus refunds still exceed the price | `OVERPAID` |
+| credits minus refunds fall below the price | `PARTIAL_REFUND` |
+
+A transfer that is only sent, unknown or failed changes nothing; only a verified complete refund does. `CANCELLED` stays final (CANCELLED to CLOSED is left to the owner).
+
+**Evidence:** `test/db/refund-status.db-spec.ts` (6 tests: full, partial then full, overpayment settled, unverified refunds ignored, cancelled order, cancelled overpaid order). Fresh database runs: API unit 159, API database 757 passed and 1 skipped, oxlint, tsc, Prettier clean. `npm run db:check` still reports only the older `supplier_offer_costs.valid_until` difference noted in S8.4.
+
+**Mutation checks (2 of 2 killed):** replacing the full-refund comparison by a strict one fails three tests; removing the cancelled-order branch first survived and led to the sixth test, which now fails without it.
+
+**Known limit, pending owner:** a new credit verified after a refund recomputes the status from credits only (the Stage 7 trigger is unchanged, as it concerns money received). Such a late payment after a full refund needs the owner's rule and is not handled here.
