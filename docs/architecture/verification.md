@@ -5528,3 +5528,23 @@ The Stage 2 migrations `20261129220000_refunds` and `20261129230000_ledger` alre
 ### Test method
 
 Every part: unit, database, e2e where a screen exists, lint, type check, Prettier and `verify_docs.py` in all three modes, each on a fresh disposable database. Negative controls and mutation checks for every new trigger. The e2e uses synthetic staff sessions; no real numbers, wallets or payee details appear in any file.
+
+### S10.1 refund routes — 2026-12-05
+
+Owner-approved by H (2026-12-05), approve-all for Stage 10. No migration: the Stage 2 database rules already decide who may request, approve and execute, so the routes only call them and map their errors.
+
+| Route | Permission | Notes |
+|---|---|---|
+| `POST /staff/orders/:reference/refunds` | `refunds:request` | `{ requestKey, amountFils, reason }`; 201 on create, 200 on replay of the same key, 409 `request_key_reused` when the key was used with other values |
+| `GET /staff/orders/:reference/refunds`, `GET /staff/refunds?status&limit&offset` | any refund permission | approvals and executions included; the payee is never returned |
+| `POST /staff/refunds/:id/finance-approval` | `refunds:approve` (step-up) | refused for the requester (`own_request`) and outside the right state (`wrong_state`) |
+| `POST /staff/refunds/:id/owner-approval` | `refunds:approve_large` (step-up) | only after Finance approval when the amount is above the threshold |
+| `POST /staff/refunds/:id/executions` | `refunds:execute` (step-up) | `TRANSFER_SENT` needs a wallet and an outbound reference, `VERIFIED_COMPLETE` needs a proof image, `FAILED` carries no reference; a reused reference answers `reference_reused` |
+| `GET /staff/refunds/:id/executions/:execution/proof` | `refunds:execute` | audited read of the proof image |
+| `GET`/`POST /staff/config/refund-policy` | `config:edit` | versioned threshold in fils; no policy means Owner approval for every refund (pending owner: the real threshold) |
+
+**Evidence:** `test/db/refund-routes.db-spec.ts` (11 tests: policy, idempotent request, credit cap and input checks, who may ask, Finance-only approval, Owner approval above the threshold, execution with proof and the posting, reused reference, capacity freed after a failure, lists, step-up) and `src/refunds/refunds.input.spec.ts` (3 tests). Full runs: API unit 159, API database 751 passed and 1 skipped, oxlint, tsc and Prettier clean. The new routes sit under the `finance_write` bucket, so the route inventory is unchanged. The test removes its own refund rows and policies at the end, because the older refund tests expect a database with no policy.
+
+**Mutation checks (3 of 3 killed):** dropping the stored proof key, sending the Owner approval as a Finance approval, and breaking the mapping of the credit cap error each fail at least one test.
+
+**Not changed:** payment status after a refund (S10.2), the shortage amount and the destination check (S10.3).
