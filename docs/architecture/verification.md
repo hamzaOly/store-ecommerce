@@ -5642,3 +5642,10 @@ Stage 10 on this branch delivers: refund routes with idempotent requests, Financ
 **Items pending for H:** the real refund threshold and legal refund deadlines (G2); whether `CANCELLED` may become `CLOSED` after a refund; how a late credit after a full refund is treated; the verified-phone confirmation for a different refund destination (SR-L2); warehouse cost recognition, tax and accounting categories and the export format; supplier payables, deposits, invoices and credits (no tables yet); wording, flow, language and visual design of the refund and report screens; the Finance and Sales action screens still open from Stage 9.
 
 **Not done:** Stage 11 (not started), returns and restock, shipments and carrier reports, supplier and warehouse operation screens.
+
+## Owner decision — Stage 10 merged — 2026-12-05
+
+- Pull request #15 (`stage-10/refunds-reports`) was merged into `main` by the owner (merge commit `c784e8c`). Head of the stage branch before the merge: `0aa068e`.
+- The "Decisions adopted by Claude, pending owner review" of Stage 10 stay pending. The merge does not approve them, and the "Items pending for H" of the end-of-stage report stay open.
+- Stage 10 is not authorized for anything beyond local synthetic development: no real data, no production, no hosted environment and no real money.
+- **Stage 11 is not authorized and has not been started.** It needs a separate authorization from the owner.
