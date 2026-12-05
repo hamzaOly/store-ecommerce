@@ -5649,3 +5649,16 @@ Stage 10 on this branch delivers: refund routes with idempotent requests, Financ
 - The "Decisions adopted by Claude, pending owner review" of Stage 10 stay pending. The merge does not approve them, and the "Items pending for H" of the end-of-stage report stay open.
 - Stage 10 is not authorized for anything beyond local synthetic development: no real data, no production, no hosted environment and no real money.
 - **Stage 11 is not authorized and has not been started.** It needs a separate authorization from the owner.
+
+## Owner decision — Stage 11 deferred, not release one — 2026-12-05
+
+Answers of the owner to the questions raised before Stage 11. They are recorded as given and are not implemented.
+
+- **Scope:** promotions and coupons are not part of release one. Stage 11 is deferred. No promotion, coupon or redemption table, route or screen is built now.
+- **Stacking:** two coupons cannot be combined on one order.
+- **Quota:** the usage quota is held when the order is confirmed and released after 15 minutes if the customer has not paid, whether or not a payment that did arrive matched the price. A refund is made by a manual adjustment.
+- **Rounding:** the discount amount itself must be a whole number of fils and a multiple of 5 fils.
+- **Cost:** a discount affects the customer price only, not the supplier cost.
+- **Values and wording:** discount values, quotas and customer-facing texts, including the coupon entry on the storefront, are decided after launch.
+- Not changed by this record: the Stage 0 documents (`requirements.md` row R10 and the Stage 11 row of `stage-plan.md`) still describe Stage 11 as planned. Any change to them needs a separate decision of the owner.
+- **Stage 11 is not authorized and has not been started.**
