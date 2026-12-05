@@ -5694,7 +5694,7 @@ Branch `stage-12/audit-governance`, cut from `main` after PR #18 (`be6e626`). Au
 | Part | Content | Status |
 |---|---|---|
 | S12.1 | Event coverage test: a list of the events the plan requires against the actions the code writes, failing when one is missing | tested, committed |
-| S12.2 | One migration: reject `DELETE` and `TRUNCATE` on both tables for every role, with negative controls and mutation checks | planned |
+| S12.2 | One migration: reject `DELETE` and `TRUNCATE` on both tables, audit role grants, with negative controls and mutation checks | tested, committed |
 | S12.3 | Read routes for the audit log and security events (filter, paging) for the Store Owner; Finance reads payment and refund events only; one grant and new permissions | planned |
 | S12.4 | Personal data in audit details masked at write, one shared helper, a test that no raw phone, email or address is stored | planned |
 | S12.5 | CSV export for the Store Owner only, audited; Sales refused the refund list and shown only that an order was refunded | planned |
@@ -5735,3 +5735,20 @@ Shipment events are outside Stage 12 by the owner's decision.
 **Mutation checks (6 of 6 killed):** an action renamed in the code (unregistered and stale entries both fail); a registry entry removed; a required action renamed; the sign-out security event renamed; the raw `hold.released` insert renamed; the `stock.${...}` template prefix changed. Two reruns were needed: the first run left a removed registry line because the new file was untracked and could not be restored by Git (restored by hand and checked against a copy), and the sign-out mutant had survived because the registry file itself contained the event name, so that scan now skips the registry.
 
 **Adopted by Claude, pending owner review:** the table above, including the `user_roles` trigger planned for S12.2.
+
+### S12.2 audit table protection and role grant audit — 2026-12-05
+
+Owner-delegated (2026-12-05) under the Stage 12 plan. One migration, `20261205120000_audit_protection` (checksum added to `migration-checksums.txt`).
+
+- **Delete and truncate:** triggers on `audit_logs` and `security_events` reject `DELETE` (per row) and `TRUNCATE` (per statement) with `check_violation`. The app role already has no `DELETE` or `TRUNCATE` privilege and is denied first (`insufficient_privilege`); the triggers add the migration owner, whose update was already rejected.
+- **One exception, written down:** a session that is `store_migrator` and has set `app.audit_cleanup = 'on'` may delete or truncate. Nothing sets it by default, so a script or a manual `DELETE` as the migration owner fails. The database test run sets it through `PGOPTIONS` in `vitest.config.db.ts` so the test cleanups keep working; a test proves the guard still refuses a delete when the flag is switched off, and that the app role is refused even with the flag. A table owner can always disable a trigger, so this guards against mistakes and scripts, not against a hostile owner; tamper-proof storage stays with Stage 14.
+- **Role grants (closes `ADMIN_PERMISSION_CHANGED` from S12.1):** `user_roles_audit` runs after a grant and after a revoke (only when `revoked_at` goes from empty to set) and writes `role.grant` or `role.revoke` for entity `user_role` with the user and role in the details. The acting user is recorded when the session names one; otherwise the row is a `SERVICE` row without an actor.
+- The registry lists the two trigger actions, and a test checks that each appears in a migration. `ADMIN_PERMISSION_CHANGED` moved from the known gaps to the required events.
+
+**Test cleanups changed:** the new grant rows name the acting user, which blocked the deletion of that user at the end of six specs (communications, holds, identity-rbac, payments, refunds, suppliers). Each now deletes the audit rows of its own actors first. Eight concurrency tests had failed for this reason before the change was made.
+
+**Evidence (tools container, fresh database, migrations 45 of 45):** `audit-protection.db-spec.ts` 13 passed; database suite 780 passed and 1 skipped (767 before plus 13); API unit 172 passed (171 before plus 1); oxlint 0 warnings and 0 errors; `tsc` clean; Prettier clean; `verify_docs.py` default mode passes.
+
+**Mutation checks (7 of 7 killed, run in the test database):** the audit-log delete trigger dropped; the security-event truncate trigger dropped; the revoke audit trigger dropped; the revoke trigger without its `WHEN`; the guard always allowing; the guard ignoring the flag; the grant row never naming the actor. The database was rebuilt afterwards.
+
+**Adopted by Claude, pending owner review:** the migration owner is allowed through only with the explicit flag (the plan said "including the migration owner"; with no exception the cleanups of about twenty specs could not run); the flag name and its use only through `PGOPTIONS` in tests; the audit row of a grant or revoke never carries more than the user and role ids.
