@@ -5693,7 +5693,7 @@ Branch `stage-12/audit-governance`, cut from `main` after PR #18 (`be6e626`). Au
 
 | Part | Content | Status |
 |---|---|---|
-| S12.1 | Event coverage test: a list of the events the plan requires against the actions the code writes, failing when one is missing | planned |
+| S12.1 | Event coverage test: a list of the events the plan requires against the actions the code writes, failing when one is missing | tested, committed |
 | S12.2 | One migration: reject `DELETE` and `TRUNCATE` on both tables for every role, with negative controls and mutation checks | planned |
 | S12.3 | Read routes for the audit log and security events (filter, paging) for the Store Owner; Finance reads payment and refund events only; one grant and new permissions | planned |
 | S12.4 | Personal data in audit details masked at write, one shared helper, a test that no raw phone, email or address is stored | planned |
@@ -5712,3 +5712,26 @@ Branch `stage-12/audit-governance`, cut from `main` after PR #18 (`be6e626`). Au
 ### Test method
 
 Every part: unit, database, e2e where a screen exists, lint, type check, Prettier and `verify_docs.py` in all three modes, each on a fresh disposable database. Negative controls for the new triggers and mutation checks for every new rule. The e2e uses synthetic staff sessions; no real numbers or payee details appear in any file.
+
+### S12.1 audit event coverage — 2026-12-05
+
+Owner-delegated (2026-12-05) under the Stage 12 plan. No migration and no route: one registry and one unit test.
+
+- `apps/api/src/audit/audit-events.ts` lists every `(entity type, action)` pair the code writes, the events the plan requires and the security event types for sign in, failed sign in and sign out. Dynamic actions use `*` (`stock.*`, `*.set`, `supplier_po_*`).
+- `apps/api/test/audit-coverage.spec.ts` reads the source and checks both ways: every action the code writes (from `recordAudit` and from the two raw inserts) is registered, every registered action is written somewhere, every required event points at a registered action, every planned event is covered or listed as a known gap, a known gap is never also covered, the security event types appear in the code, and every name fits the database pattern.
+- `PAYMENT_STARTED`, `PAYMENT_SUCCEEDED` and `PAYMENT_FAILED` map to `payment.instructions` and `payment.verified`; the verified row keeps the resulting payment status in its details, so a failed or mismatched outcome is told by that status. `INVENTORY_RESERVED` maps to `order` `create` because the order and its holds are one transaction.
+
+**Known gaps recorded by the test, not closed here:**
+
+| Event | Reason | Plan |
+|---|---|---|
+| `ADMIN_PERMISSION_CHANGED` | No route and no trigger records a role grant or revoke; roles change only by seed or migration | Adopted by Claude: S12.2 adds a database trigger on `user_roles` that writes an audit row, so the event cannot be skipped |
+| `PROMOTION_CREATED`, `PROMOTION_UPDATED` | Stage 11 is deferred | Stays open until the promotions return |
+
+Shipment events are outside Stage 12 by the owner's decision.
+
+**Evidence (tools container, fresh run):** the new file 8 passed; API unit total 171 passed (163 before); oxlint 0 warnings and 0 errors; `tsc` clean; Prettier clean. The database suite was not run for this part because nothing in the database or a route changed; it runs from S12.2.
+
+**Mutation checks (6 of 6 killed):** an action renamed in the code (unregistered and stale entries both fail); a registry entry removed; a required action renamed; the sign-out security event renamed; the raw `hold.released` insert renamed; the `stock.${...}` template prefix changed. Two reruns were needed: the first run left a removed registry line because the new file was untracked and could not be restored by Git (restored by hand and checked against a copy), and the sign-out mutant had survived because the registry file itself contained the event name, so that scan now skips the registry.
+
+**Adopted by Claude, pending owner review:** the table above, including the `user_roles` trigger planned for S12.2.
