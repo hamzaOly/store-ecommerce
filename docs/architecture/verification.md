@@ -5498,3 +5498,33 @@ Adopted by Claude, owner-approved by H (2026-12-03). Read-only review of the who
 ### End-of-stage report
 
 Stage 9 on this branch delivers: erase-or-archive for products and items with one grant-only migration (S9.1); a staff app as a separate bundle with sign in, step-up and neutral styling (S9.2); catalog screens to add, edit, price, archive, restore and delete (S9.3); a browser test that proves a Save shows on the storefront with no refresh and no build (S9.4); read-only Finance and Sales order screens (S9.5); this review (S9.7). S9.6 is deferred to Stage 12. Stage 9 acceptance and the merge stay with the owner; Stage 10 has not been started.
+
+## Stage 10 plan — refunds and reports — 2026-12-05
+
+Branch `stage-10/refunds-reports`, cut from `main` after PR #14. Authorization: owner-approved by H (2026-12-05), approve-all for Stage 10 on this branch with the split below; no merge, no `main` change, Stage 11 not started. Values the owner has not decided are synthetic and marked "pending owner". Money amounts and the reservation rules are not changed by this stage.
+
+### What already exists
+
+The Stage 2 migrations `20261129220000_refunds` and `20261129230000_ledger` already enforce, in the database: refund requests capped by verified credits, Finance approval by someone other than the requester, Store Owner approval above the threshold (always when no policy is active), execution transitions with a unique outbound reference and proof for completion, immutable postings, and automatic `CUSTOMER_RECEIPT` and `CUSTOMER_REFUND` postings. There is no route, service or screen for refunds, no payment status after a refund, and no report.
+
+### Parts
+
+| Part | Content | Status |
+|---|---|---|
+| S10.1 | Refund routes: request, list, Finance approval, Owner approval, execution with proof, refund policy (threshold) route; audit, idempotent request key, step-up | planned |
+| S10.2 | Payment status after a refund derived by the database (`PARTIAL_REFUND`, `REFUNDED`, excess settled) | planned |
+| S10.3 | SR-L1 and SR-L2: system-computed shortage amount and a refund destination check against the paying wallet | planned |
+| S10.4 | Reports: revenue and profit from postings, supplier cost reconciliation, accounting export | planned |
+| S10.5 | Staff screens for refunds and the reports, neutral styling | planned |
+| S10.6 | Security review against `main`, end-of-stage report, pull request | planned |
+
+### Adopted by Claude, pending owner review
+
+- The refund threshold stays unset. With no active policy every refund needs Owner approval (the existing database rule); the route only lets the Store Owner create a policy row. Nothing is seeded except synthetic demo values marked "pending owner".
+- `CANCELLED` stays final. The question of `CANCELLED` to `CLOSED` after a refund is left to the owner.
+- Legal refund deadlines (G2) are not coded; the report lists open refunds by age so the owner can apply a deadline later.
+- Accounting categories and the export format are synthetic: one CSV with posting kind, amount in fils and the order reference, marked "pending owner".
+
+### Test method
+
+Every part: unit, database, e2e where a screen exists, lint, type check, Prettier and `verify_docs.py` in all three modes, each on a fresh disposable database. Negative controls and mutation checks for every new trigger. The e2e uses synthetic staff sessions; no real numbers, wallets or payee details appear in any file.
