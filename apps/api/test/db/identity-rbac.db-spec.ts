@@ -603,6 +603,22 @@ describe('last store owner guard (db)', () => {
       await rejects(app, CHECK, DISABLE, [o.owner]);
     }));
 
+  it('rejects one statement that disables one owner and revokes the other', () =>
+    inRollback(app, async () => {
+      await as(app, o.owner);
+      const { rows } = await app.query<{ user_id: string }>(ACTIVE_OWNERS);
+      expect(rows.map((r) => r.user_id).sort()).toEqual(
+        [o.owner, o.partner].sort(),
+      );
+      await rejects(
+        app,
+        CHECK,
+        `WITH d AS (UPDATE app.users SET status = 'DISABLED', updated_at = now() WHERE id = $1)
+         UPDATE app.user_roles SET revoked_by = $3, revoked_at = now() WHERE user_id = $2 AND role_id = $4 AND revoked_at IS NULL`,
+        [o.partner, o.owner, o.owner, o.role],
+      );
+    }));
+
   it('allows revoking the owner role of a disabled user', () =>
     inRollback(app, async () => {
       await as(app, o.owner);
@@ -670,31 +686,71 @@ describe('last store owner guard under concurrency (db)', () => {
   });
 
   it('lets only one of two owners revoke the other at once', async () => {
-    const { rows } = await migrator.query<{ user_id: string }>(ACTIVE_OWNERS);
-    expect(rows.map((r) => r.user_id).sort()).toEqual(
-      [o.owner, o.partner].sort(),
+    try {
+      const { rows } = await migrator.query<{ user_id: string }>(ACTIVE_OWNERS);
+      expect(rows.map((r) => r.user_id).sort()).toEqual(
+        [o.owner, o.partner].sort(),
+      );
+      await a.query('BEGIN');
+      await as(a, o.owner);
+      await a.query(OWNER_REVOKE, [o.owner, o.partner, o.role]);
+      await b.query('BEGIN');
+      await as(b, o.partner);
+      let settled = false;
+      const second = b.query(OWNER_REVOKE, [o.partner, o.owner, o.role]);
+      second.then(
+        () => (settled = true),
+        () => (settled = true),
+      );
+      await delay(300);
+      expect(settled).toBe(false);
+      await a.query('COMMIT');
+      await expect(second).rejects.toMatchObject({
+        code: INSUFFICIENT_PRIVILEGE,
+        message: 'grant actor lacks an active store owner role',
+      });
+      await b.query('ROLLBACK');
+      const after = await migrator.query<{ user_id: string }>(ACTIVE_OWNERS);
+      expect(after.rows).toEqual([{ user_id: o.owner }]);
+    } finally {
+      await b.query('ROLLBACK');
+      await a.query('ROLLBACK');
+    }
+  });
+
+  it('makes a grant wait for a pending revocation of the granter', async () => {
+    await migrator.query(
+      'INSERT INTO app.user_roles (user_id, role_id, granted_by) VALUES ($1, $2, $3)',
+      [o.partner, o.role, o.founder],
     );
-    await a.query('BEGIN');
-    await as(a, o.owner);
-    await a.query(OWNER_REVOKE, [o.owner, o.partner, o.role]);
-    await b.query('BEGIN');
-    await as(b, o.partner);
-    let settled = false;
-    const second = b.query(OWNER_REVOKE, [o.partner, o.owner, o.role]);
-    second.then(
-      () => (settled = true),
-      () => (settled = true),
-    );
-    await delay(300);
-    expect(settled).toBe(false);
-    await a.query('COMMIT');
-    await expect(second).rejects.toMatchObject({
-      code: INSUFFICIENT_PRIVILEGE,
-      message: 'grant actor lacks an active store owner role',
-    });
-    await b.query('ROLLBACK');
-    const after = await migrator.query<{ user_id: string }>(ACTIVE_OWNERS);
-    expect(after.rows).toEqual([{ user_id: o.owner }]);
+    const target = await user(migrator, 'STAFF');
+    try {
+      await a.query('BEGIN');
+      await as(a, o.owner);
+      await a.query(OWNER_REVOKE, [o.owner, o.partner, o.role]);
+      await b.query('BEGIN');
+      await as(b, o.partner);
+      let settled = false;
+      const grant = b.query(GRANT, [target, o.role, o.partner, null, null]);
+      grant.then(
+        () => (settled = true),
+        () => (settled = true),
+      );
+      await delay(300);
+      expect(settled).toBe(false);
+      await a.query('COMMIT');
+      await expect(grant).rejects.toMatchObject({
+        code: INSUFFICIENT_PRIVILEGE,
+        message: 'grant actor lacks an active store owner role',
+      });
+    } finally {
+      await b.query('ROLLBACK');
+      await a.query('ROLLBACK');
+      await migrator.query('DELETE FROM app.user_roles WHERE user_id = $1', [
+        target,
+      ]);
+      await migrator.query('DELETE FROM app.users WHERE id = $1', [target]);
+    }
   });
 });
 

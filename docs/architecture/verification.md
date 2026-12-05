@@ -5946,3 +5946,21 @@ Owner-delegated (2026-12-05). Documentation only. The Stage 0 rows V32, V34, V36
 | V40 | No card authorization or capture exists in release one. The gate becomes: a claim is never `PAID`; an order is `PAID` only after Finance records credited funds; a transfer with an unknown outcome stays unresolved; no payment gateway is called. |
 
 Status: documented. Runtime proof comes from S13.2.
+
+## S13.2 concurrency tests for purchase orders — 2026-12-05
+
+Owner-delegated (2026-12-05). Three tests were added to `procurement.db-spec.ts`: the same purchase order request sent six times at once; four different merchant references competing for the same lines; and the same confirmation sent five times at once. Existing specs already cover the last piece across locations, concurrent payment verification, refunds, and hold release against payment.
+
+**Defect found and fixed:** four purchase orders with different references were all created for the same lines when sent at once (the "already ordered" check and the insert ran without a lock; the unique index only covers an identical reference). This is the duplicate supplier order case of V38. `createPurchaseOrder` now takes a transaction advisory lock per order before the checks. No migration. The test failed before the fix (4 created) and passes after (1 created, 3 refused with 409).
+
+## S13.3 carried review items and SR-L3 — 2026-12-05
+
+Owner-delegated (2026-12-05).
+- **Item 3 (granter lock):** migration `20261205150000_grant_authority_lock` makes `grant_authority_check` lock the granter's role row and user row (`FOR SHARE`). A grant by an owner whose revocation is pending now waits and then fails with "grant actor lacks an active store owner role". The new test failed before the migration (the grant did not wait) and passes after.
+- **Item 6:** a test shows one statement that disables one owner and revokes the other is refused (the guard held; no code change).
+- **Item 8:** the two-owner concurrency test now rolls both connections back in a `finally` block.
+- **Item 12:** the `orders.db-spec.ts` fixture restores the acting user to the admin after the policy insert.
+- **SR-L3:** `reset-app-schema.sh` refuses the `store-local` project unless `RESET_STORE_LOCAL=yes`; a host shell test (`reset-app-schema.test.sh`, 4 checks) covers it, and a harmless mutant (a changed exit code) failed it. A mutant that removes the guard was not run, because it would reset the development database.
+- **Still open (recorded, not done):** items 9 (message matching in negative tests), 10 (the disabled-user revoke test does not isolate its condition) and the remaining cases of item 11.
+
+**Gates (fresh database, migrations 48 of 48):** API unit 213 passed; database suite 812 passed and 1 skipped; oxlint, `tsc` and Prettier clean.
