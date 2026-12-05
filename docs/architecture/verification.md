@@ -5867,3 +5867,10 @@ Owner-delegated (2026-12-05). Review of the whole Stage 12 diff against `main` (
 - Stage 11 (deferred) and the Stage 0 documents (R10 and the Stage 11 row) that still describe it.
 - Real refund threshold and legal refund deadlines; `CANCELLED` to `CLOSED` after a refund; a late credit after a full refund; verified-phone confirmation for a different refund destination (SR-L2); warehouse cost recognition, tax, accounting categories and export format; supplier payables, deposits, invoices and credits; the Finance and Sales action screens still open from Stage 9.
 - Older items: banner text, time windows, the real Finance number and email, real wallets and payees, real limits, and a manual sign-in with a real authenticator code.
+
+## Owner decision — Stage 12 merged — 2026-12-05
+
+- Pull request #19 (`stage-12/audit-governance`) was merged into `main` by the owner (merge commit `1d510fc`). Head of the stage branch before the merge: `8de53f0`.
+- The "Adopted by Claude, pending owner review" decisions of Stage 12 stay pending. The merge does not approve them, and the "Pending for the owner" list of the S12.7 report stays open.
+- Stage 12 is not authorized for anything beyond local synthetic development: no real data, no production, no hosted environment and no real money.
+- **Stage 13 is not authorized and has not been started.** It needs a separate authorization from the owner. Stage 11 stays deferred.
