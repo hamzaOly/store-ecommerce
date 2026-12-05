@@ -5695,7 +5695,7 @@ Branch `stage-12/audit-governance`, cut from `main` after PR #18 (`be6e626`). Au
 |---|---|---|
 | S12.1 | Event coverage test: a list of the events the plan requires against the actions the code writes, failing when one is missing | tested, committed |
 | S12.2 | One migration: reject `DELETE` and `TRUNCATE` on both tables, audit role grants, with negative controls and mutation checks | tested, committed |
-| S12.3 | Read routes for the audit log and security events (filter, paging) for the Store Owner; Finance reads payment and refund events only; one grant and new permissions | planned |
+| S12.3 | Read routes for the audit log and security events (filter, paging) for the Store Owner; Finance reads payment and refund events only; one grant | tested, committed |
 | S12.4 | Personal data in audit details masked at write, one shared helper, a test that no raw phone, email or address is stored | planned |
 | S12.5 | CSV export for the Store Owner only, audited; Sales refused the refund list and shown only that an order was refunded | planned |
 | S12.6 | Staff screen for the audit log and security events, neutral styling, owner review of the look | planned |
@@ -5752,3 +5752,24 @@ Owner-delegated (2026-12-05) under the Stage 12 plan. One migration, `2026120512
 **Mutation checks (7 of 7 killed, run in the test database):** the audit-log delete trigger dropped; the security-event truncate trigger dropped; the revoke audit trigger dropped; the revoke trigger without its `WHEN`; the guard always allowing; the guard ignoring the flag; the grant row never naming the actor. The database was rebuilt afterwards.
 
 **Adopted by Claude, pending owner review:** the migration owner is allowed through only with the explicit flag (the plan said "including the migration owner"; with no exception the cleanups of about twenty specs could not run); the flag name and its use only through `PGOPTIONS` in tests; the audit row of a grant or revoke never carries more than the user and role ids.
+
+### S12.3 reading the audit log and the security events — 2026-12-05
+
+Owner-delegated (2026-12-05) under the Stage 12 plan. Access as the owner decided: the Store Owner (the "Admin") reads everything, Finance reads payment and refund events only, Sales and every other role read nothing.
+
+**Migration** `20261205130000_audit_read_grant`: `GRANT SELECT` on `audit_logs` and `security_events` to the app role (checksum added). No new permission was needed: `audit:read_all` (Store Owner) and `audit:read_finance` (Finance) already existed in the role map from Stage 3, and no other family holds either.
+
+| Route | Permission | Notes |
+|---|---|---|
+| `GET /staff/audit-logs` | `audit:read_all` or `audit:read_finance` | Filters `from`, `to` (Kuwait calendar days, window below 366 days), `entityType`, `action`, `actorId`, `entityId`, `result`, `limit` (1 to 100, default 50), `offset`; newest first; answers `{ items, limit, offset, hasMore }`. A Finance reader gets only the list in `FINANCE_AUDIT_EVENTS`, applied in the query before any other filter |
+| `GET /staff/security-events` | `audit:read_all` | Filters `from`, `to`, `eventType`, `severity`, `subjectUserId`, `limit`, `offset`; the network fingerprint is never returned, only whether one was recorded |
+
+- **The Finance list** (`audit-events.ts`): `payment.instructions`, `payment.claim`, `claim.receipt_view`, `payment.underpayment_notice`, `payment.verified`, `payment.evidence_view` on orders, `wallet.payee_view`, and the five `refund.*` actions. A test keeps every entry registered and inside payment, claim, refund or payee names. Refund policy changes, order cancellation, stock and every other event stay with the Store Owner.
+- Unknown query keys, bad days, a reversed or longer-than-a-year window, a bad name, a bad id, a bad result or severity, and a limit outside 1 to 100 all answer 400.
+- The routes only read. Reading is not written to the audit log (an export is, in S12.5); a refused read already leaves an `authz.denied` security event.
+
+**Evidence (tools container, fresh database, migrations 46 of 46):** `audit-read.db-spec.ts` 9 passed (Store Owner sees all events of an order and role grants; Finance sees only payment events and nothing of `wallet.create` or role grants; Sales, the warehouse keeper and no session are refused on both routes; filters by action, result, actor and day; paging and `hasMore`; eight bad queries; security events for the Store Owner only, without the network value; no write route); parser unit tests added; database suite 789 passed and 1 skipped (780 before plus 9); API unit 195 passed (172 before plus 23); oxlint 0 warnings and 0 errors; `tsc` clean; Prettier clean; `verify_docs.py` default mode passes.
+
+**Mutation checks (12 of 12 killed):** the Finance scope removed; the scope always "all"; Finance allowed on security events; Sales allowed on the audit log; the fingerprint returned; no extra row for `hasMore`; oldest first; the result filter removed; the actor filter removed; the day window removed from the audit log; the severity filter removed; the day window removed from the events. Two mutants were repeated: one shortcut for the event window did not apply the first time (pattern mismatch) and the filters on events had no assertion until two were added.
+
+**Adopted by Claude, pending owner review:** the exact Finance list above, including `wallet.payee_view` as a payment event; no audit row for a read; a day window and paging instead of a full dump; the fingerprint is not returned even to the Store Owner.
