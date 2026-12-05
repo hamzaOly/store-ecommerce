@@ -5678,3 +5678,37 @@ Decisions of the owner for Stage 12 (audit governance, staff access and reports)
 Not changed by this record: the audit log today has an append-only rule for updates only, and the database rejects a fixed list of secret keys but does not mask personal data. Both are work for Stage 12. The Stage 0 documents are not changed.
 
 **Stage 12 is not authorized and has not been started.**
+
+## Stage 12 plan — audit governance and staff access — 2026-12-05
+
+Branch `stage-12/audit-governance`, cut from `main` after PR #18 (`be6e626`). Authorization: the owner delegated Stage 12 on 2026-12-05 after merging PR #18, with the decisions recorded in "Owner decisions — Stage 12 scope and access". The terms of Stage 10 apply: nothing touches `main` except `git switch main` and `git pull --ff-only`, no force push, no merge, comments of at most three words, every part recorded here, a stop for legal or financial texts, real numbers, money amounts, reservation rules or a test that cannot be made to pass. The end of the stage is a security review against `main`, a push and a pull request with the pending items; Stage 13 is not started.
+
+### What already exists
+
+- `audit_logs` and `security_events` (migration `20261130000000_audit`): an update is rejected by trigger, `store_app` holds `INSERT` only, the action and entity names are checked by pattern, details must be a JSON object of at most 4096 bytes and a fixed list of secret keys is refused, and a `USER` row must carry the session actor.
+- Rows are written from the catalog, image, price, stock, supplier, warehouse, order, hold, payment, refund and report code, and from procurement (`supplier_check`, `supplier_po_create`, `supplier_confirm`, `supplier_failure`, `supplier_po_<status>`, `order_version`).
+- Not present: a trigger against `DELETE` and `TRUNCATE`, any read route or `SELECT` grant on the two tables, masking of personal data, an event coverage test, and any shipment code (shipments are outside this stage).
+
+### Parts
+
+| Part | Content | Status |
+|---|---|---|
+| S12.1 | Event coverage test: a list of the events the plan requires against the actions the code writes, failing when one is missing | planned |
+| S12.2 | One migration: reject `DELETE` and `TRUNCATE` on both tables for every role, with negative controls and mutation checks | planned |
+| S12.3 | Read routes for the audit log and security events (filter, paging) for the Store Owner; Finance reads payment and refund events only; one grant and new permissions | planned |
+| S12.4 | Personal data in audit details masked at write, one shared helper, a test that no raw phone, email or address is stored | planned |
+| S12.5 | CSV export for the Store Owner only, audited; Sales refused the refund list and shown only that an order was refunded | planned |
+| S12.6 | Staff screen for the audit log and security events, neutral styling, owner review of the look | planned |
+| S12.7 | Security review against `main`, end-of-stage report, pull request | planned |
+
+### Adopted by Claude, pending owner review
+
+- The two tables reject `DELETE` and `TRUNCATE` for every role including the migration owner. The two-year retention is a policy only; nothing in this stage purges or archives rows.
+- Reading uses new permissions held by the Store Owner (all events) and by Finance (payment and refund events only, selected by entity type and action).
+- Audit rows never keep a raw phone, email or address. They keep a masked form. The Store Owner reads the full value from the order through the existing audited `contact.view` route.
+- Sales keeps `refunds:request` for supplier shortages but loses the refund list; the order view keeps the payment status, so Sales sees that an order was refunded and nothing more.
+- The staff screens keep the neutral styling of Stages 9 and 10; `DESIGN.md` belongs to the storefront, and the owner reviews the look in S12.6.
+
+### Test method
+
+Every part: unit, database, e2e where a screen exists, lint, type check, Prettier and `verify_docs.py` in all three modes, each on a fresh disposable database. Negative controls for the new triggers and mutation checks for every new rule. The e2e uses synthetic staff sessions; no real numbers or payee details appear in any file.
