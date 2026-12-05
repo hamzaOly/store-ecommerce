@@ -1,0 +1,401 @@
+import { Injectable } from '@nestjs/common';
+import { conflict, mapError, notFound, type Rule } from '../admin/errors.js';
+import { recordAudit } from '../audit/audit-trail.js';
+import { runAsActor } from '../database/actor-context.js';
+import { databaseCode } from '../database/db-error.js';
+import { PrismaService } from '../database/prisma.service.js';
+import type { Prisma } from '../generated/prisma/client.js';
+import { activeWallet, lockOrder } from '../payments/claims.service.js';
+import { EvidenceService } from '../payments/evidence.service.js';
+import type {
+  ExecutionInput,
+  RefundPolicyInput,
+  RefundQuery,
+  RefundRequestInput,
+} from './refunds.input.js';
+
+type Tx = Prisma.TransactionClient;
+
+const RULES: Rule[] = [
+  ['refund exceeds verified credits', 'exceeds_credits'],
+  ['requester cannot approve own refund', 'own_request'],
+  ['refund is not awaiting finance approval', 'wrong_state'],
+  ['refund is not awaiting owner approval', 'wrong_state'],
+  ['invalid refund execution transition', 'wrong_state'],
+  ['refund already has an outbound reference', 'reference_exists'],
+  ['verified refund needs an outbound reference', 'reference_missing'],
+  ['wallet method is not the active latest version', 'wallet_inactive'],
+];
+
+export type RefundView = {
+  id: string;
+  orderReference: string;
+  requestKey: string;
+  amountFils: number;
+  reason: string;
+  status: string;
+  ownerApprovalRequired: boolean;
+  requestedBy: string;
+  requestedAt: string;
+  statusChangedAt: string;
+  approvals: { kind: string; approvedBy: string; approvedAt: string }[];
+  executions: {
+    id: string;
+    outcome: string;
+    walletCode: string | null;
+    outboundReference: string | null;
+    hasProof: boolean;
+    executedBy: string;
+    executedAt: string;
+  }[];
+};
+
+export type RefundPolicyView = {
+  version: number;
+  thresholdFils: number;
+  activeFrom: string;
+};
+
+type Row = {
+  id: string;
+  reference: string;
+  key: string;
+  amount: bigint;
+  reason: string;
+  status: string;
+  required: boolean;
+  by: string;
+  at: Date;
+  changed: Date;
+};
+
+@Injectable()
+export class RefundsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly evidence: EvidenceService,
+  ) {}
+
+  async request(
+    actor: string,
+    reference: string,
+    input: RefundRequestInput,
+  ): Promise<{ refund: RefundView; replayed: boolean }> {
+    try {
+      return await runAsActor(this.prisma.client, actor, (tx) =>
+        this.create(tx, actor, reference, input),
+      );
+    } catch (error) {
+      if (databaseCode(error) === '23505') {
+        const again = await runAsActor(this.prisma.client, actor, (tx) =>
+          this.replay(tx, reference, input),
+        ).catch(() => null);
+        if (again !== null) {
+          return again;
+        }
+        throw conflict('request_key_reused');
+      }
+      return mapError(error, RULES);
+    }
+  }
+
+  private async replay(
+    tx: Tx,
+    reference: string,
+    input: RefundRequestInput,
+  ): Promise<{ refund: RefundView; replayed: boolean } | null> {
+    const rows = await tx.$queryRaw<
+      { id: string; amount: bigint; reason: string }[]
+    >`
+      SELECT r.id, r.amount_fils AS amount, r.reason::text AS reason
+        FROM app.refund_requests r JOIN app.orders o ON o.id = r.order_id
+       WHERE o.reference = ${reference} AND r.request_key = ${input.requestKey}`;
+    if (rows.length === 0) {
+      return null;
+    }
+    if (
+      Number(rows[0].amount) !== input.amountFils ||
+      rows[0].reason !== input.reason
+    ) {
+      throw conflict('request_key_reused');
+    }
+    return { refund: await this.view(tx, rows[0].id), replayed: true };
+  }
+
+  private async create(
+    tx: Tx,
+    actor: string,
+    reference: string,
+    input: RefundRequestInput,
+  ): Promise<{ refund: RefundView; replayed: boolean }> {
+    const order = await lockOrder(tx, reference);
+    const again = await this.replay(tx, reference, input);
+    if (again !== null) {
+      return again;
+    }
+    const rows = await tx.$queryRaw<{ id: string }[]>`
+      INSERT INTO app.refund_requests (order_id, request_key, amount_fils, reason, requested_by)
+      VALUES (${order.id}::uuid, ${input.requestKey}, ${input.amountFils}, ${input.reason}::app.refund_reason, ${actor}::uuid)
+      RETURNING id`;
+    await recordAudit(tx, {
+      actorId: actor,
+      entityType: 'refund',
+      entityId: rows[0].id,
+      action: 'refund.request',
+      details: { amountFils: input.amountFils, reason: input.reason },
+    });
+    return { refund: await this.view(tx, rows[0].id), replayed: false };
+  }
+
+  async approve(
+    actor: string,
+    id: string,
+    kind: 'FINANCE' | 'OWNER',
+  ): Promise<RefundView> {
+    try {
+      return await runAsActor(this.prisma.client, actor, async (tx) => {
+        await this.exists(tx, id);
+        await tx.$executeRaw`
+          INSERT INTO app.refund_approvals (request_id, kind, approved_by)
+          VALUES (${id}::uuid, ${kind}::app.refund_approval_kind, ${actor}::uuid)`;
+        await recordAudit(tx, {
+          actorId: actor,
+          entityType: 'refund',
+          entityId: id,
+          action:
+            kind === 'FINANCE' ? 'refund.approve' : 'refund.approve_owner',
+        });
+        return this.view(tx, id);
+      });
+    } catch (error) {
+      return mapError(error, RULES);
+    }
+  }
+
+  async execute(
+    actor: string,
+    id: string,
+    input: ExecutionInput,
+  ): Promise<RefundView> {
+    try {
+      return await runAsActor(this.prisma.client, actor, async (tx) => {
+        const order = await this.exists(tx, id);
+        const wallet =
+          input.walletCode === null
+            ? null
+            : await activeWallet(tx, input.walletCode);
+        const saved =
+          input.proof === null
+            ? null
+            : await this.evidence.save(order, input.proof);
+        await tx.$executeRaw`
+          INSERT INTO app.refund_executions (request_id, outcome, wallet_method_id, wallet_code, outbound_reference, evidence_object_key, evidence_sha256, executed_by)
+          VALUES (${id}::uuid, ${input.outcome}::app.refund_outcome, ${wallet?.id ?? null}::uuid, ${wallet?.code ?? null},
+                  ${input.outboundReference}, ${saved?.key ?? null},
+                  ${saved === null ? null : new Uint8Array(saved.sha256)}, ${actor}::uuid)`;
+        await recordAudit(tx, {
+          actorId: actor,
+          entityType: 'refund',
+          entityId: id,
+          action: 'refund.execute',
+          details: { outcome: input.outcome, wallet: wallet?.code ?? null },
+        });
+        return this.view(tx, id);
+      });
+    } catch (error) {
+      if (databaseCode(error) === '23505') {
+        throw conflict('reference_reused');
+      }
+      return mapError(error, RULES);
+    }
+  }
+
+  private async exists(tx: Tx, id: string): Promise<string> {
+    const rows = await tx.$queryRaw<{ order: string }[]>`
+      SELECT order_id AS "order" FROM app.refund_requests WHERE id = ${id}::uuid`;
+    if (rows.length === 0) {
+      throw notFound();
+    }
+    return rows[0].order;
+  }
+
+  private async view(tx: Tx, id: string): Promise<RefundView> {
+    const rows = await tx.$queryRaw<Row[]>`
+      SELECT r.id, o.reference, r.request_key AS key, r.amount_fils AS amount, r.reason::text AS reason,
+             r.status::text AS status, r.owner_approval_required AS required, r.requested_by AS by,
+             r.requested_at AS at, r.status_changed_at AS changed
+        FROM app.refund_requests r JOIN app.orders o ON o.id = r.order_id
+       WHERE r.id = ${id}::uuid`;
+    return this.shape(tx, rows[0]);
+  }
+
+  private async shape(tx: Tx, r: Row): Promise<RefundView> {
+    const approvals = await tx.$queryRaw<
+      { kind: string; by: string; at: Date }[]
+    >`
+      SELECT kind::text AS kind, approved_by AS by, approved_at AS at
+        FROM app.refund_approvals WHERE request_id = ${r.id}::uuid ORDER BY approved_at, id`;
+    const executions = await tx.$queryRaw<
+      {
+        id: string;
+        outcome: string;
+        wallet: string | null;
+        reference: string | null;
+        proof: string | null;
+        by: string;
+        at: Date;
+      }[]
+    >`
+      SELECT id, outcome::text AS outcome, wallet_code AS wallet, outbound_reference AS reference,
+             evidence_object_key AS proof, executed_by AS by, executed_at AS at
+        FROM app.refund_executions WHERE request_id = ${r.id}::uuid ORDER BY executed_at, id`;
+    return {
+      id: r.id,
+      orderReference: r.reference,
+      requestKey: r.key,
+      amountFils: Number(r.amount),
+      reason: r.reason,
+      status: r.status,
+      ownerApprovalRequired: r.required,
+      requestedBy: r.by,
+      requestedAt: r.at.toISOString(),
+      statusChangedAt: r.changed.toISOString(),
+      approvals: approvals.map((a) => ({
+        kind: a.kind,
+        approvedBy: a.by,
+        approvedAt: a.at.toISOString(),
+      })),
+      executions: executions.map((e) => ({
+        id: e.id,
+        outcome: e.outcome,
+        walletCode: e.wallet,
+        outboundReference: e.reference,
+        hasProof: e.proof !== null,
+        executedBy: e.by,
+        executedAt: e.at.toISOString(),
+      })),
+    };
+  }
+
+  async list(
+    actor: string,
+    query: RefundQuery,
+  ): Promise<{ items: RefundView[]; total: number }> {
+    return runAsActor(this.prisma.client, actor, async (tx) => {
+      const status = query.status ?? null;
+      const ids = await tx.$queryRaw<{ id: string; count: bigint }[]>`
+        SELECT r.id, count(*) OVER () AS count
+          FROM app.refund_requests r
+         WHERE (${status}::text IS NULL OR r.status::text = ${status})
+         ORDER BY r.requested_at DESC, r.id
+         LIMIT ${query.limit} OFFSET ${query.offset}`;
+      const items: RefundView[] = [];
+      for (const row of ids) {
+        items.push(await this.view(tx, row.id));
+      }
+      return { items, total: ids.length === 0 ? 0 : Number(ids[0].count) };
+    });
+  }
+
+  async forOrder(
+    actor: string,
+    reference: string,
+  ): Promise<{ items: RefundView[] }> {
+    return runAsActor(this.prisma.client, actor, async (tx) => {
+      const ids = await tx.$queryRaw<{ id: string }[]>`
+        SELECT r.id FROM app.refund_requests r JOIN app.orders o ON o.id = r.order_id
+         WHERE o.reference = ${reference} ORDER BY r.requested_at, r.id`;
+      if (ids.length === 0) {
+        const order = await tx.$queryRaw<{ id: string }[]>`
+          SELECT id FROM app.orders WHERE reference = ${reference}`;
+        if (order.length === 0) {
+          throw notFound();
+        }
+      }
+      const items: RefundView[] = [];
+      for (const row of ids) {
+        items.push(await this.view(tx, row.id));
+      }
+      return { items };
+    });
+  }
+
+  async proofFile(
+    actor: string,
+    id: string,
+    execution: string,
+  ): Promise<{ bytes: Buffer; mediaType: string }> {
+    return runAsActor(this.prisma.client, actor, async (tx) => {
+      const rows = await tx.$queryRaw<{ key: string | null }[]>`
+        SELECT evidence_object_key AS key FROM app.refund_executions
+         WHERE id = ${execution}::uuid AND request_id = ${id}::uuid`;
+      if (rows.length === 0 || rows[0].key === null) {
+        throw notFound();
+      }
+      const file = await this.evidence.read(rows[0].key);
+      if (file === null) {
+        throw notFound();
+      }
+      await recordAudit(tx, {
+        actorId: actor,
+        entityType: 'refund',
+        entityId: id,
+        action: 'refund.proof_view',
+      });
+      return file;
+    });
+  }
+
+  async policies(actor: string): Promise<{ items: RefundPolicyView[] }> {
+    return runAsActor(this.prisma.client, actor, async (tx) => {
+      const rows = await tx.$queryRaw<
+        { version: number; threshold: bigint; from: Date }[]
+      >`
+        SELECT version, owner_approval_threshold_fils AS threshold, active_from AS "from"
+          FROM app.refund_policies ORDER BY active_from DESC, version DESC LIMIT 20`;
+      return {
+        items: rows.map((r) => ({
+          version: r.version,
+          thresholdFils: Number(r.threshold),
+          activeFrom: r.from.toISOString(),
+        })),
+      };
+    });
+  }
+
+  async createPolicy(
+    actor: string,
+    input: RefundPolicyInput,
+  ): Promise<RefundPolicyView> {
+    try {
+      return await runAsActor(this.prisma.client, actor, async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('app.policy'), hashtext('refund_policies'))`;
+        const rows = await tx.$queryRaw<
+          { id: string; version: number; from: Date }[]
+        >`
+          INSERT INTO app.refund_policies (version, owner_approval_threshold_fils, active_from, created_by)
+          VALUES ((SELECT coalesce(max(version), 0) + 1 FROM app.refund_policies),
+                  ${input.thresholdFils},
+                  coalesce(${input.activeFrom}::timestamptz, clock_timestamp()), ${actor}::uuid)
+          RETURNING id, version, active_from AS "from"`;
+        await recordAudit(tx, {
+          actorId: actor,
+          entityType: 'refund_policy',
+          entityId: rows[0].id,
+          action: 'policy.create',
+          details: {
+            version: rows[0].version,
+            thresholdFils: input.thresholdFils,
+          },
+        });
+        return {
+          version: rows[0].version,
+          thresholdFils: input.thresholdFils,
+          activeFrom: rows[0].from.toISOString(),
+        };
+      });
+    } catch (error) {
+      return mapError(error);
+    }
+  }
+}
