@@ -33,6 +33,12 @@ import {
 } from './refunds.input.js';
 import { RefundsService } from './refunds.service.js';
 
+const REFUND_READERS = [
+  'refunds:approve',
+  'refunds:approve_large',
+  'refunds:execute',
+] as const;
+
 function idOf(value: string): string {
   if (!isUuid(value)) {
     throw new NotFoundException({ error: 'not_found' });
@@ -60,16 +66,17 @@ export class RefundsController {
       parseRefundRequest(body),
     );
     res.status(result.replayed ? 200 : 201);
+    if (!REFUND_READERS.some((p) => req.permissions.has(p))) {
+      return {
+        replayed: result.replayed,
+        refund: { id: result.refund.id, status: result.refund.status },
+      };
+    }
     return result;
   }
 
   @Get('orders/:reference/refunds')
-  @RequiresAny(
-    'refunds:request',
-    'refunds:approve',
-    'refunds:approve_large',
-    'refunds:execute',
-  )
+  @RequiresAny(...REFUND_READERS)
   forOrder(
     @Req() req: AuthorizedRequest,
     @Param('reference') reference: string,
@@ -78,12 +85,7 @@ export class RefundsController {
   }
 
   @Get('refunds')
-  @RequiresAny(
-    'refunds:request',
-    'refunds:approve',
-    'refunds:approve_large',
-    'refunds:execute',
-  )
+  @RequiresAny(...REFUND_READERS)
   list(@Req() req: AuthorizedRequest, @Query() query: Record<string, unknown>) {
     return this.refunds.list(req.principal.userId, parseRefundQuery(query));
   }

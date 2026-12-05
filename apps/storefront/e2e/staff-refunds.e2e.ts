@@ -63,3 +63,42 @@ test('the refunds screen lists refunds and the request form works', async ({
   const result = await new AxeBuilder({ page }).withTags(TAGS).analyze();
   expect(result.violations.map((v) => v.id)).toEqual([]);
 });
+
+test('the audit screen shows the log, the events and a working export', async ({
+  browser,
+}) => {
+  test.skip(TOKEN === '', 'needs a synthetic staff session (db:seed-e2e)');
+  const page = await (await browser.newContext()).newPage();
+  await signIn(page);
+  await page.getByRole('button', { name: 'Audit' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Audit', exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Security events' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('columnheader', { name: 'Action' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Next audit page' }),
+  ).toBeVisible();
+  const day = new Date().toISOString().slice(0, 10);
+  const later = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+  await page.getByLabel('From', { exact: true }).fill(day);
+  await page.getByLabel('To', { exact: true }).fill(later);
+  await page.getByLabel('To', { exact: true }).press('Enter');
+  const link = page.getByRole('link', { name: 'Download audit (CSV)' });
+  await expect(link).toHaveAttribute(
+    'href',
+    /\/api\/staff\/audit-logs\.csv\?from=\d{4}-\d{2}-\d{2}&to=\d{4}-\d{2}-\d{2}/,
+  );
+  const csv = await page.request.get((await link.getAttribute('href')) ?? '');
+  expect(csv.status()).toBe(200);
+  expect(csv.headers()['content-type']).toContain('text/csv');
+  expect((await csv.text()).split('\n')[0]).toBe(
+    'id,occurred_at,actor_kind,actor_id,entity_type,entity_id,action,result,correlation_id,details',
+  );
+  const result = await new AxeBuilder({ page }).withTags(TAGS).analyze();
+  expect(result.violations.map((v) => v.id)).toEqual([]);
+});

@@ -1679,6 +1679,7 @@ async function removeYard(
     ],
     ['DELETE FROM app.user_roles WHERE user_id = ANY($1)', [users]],
     ['DELETE FROM app.roles WHERE id = ANY($1)', [roles]],
+    ['DELETE FROM app.audit_logs WHERE actor_id = ANY($1)', [users]],
     ['DELETE FROM app.users WHERE id = ANY($1)', [users]],
   ];
   for (const [sql, params] of steps) {

@@ -92,6 +92,30 @@ describe('shortage amount and refund destination (db)', () => {
       w.staff[as],
     );
 
+  const amountOf = async (p: Placed): Promise<number[]> => {
+    const res = (
+      await w
+        .get(`/staff/orders/${p.reference}/refunds`, w.staff.finance)
+        .expect(200)
+    ).body as { items: { amountFils: number }[] };
+    return res.items.map((i) => i.amountFils);
+  };
+
+  it('keeps the refund list and every amount from Sales', async () => {
+    const p = await paid();
+    await fail(p, 1);
+    await ask(p, { reason: 'SUPPLIER_SHORTAGE' }).expect(201);
+    await w
+      .get(`/staff/orders/${p.reference}/refunds`, w.staff.sales)
+      .expect(403);
+    await w.get('/staff/refunds', w.staff.sales).expect(403);
+    await w.get('/staff/refunds', w.staff.keeper).expect(403);
+    const finance = (await w.get('/staff/refunds', w.staff.finance).expect(200))
+      .body as { items: unknown[] };
+    expect(finance.items.length).toBeGreaterThan(0);
+    await w.get('/staff/refunds', w.staff.owner).expect(200);
+  });
+
   it('computes the shortage refund from the order price', async () => {
     const p = await paid();
     const none = (await ask(p, { reason: 'SUPPLIER_SHORTAGE' }).expect(409))
@@ -101,7 +125,8 @@ describe('shortage amount and refund destination (db)', () => {
     await ask(p, { reason: 'SUPPLIER_SHORTAGE', amountFils: 1200 }).expect(400);
     const first = (await ask(p, { reason: 'SUPPLIER_SHORTAGE' }).expect(201))
       .body as Json;
-    expect(first.refund!.amountFils).toBe(600);
+    expect(first.refund).toEqual({ id: first.refund!.id, status: 'REQUESTED' });
+    expect(await amountOf(p)).toEqual([600]);
     const again = (await ask(p, { reason: 'SUPPLIER_SHORTAGE' }).expect(409))
       .body as Json;
     expect(again.reason).toBe('no_shortage');
@@ -112,7 +137,8 @@ describe('shortage amount and refund destination (db)', () => {
     await fail(p, 2);
     const body = { requestKey: 'short-key', reason: 'SUPPLIER_SHORTAGE' };
     const a = (await ask(p, body).expect(201)).body as Json;
-    expect(a.refund!.amountFils).toBe(1200);
+    expect(a.refund).toEqual({ id: a.refund!.id, status: 'REQUESTED' });
+    expect(await amountOf(p)).toEqual([1200]);
     const b = (await ask(p, body).expect(200)).body as Json;
     expect(b.refund!.id).toBe(a.refund!.id);
   });

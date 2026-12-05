@@ -158,4 +158,25 @@ describe('payment status after a refund (db)', () => {
     await refund(p, 300);
     expect(await w.paymentStatus(p.reference)).toBe('PARTIAL_REFUND');
   });
+
+  it('lets Sales see that an order was refunded and nothing else', async () => {
+    const p = await placed(1200);
+    await refund(p, 1200);
+    const detail = (
+      await w
+        .get(`/staff/sales/orders/${p.reference}`, w.staff.sales)
+        .expect(200)
+    ).body as { order: { paymentStatus: string } } & Record<string, unknown>;
+    expect(detail.order.paymentStatus).toBe('REFUNDED');
+    expect(Object.keys(detail).sort()).toEqual(
+      ['handedAt', 'id', 'order', 'salesLinkOpens'].sort(),
+    );
+    expect(Object.keys(detail.order)).not.toContain('refunds');
+    const list = (
+      await w.get('/staff/sales/orders?limit=100', w.staff.sales).expect(200)
+    ).body as { items: { reference: string; paymentStatus: string }[] };
+    expect(
+      list.items.find((i) => i.reference === p.reference)?.paymentStatus,
+    ).toBe('REFUNDED');
+  });
 });

@@ -5678,3 +5678,192 @@ Decisions of the owner for Stage 12 (audit governance, staff access and reports)
 Not changed by this record: the audit log today has an append-only rule for updates only, and the database rejects a fixed list of secret keys but does not mask personal data. Both are work for Stage 12. The Stage 0 documents are not changed.
 
 **Stage 12 is not authorized and has not been started.**
+
+## Stage 12 plan — audit governance and staff access — 2026-12-05
+
+Branch `stage-12/audit-governance`, cut from `main` after PR #18 (`be6e626`). Authorization: the owner delegated Stage 12 on 2026-12-05 after merging PR #18, with the decisions recorded in "Owner decisions — Stage 12 scope and access". The terms of Stage 10 apply: nothing touches `main` except `git switch main` and `git pull --ff-only`, no force push, no merge, comments of at most three words, every part recorded here, a stop for legal or financial texts, real numbers, money amounts, reservation rules or a test that cannot be made to pass. The end of the stage is a security review against `main`, a push and a pull request with the pending items; Stage 13 is not started.
+
+### What already exists
+
+- `audit_logs` and `security_events` (migration `20261130000000_audit`): an update is rejected by trigger, `store_app` holds `INSERT` only, the action and entity names are checked by pattern, details must be a JSON object of at most 4096 bytes and a fixed list of secret keys is refused, and a `USER` row must carry the session actor.
+- Rows are written from the catalog, image, price, stock, supplier, warehouse, order, hold, payment, refund and report code, and from procurement (`supplier_check`, `supplier_po_create`, `supplier_confirm`, `supplier_failure`, `supplier_po_<status>`, `order_version`).
+- Not present: a trigger against `DELETE` and `TRUNCATE`, any read route or `SELECT` grant on the two tables, masking of personal data, an event coverage test, and any shipment code (shipments are outside this stage).
+
+### Parts
+
+| Part | Content | Status |
+|---|---|---|
+| S12.1 | Event coverage test: a list of the events the plan requires against the actions the code writes, failing when one is missing | tested, committed |
+| S12.2 | One migration: reject `DELETE` and `TRUNCATE` on both tables, audit role grants, with negative controls and mutation checks | tested, committed |
+| S12.3 | Read routes for the audit log and security events (filter, paging) for the Store Owner; Finance reads payment and refund events only; one grant | tested, committed |
+| S12.4 | Personal data in audit details masked at write, one shared helper, a test that no raw phone, email or address is stored | tested, committed |
+| S12.5 | CSV export for the Store Owner only, audited; Sales refused the refund list and shown only that an order was refunded | tested, committed |
+| S12.6 | Staff screen for the audit log and security events, neutral styling, owner review of the look | tested, committed |
+| S12.7 | Security review against `main`, end-of-stage report, pull request | tested, committed |
+
+### Adopted by Claude, pending owner review
+
+- The two tables reject `DELETE` and `TRUNCATE` for every role including the migration owner. The two-year retention is a policy only; nothing in this stage purges or archives rows.
+- Reading uses new permissions held by the Store Owner (all events) and by Finance (payment and refund events only, selected by entity type and action).
+- Audit rows never keep a raw phone, email or address. They keep a masked form. The Store Owner reads the full value from the order through the existing audited `contact.view` route.
+- Sales keeps `refunds:request` for supplier shortages but loses the refund list; the order view keeps the payment status, so Sales sees that an order was refunded and nothing more.
+- The staff screens keep the neutral styling of Stages 9 and 10; `DESIGN.md` belongs to the storefront, and the owner reviews the look in S12.6.
+
+### Test method
+
+Every part: unit, database, e2e where a screen exists, lint, type check, Prettier and `verify_docs.py` in all three modes, each on a fresh disposable database. Negative controls for the new triggers and mutation checks for every new rule. The e2e uses synthetic staff sessions; no real numbers or payee details appear in any file.
+
+### S12.1 audit event coverage — 2026-12-05
+
+Owner-delegated (2026-12-05) under the Stage 12 plan. No migration and no route: one registry and one unit test.
+
+- `apps/api/src/audit/audit-events.ts` lists every `(entity type, action)` pair the code writes, the events the plan requires and the security event types for sign in, failed sign in and sign out. Dynamic actions use `*` (`stock.*`, `*.set`, `supplier_po_*`).
+- `apps/api/test/audit-coverage.spec.ts` reads the source and checks both ways: every action the code writes (from `recordAudit` and from the two raw inserts) is registered, every registered action is written somewhere, every required event points at a registered action, every planned event is covered or listed as a known gap, a known gap is never also covered, the security event types appear in the code, and every name fits the database pattern.
+- `PAYMENT_STARTED`, `PAYMENT_SUCCEEDED` and `PAYMENT_FAILED` map to `payment.instructions` and `payment.verified`; the verified row keeps the resulting payment status in its details, so a failed or mismatched outcome is told by that status. `INVENTORY_RESERVED` maps to `order` `create` because the order and its holds are one transaction.
+
+**Known gaps recorded by the test, not closed here:**
+
+| Event | Reason | Plan |
+|---|---|---|
+| `ADMIN_PERMISSION_CHANGED` | No route and no trigger records a role grant or revoke; roles change only by seed or migration | Adopted by Claude: S12.2 adds a database trigger on `user_roles` that writes an audit row, so the event cannot be skipped |
+| `PROMOTION_CREATED`, `PROMOTION_UPDATED` | Stage 11 is deferred | Stays open until the promotions return |
+
+Shipment events are outside Stage 12 by the owner's decision.
+
+**Evidence (tools container, fresh run):** the new file 8 passed; API unit total 171 passed (163 before); oxlint 0 warnings and 0 errors; `tsc` clean; Prettier clean. The database suite was not run for this part because nothing in the database or a route changed; it runs from S12.2.
+
+**Mutation checks (6 of 6 killed):** an action renamed in the code (unregistered and stale entries both fail); a registry entry removed; a required action renamed; the sign-out security event renamed; the raw `hold.released` insert renamed; the `stock.${...}` template prefix changed. Two reruns were needed: the first run left a removed registry line because the new file was untracked and could not be restored by Git (restored by hand and checked against a copy), and the sign-out mutant had survived because the registry file itself contained the event name, so that scan now skips the registry.
+
+**Adopted by Claude, pending owner review:** the table above, including the `user_roles` trigger planned for S12.2.
+
+### S12.2 audit table protection and role grant audit — 2026-12-05
+
+Owner-delegated (2026-12-05) under the Stage 12 plan. One migration, `20261205120000_audit_protection` (checksum added to `migration-checksums.txt`).
+
+- **Delete and truncate:** triggers on `audit_logs` and `security_events` reject `DELETE` (per row) and `TRUNCATE` (per statement) with `check_violation`. The app role already has no `DELETE` or `TRUNCATE` privilege and is denied first (`insufficient_privilege`); the triggers add the migration owner, whose update was already rejected.
+- **One exception, written down:** a session that is `store_migrator` and has set `app.audit_cleanup = 'on'` may delete or truncate. Nothing sets it by default, so a script or a manual `DELETE` as the migration owner fails. The database test run sets it through `PGOPTIONS` in `vitest.config.db.ts` so the test cleanups keep working; a test proves the guard still refuses a delete when the flag is switched off, and that the app role is refused even with the flag. A table owner can always disable a trigger, so this guards against mistakes and scripts, not against a hostile owner; tamper-proof storage stays with Stage 14.
+- **Role grants (closes `ADMIN_PERMISSION_CHANGED` from S12.1):** `user_roles_audit` runs after a grant and after a revoke (only when `revoked_at` goes from empty to set) and writes `role.grant` or `role.revoke` for entity `user_role` with the user and role in the details. The acting user is recorded when the session names one; otherwise the row is a `SERVICE` row without an actor.
+- The registry lists the two trigger actions, and a test checks that each appears in a migration. `ADMIN_PERMISSION_CHANGED` moved from the known gaps to the required events.
+
+**Test cleanups changed:** the new grant rows name the acting user, which blocked the deletion of that user at the end of six specs (communications, holds, identity-rbac, payments, refunds, suppliers). Each now deletes the audit rows of its own actors first. Eight concurrency tests had failed for this reason before the change was made.
+
+**Evidence (tools container, fresh database, migrations 45 of 45):** `audit-protection.db-spec.ts` 13 passed; database suite 780 passed and 1 skipped (767 before plus 13); API unit 172 passed (171 before plus 1); oxlint 0 warnings and 0 errors; `tsc` clean; Prettier clean; `verify_docs.py` default mode passes.
+
+**Mutation checks (7 of 7 killed, run in the test database):** the audit-log delete trigger dropped; the security-event truncate trigger dropped; the revoke audit trigger dropped; the revoke trigger without its `WHEN`; the guard always allowing; the guard ignoring the flag; the grant row never naming the actor. The database was rebuilt afterwards.
+
+**Adopted by Claude, pending owner review:** the migration owner is allowed through only with the explicit flag (the plan said "including the migration owner"; with no exception the cleanups of about twenty specs could not run); the flag name and its use only through `PGOPTIONS` in tests; the audit row of a grant or revoke never carries more than the user and role ids.
+
+### S12.3 reading the audit log and the security events — 2026-12-05
+
+Owner-delegated (2026-12-05) under the Stage 12 plan. Access as the owner decided: the Store Owner (the "Admin") reads everything, Finance reads payment and refund events only, Sales and every other role read nothing.
+
+**Migration** `20261205130000_audit_read_grant`: `GRANT SELECT` on `audit_logs` and `security_events` to the app role (checksum added). No new permission was needed: `audit:read_all` (Store Owner) and `audit:read_finance` (Finance) already existed in the role map from Stage 3, and no other family holds either.
+
+| Route | Permission | Notes |
+|---|---|---|
+| `GET /staff/audit-logs` | `audit:read_all` or `audit:read_finance` | Filters `from`, `to` (Kuwait calendar days, window below 366 days), `entityType`, `action`, `actorId`, `entityId`, `result`, `limit` (1 to 100, default 50), `offset`; newest first; answers `{ items, limit, offset, hasMore }`. A Finance reader gets only the list in `FINANCE_AUDIT_EVENTS`, applied in the query before any other filter |
+| `GET /staff/security-events` | `audit:read_all` | Filters `from`, `to`, `eventType`, `severity`, `subjectUserId`, `limit`, `offset`; the network fingerprint is never returned, only whether one was recorded |
+
+- **The Finance list** (`audit-events.ts`): `payment.instructions`, `payment.claim`, `claim.receipt_view`, `payment.underpayment_notice`, `payment.verified`, `payment.evidence_view` on orders, `wallet.payee_view`, and the five `refund.*` actions. A test keeps every entry registered and inside payment, claim, refund or payee names. Refund policy changes, order cancellation, stock and every other event stay with the Store Owner.
+- Unknown query keys, bad days, a reversed or longer-than-a-year window, a bad name, a bad id, a bad result or severity, and a limit outside 1 to 100 all answer 400.
+- The routes only read. Reading is not written to the audit log (an export is, in S12.5); a refused read already leaves an `authz.denied` security event.
+
+**Evidence (tools container, fresh database, migrations 46 of 46):** `audit-read.db-spec.ts` 9 passed (Store Owner sees all events of an order and role grants; Finance sees only payment events and nothing of `wallet.create` or role grants; Sales, the warehouse keeper and no session are refused on both routes; filters by action, result, actor and day; paging and `hasMore`; eight bad queries; security events for the Store Owner only, without the network value; no write route); parser unit tests added; database suite 789 passed and 1 skipped (780 before plus 9); API unit 195 passed (172 before plus 23); oxlint 0 warnings and 0 errors; `tsc` clean; Prettier clean; `verify_docs.py` default mode passes.
+
+**Mutation checks (12 of 12 killed):** the Finance scope removed; the scope always "all"; Finance allowed on security events; Sales allowed on the audit log; the fingerprint returned; no extra row for `hasMore`; oldest first; the result filter removed; the actor filter removed; the day window removed from the audit log; the severity filter removed; the day window removed from the events. Two mutants were repeated: one shortcut for the event window did not apply the first time (pattern mismatch) and the filters on events had no assertion until two were added.
+
+**Adopted by Claude, pending owner review:** the exact Finance list above, including `wallet.payee_view` as a payment event; no audit row for a read; a day window and paging instead of a full dump; the fingerprint is not returned even to the Store Owner.
+
+### S12.4 personal data in audit details — 2026-12-05
+
+Owner-delegated (2026-12-05) under the Stage 12 plan, following the owner's decision: personal data (phone, email, address) is partly masked in the audit log and the full value stays with the Store Owner only; secrets are never written at all.
+
+**What the code wrote before the change (checked in every audit write):** no raw phone, email or address. Details held ids, codes, amounts and field names (the contact view keeps field names only). One free-text value did reach the log as typed: the supplier evidence reference of an order version (up to 500 characters, entered by staff). This part makes that safe and keeps it safe.
+
+- **`apps/api/src/audit/mask.ts`:** one helper, `scrubDetails`, used by `recordAudit`, by the security event writer and by the two raw audit inserts (hold release and contact view).
+  - A key named `phone`, `email`, `address` or `location` (any case) is renamed to `<key>Masked` and its value masked: a phone keeps the country digits and the last two (`+965******34`), an email keeps its first letter and its domain (`a***@example.com`), anything else keeps one character. A value that is not text becomes `***`.
+  - In any other text, at any depth including lists, an email and an international number written with a plus and 8 to 15 digits are masked in place.
+  - A secret key (`password`, `token`, `otp`, `secret`, `card`, `authorization`, `cookie`, `session`) at any depth makes the write fail, so the mistake is found in tests and not stored.
+  - Identifiers, references, SKUs, slugs, amounts and uuids are left as they are (a test pins this).
+- **Migration** `20261205140000_audit_personal_data` (checksum added): a `CHECK` on `audit_logs` and on `security_events` refusing the top-level keys `email` and `location` and any text value, at any depth, that contains an email or a plus-prefixed number of 8 to 15 digits. The existing check already refused `password`, `token`, `otp`, `secret`, `phone`, `address` and `card`. The new checks are `NOT VALID`: they guard every new row and do not rescan the rows already stored.
+- The Store Owner reads a full value from the order through the existing `contact.view` route, which is audited and shows field names only in its own row.
+
+**Limits, stated plainly:** a local number written without a plus (8 digits) inside free text is not recognised, because SKUs and references also look like that and would be damaged; a name is not treated as personal data in this part. Both are owner decisions if the owner wants them tightened.
+
+**Evidence (tools container, fresh database, migrations 47 of 47):** `mask.spec.ts` 11 tests (maskers, key renaming, text and list masking, untouched identifiers, secret keys at any depth, input not changed, `recordAudit` and the security event writer); `audit-personal-data.db-spec.ts` 12 tests (ten refusals across the two tables, masked forms accepted, and after a real order, message receipt, credit and verification no audit row or security event holds an email or a number); database suite 801 passed and 1 skipped (789 before plus 12); API unit 206 passed (195 before plus 11); oxlint 0 warnings and 0 errors; `tsc` clean; Prettier clean; `verify_docs.py` default mode passes.
+
+**Mutation checks (11 of 11 killed):** numbers not masked in text; emails not masked in text; `address` removed from the personal keys; a secret key allowed; lists not scrubbed; `recordAudit` not scrubbing; the security event writer not scrubbing; the audit constraint dropped; the security constraint dropped; the audit constraint without its number rule; the audit constraint without its key rule. One attempt to cover the contact view through a route test was removed: the fixture customer has a ciphertext that cannot be decrypted (a fixture issue, not a change), and `staff-permissions.db-spec.ts` already pins the contact view row.
+
+**Adopted by Claude, pending owner review:** masking by rename (`phoneMasked`) instead of storing the raw key; failing the write on a secret key; the number and email patterns above; the constraints `NOT VALID` so existing rows stay untouched; names left unmasked.
+
+### S12.5 audit export and Sales access to refunds — 2026-12-05
+
+Owner-delegated (2026-12-05) under the Stage 12 plan, following the owner's decisions: CSV export by the Store Owner only with every export written to the log; Sales is not allowed to read the refund list and sees only that an order was refunded, with no amounts and no payment details. No migration.
+
+**Audit export:** `GET /staff/audit-logs.csv` needs `audit:read_all` (Store Owner). It takes the same filters as the list except paging, and both `from` and `to` are required (Kuwait calendar days, window below 366 days). The columns are `id, occurred_at, actor_kind, actor_id, entity_type, entity_id, action, result, correlation_id, details`; text cells go through the same formula-neutralising quoting as the postings export, and the details are the already masked JSON. The export row is written in the same transaction (`report.export`, entity `report`, details `report: audit_logs`, the window and the row count), so no export exists without its row. An export of more than 10,000 rows is refused with 422 `range_too_large` instead of being cut, because a silently shortened audit export is worse than none.
+
+**Sales and refunds:**
+- The two read routes (`GET /staff/orders/:reference/refunds`, `GET /staff/refunds`) now need `refunds:approve`, `refunds:approve_large` or `refunds:execute` (Finance and the Store Owner). Sales and every other role get 403.
+- Sales keeps `refunds:request` for supplier shortages, as before. The reply of that request to a caller without a read permission is now only `{ replayed, refund: { id, status } }`: no amount, no reason, no approvals, no reference. Finance and the Store Owner still get the full view.
+- What Sales sees of a refund is the payment status of the order. The Sales queue and the Sales order view already carry `paymentStatus`, so `REFUNDED` and `PARTIAL_REFUND` show, and no refund field exists in those views; a test pins both.
+- The staff refunds screen already answers a refused list with "You do not have permission to see refunds."; a test was added. The screen never used the amount in the reply of a request, so its type was narrowed and nothing else changed.
+
+**Evidence (tools container, fresh database, migrations 47 of 47):** audit read tests now 13 (four export tests: the CSV with its header, every line parsing to ten cells with valid JSON details and the export row recorded with the right count; the Store Owner only with Finance, Sales, the keeper and no session refused; a whole window required, paging and a window above a year refused; more than 10,000 rows refused with 422 and a narrower export accepted); refund tests changed so the shortage amounts are read as Finance and Sales gets the minimal reply; a new test that Sales gets 403 on both lists and the keeper on one, and a new test that Sales sees `REFUNDED` and no refund field. Database suite 807 passed and 1 skipped (801 before plus 6); API unit 213 passed (206 before plus 7); storefront unit 132 passed (131 before plus 1); customer bundle 73.1 KiB gzip; oxlint, `tsc` and Prettier clean in both apps; `verify_docs.py` default mode passes. The browser tests are not rerun for this part and run with S12.6, which adds a screen.
+
+**Mutation checks (7 of 7 killed):** Sales allowed to list refunds; Sales given the full reply; Finance allowed to export; no cap on the export; the export not audited; the export accepting paging; the details cell not quoted.
+
+**Adopted by Claude, pending owner review:** refusing an over-large export instead of truncating it; the 10,000-row cap, the same as the postings export; Finance and Sales cannot export; the minimal reply for any caller without a refund read permission, not only Sales.
+
+### S12.6 staff audit screen — 2026-12-05
+
+Owner-delegated (2026-12-05) under the Stage 12 plan. A new "Audit" tab in the staff app. Structure and behaviour only, with the neutral styling of the other staff screens; the owner reviews the look. No API change and no migration.
+
+**Screen:**
+- The screen asks `GET /staff/me/permissions` first. Without `audit:read_all` or `audit:read_finance` it shows "You do not have permission to see the audit records." and calls no audit route.
+- Audit log: a filter form (From, To, Action, Entity type, Entity id, Actor id, Result), a table (time in UTC, actor, entity, action, result, details) and Previous and Next. Finance sees the hint "You see payment and refund events only."
+- Security events: shown only with `audit:read_all`, with its own filters (Event type, Severity) and paging. The network value is never shown, only whether one was recorded.
+- CSV: the link "Download audit (CSV)" appears only with `audit:read_all` and only when From and To are set; otherwise a hint says to set them. The link points to the export route, so the audit row of the export is written by the API.
+- A refused or malformed query shows a message; Retry reloads.
+
+**Evidence (tools container, fresh database, migrations 47 of 47):** storefront unit 138 passed (132 before plus 6: Store Owner sees both lists and the CSV link, Finance sees the log only with its hint and no link, a role without permission sees the refusal and no call is made, the filters reach the API, the CSV link needs both dates, a 403 shows the message); staff bundle and customer bundle 73.1 KiB gzip; oxlint, `tsc` and Prettier clean. Browser tests: 24 passed and 2 mobile-only skipped (22 and 2 before plus the audit test on desktop and mobile), with axe finding no violation on the new screen.
+
+**Mutation checks (8 of 8 killed):** the permission check removed; the CSV link shown to Finance; the link shown without dates; the events section shown to Finance; the network value displayed; the filters not sent; the paging not sent; the refusal message dropped.
+
+**Problems found and fixed on the way:** two pagers had the same accessible name, so each now has its own label; the browser test matched the label "To" inside "Actor id", so it now matches exactly; the first browser run failed mostly because the test stack had no demo catalog and the seeded staff session had passed its step-up window, so the stack was reseeded (not a product defect); the filter button click timed out on the phone layout, so the test submits the form with Enter.
+
+**Adopted by Claude, pending owner review:** times shown in UTC as `YYYY-MM-DD HH:MM:SS`; the CSV link needs both dates because the export requires them; the events section hidden rather than disabled for Finance; neutral styling kept.
+
+### S12.7 security review and end of Stage 12 — 2026-12-05
+
+Owner-delegated (2026-12-05). Review of the whole Stage 12 diff against `main` (18 API files, 3 migrations, the staff audit screen and the tests). Nothing was merged and Stage 13 was not started.
+
+**Review result: no finding at medium or high level.** Points checked:
+- Every filter value goes through a tagged SQL template with a type cast (`uuid`, `date`, `text`); no string building. The unit test that bans `$queryRawUnsafe` still passes.
+- The Finance scope is applied inside the query (`(entity_type, action)` against the Finance list), together with every filter, so a Finance caller cannot widen it with a filter; a test pins an action outside the list.
+- The routes need a staff session and a permission; Sales, the keeper and no session are refused; there are no write routes on the audit paths.
+- The security events route needs `audit:read_all`; the network fingerprint is never returned, only whether one exists.
+- The CSV cells that carry free text go through the formula-neutralising quoting of the reports export; the export is Store Owner only, capped, and writes its own audit row in the same transaction.
+- Details are scrubbed before a write (personal keys renamed and masked, secret keys refuse the write) and the two database constraints refuse an email, a `+` number or an `email` or `location` key from any other writer.
+- Delete and truncate on both tables are refused for the migration owner unless the explicit cleanup flag is set, and always for the app role. A table owner can still disable a trigger, so this protects against mistakes and scripts, not against a hostile owner; tamper-proof storage stays with Stage 14.
+- Role grants and revokes are written by the database, so a grant that skips the application still leaves a row.
+- The staff screen renders every value as text (no raw HTML), never shows the network value, and shows the CSV link only to the Store Owner.
+
+**Low-level observations (not fixed, for the owner):**
+- Audit and export routes need no fresh authenticator code. The step-up list is unchanged from Stage 9; adding `audit:read_all` to it is a policy choice.
+- Rows written before S12.4 are not rewritten (the constraints are `NOT VALID`), so an old row may still hold a phone or an email in clear text. A cleanup needs the cleanup flag and a decision on backfilling.
+- Reading the log is not itself logged; only an export is.
+- Names are not treated as personal data, and a local number without `+` inside free text is not masked.
+
+**Final gates (fresh disposable database, migrations 47 of 47):** API unit 213 passed; database suite 807 passed and 1 skipped; storefront unit 138 passed; browser tests 24 passed and 2 mobile-only skipped; oxlint, `tsc` and Prettier clean in both apps; `verify_docs.py` default mode passes.
+
+**Stage 12 delivered:** the event registry and its coverage test (S12.1); delete and truncate protection and database-written role audit (S12.2); the read routes with the Finance scope (S12.3); masking and the secret refusal (S12.4); the Store Owner CSV export and Sales without refund details (S12.5); the staff audit screen (S12.6).
+
+**Pending for the owner (never decided by Claude):**
+- The final retention period (Kuwait legal review in Stage 14) and the archive method.
+- Whether audit read and export need a fresh authenticator code.
+- Backfilling or leaving the rows written before masking.
+- Masking of names and bare local numbers.
+- The wording, flow, language and look of the audit screen.
+- Stage 11 (deferred) and the Stage 0 documents (R10 and the Stage 11 row) that still describe it.
+- Real refund threshold and legal refund deadlines; `CANCELLED` to `CLOSED` after a refund; a late credit after a full refund; verified-phone confirmation for a different refund destination (SR-L2); warehouse cost recognition, tax, accounting categories and export format; supplier payables, deposits, invoices and credits; the Finance and Sales action screens still open from Stage 9.
+- Older items: banner text, time windows, the real Finance number and email, real wallets and payees, real limits, and a manual sign-in with a real authenticator code.

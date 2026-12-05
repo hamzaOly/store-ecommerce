@@ -292,6 +292,10 @@ async function removeDesk(
     ['DELETE FROM app.user_roles WHERE role_id = ANY($1)', [d.roles]],
     ['DELETE FROM app.roles WHERE id = ANY($1)', [d.roles]],
     [
+      'DELETE FROM app.audit_logs WHERE actor_id = ANY($1)',
+      [[d.admin, d.finance, d.sales, d.customer]],
+    ],
+    [
       'DELETE FROM app.users WHERE id = ANY($1)',
       [[d.admin, d.finance, d.sales, d.customer]],
     ],

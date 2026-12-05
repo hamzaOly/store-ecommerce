@@ -1,3 +1,4 @@
+import { scrubDetails } from '../audit/mask.js';
 import type { Prisma } from '../generated/prisma/client.js';
 
 export type Severity = 'INFO' | 'WARNING' | 'HIGH' | 'CRITICAL';
@@ -16,7 +17,7 @@ export async function recordSecurityEvent(
   event: SecurityEventInput,
 ): Promise<void> {
   const details = JSON.stringify(
-    event.reason === undefined ? {} : { reason: event.reason },
+    scrubDetails(event.reason === undefined ? {} : { reason: event.reason }),
   );
   const network =
     event.network === undefined || event.network === null

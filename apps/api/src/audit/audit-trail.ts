@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Prisma } from '../generated/prisma/client.js';
+import { scrubDetails } from './mask.js';
 
 export type AuditEntry = {
   actorId: string;
@@ -19,5 +20,5 @@ export async function recordAudit(
     VALUES
       ('USER'::app.actor_kind, ${entry.actorId}::uuid, ${entry.entityType},
        ${entry.entityId}::uuid, ${entry.action}, 'SUCCEEDED'::app.audit_result,
-       ${randomUUID()}::uuid, ${JSON.stringify(entry.details ?? {})}::jsonb)`;
+       ${randomUUID()}::uuid, ${JSON.stringify(scrubDetails(entry.details ?? {}))}::jsonb)`;
 }

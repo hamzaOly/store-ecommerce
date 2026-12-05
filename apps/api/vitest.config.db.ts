@@ -7,5 +7,6 @@ export default defineConfig({
     root: './',
     include: ['**/*.db-spec.ts'],
     fileParallelism: false,
+    env: { PGOPTIONS: '-c app.audit_cleanup=on' },
   },
 });

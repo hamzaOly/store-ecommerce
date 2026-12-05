@@ -704,6 +704,7 @@ async function removeTill(client: pg.Client, c: Till): Promise<void> {
       'DELETE FROM app.roles WHERE id = ANY($1)',
       [[...c.roles, c.payment.role]],
     ],
+    ['DELETE FROM app.audit_logs WHERE actor_id = ANY($1)', [users]],
     ['DELETE FROM app.users WHERE id = ANY($1)', [users]],
   ];
   for (const [sql, params] of steps) {

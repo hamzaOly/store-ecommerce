@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
+import { scrubDetails } from '../audit/mask.js';
 import type { Permission } from '../authz/permissions.js';
 import { FieldCipher } from '../crypto/field-cipher.js';
 import { runAsActor } from '../database/actor-context.js';
@@ -187,9 +188,11 @@ export class StaffOrdersService {
           },
         );
       }
-      const details = JSON.stringify({
-        fields: Object.keys(view).sort((a, b) => (a < b ? -1 : 1)),
-      });
+      const details = JSON.stringify(
+        scrubDetails({
+          fields: Object.keys(view).sort((a, b) => (a < b ? -1 : 1)),
+        }),
+      );
       await tx.$executeRaw`
         INSERT INTO app.audit_logs (actor_kind, actor_id, entity_type, entity_id, action, result, correlation_id, details)
         VALUES ('USER', ${userId}::uuid, 'order', ${orderId}::uuid, 'contact.view', 'SUCCEEDED', ${randomUUID()}::uuid, ${details}::jsonb)`;
