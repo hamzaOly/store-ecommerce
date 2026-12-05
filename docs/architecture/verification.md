@@ -5580,3 +5580,20 @@ Owner-approved by H (2026-12-05). Closes SR-L1 and the wallet part of SR-L2 from
 **Evidence:** `test/db/refund-shortage.db-spec.ts` (5 tests: computed amount and repeat refusal, idempotent key, who may ask, paying wallet only, another wallet with the Owner approval) and the updated `refund-routes.db-spec.ts`; `refunds.input.spec.ts` gained a shortage case. Fresh database: API unit 160, API database 762 passed and 1 skipped, oxlint, tsc and Prettier clean. A second run on a database that already held test data failed unrelated configuration tests, which is why every gate runs on a freshly reset database.
 
 **Mutation checks (2 of 2 killed):** computing the shortage without the earlier requests, and swapping the Owner exemption in the destination trigger for a Finance approval.
+
+### S10.4 reports and the postings export — 2026-12-05
+
+Owner-approved by H (2026-12-05). No migration; the reports only read. All four routes need `costs:read` (Finance and the Store Owner), answer with `Cache-Control: no-store` like every API route, and are not rate limited because they are reads.
+
+| Route | Content |
+|---|---|
+| `GET /staff/reports/revenue?from&to&unit=day\|month` | per period: receipts, refunds, expenses (negative amounts from the immutable postings), confirmed supplier cost (accepted quantity times the confirmed unit cost) and profit = receipts + refunds + expenses − supplier cost; totals; periods follow the Asia/Kuwait calendar; window below 366 days |
+| `GET /staff/reports/suppliers` | per supplier: purchase orders, ordered, confirmed and received quantities, confirmed cost, unreceived and failed quantities |
+| `GET /staff/reports/open-refunds` | refunds not yet complete or failed with their age in hours and a count per status (the owner can apply a legal deadline later; G2 stays pending owner) |
+| `GET /staff/reports/postings.csv?from&to` | postings as CSV (at most 10 000 rows), cells starting with `= + - @` are prefixed with a quote, and an audit entry `report.export` records who exported which window |
+
+**Not in the profit line, pending owner:** the cost of warehouse stock (needs the owner's recognition rule) and tax. Supplier payables, deposits, invoices and credits have no tables yet, so the supplier report reconciles what the system holds: confirmations against receipts and failures. A statutory ledger claim is not made.
+
+**Evidence:** `test/db/reports.db-spec.ts` (5 tests: open refunds appear and leave, profit arithmetic with refund and supplier cost, safe CSV with the audit entry, supplier reconciliation, permissions and query checks) and `src/reports/reports.input.spec.ts` (3 tests). Fresh database: API unit 163, API database 767 passed and 1 skipped, oxlint, tsc and Prettier clean. `policies.db-spec.ts` was made independent of the number of policy rows: its order policy listing is capped at 20 rows, and every new test world adds one, so the test now creates its policy with a start time one hour ahead.
+
+**Mutation checks (2 of 2 killed):** adding supplier cost to profit instead of subtracting it (the first test data had no supplier cost, so the test now confirms a purchase order) and opening the reports to a role that lacks `costs:read`.
