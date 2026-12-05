@@ -14,6 +14,7 @@ import { PoliciesModule } from './policies/policies.module.js';
 import { ProcurementModule } from './procurement/procurement.module.js';
 import { RateLimitModule } from './ratelimit/rate-limit.module.js';
 import { RefundsModule } from './refunds/refunds.module.js';
+import { AuditReadModule } from './audit/audit-read.module.js';
 import { ReportsModule } from './reports/reports.module.js';
 import { StaffModule } from './staff/staff.module.js';
 
@@ -34,6 +35,7 @@ import { StaffModule } from './staff/staff.module.js';
     PaymentsModule,
     RefundsModule,
     ReportsModule,
+    AuditReadModule,
     HoldsModule,
   ],
   controllers: [HealthController],

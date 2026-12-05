@@ -52,6 +52,24 @@ export const TRIGGER_ACTIONS: readonly {
   { entityType: 'user_role', action: 'role.revoke' },
 ];
 
+export const FINANCE_AUDIT_EVENTS: readonly {
+  entityType: string;
+  action: string;
+}[] = [
+  { entityType: 'order', action: 'payment.instructions' },
+  { entityType: 'order', action: 'payment.claim' },
+  { entityType: 'order', action: 'claim.receipt_view' },
+  { entityType: 'order', action: 'payment.underpayment_notice' },
+  { entityType: 'order', action: 'payment.verified' },
+  { entityType: 'order', action: 'payment.evidence_view' },
+  { entityType: 'wallet_method', action: 'wallet.payee_view' },
+  { entityType: 'refund', action: 'refund.request' },
+  { entityType: 'refund', action: 'refund.approve' },
+  { entityType: 'refund', action: 'refund.approve_owner' },
+  { entityType: 'refund', action: 'refund.execute' },
+  { entityType: 'refund', action: 'refund.proof_view' },
+];
+
 export type RequiredEvent = {
   event: string;
   entityType: string;

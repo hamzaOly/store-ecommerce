@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   AUDIT_ACTIONS,
+  FINANCE_AUDIT_EVENTS,
   KNOWN_GAPS,
   PLANNED_EVENTS,
   REQUIRED_EVENTS,
@@ -108,6 +109,19 @@ describe('audit event coverage', () => {
       (e) => !known.has(`${e.entityType}:${e.action}`),
     ).map((e) => e.event);
     expect(missing).toEqual([]);
+  });
+
+  it('limits Finance to registered payment and refund actions', () => {
+    const known = registered();
+    const missing = FINANCE_AUDIT_EVENTS.filter(
+      (e) => !known.has(`${e.entityType}:${e.action}`),
+    );
+    expect(missing).toEqual([]);
+    expect(
+      FINANCE_AUDIT_EVENTS.filter(
+        (e) => !/^(payment\.|claim\.|refund\.|wallet\.payee)/.test(e.action),
+      ),
+    ).toEqual([]);
   });
 
   it('accounts for every planned event', () => {
