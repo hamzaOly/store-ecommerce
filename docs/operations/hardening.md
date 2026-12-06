@@ -1,0 +1,43 @@
+# Local hardening notes (Stage 14, local part)
+
+Everything here was done and tested on this machine with synthetic data. Nothing is deployed and nothing production was activated.
+
+## API image
+
+`apps/api/Dockerfile` is a multi-stage build: build, production dependencies, runtime.
+
+| Property | Value |
+|---|---|
+| Base | the same pinned Node 24.22.3 image as the local tooling image |
+| Dependencies | `npm ci --omit=dev --omit=optional`: 131 packages (a full install is 437) |
+| Why `--omit=optional` | `prisma` and `typescript` are optional peers of `@prisma/client`; npm keeps them as `devOptional`, so `--omit=dev` alone installs them (263 packages, 388 MB). The only real optional package is `pg-cloudflare`, which Node does not use |
+| User | `1000:1000`, no shell login, files owned by root and read-only to the app |
+| Filesystem | the image writes nothing; run it with a read-only root and no added capabilities |
+| Size | about 119 MB of image content, 114 MB of dependencies, 8.9 MB of built code |
+
+Smoke test done: the image ran read-only and non-root on the disposable stack and answered `/health` and `/catalog/products`; a write inside `/app` failed with "Read-only file system". Build it with `docker build -f apps/api/Dockerfile -t store-api:<tag> apps/api`, then scan it with Grype and pin it by digest before any use.
+
+## Redis
+
+- The application user `store_app` is limited to keys that start with `store:` (`~store:*`). The rate limiter writes `store:rl:<bucket>:<subject>`. Tested on a disposable Redis: `SET` and `EVAL` on `store:rl:*` work, any other key returns `NOPERM`, and `FLUSHALL` and `KEYS` are refused.
+- Existing local `.secrets/redis_users.acl` files still say `~*`. To apply the change locally, edit the line of `store_app` to `~store:*` and recreate Redis (`docker compose up -d --force-recreate redis`). The setup steps in `docs/setup/new-machine.md` now generate the narrow rule.
+- Bundled Redis modules are disabled by mounting an empty tmpfs over `/usr/local/lib/redis/modules`. The application uses only strings and one Lua script; modules add attack surface and licence terms (some are AGPL or source-available) that need a separate legal review (see the launch checklist).
+- Log line `modified=1` in the startup banner: the official image reports a modified build because Debian patches the source. It is not a sign of tampering. Verify the image by its pinned digest, not by that flag.
+- Log line "Memory overcommit must be enabled": the host needs `vm.overcommit_memory=1` so a background save or replication cannot fail under low memory. The local stack has no persistence, so it is harmless here. On a production host the owner or the host provider sets `sysctl vm.overcommit_memory=1` (persisted in `/etc/sysctl.d/`). This needs root on the host and is not done by this repository.
+
+## PostgreSQL
+
+- `compose.yaml` now initializes a new volume with `POSTGRES_INITDB_ARGS="--auth-local=scram-sha-256 --auth-host=scram-sha-256"`. Loopback and socket connections no longer use `trust`. Checked on a fresh disposable volume: `pg_hba.conf` has only `scram-sha-256` lines, `psql` without a password fails with "no password supplied", migrations apply and the database tests pass.
+- This setting only applies when a volume is created. The existing development volume keeps `trust` until it is recreated:
+  1. Take a backup if the data matters: `docker compose exec postgres pg_dump -U store_dev -Fc store_dev > backup.dump` (the dump needs the password only after the change).
+  2. `docker compose down` and remove the volume (`docker volume rm store-local_postgres-data`). This deletes the local data and needs your decision.
+  3. `docker compose up -d --wait postgres`, then apply migrations and the demo seed again.
+- `infrastructure/postgres/reset-app-schema.sh` passes the superuser password from the secret file, so it works with both kinds of volume.
+
+## Application guard
+
+In production the app refuses to start without a real `OTP_SENDER` (an unset value used to select the in-memory sender, so no code would ever reach a customer). No real sender exists yet.
+
+## Edge settings left for the production host
+
+Security headers (CSP, frame, content type, permissions and cross-origin policies), TLS, HSTS and a WAF are set at the edge in front of the static sites; the local Vite preview server does not set them (ZAP baseline, Stage 13). `infrastructure/production/` holds templates with no real values.

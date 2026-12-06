@@ -26,7 +26,7 @@ describe('rate limits in Redis (db)', () => {
   let app: INestApplication<App>;
   let network: string;
   const previousOrigins = process.env.ALLOWED_ORIGINS;
-  const keys = (bucket: string) => `rl:${bucket}:${network}`;
+  const keys = (bucket: string) => `store:rl:${bucket}:${network}`;
   const tag = `test:${Date.now()}:${Math.random()}`;
 
   beforeAll(async () => {

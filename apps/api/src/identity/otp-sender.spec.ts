@@ -12,6 +12,15 @@ describe('chooseOtpSender', () => {
     expect(chooseOtpSender(fake, { OTP_SENDER: '' })).toBe(fake);
   });
 
+  it('refuses the in-memory sender in production', () => {
+    expect(() => chooseOtpSender(fake, { NODE_ENV: 'production' })).toThrow(
+      'production needs a real OTP_SENDER',
+    );
+    expect(() =>
+      chooseOtpSender(fake, { NODE_ENV: 'production', OTP_SENDER: '' }),
+    ).toThrow('production needs a real OTP_SENDER');
+  });
+
   it('allows the log sender only in development', () => {
     expect(
       chooseOtpSender(fake, { OTP_SENDER: 'dev-log', NODE_ENV: 'development' }),

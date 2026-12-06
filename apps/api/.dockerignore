@@ -1,0 +1,10 @@
+node_modules
+dist
+coverage
+test
+scripts
+.secrets
+.env
+.env.*
+*.tsbuildinfo
+src/generated

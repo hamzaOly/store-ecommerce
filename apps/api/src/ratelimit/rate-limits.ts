@@ -57,6 +57,7 @@ export const RATE_LIMITS: Readonly<Record<Bucket, Limit>> = {
 };
 
 export const RATE_LIMIT_KEY = 'rate_limit';
+export const KEY_PREFIX = 'store:rl:';
 export const RATE_LIMIT_POLICIES = Symbol('RATE_LIMIT_POLICIES');
 export const RATE_LIMIT_STORE = Symbol('RATE_LIMIT_STORE');
 

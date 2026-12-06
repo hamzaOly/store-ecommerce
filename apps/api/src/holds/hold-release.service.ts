@@ -90,7 +90,7 @@ export class HoldReleaseService implements OnModuleInit, OnModuleDestroy {
            )
          ORDER BY r.id
          LIMIT ${BATCH}
-           FOR UPDATE OF r SKIP LOCKED`;
+           FOR UPDATE OF r, o SKIP LOCKED`;
       const orders = new Map<string, string>();
       for (const row of due) {
         await tx.$executeRaw`

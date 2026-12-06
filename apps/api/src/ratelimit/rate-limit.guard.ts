@@ -13,6 +13,7 @@ import type { Request, Response } from 'express';
 import { SecurityEventService } from '../audit/security-event.service.js';
 import { NetworkFingerprint } from '../crypto/network.js';
 import {
+  KEY_PREFIX,
   RATE_LIMIT_KEY,
   RATE_LIMIT_POLICIES,
   RATE_LIMIT_STORE,
@@ -49,7 +50,7 @@ export class RateLimitGuard implements CanActivate {
     let hit: Hit;
     try {
       hit = await this.store.hit(
-        `rl:${bucket}:${network}`,
+        `${KEY_PREFIX}${bucket}:${network}`,
         limit.windowSeconds * 1000,
       );
     } catch (err) {

@@ -13,6 +13,7 @@ services:
       POSTGRES_USER: store_dev
       POSTGRES_DB: store_dev
       POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+      POSTGRES_INITDB_ARGS: "--auth-local=scram-sha-256 --auth-host=scram-sha-256"
     secrets:
       - postgres_password
       - pg_migrator_password

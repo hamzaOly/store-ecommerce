@@ -48,6 +48,9 @@ export function chooseOtpSender(
   env: NodeJS.ProcessEnv = process.env,
 ): OtpSender {
   if (env.OTP_SENDER === undefined || env.OTP_SENDER === '') {
+    if (env.NODE_ENV === 'production') {
+      throw new Error('production needs a real OTP_SENDER');
+    }
     return fake;
   }
   if (env.OTP_SENDER !== 'dev-log') {
