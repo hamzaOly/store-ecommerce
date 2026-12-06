@@ -258,6 +258,46 @@ describe('refund routes (db)', () => {
       .expect(403);
   });
 
+  it('records one refund when the same request arrives six times at once', async () => {
+    const p = await paid();
+    const body = { requestKey: 'burst-key', amountFils: 300 };
+    const all = await Promise.all(
+      Array.from({ length: 6 }, () => ask(p, body)),
+    );
+    const codes = all.map((r) => r.status).sort();
+    expect(codes).toEqual([200, 200, 200, 200, 200, 201]);
+    const ids = new Set(all.map((r) => (r.body as Json).refund!.id));
+    expect(ids.size).toBe(1);
+    const rows = await w.db.query(
+      'SELECT count(*)::int AS n FROM app.refund_requests WHERE request_key = $1',
+      ['burst-key'],
+    );
+    expect(rows.rows[0].n).toBe(1);
+  });
+
+  it('sends one transfer when the same execution arrives five times at once', async () => {
+    await setThreshold(100_000);
+    const p = await paid();
+    const { id } = await created(p);
+    await finance(id).expect(200);
+    const outbound = `OUT-${randomBytes(6).toString('hex')}`;
+    const all = await Promise.all(
+      Array.from({ length: 5 }, () =>
+        run(id, {
+          outcome: 'TRANSFER_SENT',
+          walletCode: wallet,
+          outboundReference: outbound,
+        }),
+      ),
+    );
+    expect(all.map((r) => r.status).sort()).toEqual([200, 409, 409, 409, 409]);
+    const rows = await w.db.query(
+      'SELECT count(*)::int AS n FROM app.refund_executions WHERE request_id = $1',
+      [id],
+    );
+    expect(rows.rows[0].n).toBe(1);
+  });
+
   it('refuses a reused outbound reference and a bad wallet', async () => {
     const p = await paid();
     const a = await created(p);
