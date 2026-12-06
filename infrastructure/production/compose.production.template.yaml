@@ -1,0 +1,34 @@
+# TEMPLATE ONLY. Not used by the local stack and never started by this repository.
+# It shows the settings the production API container must keep. The image name,
+# network and secret sources are placeholders for the hosting choice.
+services:
+  api:
+    image: <registry>/<store-api>@sha256:<digest-of-the-scanned-image>
+    user: "1000:1000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    env_file: <path-to-real-env-file-outside-git>
+    secrets:
+      - pg_app_password
+      - redis_app_password
+      - field_encryption_keys
+      - phone_index_keys
+      - otp_hash_keys
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+    restart: unless-stopped
+secrets:
+  pg_app_password:
+    external: true
+  redis_app_password:
+    external: true
+  field_encryption_keys:
+    external: true
+  phone_index_keys:
+    external: true
+  otp_hash_keys:
+    external: true

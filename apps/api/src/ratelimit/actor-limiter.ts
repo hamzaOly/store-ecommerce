@@ -10,6 +10,7 @@ import {
 import type { Request, Response } from 'express';
 import { SecurityEventService } from '../audit/security-event.service.js';
 import {
+  KEY_PREFIX,
   RATE_LIMIT_POLICIES,
   RATE_LIMIT_STORE,
   type Bucket,
@@ -45,7 +46,7 @@ export class ActorLimiter {
     let hit: Hit;
     try {
       hit = await this.store.hit(
-        `rl:${bucket}:${id}`,
+        `${KEY_PREFIX}${bucket}:${id}`,
         limit.windowSeconds * 1000,
       );
     } catch (err) {

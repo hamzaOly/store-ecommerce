@@ -1,0 +1,5 @@
+# TEMPLATE ONLY. Replace each <sha256-of-password> with the SHA-256 hex of a
+# generated password. The passwords themselves are secret files, never in Git.
+user default off
+user store_app on #<sha256-of-app-password> ~store:* &* +@all -@dangerous -@admin
+user healthcheck on #<sha256-of-health-password> resetkeys resetchannels -@all +ping

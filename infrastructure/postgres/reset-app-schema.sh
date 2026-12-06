@@ -10,7 +10,9 @@ fi
 cd "$(dirname "$0")/../.."
 
 dc() { docker compose -p "$project" "$@"; }
-psql_su() { dc exec -T postgres psql -U store_dev -d store_dev -X -v ON_ERROR_STOP=1 "$@"; }
+psql_su() {
+  dc exec -T postgres sh -c 'PGPASSWORD=$(cat /run/secrets/postgres_password) exec psql -U store_dev -d store_dev -X -v ON_ERROR_STOP=1 "$@"' sh "$@"
+}
 
 psql_su -c 'DROP SCHEMA IF EXISTS app CASCADE'
 psql_su -f /docker-entrypoint-initdb.d/10-roles.sql

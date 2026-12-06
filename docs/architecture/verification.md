@@ -6147,3 +6147,50 @@ No new Critical or High finding came from this review. The two findings that wer
 **Decisions adopted by Claude (pending owner review):** local disposable stack counts as staging; tools run from pinned images without touching repository dependencies; image findings are closed by rebuilding in Stage 14, not by editing local pins; the minimum release age setting and the edge security headers are left to the owner and Stage 14.
 
 **Not done or waiting for the owner:** independent penetration test; staging regression on a real host; real OTP and SMS vendor; encrypted off-machine backups and a recovery time target; security headers and TLS at the edge; the open items 9, 10 and the rest of 11 of the independent review (S13.3); Stage 11.
+
+## Stage 14 local readiness (nothing activated) — 2026-12-06
+
+Owner-delegated on 2026-12-05; adopted by Claude, pending owner review. Branch `stage-14/readiness`. Only the local part was done: no deployment, no hosted environment, no real provider, no production approval. See `docs/operations/` for the notes, runbooks and launch checklist, and `infrastructure/production/` for templates with no real values.
+
+### What was built and tested
+
+| Item | Result |
+|---|---|
+| Production API image (`apps/api/Dockerfile`: multi-stage, pinned Node base, non-root `1000:1000`, nothing written at run time) | Built. `npm ci --omit=dev --omit=optional` installs **131 packages** against **437** for a full install. With `--omit=dev` alone it was 263 packages and 388 MB because `prisma` and `typescript` arrive as `devOptional` peers of `@prisma/client`. Final: 114 MB of dependencies, 8.9 MB of code, about 119 MB of image content. No `typescript`, `prisma` CLI or `vitest` inside |
+| Smoke test of that image | Ran read-only and non-root on the disposable stack, answered `/health` and `/catalog/products`; a write in `/app` failed with "Read-only file system" |
+| Redis ACL `~*` to `~store:*` | The rate limiter keys moved from `rl:` to `store:rl:` (constant `KEY_PREFIX`, specs updated). Tested on a disposable Redis with the narrow ACL: `SET` and `EVAL` on `store:rl:*` succeed; a key outside the prefix, `FLUSHALL` and `KEYS` return `NOPERM`. The ACL generator in `docs/setup/new-machine.md` now writes the narrow rule. The existing local `.secrets` file was not changed |
+| Redis bundled modules, `modified=1` log line, `vm.overcommit_memory` warning | Modules were already disabled with an empty tmpfs over the modules folder; reasons and the host setting are written in `docs/operations/hardening.md`. Nothing was changed on the host |
+| PostgreSQL loopback `trust` to `scram-sha-256` | `POSTGRES_INITDB_ARGS` added in `compose.yaml`. On a fresh disposable volume `pg_hba.conf` had only `scram-sha-256`, a password-less `psql` failed, migrations applied and the journey and staff database tests passed. Existing volumes keep `trust` until recreated; the recreate steps are in `hardening.md` and wait for the owner. `reset-app-schema.sh` now passes the superuser password from the secret file and works on both kinds of volume (its 4 shell checks pass, and a reset on a fresh scram volume exited 0) |
+| Production guard | In production the app refuses to start without a real `OTP_SENDER` (an empty value selected the in-memory sender); unit test added |
+| Production templates | `infrastructure/production/api.env.template`, `redis-users.acl.template` and `compose.production.template.yaml`, placeholders only |
+| Runbooks and launch checklist | `docs/operations/runbooks.md` (Finance reconciliation, supplier exceptions, refunds, incident and on-call, backup and rollback, alert list) and `launch-checklist.md`. Every limit, deadline, contact and threshold is `<owner decides>` |
+
+### Defect found while repeating the Stage 13 race test
+
+The Stage 13 test "sweep and verification at the same moment" failed about 1 run in 14 on the full suite: a paid order ended with no active allocation. Cause: the hold sweep locked only the reservation rows and read the order's payment status from its own snapshot; a verification that committed `PAID_VERIFIED` in between left the paid order with its holds released, so the stock could be sold again. Fix (commit `e627093`): the sweep now locks the order row too (`FOR UPDATE OF r, o SKIP LOCKED`), so a locked order is skipped and a changed order is re-checked. After the fix the test passed 40 of 40 runs. This corrects the Stage 13 reading of that scenario: the first Stage 13 runs passed by timing, and the defect existed in Stage 13's code.
+
+### Test evidence
+
+| Check | Result |
+|---|---|
+| API lint, `tsc`, `prettier --check` | Passed, 0 warnings |
+| API unit | 224 passed (33 files) |
+| API database (fresh schema) | 819 passed, 1 skipped (63 files) |
+| API `test:e2e` | 4 passed |
+| `npm audit --omit=dev` | 0 vulnerabilities |
+| `db:check` | Exit 2 on the known Stage 8 drift; no schema change in this stage |
+| Storefront and browser tests | Not rerun: no storefront file changed |
+
+**Test fragility noted, not changed:** `mismatches.db-spec.ts` ("lists every mismatch once") fails on a database that has accumulated many exceptions, because the list returns 25 rows by default; it fails the same way without the sweep fix and passes on a fresh schema, which is what the gate uses. Making it independent of other data is left for a later test cleanup.
+
+### Decisions adopted by Claude (pending owner review)
+
+Redis keys use the prefix `store:rl:`; the production image omits optional packages; the app refuses to start in production without a real OTP sender; the sweep locks orders. Nothing legal, financial or operational was decided.
+
+### Security review of the diff
+
+No new route or input. The changes narrow Redis access, require scram for new databases, reduce the production image, add a startup refusal and tighten a lock. The templates and runbooks contain no secrets and no real numbers. The image, Redis and PostgreSQL were tested on disposable projects with synthetic data and removed afterwards. No open Critical or High finding in the code. The image findings of S13.5 are closed only when the production image is rebuilt on a newer base and rescanned, which needs the owner's hosting decision.
+
+### End-of-stage report
+
+**Built:** the items above. **Not done, waiting for the owner:** everything in `docs/operations/launch-checklist.md` (providers, legal texts, wallet accounts, hosting, secrets manager, edge headers, penetration test, staging regression, production approval); recreating the development PostgreSQL volume with scram (deletes local data); changing the local `.secrets` Redis ACL.

@@ -217,7 +217,7 @@ describe('RateLimitGuard', () => {
     const store = fixed({ count: 20, ttlMs: 1000 });
     await expect(setup('staff_sign_in', store).run()).resolves.toBe(true);
     expect(store.keys).toEqual([
-      `rl:staff_sign_in:${Buffer.from('fp:10.0.0.1').toString('hex')}`,
+      `store:rl:staff_sign_in:${Buffer.from('fp:10.0.0.1').toString('hex')}`,
     ]);
     expect(store.windows).toEqual([900_000]);
     expect(recorded).toEqual([]);
@@ -250,7 +250,7 @@ describe('RateLimitGuard', () => {
   it('uses the global bucket when a route has none', async () => {
     const store = fixed({ count: 300, ttlMs: 1 });
     await expect(setup(undefined, store).run()).resolves.toBe(true);
-    expect(store.keys[0]).toMatch(/^rl:global:/);
+    expect(store.keys[0]).toMatch(/^store:rl:global:/);
     expect(store.windows).toEqual([60_000]);
     await expect(
       setup(undefined, fixed({ count: 301, ttlMs: 1 })).run(),
@@ -311,7 +311,7 @@ describe('ActorLimiter', () => {
   it('keys by bucket and user and allows up to the limit', async () => {
     const t = make({ count: 10, ttlMs: 1000 });
     await t.limiter.consume('checkout', { userId: 'u1' }, req, t.res);
-    expect(t.keys).toEqual(['rl:checkout:u:u1']);
+    expect(t.keys).toEqual(['store:rl:checkout:u:u1']);
     expect(t.events).toEqual([]);
   });
 
@@ -323,7 +323,7 @@ describe('ActorLimiter', () => {
       req,
       t.res,
     );
-    expect(t.keys[0]).toMatch(/^rl:cart_write:t:[0-9a-f]{64}$/);
+    expect(t.keys[0]).toMatch(/^store:rl:cart_write:t:[0-9a-f]{64}$/);
     expect(t.keys[0]).not.toContain('secret-token');
   });
 

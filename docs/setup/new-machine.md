@@ -96,7 +96,7 @@ def sha(v):
 
 put('redis_users.acl',
     'user default off\n'
-    f"user store_app on #{sha(values['redis_app_password.txt'])} ~* &* +@all -@dangerous -@admin\n"
+    f"user store_app on #{sha(values['redis_app_password.txt'])} ~store:* &* +@all -@dangerous -@admin\n"
     f"user healthcheck on #{sha(values['redis_health_password.txt'])} resetkeys resetchannels -@all +ping",
     0o644)
 for name in ['field_encryption_keys.json', 'phone_index_keys.json', 'otp_hash_keys.json']:

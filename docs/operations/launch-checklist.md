@@ -1,0 +1,43 @@
+# Launch checklist: what needs the owner or the client
+
+Nothing below was decided or activated by Claude. Each line is blocked until a person provides the item. Items marked **legal** or **money** are never decided by the tooling.
+
+## Business and legal
+
+- [ ] **legal** Kuwait legal review of the delivery fee wording, terms, privacy and consent texts.
+- [ ] **legal** Refund limits, the large-refund threshold and legal deadlines.
+- [ ] **legal** Two-year audit retention and personal data retention.
+- [ ] **legal** Redis licence review (AGPL and source-available modules were disabled; the server licence itself needs a decision).
+- [ ] **money** The client's real Finance WhatsApp number (the local one is a test number) and the Sales number.
+- [ ] **money** Wallet accounts and payee details, entered by the Store Owner through the app.
+- [ ] **money** Delivery fee policy and supplier payables, deposits and credits.
+- [ ] Supplier service levels and the supplier exception contact list.
+- [ ] Stage 3 open decisions: account merge on a verified phone, relinking Google or Apple, site banner wording.
+
+## Providers and accounts
+
+- [ ] OTP and SMS vendor, with spend limits and a country allowlist (Kuwait), and a real `OTP_SENDER` implementation.
+- [ ] Finance email address and a real email provider (sender domain with SPF, DKIM, DMARC).
+- [ ] Google and Apple sign-in accounts (Apple's paid programme is a financial decision).
+- [ ] Domain name, DNS and TLS certificates.
+
+## Hosting and security
+
+- [ ] Hosting choice, region and cost approval.
+- [ ] Secrets manager and rotation owners for the three keyrings and the database and Redis passwords.
+- [ ] Edge security headers, HSTS, WAF and rate limits at the edge (see `hardening.md`).
+- [ ] Host settings: `vm.overcommit_memory=1`, firewall, private networks for PostgreSQL and Redis.
+- [ ] Production image built from `apps/api/Dockerfile`, scanned (Grype), pinned by digest.
+- [ ] PostgreSQL with `scram-sha-256` only, TLS, encrypted off-site backups, and a tested restore on the real system.
+- [ ] Independent penetration test (Stage 13 recorded it as not run).
+- [ ] Staging regression on a real host (Stage 13 used the local disposable stack).
+- [ ] Manual screen reader testing of the storefront and the staff screens.
+- [ ] Owner review of every Arabic text in the app and the staff screens.
+
+## Operations
+
+- [ ] Runbooks in `runbooks.md` reviewed and every `<owner decides>` filled in.
+- [ ] On-call roster, alert destinations and incident contacts.
+- [ ] Real staff accounts created through the invite flow, with the roles the owner chooses.
+- [ ] Product catalog, prices, costs and stock loaded by the owner (not synthetic).
+- [ ] Explicit production approval from the owner, recorded in `verification.md`.
