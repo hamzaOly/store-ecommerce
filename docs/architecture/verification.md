@@ -6194,3 +6194,42 @@ No new route or input. The changes narrow Redis access, require scram for new da
 ### End-of-stage report
 
 **Built:** the items above. **Not done, waiting for the owner:** everything in `docs/operations/launch-checklist.md` (providers, legal texts, wallet accounts, hosting, secrets manager, edge headers, penetration test, staging regression, production approval); recreating the development PostgreSQL volume with scram (deletes local data); changing the local `.secrets` Redis ACL.
+
+## Fix: schema drift and the mismatch list test
+
+Branch `fix/db-check-and-flaky-test`, two commits, no change to any migration or to `migration-checksums.txt`.
+
+### Schema drift (`db:check`)
+
+**Cause:** migration `20261202140000_supplier_freshness` created the table `supplier_availability_observations` and the column `supplier_offer_costs.valid_until`, but `schema.prisma` did not describe them, so `prisma migrate diff` exited 2 on every database.
+
+**Fix:** `schema.prisma` only. The model `SupplierAvailabilityObservation`, the column `SupplierOfferCost.validUntil` and the two back-relations were added to match the migration. Checks, triggers, grants and `offer_eligibility` stay in the migration SQL.
+
+**Evidence:** `db:check` exited 2 before the change on a fresh schema, and exits 0 after it on a fresh schema and on a database with every migration applied by `db:deploy`. `prisma validate`, `prisma generate` and `tsc` exit 0.
+
+### Fragile `mismatches.db-spec.ts`
+
+**Correction:** the Stage 14 note above names the default page size of 25. The test already asked for `limit=100`, so that cause was wrong.
+
+**Cause:** the list is ordered newest first and capped at 100 rows. The test back-dates two orders by eight hours on purpose, so on a database holding more than 100 exceptions those rows fall off the first page and the lookup returns nothing.
+
+**Before the fix:** on one database without a reset the test passed 9 runs and failed every run from the 10th (30 runs).
+
+**Fix:** the test reads every page (`limit=100`, growing `offset`) and filters on its own order references. The limit, the endpoint and the other assertions are unchanged; nothing is skipped or retried.
+
+**After the fix:** 20 consecutive runs on the same accumulated database without a reset, all exit 0.
+
+### Final gate (fresh disposable schema)
+
+| Check | Result |
+|---|---|
+| `lint`, `tsc --noEmit`, `prettier --check` | Exit 0 |
+| API unit | 224 passed (33 files), exit 0 |
+| API database | 819 passed, 1 skipped (63 files), exit 0 |
+| `db:check` | Exit 0 |
+
+The one skipped test is `smtp-alert.db-spec.ts`, which skips itself when its SMTP environment is not set; it was skipped before this change.
+
+### Decisions adopted by Claude (pending owner review)
+
+None: no product, legal, financial or operational decision was involved.
