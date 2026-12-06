@@ -69,28 +69,26 @@ function Detail({
         <dt>{t('common.total')}</dt>
         <dd className="num">{money(order.productsTotalFils)}</dd>
       </dl>
-      <div className="scroll">
-        <table>
-          <thead>
-            <tr>
-              <th>{t('orders.sku')}</th>
-              <th>{t('orders.name')}</th>
-              <th>{t('orders.qty')}</th>
-              <th>{t('orders.lineTotal')}</th>
+      <table>
+        <thead>
+          <tr>
+            <th>{t('orders.sku')}</th>
+            <th>{t('orders.name')}</th>
+            <th>{t('orders.qty')}</th>
+            <th>{t('orders.lineTotal')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {order.items.map((line) => (
+            <tr key={line.sku}>
+              <td dir="ltr">{line.sku}</td>
+              <td>{line.nameEn}</td>
+              <td className="num">{line.quantity}</td>
+              <td className="num">{money(line.lineTotalFils)}</td>
             </tr>
-          </thead>
-          <tbody>
-            {order.items.map((line) => (
-              <tr key={line.sku}>
-                <td dir="ltr">{line.sku}</td>
-                <td>{line.nameEn}</td>
-                <td className="num">{line.quantity}</td>
-                <td className="num">{money(line.lineTotalFils)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+          ))}
+        </tbody>
+      </table>
     </section>
   );
 }
@@ -126,44 +124,42 @@ export function OrdersScreen({ kind }: { kind: QueueKind }) {
   return (
     <section>
       <h2>{t(kind === 'finance' ? 'tab.finance' : 'tab.sales')}</h2>
-      <div className="scroll">
-        <table>
-          <thead>
-            <tr>
-              <th>{t('orders.reference')}</th>
-              <th>{t('orders.order')}</th>
-              <th>{t('orders.payment')}</th>
-              <th>{t('common.total')}</th>
-              <th>
-                <span className="sr">{t('common.open')}</span>
-              </th>
+      <table>
+        <thead>
+          <tr>
+            <th>{t('orders.reference')}</th>
+            <th>{t('orders.order')}</th>
+            <th>{t('orders.payment')}</th>
+            <th>{t('common.total')}</th>
+            <th>
+              <span className="sr">{t('common.open')}</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {page.items.map((row) => (
+            <tr key={row.reference}>
+              <td dir="ltr">{row.reference}</td>
+              <td>
+                <span className="pill">{label(row.status)}</span>
+              </td>
+              <td>
+                <span className="pill">{label(row.paymentStatus)}</span>
+              </td>
+              <td className="num">{money(row.productsTotalFils)}</td>
+              <td>
+                <button
+                  type="button"
+                  aria-label={t('orders.open', { reference: row.reference })}
+                  onClick={() => setOpen(row.reference)}
+                >
+                  {t('common.open')}
+                </button>
+              </td>
             </tr>
-          </thead>
-          <tbody>
-            {page.items.map((row) => (
-              <tr key={row.reference}>
-                <td dir="ltr">{row.reference}</td>
-                <td>
-                  <span className="pill">{label(row.status)}</span>
-                </td>
-                <td>
-                  <span className="pill">{label(row.paymentStatus)}</span>
-                </td>
-                <td className="num">{money(row.productsTotalFils)}</td>
-                <td>
-                  <button
-                    type="button"
-                    aria-label={t('orders.open', { reference: row.reference })}
-                    onClick={() => setOpen(row.reference)}
-                  >
-                    {t('common.open')}
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+          ))}
+        </tbody>
+      </table>
       {page.items.length === 0 ? (
         <p className="empty">
           {t(kind === 'finance' ? 'orders.emptyFinance' : 'orders.emptySales')}

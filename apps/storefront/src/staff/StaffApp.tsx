@@ -36,7 +36,6 @@ function LanguageToggle() {
       type="button"
       className="ghost"
       lang={locale === 'ar' ? 'en' : 'ar'}
-      aria-label={t('staff.languageLabel')}
       onClick={() => setLocale(locale === 'ar' ? 'en' : 'ar')}
     >
       {t('staff.language')}

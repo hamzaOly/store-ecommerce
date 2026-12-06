@@ -5918,3 +5918,67 @@ Mixed-source, multi-supplier and multi-warehouse fault and concurrency regressio
 ### Terms Claude would follow if authorized (same as Stages 10 and 12)
 
 Work on `stage-13/regression-hardening`; never touch `main` except `git switch main` and `git pull --ff-only`; no force push and no merge; code comments of at most three words; tests on a fresh disposable database; negative controls and mutation checks for every new rule; backup before touching `store_dev`; no secrets or real numbers; record each part in this file as owner-delegated. Stop and ask only for legal or financial text, real numbers, money amounts or reservation rules, or a test that cannot be made to pass. At the end: security review, push and a pull request with the pending items, without merging.
+
+## Part 3 — staff screens in Arabic and English, styled — 2026-12-06
+
+Owner-delegated on 2026-12-05 ("finish the project"); adopted by Claude, pending owner review. Branch `staff-ui/arabic-style`. Synthetic data on a disposable stack only.
+
+### What was built
+
+- **Language (U1, U2):** a staff locale provider with Arabic as the default, the choice kept in `store.staff.locale`, `lang` and `dir` set on the page, and a language button in the header. Both languages are written with the same keys. Without a provider the screens fall back to English, so the older tests stay valid.
+- **Screens (U3 to U5):** orders, catalog, product editor, items, refunds, reports and audit read every text from keys. One label map covers every order, payment, fulfillment, delivery, refund and audit status and falls back to the raw code. Money uses the same `formatKwd` as the storefront.
+- **Style (U6):** fonts and `@theme` tokens moved to `src/tokens.css`, shared by both bundles. The staff bundle now uses `@tailwindcss/vite`. `staff.css` follows `DESIGN.md` (Lagoon header, Reef active tab, white cards, status pills, logical properties, 44 px targets).
+- **Clear screens (U7):** one explanation line per tab, real empty states (for example the Sales queue says orders appear after Finance confirms the payment), a clear 403 text, and tabs shown only for the permissions the session holds. For this, `GET /staff/auth/session` now also returns `roleFamilies` and `permissions`; if a session lacks `permissions` all six tabs show.
+- **Dev login script (U8):** `apps/api/scripts/dev-staff.ts` creates synthetic owner, Finance and Sales staff through the invite flow and prints the TOTP secret. It refuses `NODE_ENV=production`.
+- The S12.6 audit screen is covered by the same conversion, so the Arabic follow-up recorded in Stage 12 is done.
+
+### Decisions adopted by Claude (pending owner review)
+
+| Decision | Reason | How to reverse |
+|---|---|---|
+| Arabic is the default staff language | The client team works in Arabic | Change the default in the locale provider |
+| Tabs follow session permissions | Hiding what a role cannot use removes dead ends; the API still enforces access | Remove the filter in `StaffApp` |
+| Staff money uses `formatKwd` (for example `KWD 1.250` in English) | One formatter for both apps | Swap the formatter in `i18n/money.ts` |
+| The language button has no extra aria-label | Its visible text is its name (axe `label-content-name-mismatch`) | none needed |
+
+### Problems found and fixed
+
+- axe `label-content-name-mismatch` on the language button in Arabic: removed the mismatching aria-label.
+- Old tests expected the raw code `PAYMENT_ERROR` and `1.250 KWD`; they now expect the translated label and the shared money format.
+- Browser tests created two products when the price assertion failed, which broke the storefront count tests after them; the price assertion now matches the shared format and the run is clean.
+- An attempt to make tables scroll with a focusable wrapper was dropped: the lint rule bans `tabIndex` on non-interactive elements. Tables now wrap their text instead of scrolling.
+
+### Evidence
+
+| Check | Result |
+|---|---|
+| Storefront `format:check`, `lint` (deny warnings), `tsc --noEmit` | Passed |
+| Storefront `vitest run` | 143 passed (35 in the staff file, 5 new for language and role tabs) |
+| `npm run build`, `npm run build:staff` | Passed |
+| `npm run budget` | First-page JS 73.1 KiB gzip (limit 200) |
+| API `lint`, `tsc`, `prettier --check` on src, test and scripts | Passed |
+| API unit | 216 passed |
+| API database (fresh schema, `store-reset-test`) | 808 passed, 1 skipped |
+| API `test:e2e` | 4 passed |
+| Browser e2e (Chromium, desktop and mobile, fresh data) | 28 passed, 2 skipped (the performance test runs on mobile only) |
+| axe on all six staff tabs in Arabic and English, desktop and mobile | No violations |
+| Screenshots | `docs/screenshots/staff/` (24 files: ar and en, desktop and mobile, six tabs) |
+| `npm run db:check` | Exit 2: the known drift on `supplier_offer_costs.valid_until` and `supplier_availability_observations` recorded under Stage 8; this part changed no schema or migration |
+
+**Mutation checks (run, then reverted):** removing the permission filter in `StaffApp` fails 3 staff tests (sections by permission, first allowed section, account with no section); removing the production guard in `dev-staff.ts` fails its "refuses production" test. Both files were restored and the suites pass again.
+
+### Security review of the diff
+
+- The API change only adds read-only fields (`roleFamilies`, `permissions`) to the caller's own session response. They come from the existing authorization service for the authenticated user; nothing is accepted from the client.
+- Hiding tabs is a convenience only; every route still checks permissions on the server, and the 403 path is shown with a clear message.
+- No new network call, no `dangerouslySetInnerHTML`, all text goes through React escaping; locale value is read from localStorage and validated against `ar` and `en`.
+- `dev-staff.ts` refuses `NODE_ENV=production`, uses the normal invite flow, prints the TOTP secret only to the local terminal and writes no file.
+- No secrets or real data in the diff; screenshots use synthetic data.
+- Result: no open Critical or High findings.
+
+### End-of-stage report
+
+- **Built:** the items above.
+- **Not built:** visual design beyond `DESIGN.md`; real staff accounts; a design review by the owner.
+- **Waiting for the owner:** review of the Arabic wording of every key, and of the adopted decisions in the table.
+- **Merged:** see the pull request for this branch.

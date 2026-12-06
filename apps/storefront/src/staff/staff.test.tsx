@@ -912,7 +912,7 @@ describe('staff language and role tabs', () => {
     expect(document.documentElement.lang).toBe('ar');
     expect(document.title).toBe('لوحة الموظفين');
     expect(screen.getByRole('button', { name: 'الكتالوج' })).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'اللغة' }));
+    fireEvent.click(screen.getByRole('button', { name: 'English' }));
     expect(await screen.findByText('Store staff')).toBeInTheDocument();
     expect(document.documentElement.dir).toBe('ltr');
     expect(window.localStorage.getItem('store.staff.locale')).toBe('en');

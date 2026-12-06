@@ -217,9 +217,8 @@ a {
 }
 
 table {
-  display: block;
-  overflow-x: auto;
   inline-size: 100%;
+  table-layout: auto;
   border-collapse: collapse;
   background: var(--color-surface);
   border: 1px solid var(--color-line);
