@@ -6233,3 +6233,35 @@ The one skipped test is `smtp-alert.db-spec.ts`, which skips itself when its SMT
 ### Decisions adopted by Claude (pending owner review)
 
 None: no product, legal, financial or operational decision was involved.
+
+## Full gate on `main` after the schema drift fix
+
+Run on `main` at merge commit `0a3ae53` (PR #25), on a fresh disposable schema in the project `store-reset-test`, with synthetic data only. The stack was removed afterwards.
+
+### Code gate
+
+| Area | Check | Result |
+|---|---|---|
+| API | lockfile, `db:deploy` | Exit 0 |
+| API | `lint`, `tsc --noEmit`, `prettier --check` | Exit 0 |
+| API | unit | 224 passed |
+| API | database | 819 passed, 1 skipped (`smtp-alert.db-spec.ts`, skips itself without its SMTP environment) |
+| API | `test:e2e` | 4 passed |
+| API | `db:check` | Exit 0 |
+| API | `npm audit --omit=dev` | Exit 0 |
+| Storefront | lockfile, `lint`, `format:check` | Exit 0 |
+| Storefront | `build`, `build:staff`, `budget` | Exit 0 |
+| Storefront | unit | 143 passed |
+| Storefront | `npm audit --omit=dev` | Exit 0 |
+
+### Browser tests (Playwright with axe)
+
+**Setup:** `db:deploy`, the API build, `db:seed-demo -- --synthetic`, and `db:seed-e2e -- --synthetic` for one synthetic customer session and one synthetic staff session. The sessions were passed to the test container through the environment, never printed, and their files were deleted after the run. The API, the storefront and the staff UI ran from the local images.
+
+**Result:** exit 0; 28 passed, 2 skipped, 0 failed (mobile and desktop projects). Both skipped tests are mobile-only by design (`storefront.e2e.ts:170` performance budget on a throttled phone, and `storefront.e2e.ts:267`) and skip in the desktop project. Because both sessions were present, the staff catalog, staff refunds and signed-in customer order tests ran rather than skipping.
+
+**Earlier attempt, not counted:** a first run left out `--synthetic` for `db:seed-demo`. The seed refuses to run without it by design, so the catalog was empty and 13 tests failed on missing products. No code was changed; the run was repeated from a fresh stack.
+
+### Decisions adopted by Claude (pending owner review)
+
+None.
