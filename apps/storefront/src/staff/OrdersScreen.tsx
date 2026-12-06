@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { staffApi, type QueueKind } from './api';
+import { Countdown } from './Countdown';
+import { FinanceActions } from './FinanceActions';
 import { useStaffLocale } from './i18n/locale';
 import { useLabel } from './i18n/labels';
 import { useMoney } from './i18n/money';
@@ -19,10 +21,15 @@ function Detail({
   const { t } = useStaffLocale();
   const label = useLabel();
   const money = useMoney();
+  const [notice, setNotice] = useState<string | null>(null);
   const detail = useStaffLoad(
     (signal) => staffApi.order(kind, reference, signal),
     `order:${kind}:${reference}`,
   );
+  const after = (message: string) => {
+    setNotice(message);
+    detail.reload();
+  };
   if (detail.state.status === 'loading') {
     return <output>{t('common.loading')}</output>;
   }
@@ -45,6 +52,7 @@ function Detail({
         {t('orders.backToList')}
       </button>
       <h2>{order.reference}</h2>
+      {notice === null ? null : <output>{notice}</output>}
       <dl>
         <dt>{t('orders.order')}</dt>
         <dd>
@@ -68,6 +76,14 @@ function Detail({
         <dd>{order.holds}</dd>
         <dt>{t('common.total')}</dt>
         <dd className="num">{money(order.productsTotalFils)}</dd>
+        {kind === 'finance' ? (
+          <>
+            <dt>{t('actions.timeLeft')}</dt>
+            <dd>
+              <Countdown deadline={order.deadline} />
+            </dd>
+          </>
+        ) : null}
       </dl>
       <table>
         <thead>
@@ -89,6 +105,9 @@ function Detail({
           ))}
         </tbody>
       </table>
+      {kind === 'finance' ? (
+        <FinanceActions order={order} onDone={after} onFail={after} />
+      ) : null}
     </section>
   );
 }
@@ -131,6 +150,7 @@ export function OrdersScreen({ kind }: { kind: QueueKind }) {
             <th>{t('orders.order')}</th>
             <th>{t('orders.payment')}</th>
             <th>{t('common.total')}</th>
+            {kind === 'finance' ? <th>{t('actions.timeLeft')}</th> : null}
             <th>
               <span className="sr">{t('common.open')}</span>
             </th>
@@ -147,6 +167,11 @@ export function OrdersScreen({ kind }: { kind: QueueKind }) {
                 <span className="pill">{label(row.paymentStatus)}</span>
               </td>
               <td className="num">{money(row.productsTotalFils)}</td>
+              {kind === 'finance' ? (
+                <td>
+                  <Countdown deadline={row.deadline} />
+                </td>
+              ) : null}
               <td>
                 <button
                   type="button"

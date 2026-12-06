@@ -8,6 +8,7 @@ import { runAsActor } from '../database/actor-context.js';
 import { PrismaService } from '../database/prisma.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import type { InboxQuery } from './finance-inbox.input.js';
+import { loadDeadlines, type Deadline } from './deadline.js';
 import { holdState, loadOrderView, type OrderView } from './order-view.js';
 
 const RULES: Rule[] = [
@@ -24,11 +25,13 @@ export type InboxItem = {
   productsTotalFils: number;
   currency: string;
   createdAt: string;
+  deadline: Deadline;
 };
 
 export type InboxDetail = {
   id: string;
   order: OrderView;
+  deadline: Deadline;
   linkOpens: { count: number; lastOpenedAt: string | null };
   confirmations: {
     matched: boolean;
@@ -53,6 +56,7 @@ export class FinanceInboxService {
     return runAsActor(this.prisma.client, actor, async (tx) => {
       const rows = await tx.$queryRaw<
         {
+          id: string;
           reference: string;
           status: string;
           communication: string;
@@ -64,7 +68,7 @@ export class FinanceInboxService {
           count: bigint;
         }[]
       >`
-        SELECT o.reference, o.status::text AS status, o.communication_status::text AS communication,
+        SELECT o.id, o.reference, o.status::text AS status, o.communication_status::text AS communication,
                o.payment_status::text AS payment, v.delivery_method::text AS method,
                v.products_total_fils AS total, v.currency, o.created_at AS "createdAt",
                count(*) OVER () AS count
@@ -76,6 +80,10 @@ export class FinanceInboxService {
            AND (${payment}::text IS NULL OR o.payment_status::text = ${payment})
          ORDER BY o.created_at DESC, o.id DESC
          LIMIT ${query.limit} OFFSET ${query.offset}`;
+      const deadlines = await loadDeadlines(
+        tx,
+        rows.map((r) => r.id),
+      );
       return {
         items: rows.map((r) => ({
           reference: r.reference,
@@ -86,6 +94,7 @@ export class FinanceInboxService {
           productsTotalFils: Number(r.total),
           currency: r.currency,
           createdAt: r.createdAt.toISOString(),
+          deadline: deadlines.get(r.id) ?? null,
         })),
         total: rows.length === 0 ? 0 : Number(rows[0].count),
       };
@@ -103,9 +112,11 @@ export class FinanceInboxService {
         SELECT sender_phone_matched AS matched, confirmed_by AS by, confirmed_at AS at
           FROM app.message_receipt_confirmations
          WHERE order_id = ${id}::uuid ORDER BY confirmed_at, id`;
+      const deadlines = await loadDeadlines(tx, [id]);
       return {
         id,
         order: await loadOrderView(tx, id),
+        deadline: deadlines.get(id) ?? null,
         linkOpens: {
           count: Number(opens[0].n),
           lastOpenedAt: opens[0].last?.toISOString() ?? null,
