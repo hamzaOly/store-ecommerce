@@ -6302,3 +6302,43 @@ The wider rule accepts both prefixes, so the current app keeps working after a r
 ### Decisions adopted by Claude (pending owner review)
 
 None. The owner asked for the change.
+
+## Local PostgreSQL on scram-sha-256, and a rate limit test under the narrow Redis ACL
+
+### Local PostgreSQL recreated with scram-sha-256
+
+Owner decision, following `docs/operations/hardening.md`.
+
+- **Backup first:** `~/store-backups/postgres/store_dev-20261206T110049Z.dump` (custom format, written as `.partial` then renamed, mode 600). `pg_restore --list` shows 70 `TABLE DATA app` entries, including `users` and `products`. Before the change the database held 3 synthetic staff users, 30 demo products, no orders and no contact policies.
+- **Recreate:** the `store-local` stack was stopped and only the volume `store-local_postgres-data` was removed; `store-local_npm-cache` was kept. PostgreSQL started on a new volume.
+- **Check:** every line of `pg_hba.conf` is `scram-sha-256`, and `psql` without a password fails on the socket and on `127.0.0.1` with "no password supplied".
+- **Restore of the local data set:** `db:deploy` applied every migration, `db:status` and `db:check` exit 0, and `db:seed-demo -- --synthetic` seeded 30 demo products. The app `/health` and `/catalog/products` answer 200, and the storefront and staff UI answer 200.
+- **Not recreated by Claude:** the synthetic staff accounts. `scripts/dev-staff.ts` prints passwords and TOTP secrets, so the owner runs it in their own terminal.
+
+### Full gate on `main` at `5ccf64f`
+
+| Check | Result |
+|---|---|
+| API lint, `tsc`, `prettier`, unit (224), `test:e2e` (4), `db:check`, `npm audit --omit=dev` | Exit 0 |
+| API database | **1 failed**, 818 passed, 1 skipped |
+| Storefront lint, format, `build`, `build:staff`, `budget`, unit (143), `npm audit --omit=dev` | Exit 0 |
+| Playwright with axe, with synthetic customer and staff sessions | 28 passed, 2 skipped (mobile-only by design), 0 failed |
+
+**Failure:** `rate-limits.db-spec.ts > counts within a window and expires the counter` failed with `NOPERM No permissions to access a key`.
+
+**Cause:** the test called the Redis store directly with keys starting with `test:`, outside the `store:*` pattern that `store_app` now has. The disposable stack reads the same `.secrets/redis_users.acl`, so this was the first gate run under the narrow ACL. Earlier gates ran with `~*`, and Stage 14 checked the narrow rule by hand on a separate Redis. The application itself was not affected: its keys are under `store:rl:`, and the HTTP rate limit case in the same file passed.
+
+**Fix:** the test key prefix is now `store:test:`. The ACL was not widened, and nothing was skipped or retried.
+
+| Check after the fix | Result |
+|---|---|
+| `rate-limits.db-spec.ts` alone | Exit 0, 5 passed |
+| Negative control: prefix set back to `test:` | Exit 1, 1 failed with `NOPERM`; then restored |
+| `test:db` on a fresh schema | Exit 0, 819 passed, 1 skipped (`smtp-alert.db-spec.ts`, skips itself without its SMTP environment) |
+| lint, `tsc`, `prettier`, `db:check` | Exit 0 |
+
+The disposable stack used synthetic data only, and the session token files were deleted after the browser run.
+
+### Decisions adopted by Claude (pending owner review)
+
+None. The owner decided the PostgreSQL recreate and approved the test fix.
