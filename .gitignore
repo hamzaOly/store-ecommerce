@@ -9,3 +9,5 @@ dist-staff/
 coverage/
 *.tsbuildinfo
 apps/api/src/generated/
+
+.vscode/
