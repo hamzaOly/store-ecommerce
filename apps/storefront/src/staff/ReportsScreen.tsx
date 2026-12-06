@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from 'react';
 import { staffApi } from './api';
 import { field } from './form';
-import { showKwd } from './money';
+import { useLabel } from './i18n/labels';
+import { useStaffLocale } from './i18n/locale';
+import { useMoney } from './i18n/money';
 import { useStaffLoad } from './useStaffLoad';
 
 const today = () =>
@@ -9,13 +11,12 @@ const today = () =>
 const monthStart = () => `${today().slice(0, 8)}01`;
 
 function Failed({ code, reload }: { code: number; reload: () => void }) {
+  const { t } = useStaffLocale();
   return (
     <p role="alert">
-      {code === 403
-        ? 'You do not have permission to see the reports.'
-        : 'Could not load the report.'}{' '}
+      {code === 403 ? t('reports.forbidden') : t('reports.error')}{' '}
       <button type="button" onClick={reload}>
-        Retry
+        {t('common.retry')}
       </button>
     </p>
   );
@@ -26,12 +27,14 @@ function Revenue({
 }: {
   range: { from: string; to: string; unit: 'day' | 'month' };
 }) {
+  const { t } = useStaffLocale();
+  const money = useMoney();
   const report = useStaffLoad(
     (signal) => staffApi.revenue(range, signal),
     `revenue:${range.from}:${range.to}:${range.unit}`,
   );
   if (report.state.status === 'loading') {
-    return <output>Loading</output>;
+    return <output>{t('common.loading')}</output>;
   }
   if (report.state.status === 'error') {
     return <Failed code={report.state.code} reload={report.reload} />;
@@ -42,38 +45,40 @@ function Revenue({
       <table>
         <thead>
           <tr>
-            <th>Period</th>
-            <th>Receipts</th>
-            <th>Refunds</th>
-            <th>Expenses</th>
-            <th>Supplier cost</th>
-            <th>Profit</th>
+            <th>{t('reports.period')}</th>
+            <th>{t('reports.receipts')}</th>
+            <th>{t('reports.refunds')}</th>
+            <th>{t('reports.expenses')}</th>
+            <th>{t('reports.supplierCost')}</th>
+            <th>{t('reports.profit')}</th>
           </tr>
         </thead>
         <tbody>
           {rows.map((row) => (
             <tr key={row.period}>
               <td>{row.period}</td>
-              <td>{showKwd(row.receiptsFils)}</td>
-              <td>{showKwd(row.refundsFils)}</td>
-              <td>{showKwd(row.expensesFils)}</td>
-              <td>{showKwd(row.supplierCostFils)}</td>
-              <td>{showKwd(row.profitFils)}</td>
+              <td>{money(row.receiptsFils)}</td>
+              <td>{money(row.refundsFils)}</td>
+              <td>{money(row.expensesFils)}</td>
+              <td>{money(row.supplierCostFils)}</td>
+              <td>{money(row.profitFils)}</td>
             </tr>
           ))}
         </tbody>
         <tfoot>
           <tr>
-            <th>Total</th>
-            <td>{showKwd(totals.receiptsFils)}</td>
-            <td>{showKwd(totals.refundsFils)}</td>
-            <td>{showKwd(totals.expensesFils)}</td>
-            <td>{showKwd(totals.supplierCostFils)}</td>
-            <td>{showKwd(totals.profitFils)}</td>
+            <th>{t('common.total')}</th>
+            <td>{money(totals.receiptsFils)}</td>
+            <td>{money(totals.refundsFils)}</td>
+            <td>{money(totals.expensesFils)}</td>
+            <td>{money(totals.supplierCostFils)}</td>
+            <td>{money(totals.profitFils)}</td>
           </tr>
         </tfoot>
       </table>
-      {rows.length === 0 ? <p>No postings in this period.</p> : null}
+      {rows.length === 0 ? (
+        <p className="empty">{t('reports.noPostings')}</p>
+      ) : null}
       <ul>
         {notes.map((note) => (
           <li key={note}>{note}</li>
@@ -84,12 +89,14 @@ function Revenue({
 }
 
 function Suppliers() {
+  const { t } = useStaffLocale();
+  const money = useMoney();
   const report = useStaffLoad(
     (signal) => staffApi.supplierReport(signal),
     'suppliers',
   );
   if (report.state.status === 'loading') {
-    return <output>Loading</output>;
+    return <output>{t('common.loading')}</output>;
   }
   if (report.state.status === 'error') {
     return <Failed code={report.state.code} reload={report.reload} />;
@@ -98,13 +105,13 @@ function Suppliers() {
     <table>
       <thead>
         <tr>
-          <th>Supplier</th>
-          <th>Orders</th>
-          <th>Confirmed qty</th>
-          <th>Confirmed cost</th>
-          <th>Received qty</th>
-          <th>Unreceived qty</th>
-          <th>Failed qty</th>
+          <th>{t('reports.supplier')}</th>
+          <th>{t('reports.orders')}</th>
+          <th>{t('reports.confirmedQty')}</th>
+          <th>{t('reports.confirmedCost')}</th>
+          <th>{t('reports.receivedQty')}</th>
+          <th>{t('reports.unreceivedQty')}</th>
+          <th>{t('reports.failedQty')}</th>
         </tr>
       </thead>
       <tbody>
@@ -113,7 +120,7 @@ function Suppliers() {
             <td>{line.supplierName}</td>
             <td>{line.purchaseOrders}</td>
             <td>{line.confirmedQuantity}</td>
-            <td>{showKwd(line.confirmedCostFils)}</td>
+            <td>{money(line.confirmedCostFils)}</td>
             <td>{line.receivedQuantity}</td>
             <td>{line.unreceivedQuantity}</td>
             <td>{line.failedQuantity}</td>
@@ -125,35 +132,40 @@ function Suppliers() {
 }
 
 function OpenRefunds() {
+  const { t } = useStaffLocale();
+  const label = useLabel();
+  const money = useMoney();
   const report = useStaffLoad(
     (signal) => staffApi.openRefunds(signal),
     'open-refunds',
   );
   if (report.state.status === 'loading') {
-    return <output>Loading</output>;
+    return <output>{t('common.loading')}</output>;
   }
   if (report.state.status === 'error') {
     return <Failed code={report.state.code} reload={report.reload} />;
   }
   const { items } = report.state.data;
   return items.length === 0 ? (
-    <p>No open refunds.</p>
+    <p className="empty">{t('reports.noOpenRefunds')}</p>
   ) : (
     <table>
       <thead>
         <tr>
-          <th>Order</th>
-          <th>Amount</th>
-          <th>Status</th>
-          <th>Age (hours)</th>
+          <th>{t('reports.order')}</th>
+          <th>{t('reports.amount')}</th>
+          <th>{t('common.status')}</th>
+          <th>{t('reports.age')}</th>
         </tr>
       </thead>
       <tbody>
         {items.map((item) => (
           <tr key={item.id}>
             <td>{item.orderReference}</td>
-            <td>{showKwd(item.amountFils)}</td>
-            <td>{item.status}</td>
+            <td>{money(item.amountFils)}</td>
+            <td>
+              <span className="pill">{label(item.status)}</span>
+            </td>
             <td>{item.ageHours}</td>
           </tr>
         ))}
@@ -163,6 +175,7 @@ function OpenRefunds() {
 }
 
 export function ReportsScreen() {
+  const { t } = useStaffLocale();
   const [range, setRange] = useState<{
     from: string;
     to: string;
@@ -181,39 +194,39 @@ export function ReportsScreen() {
 
   return (
     <section>
-      <h2>Reports</h2>
+      <h2>{t('reports.title')}</h2>
       <form
         className="panel"
-        aria-label="Report period"
+        aria-label={t('reports.periodForm')}
         onSubmit={(e) => submit(e)}
       >
         <label>
-          From
+          {t('reports.from')}
           <input name="from" type="date" defaultValue={range.from} required />
         </label>
         <label>
-          To
+          {t('reports.to')}
           <input name="to" type="date" defaultValue={range.to} required />
         </label>
         <label>
-          Group by
+          {t('reports.groupBy')}
           <select name="unit" defaultValue={range.unit}>
-            <option value="month">Month</option>
-            <option value="day">Day</option>
+            <option value="month">{t('reports.month')}</option>
+            <option value="day">{t('reports.day')}</option>
           </select>
         </label>
-        <button type="submit">Show</button>
+        <button type="submit">{t('reports.show')}</button>
       </form>
-      <h3>Revenue and profit</h3>
+      <h3>{t('reports.revenue')}</h3>
       <Revenue range={range} />
       <p>
         <a href={staffApi.postingsUrl(range.from, range.to)}>
-          Download postings (CSV)
+          {t('reports.csv')}
         </a>
       </p>
-      <h3>Open refunds</h3>
+      <h3>{t('reports.openRefunds')}</h3>
       <OpenRefunds />
-      <h3>Supplier reconciliation</h3>
+      <h3>{t('reports.suppliers')}</h3>
       <Suppliers />
     </section>
   );

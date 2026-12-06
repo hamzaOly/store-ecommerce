@@ -1,11 +1,14 @@
 import { useCallback, useState, type ReactNode } from 'react';
 import { StaffApiError } from './api';
+import { useStaffLocale } from './i18n/locale';
+import type { StaffKey } from './i18n/messages';
 import { StepUp } from './StepUp';
 
 export function useGuarded(onError: (message: string) => void): {
   run: (action: () => Promise<unknown>) => Promise<void>;
   prompt: ReactNode;
 } {
+  const { t } = useStaffLocale();
   const [pending, setPending] = useState<(() => Promise<unknown>) | null>(null);
 
   const run = useCallback(
@@ -20,10 +23,10 @@ export function useGuarded(onError: (message: string) => void): {
           setPending(() => action);
           return;
         }
-        onError(messageFor(error));
+        onError(messageFor(error, t));
       }
     },
-    [onError],
+    [onError, t],
   );
 
   const prompt =
@@ -40,21 +43,25 @@ export function useGuarded(onError: (message: string) => void): {
   return { run, prompt };
 }
 
-export function messageFor(error: unknown): string {
+type Translate = (key: StaffKey, vars?: Record<string, string>) => string;
+
+export function messageFor(error: unknown, t: Translate): string {
   if (!(error instanceof StaffApiError)) {
-    return 'The request failed.';
+    return t('err.failed');
   }
   if (error.status === 403) {
-    return 'You do not have permission for this action.';
+    return t('err.forbidden');
   }
   if (error.status === 429) {
-    return 'Too many requests. Wait and try again.';
+    return t('err.tooMany');
   }
   if (error.status === 409) {
-    return `Not saved: ${(error.reason ?? 'conflict').replaceAll('_', ' ')}. Reload and try again.`;
+    return t('err.conflict', {
+      reason: (error.reason ?? 'conflict').replaceAll('_', ' '),
+    });
   }
   if (error.status === 400) {
-    return 'Some values are not valid.';
+    return t('err.invalid');
   }
-  return 'The request failed.';
+  return t('err.failed');
 }

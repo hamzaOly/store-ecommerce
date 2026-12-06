@@ -6,7 +6,10 @@ import {
   type RefundReason,
 } from './api';
 import { field } from './form';
-import { parseKwd, showKwd } from './money';
+import { useLabel } from './i18n/labels';
+import { useStaffLocale } from './i18n/locale';
+import { useMoney } from './i18n/money';
+import { parseKwd } from './money';
 import { useGuarded } from './useGuarded';
 import { useStaffLoad } from './useStaffLoad';
 
@@ -69,6 +72,8 @@ function RequestForm({
   onDone: () => void;
   onError: (message: string) => void;
 }) {
+  const { t } = useStaffLocale();
+  const label = useLabel();
   const [reason, setReason] = useState<RefundReason>('PAYMENT_ERROR');
   const [key, setKey] = useState(() => globalThis.crypto.randomUUID());
   const guard = useGuarded(onError);
@@ -80,7 +85,7 @@ function RequestForm({
     const shortage = reason === 'SUPPLIER_SHORTAGE';
     const amount = parseKwd(field(form, 'amount'));
     if (!shortage && amount === null) {
-      onError('Enter the amount as KWD with up to three decimals.');
+      onError(t('refunds.amountInvalid'));
       return;
     }
     void guard.run(async () => {
@@ -98,15 +103,15 @@ function RequestForm({
     <>
       <form
         className="panel"
-        aria-label="Request a refund"
+        aria-label={t('refunds.requestForm')}
         onSubmit={(e) => submit(e)}
       >
         <label>
-          Order reference
+          {t('refunds.orderReference')}
           <input name="reference" required maxLength={32} />
         </label>
         <label>
-          Reason
+          {t('refunds.reason')}
           <select
             name="reason"
             value={reason}
@@ -114,20 +119,20 @@ function RequestForm({
           >
             {REASONS.map((r) => (
               <option key={r} value={r}>
-                {r}
+                {label(r)}
               </option>
             ))}
           </select>
         </label>
         {reason === 'SUPPLIER_SHORTAGE' ? (
-          <p>The amount is worked out from the supplier failures.</p>
+          <p>{t('refunds.shortage')}</p>
         ) : (
           <label>
-            Amount (KWD)
+            {t('refunds.amount')}
             <input name="amount" inputMode="decimal" />
           </label>
         )}
-        <button type="submit">Request refund</button>
+        <button type="submit">{t('refunds.request')}</button>
       </form>
       {guard.prompt}
     </>
@@ -143,6 +148,8 @@ function Execute({
   onDone: () => void;
   onError: (message: string) => void;
 }) {
+  const { t } = useStaffLocale();
+  const label = useLabel();
   const guard = useGuarded(onError);
   const [file, setFile] = useState<File | null>(null);
   const options = outcomesFor(refund.status);
@@ -173,36 +180,38 @@ function Execute({
     <>
       <form
         className="panel"
-        aria-label={`Record transfer for ${refund.orderReference}`}
+        aria-label={t('refunds.recordForm', {
+          reference: refund.orderReference,
+        })}
         onSubmit={(e) => submit(e)}
       >
         <label>
-          Result
+          {t('refunds.result')}
           <select name="outcome">
             {options.map((o) => (
               <option key={o} value={o}>
-                {o}
+                {label(o)}
               </option>
             ))}
           </select>
         </label>
         <label>
-          Wallet code
+          {t('refunds.wallet')}
           <input name="wallet" maxLength={64} />
         </label>
         <label>
-          Transfer reference
+          {t('refunds.transferReference')}
           <input name="reference" maxLength={128} />
         </label>
         <label>
-          Proof image
+          {t('refunds.proof')}
           <input
             type="file"
             accept="image/png,image/jpeg"
             onChange={(e) => setFile(e.target.files?.[0] ?? null)}
           />
         </label>
-        <button type="submit">Save result</button>
+        <button type="submit">{t('refunds.saveResult')}</button>
       </form>
       {guard.prompt}
     </>
@@ -218,6 +227,9 @@ function Row({
   onChanged: () => void;
   onError: (message: string) => void;
 }) {
+  const { t } = useStaffLocale();
+  const label = useLabel();
+  const money = useMoney();
   const [recording, setRecording] = useState(false);
   const guard = useGuarded(onError);
   const approve = (kind: 'finance' | 'owner') =>
@@ -230,23 +242,25 @@ function Row({
     <>
       <tr>
         <td>{refund.orderReference}</td>
-        <td>{showKwd(refund.amountFils)}</td>
-        <td>{refund.reason}</td>
-        <td>{refund.status}</td>
+        <td className="num">{money(refund.amountFils)}</td>
+        <td>{label(refund.reason)}</td>
+        <td>
+          <span className="pill">{label(refund.status)}</span>
+        </td>
         <td>
           {refund.status === 'REQUESTED' ? (
             <button type="button" onClick={() => approve('finance')}>
-              Approve as Finance
+              {t('refunds.approveFinance')}
             </button>
           ) : null}
           {refund.status === 'OWNER_APPROVAL_REQUIRED' ? (
             <button type="button" onClick={() => approve('owner')}>
-              Approve as Owner
+              {t('refunds.approveOwner')}
             </button>
           ) : null}
           {canRecord ? (
             <button type="button" onClick={() => setRecording(!recording)}>
-              Record transfer
+              {t('refunds.record')}
             </button>
           ) : null}
         </td>
@@ -275,6 +289,8 @@ function Row({
 }
 
 export function RefundsScreen() {
+  const { t } = useStaffLocale();
+  const label = useLabel();
   const [status, setStatus] = useState('');
   const [offset, setOffset] = useState(0);
   const [message, setMessage] = useState<string | null>(null);
@@ -290,11 +306,11 @@ export function RefundsScreen() {
 
   return (
     <section>
-      <h2>Refunds</h2>
+      <h2>{t('refunds.title')}</h2>
       <RequestForm onDone={changed} onError={fail} />
       {message === null ? null : <p role="alert">{message}</p>}
       <label>
-        Status
+        {t('common.status')}
         <select
           value={status}
           onChange={(e) => {
@@ -302,22 +318,24 @@ export function RefundsScreen() {
             setOffset(0);
           }}
         >
-          <option value="">All</option>
+          <option value="">{t('common.all')}</option>
           {STATUSES.map((s) => (
             <option key={s} value={s}>
-              {s}
+              {label(s)}
             </option>
           ))}
         </select>
       </label>
-      {list.state.status === 'loading' ? <output>Loading</output> : null}
+      {list.state.status === 'loading' ? (
+        <output>{t('common.loading')}</output>
+      ) : null}
       {list.state.status === 'error' ? (
         <p role="alert">
           {list.state.code === 403
-            ? 'You do not have permission to see refunds.'
-            : 'Could not load the refunds.'}{' '}
+            ? t('refunds.forbidden')
+            : t('refunds.error')}{' '}
           <button type="button" onClick={list.reload}>
-            Retry
+            {t('common.retry')}
           </button>
         </p>
       ) : null}
@@ -326,12 +344,12 @@ export function RefundsScreen() {
           <table>
             <thead>
               <tr>
-                <th>Order</th>
-                <th>Amount</th>
-                <th>Reason</th>
-                <th>Status</th>
+                <th>{t('refunds.order')}</th>
+                <th>{t('refunds.amountCol')}</th>
+                <th>{t('refunds.reasonCol')}</th>
+                <th>{t('common.status')}</th>
                 <th>
-                  <span className="sr">Actions</span>
+                  <span className="sr">{t('common.actions')}</span>
                 </th>
               </tr>
             </thead>
@@ -346,22 +364,24 @@ export function RefundsScreen() {
               ))}
             </tbody>
           </table>
-          {list.state.data.items.length === 0 ? <p>No refunds.</p> : null}
+          {list.state.data.items.length === 0 ? (
+            <p className="empty">{t('refunds.empty')}</p>
+          ) : null}
           <div className="row">
             <button
               type="button"
               disabled={offset === 0}
               onClick={() => setOffset(Math.max(0, offset - PAGE))}
             >
-              Previous
+              {t('common.previous')}
             </button>
-            <span>{list.state.data.total} refunds</span>
+            <span>{t('refunds.count', { count: list.state.data.total })}</span>
             <button
               type="button"
               disabled={offset + PAGE >= list.state.data.total}
               onClick={() => setOffset(offset + PAGE)}
             >
-              Next
+              {t('common.next')}
             </button>
           </div>
         </>

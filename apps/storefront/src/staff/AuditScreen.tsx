@@ -8,22 +8,25 @@ import {
   type SecurityItem,
 } from './api';
 import { field } from './form';
+import { useLabel } from './i18n/labels';
+import { useStaffLocale } from './i18n/locale';
 import { useStaffLoad, type Loaded } from './useStaffLoad';
 
 const when = (iso: string) => `${iso.replace('T', ' ').slice(0, 19)}`;
 
 function Failed({ code, reload }: { code: number; reload: () => void }) {
-  let text = 'Could not load the records.';
+  const { t } = useStaffLocale();
+  let text = t('audit.error');
   if (code === 403) {
-    text = 'You do not have permission to see the audit records.';
+    text = t('audit.forbidden');
   } else if (code === 400) {
-    text = 'Check the filters and try again.';
+    text = t('audit.badFilter');
   }
   return (
     <p role="alert">
       {text}{' '}
       <button type="button" onClick={reload}>
-        Retry
+        {t('common.retry')}
       </button>
     </p>
   );
@@ -35,30 +38,37 @@ function Pager({
   onMove,
   label,
 }: {
-  label: string;
+  label: 'audit' | 'event';
   offset: number;
   page: Paged<unknown>;
   onMove: (offset: number) => void;
 }) {
+  const { t } = useStaffLocale();
   const from = page.items.length === 0 ? 0 : offset + 1;
   return (
     <p className="row">
       <button
         type="button"
-        aria-label={`Previous ${label} page`}
+        aria-label={t(
+          label === 'audit' ? 'audit.prevAudit' : 'audit.prevEvent',
+        )}
         disabled={offset === 0}
         onClick={() => onMove(Math.max(0, offset - AUDIT_PAGE))}
       >
-        Previous
+        {t('common.previous')}
       </button>
-      <output>{`Showing ${from} to ${offset + page.items.length}`}</output>
+      <output>
+        {t('audit.showing', { from, to: offset + page.items.length })}
+      </output>
       <button
         type="button"
-        aria-label={`Next ${label} page`}
+        aria-label={t(
+          label === 'audit' ? 'audit.nextAudit' : 'audit.nextEvent',
+        )}
         disabled={!page.hasMore}
         onClick={() => onMove(offset + AUDIT_PAGE)}
       >
-        Next
+        {t('common.next')}
       </button>
     </p>
   );
@@ -74,7 +84,7 @@ function Records<T>({
   row,
   label,
 }: {
-  label: string;
+  label: 'audit' | 'event';
   state: Loaded<Paged<T>>;
   reload: () => void;
   offset: number;
@@ -83,8 +93,9 @@ function Records<T>({
   head: string[];
   row: (item: T) => { key: string; cells: ReactNode[] };
 }) {
+  const { t } = useStaffLocale();
   if (state.status === 'loading') {
-    return <output>Loading</output>;
+    return <output>{t('common.loading')}</output>;
   }
   if (state.status === 'error') {
     return <Failed code={state.code} reload={reload} />;
@@ -93,7 +104,7 @@ function Records<T>({
   return (
     <>
       {page.items.length === 0 ? (
-        <p>{empty}</p>
+        <p className="empty">{empty}</p>
       ) : (
         <table>
           <thead>
@@ -123,6 +134,8 @@ function Records<T>({
 }
 
 function Log({ all }: { all: boolean }) {
+  const { t } = useStaffLocale();
+  const label = useLabel();
   const [filter, setFilter] = useState<Filter>({});
   const [offset, setOffset] = useState(0);
   const load = useStaffLoad(
@@ -155,54 +168,54 @@ function Log({ all }: { all: boolean }) {
     <>
       <form
         className="panel row"
-        aria-label="Audit filters"
+        aria-label={t('audit.filters')}
         onSubmit={(e) => submit(e)}
       >
         <label>
-          From
-          <input name="from" type="date" />
+          {t('audit.from')}
+          <input name="from" type="date" dir="ltr" />
         </label>
         <label>
-          To
-          <input name="to" type="date" />
+          {t('audit.to')}
+          <input name="to" type="date" dir="ltr" />
         </label>
         <label>
-          Action
+          {t('audit.action')}
           <input name="action" maxLength={64} />
         </label>
         <label>
-          Entity type
+          {t('audit.entityType')}
           <input name="entityType" maxLength={64} />
         </label>
         <label>
-          Entity id
+          {t('audit.entityId')}
           <input name="entityId" maxLength={36} />
         </label>
         <label>
-          Actor id
+          {t('audit.actorId')}
           <input name="actorId" maxLength={36} />
         </label>
         <label>
-          Result
+          {t('audit.result')}
           <select name="result" defaultValue="">
-            <option value="">Any</option>
-            <option value="SUCCEEDED">Succeeded</option>
-            <option value="DENIED">Denied</option>
-            <option value="FAILED">Failed</option>
+            <option value="">{t('audit.any')}</option>
+            <option value="SUCCEEDED">{label('SUCCEEDED')}</option>
+            <option value="DENIED">{label('DENIED')}</option>
+            <option value="FAILED">{label('FAILED')}</option>
           </select>
         </label>
-        <button type="submit">Filter</button>
+        <button type="submit">{t('audit.filter')}</button>
       </form>
       {all ? (
         <p>
           {windowSet ? (
-            <a href={staffApi.auditCsvUrl(filter)}>Download audit (CSV)</a>
+            <a href={staffApi.auditCsvUrl(filter)}>{t('audit.csv')}</a>
           ) : (
-            'Set From and To, then Filter, to download the audit as CSV.'
+            t('audit.csvHint')
           )}
         </p>
       ) : (
-        <p>You see payment and refund events only.</p>
+        <p>{t('audit.financeOnly')}</p>
       )}
       <Records<AuditItem>
         state={load.state}
@@ -210,8 +223,15 @@ function Log({ all }: { all: boolean }) {
         offset={offset}
         onMove={setOffset}
         label="audit"
-        empty="No audit records match."
-        head={['Time (UTC)', 'Actor', 'Entity', 'Action', 'Result', 'Details']}
+        empty={t('audit.noRecords')}
+        head={[
+          t('audit.time'),
+          t('audit.actor'),
+          t('audit.entity'),
+          t('audit.action'),
+          t('audit.result'),
+          t('audit.details'),
+        ]}
         row={(item) => ({
           key: item.id,
           cells: [
@@ -219,8 +239,10 @@ function Log({ all }: { all: boolean }) {
             item.actorId ?? item.actorKind,
             `${item.entityType} ${item.entityId}`,
             item.action,
-            item.result,
-            <code key="d">{JSON.stringify(item.details)}</code>,
+            label(item.result),
+            <code key="d" dir="ltr">
+              {JSON.stringify(item.details)}
+            </code>,
           ],
         })}
       />
@@ -229,6 +251,8 @@ function Log({ all }: { all: boolean }) {
 }
 
 function Events() {
+  const { t } = useStaffLocale();
+  const label = useLabel();
   const [filter, setFilter] = useState<Filter>({});
   const [offset, setOffset] = useState(0);
   const load = useStaffLoad(
@@ -250,24 +274,24 @@ function Events() {
     <>
       <form
         className="panel row"
-        aria-label="Security event filters"
+        aria-label={t('audit.eventFilters')}
         onSubmit={(e) => submit(e)}
       >
         <label>
-          Event type
+          {t('audit.eventType')}
           <input name="eventType" maxLength={64} />
         </label>
         <label>
-          Severity
+          {t('audit.severity')}
           <select name="severity" defaultValue="">
-            <option value="">Any</option>
-            <option value="INFO">Info</option>
-            <option value="WARNING">Warning</option>
-            <option value="HIGH">High</option>
-            <option value="CRITICAL">Critical</option>
+            <option value="">{t('audit.any')}</option>
+            <option value="INFO">{label('INFO')}</option>
+            <option value="WARNING">{label('WARNING')}</option>
+            <option value="HIGH">{label('HIGH')}</option>
+            <option value="CRITICAL">{label('CRITICAL')}</option>
           </select>
         </label>
-        <button type="submit">Filter events</button>
+        <button type="submit">{t('audit.filterEvents')}</button>
       </form>
       <Records<SecurityItem>
         state={load.state}
@@ -275,17 +299,26 @@ function Events() {
         offset={offset}
         onMove={setOffset}
         label="event"
-        empty="No security events match."
-        head={['Time (UTC)', 'Event', 'Severity', 'User', 'Network', 'Details']}
+        empty={t('audit.noEvents')}
+        head={[
+          t('audit.time'),
+          t('audit.event'),
+          t('audit.severity'),
+          t('audit.user'),
+          t('audit.network'),
+          t('audit.details'),
+        ]}
         row={(item) => ({
           key: item.id,
           cells: [
             when(item.occurredAt),
             item.eventType,
-            item.severity,
+            label(item.severity),
             item.subjectUserId ?? '',
-            item.networkRecorded ? 'recorded' : 'none',
-            <code key="d">{JSON.stringify(item.details)}</code>,
+            item.networkRecorded ? t('audit.recorded') : t('audit.none'),
+            <code key="d" dir="ltr">
+              {JSON.stringify(item.details)}
+            </code>,
           ],
         })}
       />
@@ -294,12 +327,13 @@ function Events() {
 }
 
 export function AuditScreen() {
+  const { t } = useStaffLocale();
   const held = useStaffLoad(
     (signal) => staffApi.permissions(signal),
     'permissions',
   );
   if (held.state.status === 'loading') {
-    return <output>Loading</output>;
+    return <output>{t('common.loading')}</output>;
   }
   if (held.state.status === 'error') {
     return <Failed code={held.state.code} reload={held.reload} />;
@@ -310,20 +344,20 @@ export function AuditScreen() {
   if (!has('audit:read_all') && !has('audit:read_finance')) {
     return (
       <section>
-        <h2>Audit</h2>
-        <p role="alert">You do not have permission to see the audit records.</p>
+        <h2>{t('audit.title')}</h2>
+        <p role="alert">{t('audit.forbidden')}</p>
       </section>
     );
   }
   const all = has('audit:read_all');
   return (
     <section>
-      <h2>Audit</h2>
-      <h3>Audit log</h3>
+      <h2>{t('audit.title')}</h2>
+      <h3>{t('audit.log')}</h3>
       <Log all={all} />
       {all ? (
         <>
-          <h3>Security events</h3>
+          <h3>{t('audit.events')}</h3>
           <Events />
         </>
       ) : null}
