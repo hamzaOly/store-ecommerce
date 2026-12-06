@@ -61,6 +61,18 @@ describe('payment mismatches and cancellation (db)', () => {
     );
   const exceptions = (query = '', as = 'finance') =>
     w.get(`/staff/payment-exceptions${query}`, w.staff[as]);
+  const everything = async (filter = '') => {
+    const items: NonNullable<Json['items']> = [];
+    for (let offset = 0; ; offset += 100) {
+      const page = (
+        await exceptions(`?${filter}limit=100&offset=${offset}`).expect(200)
+      ).body as Json;
+      items.push(...(page.items ?? []));
+      if (offset + 100 >= (page.total ?? 0)) {
+        return items;
+      }
+    }
+  };
   const underpaid = async (paid = 500) => {
     const p = await w.order(2, { mode: 'WAREHOUSE' });
     await w.confirmMessage(p);
@@ -141,9 +153,8 @@ describe('payment mismatches and cancellation (db)', () => {
     const late = await underpaid(400);
     await ago(late, 8 * HOUR);
     await cancel(late, 'UNDERPAID_WINDOW').expect(200);
-    const list = (await exceptions('?limit=100').expect(200)).body as Json;
-    const find = (p: Placed) =>
-      list.items?.filter((i) => i.reference === p.reference) ?? [];
+    const list = await everything();
+    const find = (p: Placed) => list.filter((i) => i.reference === p.reference);
     expect(find(short)).toEqual([
       expect.objectContaining({
         kind: 'UNDERPAID',
@@ -187,19 +198,16 @@ describe('payment mismatches and cancellation (db)', () => {
     ]);
     const open = await underpaid(100);
     await ago(open, 8 * HOUR);
-    const elapsed = (await exceptions('?outcome=OPEN&limit=100').expect(200))
-      .body as Json;
+    const elapsed = await everything('outcome=OPEN&');
     expect(
-      elapsed.items?.find((i) => i.reference === open.reference)?.windowElapsed,
+      elapsed.find((i) => i.reference === open.reference)?.windowElapsed,
     ).toBe(true);
-    expect(elapsed.items?.every((i) => i.outcome === 'OPEN')).toBe(true);
-    const kinds = (await exceptions('?kind=OVERPAID&limit=100').expect(200))
-      .body as Json;
-    expect(kinds.items?.map((i) => i.reference)).toContain(over.reference);
-    expect(kinds.items?.every((i) => i.kind === 'OVERPAID')).toBe(true);
-    const due = (await exceptions('?outcome=REFUND_DUE&limit=100').expect(200))
-      .body as Json;
-    expect(due.items?.map((i) => i.reference)).toContain(late.reference);
+    expect(elapsed.every((i) => i.outcome === 'OPEN')).toBe(true);
+    const kinds = await everything('kind=OVERPAID&');
+    expect(kinds.map((i) => i.reference)).toContain(over.reference);
+    expect(kinds.every((i) => i.kind === 'OVERPAID')).toBe(true);
+    const due = await everything('outcome=REFUND_DUE&');
+    expect(due.map((i) => i.reference)).toContain(late.reference);
     const paged = (await exceptions('?limit=1').expect(200)).body as Json;
     expect(paged.items).toHaveLength(1);
     expect(paged.total).toBeGreaterThanOrEqual(4);
@@ -224,8 +232,8 @@ describe('payment mismatches and cancellation (db)', () => {
     await w.get('/staff/payment-exceptions').expect(401);
     const exact = await w.order();
     await w.credit(exact, wallet, 1200).expect(201);
-    const all = (await exceptions('?limit=100').expect(200)).body as Json;
-    expect(all.items?.map((i) => i.reference)).not.toContain(exact.reference);
+    const all = await everything();
+    expect(all.map((i) => i.reference)).not.toContain(exact.reference);
   });
 
   it('cancels an unpaid order, releases its holds and refuses paid or credited ones', async () => {
