@@ -1175,4 +1175,69 @@ describe('manual supplier operations (db)', () => {
       staff.sales,
     ).expect(400);
   });
+
+  it('creates one purchase order when the same request runs at once', async () => {
+    const o = await paidOrder();
+    const base = `/staff/suppliers/orders/${o.reference}/purchase-orders`;
+    const body = {
+      merchantReference: `PO-${t}-race`,
+      items: [{ allocationId: o.allocationId, quantity: 2 }],
+    };
+    const res = await Promise.all(
+      Array.from({ length: 6 }, () => post(base, body, staff.sales)),
+    );
+    const codes = res.map((r) => r.status);
+    expect(codes.filter((c) => c === 201)).toHaveLength(1);
+    expect(codes.filter((c) => c === 200)).toHaveLength(5);
+    expect(
+      await count(
+        'SELECT count(*) AS n FROM app.supplier_purchase_orders WHERE merchant_reference = $1',
+        [`PO-${t}-race`],
+      ),
+    ).toBe(1);
+  });
+
+  it('lets only one of two competing references order the same lines', async () => {
+    const o = await paidOrder();
+    const base = `/staff/suppliers/orders/${o.reference}/purchase-orders`;
+    const items = [{ allocationId: o.allocationId, quantity: 2 }];
+    const res = await Promise.all(
+      ['a', 'b', 'c', 'd'].map((x) =>
+        post(base, { merchantReference: `PO-${t}-${x}`, items }, staff.sales),
+      ),
+    );
+    const codes = res.map((r) => r.status);
+    expect(codes.filter((c) => c === 201)).toHaveLength(1);
+    expect(codes.filter((c) => c === 409)).toHaveLength(3);
+    expect(
+      await count(
+        `SELECT count(*) AS n FROM app.supplier_purchase_orders po JOIN app.orders o ON o.id = po.order_id WHERE o.reference = $1`,
+        [o.reference],
+      ),
+    ).toBe(1);
+  });
+
+  it('records one confirmation when the same confirmation runs at once', async () => {
+    const o = await paidOrder();
+    const po = (await makePo(o.reference, o.allocationId)).purchaseOrder;
+    const url = `/staff/suppliers/purchase-orders/${po.id}/confirmations`;
+    const body = {
+      itemId: po.items[0].id,
+      acceptedQuantity: 2,
+      confirmedUnitCostFils: 100,
+      evidenceReference: 'whatsapp:race-1',
+    };
+    const res = await Promise.all(
+      Array.from({ length: 5 }, () => post(url, body, staff.sales)),
+    );
+    const codes = res.map((r) => r.status);
+    expect(codes.filter((c) => c === 201)).toHaveLength(1);
+    expect(codes.filter((c) => c === 409)).toHaveLength(4);
+    expect(
+      await count(
+        'SELECT count(*) AS n FROM app.supplier_confirmations WHERE purchase_order_item_id = $1',
+        [po.items[0].id],
+      ),
+    ).toBe(1);
+  });
 });

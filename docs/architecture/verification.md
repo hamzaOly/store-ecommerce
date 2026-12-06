@@ -5919,6 +5919,52 @@ Mixed-source, multi-supplier and multi-warehouse fault and concurrency regressio
 
 Work on `stage-13/regression-hardening`; never touch `main` except `git switch main` and `git pull --ff-only`; no force push and no merge; code comments of at most three words; tests on a fresh disposable database; negative controls and mutation checks for every new rule; backup before touching `store_dev`; no secrets or real numbers; record each part in this file as owner-delegated. Stop and ask only for legal or financial text, real numbers, money amounts or reservation rules, or a test that cannot be made to pass. At the end: security review, push and a pull request with the pending items, without merging.
 
+## Owner decision — Stage 13 authorized — 2026-12-05
+
+After merging PR #21 the owner delegated Stage 13 on the same terms as Stage 12. Stage 13 runs on `stage-13/regression-hardening`, cut from `main` (`a5566b8`), with the terms of Stage 12 and the plan "Stage 13 plan — proposal for owner review".
+
+- Never touch `main` except `git switch main` and `git pull --ff-only`; no force push and no merge; code comments of at most three words.
+- Each part is recorded here as owner-delegated (2026-12-05). Claude stops and asks only for legal or financial texts, real numbers, money amounts or reservation rules, or a test that cannot be made to pass.
+- At the end: security review, push and a pull request with the pending items, without merging. Stage 14 is not started.
+
+**The four questions of the plan were not answered; Claude adopted these answers, pending owner review:**
+1. "Staging" is the local disposable test stack. No hosted environment is created.
+2. Scanning and coverage tools run only from pinned, disposable containers or `npx` runs and add no dependency to the repository. Each tool is named in its part before use. If a tool cannot be run that way, the part is recorded as pending.
+3. The five Stage 0 scenario rows (V32, V34, V36, V37, V40) are not edited, because they belong to Stage 0. Their release-one reading is added as a new section (S13.1).
+4. The deployment-bound and external items stay pending for the owner.
+
+## S13.1 release-one reading of five scenarios — 2026-12-05
+
+Owner-delegated (2026-12-05). Documentation only. The Stage 0 rows V32, V34, V36, V37 and V40 use the superseded USD, capture and 3DS wording; the Stage 0 table is left unchanged. Under `release-v1.5.md` they are read as below, and the tests of S13.2 use this reading.
+
+| ID | Release-one reading |
+|---|---|
+| V32 | Supplier stock rejection after Finance verified the payment: try an alternative source first; if none, a partial or whole refund in KWD fils through the Stage 10 refund flow (request, Finance approval, owner approval when large, manual transfer recorded); no second collection. |
+| V34 | Supplier price change: the order keeps its price and cost snapshots in fils; the customer price never changes after the order is confirmed. Who absorbs a loss, or a consented replacement, is a business decision that stays with the owner. |
+| V36 | Supplier failure after payment: stop the affected group, reroute to another source or refund in KWD; no second collection and no automatic restock for a supplier-sourced line. |
+| V37 | Refunds and reconciliation: partial and whole KWD refunds, and supplier credits and payables, reconcile separately; a refund with an unknown outcome keeps its row and holds the order from closing. Supplier payables, deposits and credits stay pending for the owner. |
+| V40 | No card authorization or capture exists in release one. The gate becomes: a claim is never `PAID`; an order is `PAID` only after Finance records credited funds; a transfer with an unknown outcome stays unresolved; no payment gateway is called. |
+
+Status: documented. Runtime proof comes from S13.2.
+
+## S13.2 concurrency tests for purchase orders — 2026-12-05
+
+Owner-delegated (2026-12-05). Three tests were added to `procurement.db-spec.ts`: the same purchase order request sent six times at once; four different merchant references competing for the same lines; and the same confirmation sent five times at once. Existing specs already cover the last piece across locations, concurrent payment verification, refunds, and hold release against payment.
+
+**Defect found and fixed:** four purchase orders with different references were all created for the same lines when sent at once (the "already ordered" check and the insert ran without a lock; the unique index only covers an identical reference). This is the duplicate supplier order case of V38. `createPurchaseOrder` now takes a transaction advisory lock per order before the checks. No migration. The test failed before the fix (4 created) and passes after (1 created, 3 refused with 409).
+
+## S13.3 carried review items and SR-L3 — 2026-12-05
+
+Owner-delegated (2026-12-05).
+- **Item 3 (granter lock):** migration `20261205150000_grant_authority_lock` makes `grant_authority_check` lock the granter's role row and user row (`FOR SHARE`). A grant by an owner whose revocation is pending now waits and then fails with "grant actor lacks an active store owner role". The new test failed before the migration (the grant did not wait) and passes after.
+- **Item 6:** a test shows one statement that disables one owner and revokes the other is refused (the guard held; no code change).
+- **Item 8:** the two-owner concurrency test now rolls both connections back in a `finally` block.
+- **Item 12:** the `orders.db-spec.ts` fixture restores the acting user to the admin after the policy insert.
+- **SR-L3:** `reset-app-schema.sh` refuses the `store-local` project unless `RESET_STORE_LOCAL=yes`; a host shell test (`reset-app-schema.test.sh`, 4 checks) covers it, and a harmless mutant (a changed exit code) failed it. A mutant that removes the guard was not run, because it would reset the development database.
+- **Still open (recorded, not done):** items 9 (message matching in negative tests), 10 (the disabled-user revoke test does not isolate its condition) and the remaining cases of item 11.
+
+**Gates (fresh database, migrations 48 of 48):** API unit 213 passed; database suite 812 passed and 1 skipped; oxlint, `tsc` and Prettier clean.
+
 ## Part 3 — staff screens in Arabic and English, styled — 2026-12-06
 
 Owner-delegated on 2026-12-05 ("finish the project"); adopted by Claude, pending owner review. Branch `staff-ui/arabic-style`. Synthetic data on a disposable stack only.
@@ -5982,3 +6028,122 @@ Owner-delegated on 2026-12-05 ("finish the project"); adopted by Claude, pending
 - **Not built:** visual design beyond `DESIGN.md`; real staff accounts; a design review by the owner.
 - **Waiting for the owner:** review of the Arabic wording of every key, and of the adopted decisions in the table.
 - **Merged:** see the pull request for this branch.
+
+## S13.4 coverage of the critical logic — 2026-12-06
+
+Owner-delegated on 2026-12-05; adopted by Claude, pending owner review. No dependency was added: `@vitest/coverage-v8` was already installed. A new `apps/api/vitest.config.cov.ts` and the script `npm run test:cov:all` run the unit and database tests in one process so that code covered by either kind counts once.
+
+**Result (fresh database, 94 test files, 1029 passed, 1 skipped):** statements 96.93%, branches 92.44%, functions 98.96%, lines 96.90% over `src/` (generated Prisma code excluded).
+
+| Module (inventory, payment, refund and order logic) | Lines | Branches |
+|---|---|---|
+| payments (wallet, claims, verification, mismatches, evidence) | 96.4% | 90.1% |
+| orders (checkout, allocation, order view) | 99.2% | 96.1% |
+| refunds | 90.4% | 85.1% |
+| holds (reservation release) | 100% | 86.7% |
+| procurement (supplier operations) | 99.5% | 95.1% |
+| admin (catalog, inventory, pricing, suppliers, warehouses) | 97.2% | 93.9% |
+| cart | 94.7% | 89.2% |
+
+The 90% line target is met for every one of these modules. Two files stayed below 90% lines: `payments/evidence.service.ts` (76.9% before) and `refunds/refunds.service.ts` (87.1%). The first now has `evidence.service.spec.ts` (7 unit tests: clean png and jpeg, not an image, scanner refusal stores nothing, store down on write and read, other errors rethrown, foreign key and missing file). `refunds.service.ts` is left at 87.1% lines and 79.2% branches; the module as a whole is at 90.4%.
+
+**What the number does not prove:** inventory rules live mostly in database triggers and functions, which v8 coverage cannot see; they are covered by the database tests and by the negative controls and mutation checks recorded in earlier stages. Line coverage says a line ran, not that its result was asserted.
+
+**Dependency fix found on the way (S13.5):** `npm audit --omit=dev` in `apps/api` reported 1 critical finding in `cross-spawn` 7.0.6 (three Windows-only command and argument injection advisories, reached through `argon2` > `cross-env` and `prisma` > `foreground-child`). Not reachable on this Linux stack, but fixed anyway with a lockfile-only `npm audit fix` to 7.1.2; the production audit now reports 0. Two low findings remain in development tools. The storefront reports 0 findings.
+
+## S13.5 security scans on the local code and images — 2026-12-06
+
+Owner-delegated on 2026-12-05; adopted by Claude, pending owner review. Every tool ran from a pinned image or from `npm audit`; nothing was added to the repository and no code or data left the machine (Semgrep ran with `--metrics=off`; Grype and ZAP only downloaded their rule and vulnerability data).
+
+| Tool (image digest) | Target | Result |
+|---|---|---|
+| `npm audit --omit=dev` (npm 12.2.3) | API production dependencies | 1 Critical (`cross-spawn` 7.0.6, Windows-only) before; **0 after** a lockfile-only update to 7.1.2. Two Low findings remain in development tools |
+| `npm audit` | Storefront | 0 findings |
+| Semgrep (`semgrep/semgrep@sha256:0c8dfa7aa1ca...`) rules `owasp-top-ten`, `typescript`, `nodejs` | `apps/` source, 0 scan errors | 2 findings (below) |
+| Grype 0.122.1 (`anchore/grype@sha256:661583704a25...`) | 5 images used by the local stack | see table below |
+| OWASP ZAP baseline (`ghcr.io/zaproxy/zaproxy@sha256:d0fa70b1d435...`), passive, local only | API catalog endpoints | 62 passed, 0 warnings, 0 failures |
+| OWASP ZAP baseline | Storefront (Vite preview server) | 61 passed, 7 warnings (security headers), 0 failures |
+
+**Semgrep findings:**
+1. `gcm-no-tag-length` in `apps/api/src/crypto/field-cipher.ts` (ERROR): the decipher was created without an explicit authentication tag length. The tag is always cut at exactly 16 bytes before it is set, so the short-tag attack was not reachable, but the length is now pinned with `authTagLength` (commit `c9ecc84`); the crypto unit and database tests pass.
+2. `npm-missing-minimum-release-age` in `apps/api/.npmrc` (MEDIUM, supply chain): not changed. Setting a minimum release age changes how every install resolves versions and is a supply-chain policy; listed for the owner.
+
+**Grype on the images (local stack, counts by severity):**
+
+| Image | Critical | High | High with a fix available | Notes |
+|---|---|---|---|---|
+| `postgres:18.7-trixie` | 1 | 109 | 27 | The Critical is `libxml2` (Debian marks it won't fix); the database does not use XML (`no-xml.spec.ts`) |
+| `redis:8.2.11-bookworm` | 2 | 47 | 5 | Both Critical are one `glibc` advisory (Debian marks it won't fix) |
+| `axllent/mailpit:v1.34.1` | 0 | 13 | 13 | OpenSSL and busybox in the Alpine base; development mail catcher only |
+| `store-local/api-tools` (Node tooling image) | 0 | 92 | 38 | `tar` inside npm itself and Debian OpenSSL; tooling only, not the application runtime |
+| `playwright:v1.65.1-noble` | 30 | 166 | 159 | 30 Critical and 138 High are in the bundled Firefox 159, which the tests never start (the suite uses Chromium) |
+
+**Decision (adopted by Claude, pending owner review):** none of these images is deployed. They run only on this machine, against synthetic data, with no published ports. The fixable High findings are fixed by moving to newer patch tags and digests, which Stage 14 does when the production images are built (non-root, read-only, `npm ci --omit=dev`) and rescanned; updating the pins now would only change the local tooling. The `won't fix` Critical findings stay recorded until an image ships a fixed package. Nothing was accepted silently.
+
+**ZAP storefront warnings:** Anti-clickjacking, X-Content-Type-Options, Content-Security-Policy, Permissions-Policy and Cross-Origin-Embedder-Policy headers are missing, plus "storable but non-cacheable" and "modern web application" notes. They come from the Vite preview server, which is not a production server. The stage plan puts security headers and TLS at the real edge (Stage 14), so they are carried to the production configuration template and not fixed here. The API already sends its own headers (`Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`, no `X-Powered-By`) and the baseline reports no warning.
+
+**Not run (and why):** ZAP against a real host, an active scan, DAST with a logged-in session, a malware scanner and a container scan of the production image. They need a deployment that does not exist yet.
+
+## S13.6 ASVS and API security review — 2026-12-06
+
+This is a self-review by Claude from the code and the existing tests, not an independent assessment. It maps the controls that exist to the areas of ASVS and the OWASP API Top 10 and names what has no evidence.
+
+| Area | Evidence in the repository | Gap |
+|---|---|---|
+| Authentication (ASVS V2, API2) | Phone OTP with hashed codes, attempt and send limits (`customer-identity.db-spec.ts`); staff password plus TOTP, recovery, step-up for risky actions (`staff.db-spec.ts`, `password-gate.db-spec.ts`) | Google and Apple sign-in and real SMS are not built (owner decisions) |
+| Session management (V3) | `__Host-` cookies, server-side hashed tokens, revocation, network change step-up, session cap (`sessions.db-spec.ts`, `session-network.db-spec.ts`) | None found |
+| Access control (V4, API1, API5) | A guard on every write route and a reviewed list of routes, enforced by `route-inventory.db-spec.ts`; permission matrix and ownership tests (`staff-permissions.db-spec.ts`, `orders-inbox.db-spec.ts`); database triggers for payment status and grants | Hiding staff tabs in the browser is cosmetic only; the API enforces access |
+| Input validation (V5, API3) | Strict body parsers that reject unknown fields, size limits, parameterized SQL only (Prisma tagged templates), image inspection and re-encoding | None found |
+| Cryptography and data protection (V6, V8) | AES-256-GCM field encryption with key versions and purpose binding (tag length now pinned), phone blind index, masked audit details (`audit-personal-data.db-spec.ts`) | Key rotation drill and a real secrets manager are Stage 14 |
+| Error handling and logging (V7) | Registered audit actions checked against the code (`audit-coverage.spec.ts`), security events, audit protected against change | Final retention needs the owner's legal review |
+| Business logic (V11, API6) | Concurrency proofs for stock, payments, refunds and holds (S13.2 and below); idempotency keys on checkout, verification, refund and purchase order creation | Refund limits and legal deadlines are owner decisions |
+| API and web service (V13, API8) | No webhook or callback route in release one (`route-inventory.db-spec.ts`); strict origin check on unsafe methods; rate limits per actor and per network | Security headers at the edge belong to Stage 14 |
+| Configuration (V14, API7) | Secrets from files, none in Git, pinned image digests, non-root and read-only containers for local services | Production image, TLS and edge configuration are Stage 14 |
+| Inventory and consumption (API9, API10) | A single list of routes in the inventory test; no third-party API is called from the app in release one | None found |
+
+No new Critical or High finding came from this review. The two findings that were fixed (`cross-spawn` and the pinned GCM tag length) are in S13.4 and S13.5.
+
+## S13.7 journeys, concurrency, load and recovery — 2026-12-06
+
+**Full journey in Arabic and English (`test/db/journey.db-spec.ts`):** browse the catalog, request and verify a real OTP (the code is read from the fake sender and its text is checked to be in the requested language), add to the cart, place a pickup order, read the order with the Finance WhatsApp number, Finance confirms the customer's message and verifies the full credit, the order reaches the Sales queue, then a refund is requested, approved by a second Finance user, sent and completed with proof. A second test gives the four payment outcomes their own status: exact (PAID_VERIFIED), over (OVERPAID), under (UNDERPAID) and late after the hold was released (PAID_VERIFIED). The browser journey with the prefilled WhatsApp message already exists in `e2e/storefront.e2e.ts`; the sign-in step there uses a seeded session because no real OTP vendor exists.
+
+**Concurrency proofs (all against a real PostgreSQL):**
+
+| Scenario | Test | Result |
+|---|---|---|
+| Last pieces taken by several customers (oversell) | `checkout.db-spec.ts`, `allocation.db-spec.ts` | Never oversold |
+| Same payment verification repeated at once | `verifications.db-spec.ts` | One order and one reference give one result |
+| Same refund request six times at once | `refund-routes.db-spec.ts` (new) | One 201, five replays 200, one row |
+| Same refund transfer five times at once | `refund-routes.db-spec.ts` (new) | One 200, four 409, one execution row |
+| Refunds exceeding the credits | `refunds.db-spec.ts` | Second request waits, then is refused |
+| Hold expiry sweep and payment verification at the same moment, five orders | `late-payment.db-spec.ts` (new) | Every order ends PAID_VERIFIED, holds taken (`reserved` is 2), one Sales handoff |
+| Two sweeps at once | `hold-release.db-spec.ts` | Each hold released once |
+| Cancel and verification together | `mismatches.db-spec.ts` | Consistent final state |
+
+**Mutation check on the new sweep test:** letting the sweep also release `PAID_VERIFIED` orders made the new test fail in 1 of 3 runs, and the older single-order test failed in at least 2 of the 3 (the name of the failing test was not captured in the first run). Because a race test depends on timing, a pass does not prove absence, and a single failure is enough to show a regression.
+
+**Local load run (k6, `infrastructure/loadtest/store.k6.js`, grafana/k6 `sha256:3d8e5c7f1d53...`):** two 55-second runs on the disposable stack. Browse scenario: 2 virtual users each reading the product list, categories and one product with 1.5 seconds of think time; checkout scenario: 6 orders a minute with one synthetic customer. First run: 206 requests, 3.6 requests per second, response time average 25 ms, median 27 ms, p90 45 ms, p95 50 ms, maximum 87 ms; browse failures 0%; 5 of 6 checkouts succeeded and 1 returned 409 `cart_empty` (the script's own add-to-cart step raced with the previous order; the second run shows the same 5 of 6). No target is set, so no pass or fail is claimed. A first attempt with 20 users and no think time got about 100 successful responses per endpoint and then almost only failures: one address is limited by the global limit of 300 requests a minute, so this stack cannot be loaded harder from one address. The status code of those rejected requests was not logged, so the limiter is the likely cause and not proven. A real capacity test needs many source addresses and a production-like host.
+
+**Backup and restore drill (PostgreSQL 18.7):** `pg_dump -Fc` of the disposable database (911 KB, 70 tables, 7,928 rows) restored with `pg_restore` into a fresh container on a new volume (the `app` schema created by the init script was dropped first, because the dump carries its own). Row counts of all 70 tables are identical to the source (checked table by table). `prisma migrate status` reports "Database schema is up to date" (48 migrations), the app starts healthy against the restored database, and `/catalog/products` returns 19 products. The restore project was then removed with `down -v`. Not covered: encrypted backups, a backup schedule, retention, point-in-time recovery and a restore time target (owner and Stage 14 decisions); the drill also used synthetic data only.
+
+**Not run, waiting for the owner:** the independent penetration test (needs an outside party and an authorized target) and the staging regression (no hosted staging exists; the disposable local stack is the staging for release one, as adopted in S13.1).
+
+## Stage 13 gates and end-of-stage report — 2026-12-06
+
+| Check | Result |
+|---|---|
+| API lint (0 warnings, 0 errors), `tsc --noEmit`, `prettier --check` | Passed |
+| API unit tests | 223 passed (33 files) |
+| API database tests (fresh schema, `store-reset-test`) | 819 passed, 1 skipped (63 files) |
+| API `test:e2e` | 4 passed |
+| Combined coverage run | 1029 passed, lines 96.9%, branches 92.4% (before the journey and race tests were added) |
+| `npm audit --omit=dev` | 0 vulnerabilities |
+| `npm run db:check` | Exit 2 on the known drift (`supplier_offer_costs.valid_until`, `supplier_availability_observations`) recorded under Stage 8; this stage changed no schema except the migration `20261205150000_grant_authority_lock` recorded in S13.3 |
+| Storefront and browser tests | Not rerun: this stage changed no storefront file; the last run is the Part 3 record |
+| `verify_docs.py` (default, `--self-test`, `--scan-arabic`) | Passed (see the pull request) |
+
+**Security review of the Stage 13 diff:** the application changes are a per-order advisory lock in purchase order creation, a `FOR SHARE` lock in the grant check, a pinned GCM tag length and a lockfile update for `cross-spawn`; all other changes are tests, a coverage config, a load script and documents. No new route, input or secret. The reset script now refuses the development project unless `RESET_STORE_LOCAL=yes`. The load script and the scan results contain only synthetic data. No open Critical or High finding in the code; the image findings above are recorded with a reason and a path to close them in Stage 14.
+
+**Decisions adopted by Claude (pending owner review):** local disposable stack counts as staging; tools run from pinned images without touching repository dependencies; image findings are closed by rebuilding in Stage 14, not by editing local pins; the minimum release age setting and the edge security headers are left to the owner and Stage 14.
+
+**Not done or waiting for the owner:** independent penetration test; staging regression on a real host; real OTP and SMS vendor; encrypted off-machine backups and a recovery time target; security headers and TLS at the edge; the open items 9, 10 and the rest of 11 of the independent review (S13.3); Stage 11.

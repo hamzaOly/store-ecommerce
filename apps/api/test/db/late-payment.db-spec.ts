@@ -121,6 +121,31 @@ describe('payment after the hold was released (db)', () => {
     expect(await handoffs(p)).toBe(0);
   });
 
+  it('keeps stock and payment consistent when the sweep and the verification run together', async () => {
+    const orders: Awaited<ReturnType<typeof w.order>>[] = [];
+    for (let i = 0; i < 5; i += 1) {
+      orders.push(await w.order(2, { mode: 'WAREHOUSE' }));
+    }
+    const at = Math.max(...(await Promise.all(orders.map(expiry))).map(Number));
+    const results = await Promise.all(
+      orders.flatMap((p) => [
+        w.sweeper.releaseDue(new Date(at + 1000)),
+        w.credit(p, wallet, 1200),
+      ]),
+    );
+    const credits = results.filter((r) => 'status' in r);
+    for (const r of credits) {
+      expect((r as { status: number }).status).toBe(201);
+    }
+    for (const p of orders) {
+      expect((await state(p)).payment).toBe('PAID_VERIFIED');
+      expect(await active(p)).toBeGreaterThan(0);
+      expect(await holding(p)).toBeGreaterThan(0);
+      expect(await w.reserved(p.inventory ?? '')).toBe(2);
+      expect(await handoffs(p)).toBe(1);
+    }
+  });
+
   it('gives the last piece to one of two late payments', async () => {
     const a = await w.order(1, { mode: 'WAREHOUSE', onHand: 2 });
     const b = await w.order(1, { variant: a.variant });

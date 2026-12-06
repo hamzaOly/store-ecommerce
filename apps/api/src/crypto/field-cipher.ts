@@ -51,6 +51,7 @@ export class FieldCipher {
         'aes-256-gcm',
         this.keyring.key(sealed.keyVersion),
         ciphertext.subarray(0, IV_BYTES),
+        { authTagLength: TAG_BYTES },
       );
       decipher.setAAD(Buffer.from(purpose, 'utf8'));
       decipher.setAuthTag(ciphertext.subarray(IV_BYTES, IV_BYTES + TAG_BYTES));

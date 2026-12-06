@@ -123,6 +123,9 @@ async function base(
           maxOpen,
           creator ?? admin,
         ]);
+  if (creator !== undefined) {
+    await client.query(`SELECT set_config('app.actor_id', $1, true)`, [admin]);
+  }
   return { admin, customer, phone, blindIndex, policy };
 }
 

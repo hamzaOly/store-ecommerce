@@ -183,6 +183,7 @@ export class ProcurementService {
     try {
       return await runAsActor(this.prisma.client, actor, async (tx) => {
         const id = await this.supplierOrder(tx, reference);
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('supplier_po:' || ${id}, 0))`;
         const found = await tx.$queryRaw<
           {
             id: string;
