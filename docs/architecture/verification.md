@@ -6028,3 +6028,25 @@ Owner-delegated on 2026-12-05 ("finish the project"); adopted by Claude, pending
 - **Not built:** visual design beyond `DESIGN.md`; real staff accounts; a design review by the owner.
 - **Waiting for the owner:** review of the Arabic wording of every key, and of the adopted decisions in the table.
 - **Merged:** see the pull request for this branch.
+
+## S13.4 coverage of the critical logic — 2026-12-06
+
+Owner-delegated on 2026-12-05; adopted by Claude, pending owner review. No dependency was added: `@vitest/coverage-v8` was already installed. A new `apps/api/vitest.config.cov.ts` and the script `npm run test:cov:all` run the unit and database tests in one process so that code covered by either kind counts once.
+
+**Result (fresh database, 94 test files, 1029 passed, 1 skipped):** statements 96.93%, branches 92.44%, functions 98.96%, lines 96.90% over `src/` (generated Prisma code excluded).
+
+| Module (inventory, payment, refund and order logic) | Lines | Branches |
+|---|---|---|
+| payments (wallet, claims, verification, mismatches, evidence) | 96.4% | 90.1% |
+| orders (checkout, allocation, order view) | 99.2% | 96.1% |
+| refunds | 90.4% | 85.1% |
+| holds (reservation release) | 100% | 86.7% |
+| procurement (supplier operations) | 99.5% | 95.1% |
+| admin (catalog, inventory, pricing, suppliers, warehouses) | 97.2% | 93.9% |
+| cart | 94.7% | 89.2% |
+
+The 90% line target is met for every one of these modules. Two files stayed below 90% lines: `payments/evidence.service.ts` (76.9% before) and `refunds/refunds.service.ts` (87.1%). The first now has `evidence.service.spec.ts` (7 unit tests: clean png and jpeg, not an image, scanner refusal stores nothing, store down on write and read, other errors rethrown, foreign key and missing file). `refunds.service.ts` is left at 87.1% lines and 79.2% branches; the module as a whole is at 90.4%.
+
+**What the number does not prove:** inventory rules live mostly in database triggers and functions, which v8 coverage cannot see; they are covered by the database tests and by the negative controls and mutation checks recorded in earlier stages. Line coverage says a line ran, not that its result was asserted.
+
+**Dependency fix found on the way (S13.5):** `npm audit --omit=dev` in `apps/api` reported 1 critical finding in `cross-spawn` 7.0.6 (three Windows-only command and argument injection advisories, reached through `argon2` > `cross-env` and `prisma` > `foreground-child`). Not reachable on this Linux stack, but fixed anyway with a lockfile-only `npm audit fix` to 7.1.2; the production audit now reports 0. Two low findings remain in development tools. The storefront reports 0 findings.
