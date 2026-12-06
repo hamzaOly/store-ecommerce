@@ -23,6 +23,7 @@ import {
   PermissionGuard,
   type AuthorizedRequest,
 } from '../authz/permission.guard.js';
+import { AuthzService } from '../authz/authz.service.js';
 import { Requires } from '../authz/permissions.js';
 import {
   InviteCodeError,
@@ -84,6 +85,7 @@ export class StaffController {
   constructor(
     private readonly staff: StaffAuthService,
     private readonly sessions: SessionService,
+    private readonly authz: AuthzService,
   ) {}
 
   @Post('auth/sign-in')
@@ -146,11 +148,17 @@ export class StaffController {
 
   @Get('auth/session')
   @UseGuards(StaffSessionGuard)
-  session(@Req() req: AuthedRequest) {
+  async session(@Req() req: AuthedRequest) {
+    const [roleFamilies, permissions] = await Promise.all([
+      this.authz.familiesFor(req.principal.userId),
+      this.authz.permissionsFor(req.principal.userId),
+    ]);
     return {
       audience: req.principal.audience,
       authStrength: req.principal.strength,
       mfaFresh: req.principal.mfaFresh,
+      roleFamilies,
+      permissions: [...permissions],
     };
   }
 

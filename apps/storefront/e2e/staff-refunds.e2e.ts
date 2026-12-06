@@ -5,13 +5,20 @@ const TOKEN = process.env.E2E_STAFF_TOKEN ?? '';
 const STAFF = `${process.env.E2E_STAFF_URL ?? 'http://localhost:5174'}/staff.html`;
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
-async function signIn(page: Page) {
+async function signIn(page: Page, locale = 'en') {
+  await page.addInitScript((value) => {
+    window.localStorage.setItem('store.staff.locale', value);
+  }, locale);
   await page.goto(STAFF);
   await page.evaluate((value) => {
     document.cookie = `__Host-store_staff=${value}; Path=/; Secure; SameSite=Strict`;
   }, TOKEN);
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Products' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', {
+      name: locale === 'ar' ? 'المنتجات' : 'Products',
+    }),
+  ).toBeVisible();
 }
 
 test('the reports screen shows the profit table and the export link', async ({
@@ -102,3 +109,35 @@ test('the audit screen shows the log, the events and a working export', async ({
   const result = await new AxeBuilder({ page }).withTags(TAGS).analyze();
   expect(result.violations.map((v) => v.id)).toEqual([]);
 });
+
+for (const [locale, heading, dir] of [
+  ['ar', 'المنتجات', 'rtl'],
+  ['en', 'Products', 'ltr'],
+] as const) {
+  test(`the staff app works in ${locale} with the right direction and no axe violation`, async ({
+    browser,
+  }, info) => {
+    test.skip(TOKEN === '', 'needs a synthetic staff session (db:seed-e2e)');
+    const page = await (await browser.newContext()).newPage();
+    await signIn(page, locale);
+    await expect(page.locator('html')).toHaveAttribute('dir', dir);
+    await expect(page.locator('html')).toHaveAttribute('lang', locale);
+    await expect(page.getByRole('heading', { name: heading })).toBeVisible();
+    const shots = process.env.E2E_SHOTS ?? '';
+    const tabs = locale === 'ar' ? 'الأقسام' : 'Sections';
+    const nav = page.getByRole('navigation', { name: tabs });
+    const count = await nav.getByRole('button').count();
+    for (let i = 0; i < count; i += 1) {
+      await nav.getByRole('button').nth(i).click();
+      await page.waitForLoadState('networkidle');
+      const result = await new AxeBuilder({ page }).withTags(TAGS).analyze();
+      expect(result.violations.map((v) => v.id)).toEqual([]);
+      if (shots !== '') {
+        await page.screenshot({
+          path: `${shots}/${locale}-${info.project.name}-${String(i + 1)}.png`,
+          fullPage: true,
+        });
+      }
+    }
+  });
+}

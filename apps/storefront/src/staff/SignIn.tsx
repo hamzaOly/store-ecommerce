@@ -1,8 +1,10 @@
 import { useState, type FormEvent } from 'react';
 import { field } from './form';
 import { StaffApiError, staffApi } from './api';
+import { useStaffLocale } from './i18n/locale';
 
 export function SignIn({ onDone }: { onDone: () => void }) {
+  const { t } = useStaffLocale();
   const [failed, setFailed] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -21,8 +23,8 @@ export function SignIn({ onDone }: { onDone: () => void }) {
     } catch (error) {
       setFailed(
         error instanceof StaffApiError && error.status === 429
-          ? 'Too many attempts. Wait and try again.'
-          : 'Sign in failed. Check the details and the code.',
+          ? t('signin.tooMany')
+          : t('signin.failed'),
       );
     } finally {
       setBusy(false);
@@ -31,14 +33,14 @@ export function SignIn({ onDone }: { onDone: () => void }) {
 
   return (
     <main className="narrow">
-      <h1>Staff sign in</h1>
+      <h1>{t('signin.title')}</h1>
       <form onSubmit={(e) => void submit(e)}>
         <label>
-          Login
+          {t('signin.login')}
           <input name="login" autoComplete="username" required maxLength={64} />
         </label>
         <label>
-          Password
+          {t('signin.password')}
           <input
             name="password"
             type="password"
@@ -48,10 +50,11 @@ export function SignIn({ onDone }: { onDone: () => void }) {
           />
         </label>
         <label>
-          Authenticator code
+          {t('signin.code')}
           <input
             name="code"
             inputMode="numeric"
+            dir="ltr"
             autoComplete="one-time-code"
             required
             maxLength={6}
@@ -59,7 +62,7 @@ export function SignIn({ onDone }: { onDone: () => void }) {
         </label>
         {failed === null ? null : <p role="alert">{failed}</p>}
         <button type="submit" disabled={busy}>
-          Sign in
+          {t('signin.submit')}
         </button>
       </form>
     </main>

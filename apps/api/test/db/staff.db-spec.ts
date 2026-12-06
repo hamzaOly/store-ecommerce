@@ -300,11 +300,15 @@ describe('staff sign-in, MFA and recovery over HTTP (db)', () => {
     expect(line).not.toContain('Domain');
     const maxAge = Number(/Max-Age=(\d+)/.exec(line)?.[1]);
     expect(Math.abs(maxAge - 8 * 3600)).toBeLessThan(5);
-    await get('/staff/auth/session', cookie).expect(200).expect({
-      audience: 'STAFF',
-      authStrength: 'PASSWORD_AND_TOTP',
-      mfaFresh: true,
-    });
+    await get('/staff/auth/session', cookie)
+      .expect(200)
+      .expect((res) => {
+        expect(res.body).toMatchObject({
+          audience: 'STAFF',
+          authStrength: 'PASSWORD_AND_TOTP',
+          mfaFresh: true,
+        });
+      });
     await get(
       '/auth/session',
       `__Host-store_session=${cookie.split('=')[1]}`,
@@ -520,11 +524,15 @@ describe('staff sign-in, MFA and recovery over HTTP (db)', () => {
       [owner.userId, createHash('sha256').update(token).digest()],
     );
     const stale = `${COOKIE}=${token}`;
-    await get('/staff/auth/session', stale).expect(200).expect({
-      audience: 'STAFF',
-      authStrength: 'PASSWORD_AND_TOTP',
-      mfaFresh: false,
-    });
+    await get('/staff/auth/session', stale)
+      .expect(200)
+      .expect((res) => {
+        expect(res.body).toMatchObject({
+          audience: 'STAFF',
+          authStrength: 'PASSWORD_AND_TOTP',
+          mfaFresh: false,
+        });
+      });
     await post(
       '/staff/accounts',
       { loginName: `new.${t}`, locale: 'ar' },
@@ -547,11 +555,15 @@ describe('staff sign-in, MFA and recovery over HTTP (db)', () => {
     );
     expect(marked.rows[0].len).toBe(32);
     clock.tick();
-    await get('/staff/auth/session', stale).expect(200).expect({
-      audience: 'STAFF',
-      authStrength: 'PASSWORD_AND_TOTP',
-      mfaFresh: true,
-    });
+    await get('/staff/auth/session', stale)
+      .expect(200)
+      .expect((res) => {
+        expect(res.body).toMatchObject({
+          audience: 'STAFF',
+          authStrength: 'PASSWORD_AND_TOTP',
+          mfaFresh: true,
+        });
+      });
     const created = await post(
       '/staff/accounts',
       { loginName: `new.${t}`, locale: 'ar' },

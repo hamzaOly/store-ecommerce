@@ -2,6 +2,8 @@ import { useState, type FormEvent } from 'react';
 import { field } from './form';
 import { staffApi, type Category, type Mode, type ProductFields } from './api';
 import { parseAttributes } from './attributes';
+import { useLabel } from './i18n/labels';
+import { useStaffLocale } from './i18n/locale';
 import { useGuarded } from './useGuarded';
 import { useStaffLoad } from './useStaffLoad';
 import { VariantRow } from './VariantRow';
@@ -23,6 +25,8 @@ export function ProductEditor({
   onOpen: (id: string) => void;
   onBack: () => void;
 }) {
+  const { t, locale } = useStaffLocale();
+  const label = useLabel();
   const detail = useStaffLoad(
     (signal) =>
       id === null ? Promise.resolve(null) : staffApi.product(id, signal),
@@ -33,14 +37,14 @@ export function ProductEditor({
   const guarded = useGuarded(setNotice);
 
   if (detail.state.status === 'loading') {
-    return <output>Loading</output>;
+    return <output>{t('common.loading')}</output>;
   }
   if (detail.state.status === 'error') {
     return (
       <p role="alert">
-        Could not load the item.{' '}
+        {t('editor.error')}{' '}
         <button type="button" onClick={onBack}>
-          Back
+          {t('common.back')}
         </button>
       </p>
     );
@@ -64,13 +68,13 @@ export function ProductEditor({
     void guarded.run(async () => {
       if (product === null) {
         const created = await staffApi.createProduct(fields);
-        setNotice('Saved.');
+        setNotice(t('editor.saved'));
         onOpen(created.id);
         return;
       }
       const { slug: _slug, ...rest } = fields;
       await staffApi.patchProduct(product.id, product.updatedAt, rest);
-      setNotice('Saved.');
+      setNotice(t('editor.saved'));
       detail.reload();
     });
   }
@@ -81,7 +85,7 @@ export function ProductEditor({
     const data = new FormData(form);
     const attributes = parseAttributes(read(data, 'attributes'));
     if (product === null || attributes === null) {
-      setNotice('Attributes need one key=value per line.');
+      setNotice(t('editor.attributesError'));
       return;
     }
     void guarded.run(async () => {
@@ -92,7 +96,7 @@ export function ProductEditor({
         attributes,
       );
       form.reset();
-      setNotice('Item added.');
+      setNotice(t('editor.itemAdded'));
       detail.reload();
     });
   }
@@ -121,7 +125,7 @@ export function ProductEditor({
         onBack();
         return;
       }
-      setNotice('This product is used, so it was archived instead.');
+      setNotice(t('editor.usedArchived'));
       detail.reload();
     });
   }
@@ -129,34 +133,40 @@ export function ProductEditor({
   return (
     <section>
       <button type="button" onClick={onBack}>
-        Back to products
+        {t('editor.back')}
       </button>
-      <h2>{product === null ? 'New product' : product.nameEn}</h2>
+      <h2>
+        {product === null
+          ? t('catalog.new')
+          : locale === 'ar'
+            ? product.nameAr
+            : product.nameEn}
+      </h2>
       {notice === null ? null : <output>{notice}</output>}
       <form
         key={product?.updatedAt ?? 'new'}
-        aria-label="Product"
+        aria-label={t('editor.product')}
         onSubmit={save}
       >
         <label>
-          Category
+          {t('editor.category')}
           <select
             name="categoryId"
             required
             defaultValue={product?.categoryId ?? ''}
           >
             <option value="" disabled>
-              Choose
+              {t('editor.choose')}
             </option>
             {categories.map((c) => (
               <option key={c.id} value={c.id}>
-                {c.nameEn}
+                {locale === 'ar' ? c.nameAr : c.nameEn}
               </option>
             ))}
           </select>
         </label>
         <label>
-          Slug
+          {t('catalog.slug')}
           <input
             name="slug"
             required
@@ -167,7 +177,7 @@ export function ProductEditor({
           />
         </label>
         <label>
-          Name (English)
+          {t('editor.nameEn')}
           <input
             name="nameEn"
             required
@@ -176,7 +186,7 @@ export function ProductEditor({
           />
         </label>
         <label>
-          Name (Arabic)
+          {t('editor.nameAr')}
           <input
             name="nameAr"
             required
@@ -186,7 +196,7 @@ export function ProductEditor({
           />
         </label>
         <label>
-          Description (English)
+          {t('editor.descEn')}
           <textarea
             name="descriptionEn"
             rows={3}
@@ -194,7 +204,7 @@ export function ProductEditor({
           />
         </label>
         <label>
-          Description (Arabic)
+          {t('editor.descAr')}
           <textarea
             name="descriptionAr"
             rows={3}
@@ -202,32 +212,34 @@ export function ProductEditor({
             defaultValue={product?.descriptionAr ?? ''}
           />
         </label>
-        <button type="submit">Save</button>
+        <button type="submit">{t('editor.save')}</button>
       </form>
       {guarded.prompt}
       {product === null ? null : (
         <>
           <div className="row">
-            <span>Status: {product.status}</span>
+            <span>{t('editor.status', { status: label(product.status) })}</span>
             <button type="button" onClick={toggle}>
-              {product.status === 'ARCHIVED' ? 'Restore' : 'Archive'}
+              {product.status === 'ARCHIVED'
+                ? t('editor.restore')
+                : t('editor.archive')}
             </button>
             {confirming ? (
               <>
                 <button type="button" onClick={erase}>
-                  Confirm delete
+                  {t('editor.confirmDelete')}
                 </button>
                 <button type="button" onClick={() => setConfirming(false)}>
-                  Keep
+                  {t('editor.keep')}
                 </button>
               </>
             ) : (
               <button type="button" onClick={() => setConfirming(true)}>
-                Delete product
+                {t('editor.delete')}
               </button>
             )}
           </div>
-          <h3>Items</h3>
+          <h3>{t('editor.items')}</h3>
           <ul className="plain">
             {product.variants.map((variant) => (
               <VariantRow
@@ -238,9 +250,9 @@ export function ProductEditor({
               />
             ))}
           </ul>
-          <form aria-label="Add item" onSubmit={addVariant}>
+          <form aria-label={t('editor.addItemForm')} onSubmit={addVariant}>
             <label>
-              SKU
+              {t('editor.sku')}
               <input
                 name="sku"
                 required
@@ -249,18 +261,20 @@ export function ProductEditor({
               />
             </label>
             <label>
-              Fulfillment
+              {t('editor.fulfillment')}
               <select name="mode" defaultValue="HYBRID">
                 {MODES.map((mode) => (
-                  <option key={mode}>{mode}</option>
+                  <option key={mode} value={mode}>
+                    {label(mode)}
+                  </option>
                 ))}
               </select>
             </label>
             <label>
-              Attributes
+              {t('editor.attributes')}
               <textarea name="attributes" rows={2} />
             </label>
-            <button type="submit">Add item</button>
+            <button type="submit">{t('editor.addItem')}</button>
           </form>
         </>
       )}

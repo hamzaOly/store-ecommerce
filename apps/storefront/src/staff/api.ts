@@ -38,7 +38,11 @@ export type PriceVersion = {
   current: boolean;
 };
 
-export type SessionInfo = { mfaFresh: boolean };
+export type SessionInfo = {
+  mfaFresh: boolean;
+  roleFamilies?: string[];
+  permissions?: string[];
+};
 export type Outcome = { outcome: 'DELETED' | 'ARCHIVED' };
 
 export type ProductFields = {

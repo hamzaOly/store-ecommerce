@@ -1,5 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { StaffLocaleProvider } from './i18n/locale';
 import { StaffApp } from './StaffApp';
 import './staff.css';
 
@@ -9,6 +10,8 @@ if (root === null) {
 }
 createRoot(root).render(
   <StrictMode>
-    <StaffApp />
+    <StaffLocaleProvider>
+      <StaffApp />
+    </StaffLocaleProvider>
   </StrictMode>,
 );

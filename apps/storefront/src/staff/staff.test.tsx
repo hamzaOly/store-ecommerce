@@ -6,9 +6,11 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
+import { formatKwd } from '../i18n/money';
 import { mockApi } from '../test/render';
 import { parseAttributes, showAttributes } from './attributes';
 import { parseKwd, showKwd } from './money';
+import { StaffLocaleProvider } from './i18n/locale';
 import { StaffApp } from './StaffApp';
 
 const CATEGORY = {
@@ -43,6 +45,10 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
 });
+
+function kwd(fils: number): string {
+  return formatKwd(fils, 'en').replace(/\s/g, ' ');
+}
 
 describe('money and attribute helpers', () => {
   it('parses KWD text into whole fils and rejects bad text', () => {
@@ -197,7 +203,7 @@ describe('staff catalog', () => {
   it('shows the current price and attributes of an item', async () => {
     mockApi(routes({ erase: 'DELETED', stepUp: false }));
     await open();
-    expect(await screen.findByText(/1\.250 KWD/)).toBeInTheDocument();
+    expect(await screen.findByText(new RegExp(kwd(1250)))).toBeInTheDocument();
     expect(
       screen.getByRole('form', { name: 'Attributes for TEA-1' }),
     ).toBeInTheDocument();
@@ -344,7 +350,7 @@ describe('staff order screens', () => {
       await screen.findByRole('button', { name: 'Finance inbox' }),
     );
     expect(await screen.findByText('KW-AAAA-BBBB')).toBeInTheDocument();
-    expect(screen.getByText('3.500 KWD')).toBeInTheDocument();
+    expect(screen.getByText(kwd(3500))).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Open KW-AAAA-BBBB' }));
     expect(await screen.findByText('TEA-1')).toBeInTheDocument();
     expect(screen.getByText('ACTIVE')).toBeInTheDocument();
@@ -422,9 +428,9 @@ describe('staff refunds', () => {
 
   it('lists refunds with the amount in KWD', async () => {
     await open({ status: 'REQUESTED', stepUp: false, seen: [] as Seen[] });
-    expect(screen.getByText('0.300 KWD')).toBeInTheDocument();
+    expect(screen.getByText(kwd(300))).toBeInTheDocument();
     expect(
-      screen.getByRole('cell', { name: 'PAYMENT_ERROR' }),
+      screen.getByRole('cell', { name: 'Payment error' }),
     ).toBeInTheDocument();
   });
 
@@ -628,8 +634,8 @@ describe('staff reports', () => {
     render(<StaffApp />);
     fireEvent.click(await screen.findByRole('button', { name: 'Reports' }));
     expect(await screen.findByText('2026-12-01')).toBeInTheDocument();
-    expect(screen.getAllByText('0.660 KWD').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('-0.300 KWD').length).toBeGreaterThan(0);
+    expect(screen.getAllByText(kwd(660)).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(kwd(-300)).length).toBeGreaterThan(0);
     expect(
       screen.getByText('Warehouse stock cost is not included.'),
     ).toBeInTheDocument();
@@ -866,5 +872,93 @@ describe('the audit screen', () => {
     expect(
       await screen.findByText(/Check the filters and try again/),
     ).toBeInTheDocument();
+  });
+});
+
+describe('staff language and role tabs', () => {
+  function session(permissions?: string[]) {
+    return (url: URL) => {
+      const path = url.pathname.replace('/api/staff', '');
+      if (path === '/auth/session') {
+        return {
+          body: {
+            mfaFresh: true,
+            ...(permissions === undefined ? {} : { permissions }),
+          },
+        };
+      }
+      if (path === '/catalog/categories') {
+        return { body: { items: [] } };
+      }
+      if (path === '/catalog/products') {
+        return { body: { items: [], total: 0 } };
+      }
+      if (path === '/sales/orders') {
+        return { body: { items: [], total: 0 } };
+      }
+      return undefined;
+    };
+  }
+
+  it('starts in Arabic with right to left and a language toggle', async () => {
+    mockApi(session());
+    render(
+      <StaffLocaleProvider start="ar">
+        <StaffApp />
+      </StaffLocaleProvider>,
+    );
+    expect(await screen.findByText('لوحة الموظفين')).toBeInTheDocument();
+    expect(document.documentElement.dir).toBe('rtl');
+    expect(document.documentElement.lang).toBe('ar');
+    expect(document.title).toBe('لوحة الموظفين');
+    expect(screen.getByRole('button', { name: 'الكتالوج' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'English' }));
+    expect(await screen.findByText('Store staff')).toBeInTheDocument();
+    expect(document.documentElement.dir).toBe('ltr');
+    expect(window.localStorage.getItem('store.staff.locale')).toBe('en');
+    window.localStorage.removeItem('store.staff.locale');
+  });
+
+  it('shows only the sections the session may use', async () => {
+    mockApi(session(['catalog:edit', 'audit:read_finance']));
+    render(<StaffApp />);
+    const nav = await screen.findByRole('navigation', { name: 'Sections' });
+    const names = Array.from(nav.querySelectorAll('button')).map(
+      (b) => b.textContent,
+    );
+    expect(names).toEqual(['Catalog', 'Audit']);
+  });
+
+  it('opens the first allowed section and explains it', async () => {
+    mockApi(session(['orders:read_paid']));
+    render(<StaffApp />);
+    expect(
+      await screen.findByText('Paid orders ready for Sales to follow up.'),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        'No orders yet. Orders appear here after Finance confirms the payment.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('says so when the account has no section', async () => {
+    mockApi(session([]));
+    render(<StaffApp />);
+    expect(
+      await screen.findByText(
+        'Your account has no sections yet. Ask the store owner.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('navigation', { name: 'Sections' }),
+    ).toBeEmptyDOMElement();
+  });
+
+  it('shows every section when the session lists no permissions', async () => {
+    mockApi(session());
+    render(<StaffApp />);
+    const nav = await screen.findByRole('navigation', { name: 'Sections' });
+    expect(nav.querySelectorAll('button')).toHaveLength(6);
   });
 });

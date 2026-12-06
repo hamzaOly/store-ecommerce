@@ -25,4 +25,21 @@ export class AuthzService {
     );
     return new Set(rows.map((r) => r.code));
   }
+
+  async familiesFor(userId: string): Promise<string[]> {
+    const rows = await runAsActor(
+      this.prisma.client,
+      userId,
+      (tx) =>
+        tx.$queryRaw<{ family: string }[]>`
+        SELECT DISTINCT r.family::text AS family
+          FROM app.user_roles ur
+          JOIN app.users u ON u.id = ur.user_id
+          JOIN app.roles r ON r.id = ur.role_id
+         WHERE ur.user_id = ${userId}::uuid AND ur.revoked_at IS NULL
+           AND u.status = 'ACTIVE' AND u.kind = 'STAFF'
+         ORDER BY 1`,
+    );
+    return rows.map((r) => r.family);
+  }
 }

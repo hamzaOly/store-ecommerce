@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { staffApi, type QueueKind } from './api';
-import { showKwd } from './money';
+import { useStaffLocale } from './i18n/locale';
+import { useLabel } from './i18n/labels';
+import { useMoney } from './i18n/money';
 import { useStaffLoad } from './useStaffLoad';
 
 const PAGE = 20;
@@ -14,21 +16,24 @@ function Detail({
   reference: string;
   onBack: () => void;
 }) {
+  const { t } = useStaffLocale();
+  const label = useLabel();
+  const money = useMoney();
   const detail = useStaffLoad(
     (signal) => staffApi.order(kind, reference, signal),
     `order:${kind}:${reference}`,
   );
   if (detail.state.status === 'loading') {
-    return <output>Loading</output>;
+    return <output>{t('common.loading')}</output>;
   }
   if (detail.state.status === 'error') {
     return (
       <p role="alert">
         {detail.state.code === 403
-          ? 'You do not have permission to see this order.'
-          : 'Could not load the order.'}{' '}
+          ? t('orders.detailForbidden')
+          : t('orders.detailError')}{' '}
         <button type="button" onClick={onBack}>
-          Back
+          {t('common.back')}
         </button>
       </p>
     );
@@ -37,41 +42,49 @@ function Detail({
   return (
     <section>
       <button type="button" onClick={onBack}>
-        Back to orders
+        {t('orders.backToList')}
       </button>
       <h2>{order.reference}</h2>
       <dl>
-        <dt>Order</dt>
-        <dd>{order.status}</dd>
-        <dt>Message</dt>
-        <dd>{order.communicationStatus}</dd>
-        <dt>Payment</dt>
-        <dd>{order.paymentStatus}</dd>
-        <dt>Fulfillment</dt>
-        <dd>{order.fulfillmentStatus}</dd>
-        <dt>Delivery</dt>
-        <dd>{order.deliveryMethod}</dd>
-        <dt>Stock holds</dt>
+        <dt>{t('orders.order')}</dt>
+        <dd>
+          <span className="pill">{label(order.status)}</span>
+        </dd>
+        <dt>{t('orders.message')}</dt>
+        <dd>
+          <span className="pill">{label(order.communicationStatus)}</span>
+        </dd>
+        <dt>{t('orders.payment')}</dt>
+        <dd>
+          <span className="pill">{label(order.paymentStatus)}</span>
+        </dd>
+        <dt>{t('orders.fulfillment')}</dt>
+        <dd>
+          <span className="pill">{label(order.fulfillmentStatus)}</span>
+        </dd>
+        <dt>{t('orders.delivery')}</dt>
+        <dd>{label(order.deliveryMethod)}</dd>
+        <dt>{t('orders.holds')}</dt>
         <dd>{order.holds}</dd>
-        <dt>Total</dt>
-        <dd>{showKwd(order.productsTotalFils)}</dd>
+        <dt>{t('common.total')}</dt>
+        <dd className="num">{money(order.productsTotalFils)}</dd>
       </dl>
       <table>
         <thead>
           <tr>
-            <th>SKU</th>
-            <th>Name</th>
-            <th>Qty</th>
-            <th>Line total</th>
+            <th>{t('orders.sku')}</th>
+            <th>{t('orders.name')}</th>
+            <th>{t('orders.qty')}</th>
+            <th>{t('orders.lineTotal')}</th>
           </tr>
         </thead>
         <tbody>
           {order.items.map((line) => (
             <tr key={line.sku}>
-              <td>{line.sku}</td>
+              <td dir="ltr">{line.sku}</td>
               <td>{line.nameEn}</td>
-              <td>{line.quantity}</td>
-              <td>{showKwd(line.lineTotalFils)}</td>
+              <td className="num">{line.quantity}</td>
+              <td className="num">{money(line.lineTotalFils)}</td>
             </tr>
           ))}
         </tbody>
@@ -81,28 +94,28 @@ function Detail({
 }
 
 export function OrdersScreen({ kind }: { kind: QueueKind }) {
+  const { t } = useStaffLocale();
+  const label = useLabel();
+  const money = useMoney();
   const [offset, setOffset] = useState(0);
   const [open, setOpen] = useState<string | null>(null);
   const list = useStaffLoad(
     (signal) => staffApi.orders(kind, offset, signal),
     `orders:${kind}:${offset}`,
   );
-  const title = kind === 'finance' ? 'Finance inbox' : 'Sales queue';
 
   if (open !== null) {
     return <Detail kind={kind} reference={open} onBack={() => setOpen(null)} />;
   }
   if (list.state.status === 'loading') {
-    return <output>Loading</output>;
+    return <output>{t('common.loading')}</output>;
   }
   if (list.state.status === 'error') {
     return (
       <p role="alert">
-        {list.state.code === 403
-          ? 'You do not have permission to see this list.'
-          : 'Could not load the orders.'}{' '}
+        {list.state.code === 403 ? t('orders.forbidden') : t('orders.error')}{' '}
         <button type="button" onClick={list.reload}>
-          Retry
+          {t('common.retry')}
         </button>
       </p>
     );
@@ -110,55 +123,63 @@ export function OrdersScreen({ kind }: { kind: QueueKind }) {
   const page = list.state.data;
   return (
     <section>
-      <h2>{title}</h2>
+      <h2>{t(kind === 'finance' ? 'tab.finance' : 'tab.sales')}</h2>
       <table>
         <thead>
           <tr>
-            <th>Reference</th>
-            <th>Order</th>
-            <th>Payment</th>
-            <th>Total</th>
+            <th>{t('orders.reference')}</th>
+            <th>{t('orders.order')}</th>
+            <th>{t('orders.payment')}</th>
+            <th>{t('common.total')}</th>
             <th>
-              <span className="sr">Open</span>
+              <span className="sr">{t('common.open')}</span>
             </th>
           </tr>
         </thead>
         <tbody>
           {page.items.map((row) => (
             <tr key={row.reference}>
-              <td>{row.reference}</td>
-              <td>{row.status}</td>
-              <td>{row.paymentStatus}</td>
-              <td>{showKwd(row.productsTotalFils)}</td>
+              <td dir="ltr">{row.reference}</td>
+              <td>
+                <span className="pill">{label(row.status)}</span>
+              </td>
+              <td>
+                <span className="pill">{label(row.paymentStatus)}</span>
+              </td>
+              <td className="num">{money(row.productsTotalFils)}</td>
               <td>
                 <button
                   type="button"
-                  aria-label={`Open ${row.reference}`}
+                  aria-label={t('orders.open', { reference: row.reference })}
                   onClick={() => setOpen(row.reference)}
                 >
-                  Open
+                  {t('common.open')}
                 </button>
               </td>
             </tr>
           ))}
         </tbody>
       </table>
-      {page.items.length === 0 ? <p>No orders.</p> : null}
-      <div className="row">
+      {page.items.length === 0 ? (
+        <p className="empty">
+          {t(kind === 'finance' ? 'orders.emptyFinance' : 'orders.emptySales')}
+        </p>
+      ) : null}
+      <div className="row pager">
         <button
           type="button"
           disabled={offset === 0}
           onClick={() => setOffset(Math.max(0, offset - PAGE))}
         >
-          Previous
+          {t('common.previous')}
         </button>
-        <span>{page.total} orders</span>
+        <span>{t('orders.count', { count: page.total })}</span>
         <button
           type="button"
           disabled={offset + PAGE >= page.total}
           onClick={() => setOffset(offset + PAGE)}
         >
-          Next
+          {t('common.next')}
         </button>
       </div>
     </section>

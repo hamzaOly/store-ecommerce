@@ -2,7 +2,10 @@ import { useState, type FormEvent } from 'react';
 import { field } from './form';
 import { staffApi, type Variant } from './api';
 import { parseAttributes, showAttributes } from './attributes';
-import { parseKwd, showKwd } from './money';
+import { useLabel } from './i18n/labels';
+import { useStaffLocale } from './i18n/locale';
+import { useMoney } from './i18n/money';
+import { parseKwd } from './money';
 import { useGuarded } from './useGuarded';
 import { useStaffLoad } from './useStaffLoad';
 
@@ -15,6 +18,9 @@ export function VariantRow({
   onChanged: () => void;
   onNotice: (message: string) => void;
 }) {
+  const { t } = useStaffLocale();
+  const label = useLabel();
+  const money = useMoney();
   const prices = useStaffLoad(
     (signal) => staffApi.prices(variant.id, signal),
     `prices:${variant.id}`,
@@ -32,14 +38,14 @@ export function VariantRow({
     const form = event.currentTarget;
     const fils = parseKwd(field(new FormData(form), 'price'));
     if (fils === null) {
-      onNotice('Enter a price in KWD with up to 3 decimals.');
+      onNotice(t('variant.priceInvalid'));
       return;
     }
     void guarded.run(async () => {
       await staffApi.setPrice(variant.id, fils);
       form.reset();
       prices.reload();
-      onNotice('Price saved.');
+      onNotice(t('variant.priceSaved'));
     });
   }
 
@@ -49,13 +55,13 @@ export function VariantRow({
       field(new FormData(event.currentTarget), 'attributes'),
     );
     if (parsed === null) {
-      onNotice('Attributes need one key=value per line.');
+      onNotice(t('editor.attributesError'));
       return;
     }
     void guarded.run(async () => {
       await staffApi.patchVariant(variant.id, variant.updatedAt, parsed);
       onChanged();
-      onNotice('Item saved.');
+      onNotice(t('variant.saved'));
     });
   }
 
@@ -75,8 +81,8 @@ export function VariantRow({
       const result = await staffApi.eraseVariant(variant.id);
       onNotice(
         result.outcome === 'DELETED'
-          ? 'Item deleted.'
-          : 'This item is used, so it was archived instead.',
+          ? t('variant.deleted')
+          : t('variant.usedArchived'),
       );
       onChanged();
     });
@@ -85,50 +91,59 @@ export function VariantRow({
   return (
     <li className="panel" data-testid={`variant-${variant.sku}`}>
       <h3>
-        {variant.sku} <small>{variant.fulfillmentMode}</small>{' '}
-        <small>{variant.status}</small>
+        <span dir="ltr">{variant.sku}</span>{' '}
+        <small>{label(variant.fulfillmentMode)}</small>{' '}
+        <small>{label(variant.status)}</small>
       </h3>
       <p>
-        Price: {current === undefined ? 'not set' : showKwd(current.amountFils)}
+        {t('variant.price', {
+          price:
+            current === undefined
+              ? t('variant.notSet')
+              : money(current.amountFils),
+        })}
       </p>
-      <form aria-label={`Price for ${variant.sku}`} onSubmit={savePrice}>
+      <form
+        aria-label={t('variant.priceForm', { sku: variant.sku })}
+        onSubmit={savePrice}
+      >
         <label>
-          New price (KWD)
+          {t('variant.newPrice')}
           <input name="price" inputMode="decimal" maxLength={10} />
         </label>
-        <button type="submit">Save price</button>
+        <button type="submit">{t('variant.savePrice')}</button>
       </form>
       <form
         key={variant.updatedAt}
-        aria-label={`Attributes for ${variant.sku}`}
+        aria-label={t('variant.attributesForm', { sku: variant.sku })}
         onSubmit={saveAttributes}
       >
         <label>
-          Attributes
+          {t('editor.attributes')}
           <textarea
             name="attributes"
             rows={2}
             defaultValue={showAttributes(variant.attributes)}
           />
         </label>
-        <button type="submit">Save attributes</button>
+        <button type="submit">{t('variant.saveAttributes')}</button>
       </form>
       <div className="row">
         <button type="button" onClick={toggle}>
-          {archived ? 'Restore' : 'Archive'}
+          {archived ? t('editor.restore') : t('editor.archive')}
         </button>
         {confirming ? (
           <>
             <button type="button" onClick={erase}>
-              Confirm delete
+              {t('editor.confirmDelete')}
             </button>
             <button type="button" onClick={() => setConfirming(false)}>
-              Keep
+              {t('editor.keep')}
             </button>
           </>
         ) : (
           <button type="button" onClick={() => setConfirming(true)}>
-            Delete
+            {t('variant.delete')}
           </button>
         )}
       </div>
