@@ -6265,3 +6265,40 @@ Run on `main` at merge commit `0a3ae53` (PR #25), on a fresh disposable schema i
 ### Decisions adopted by Claude (pending owner review)
 
 None.
+
+## Local Redis ACL narrowed to the `store:` prefix
+
+Applies the Stage 14 rule to the local development stack (`store-local`). The Stage 14 record above left the local `.secrets/redis_users.acl` unchanged. The file is outside Git; no secret or password hash is recorded here.
+
+### Change
+
+- In `.secrets/redis_users.acl`, the key pattern on the `store_app` line changed from `~*` to `~store:*`, matching `infrastructure/production/redis-users.acl.template`. The `default` and `healthcheck` lines and every password hash are unchanged; the hashes were compared before and after without being printed.
+- `store-local-redis-1` was restarted to load the file. `store-local-app-1` was restarted as well, because it had started before the rate limiter prefix moved from `rl:` to `store:rl:` (commit `4072d28`) and would otherwise have been refused.
+- The temporary backup of the old file was deleted at the owner's request.
+
+### Evidence
+
+| Check | Result |
+|---|---|
+| Redis health after restart | `healthy` |
+| App `/health` | `200 {"status":"ok"}` |
+| Three `GET /catalog/products` | `200, 200, 200` |
+| Rate limiter keys | 1 under `store:rl:*`, 0 under `rl:*` |
+| `store_app` `SET` on `store:acl-probe` | `OK` (probe deleted afterwards) |
+| `store_app` `SET` outside the prefix, and on `rl:acl-probe` | `NOPERM` |
+| `store_app` `FLUSHALL`, `KEYS` | `NOPERM` |
+| App log after restart | No `NOPERM` or error lines |
+
+Rate limiter counters were lost on restart. Redis keeps no data on disk here and all local data is synthetic.
+
+### Manual rollback
+
+1. In `.secrets/redis_users.acl`, change `~store:*` back to `~*` on the `store_app` line only. Leave the password hashes as they are.
+2. Restart Redis: `docker restart store-local-redis-1`, and wait until `docker inspect -f '{{.State.Health.Status}}' store-local-redis-1` prints `healthy`.
+3. Restart the app: `docker restart store-local-app-1`, then check that `/health` returns 200.
+
+The wider rule accepts both prefixes, so the current app keeps working after a rollback. Rolling back is only needed to run an app build older than commit `4072d28`.
+
+### Decisions adopted by Claude (pending owner review)
+
+None. The owner asked for the change.
