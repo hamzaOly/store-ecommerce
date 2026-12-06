@@ -18,6 +18,7 @@ import {
   type ScanVerdict,
 } from '../../src/images/image-store.js';
 import { pngBytes } from '../../src/images/image-fixtures.js';
+import { FakeOtpSender } from '../../src/identity/otp-sender.js';
 import {
   RATE_LIMIT_POLICIES,
   RATE_LIMIT_STORE,
@@ -55,6 +56,7 @@ export class World {
   admin = '';
   app!: INestApplication<App>;
   sweeper!: HoldReleaseService;
+  otp!: FakeOtpSender;
   sessions!: SessionService;
   private phones!: PhoneIndex;
   private product = '';
@@ -121,6 +123,7 @@ export class World {
     this.sessions = moduleRef.get(SessionService);
     this.phones = moduleRef.get(PhoneIndex);
     this.sweeper = moduleRef.get(HoldReleaseService);
+    this.otp = moduleRef.get(FakeOtpSender);
     for (const [name, family] of [
       ['owner', 'STORE_OWNER'],
       ['finance', 'FINANCE'],

@@ -264,7 +264,7 @@ describe('refund routes (db)', () => {
     const all = await Promise.all(
       Array.from({ length: 6 }, () => ask(p, body)),
     );
-    const codes = all.map((r) => r.status).sort();
+    const codes = all.map((r) => r.status).sort((a, b) => a - b);
     expect(codes).toEqual([200, 200, 200, 200, 200, 201]);
     const ids = new Set(all.map((r) => (r.body as Json).refund!.id));
     expect(ids.size).toBe(1);
@@ -290,7 +290,9 @@ describe('refund routes (db)', () => {
         }),
       ),
     );
-    expect(all.map((r) => r.status).sort()).toEqual([200, 409, 409, 409, 409]);
+    expect(all.map((r) => r.status).sort((a, b) => a - b)).toEqual([
+      200, 409, 409, 409, 409,
+    ]);
     const rows = await w.db.query(
       'SELECT count(*)::int AS n FROM app.refund_executions WHERE request_id = $1',
       [id],

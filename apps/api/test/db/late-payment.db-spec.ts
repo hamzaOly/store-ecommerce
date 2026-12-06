@@ -122,7 +122,7 @@ describe('payment after the hold was released (db)', () => {
   });
 
   it('keeps stock and payment consistent when the sweep and the verification run together', async () => {
-    const orders: Placed[] = [];
+    const orders: Awaited<ReturnType<typeof w.order>>[] = [];
     for (let i = 0; i < 5; i += 1) {
       orders.push(await w.order(2, { mode: 'WAREHOUSE' }));
     }
