@@ -227,6 +227,24 @@ describe('audit and security event reads (db)', () => {
       .expect(400);
   });
 
+  it('tells each staff session its role families and permissions', async () => {
+    type Session = { roleFamilies: string[]; permissions: string[] };
+    const read = async (as: string) =>
+      (await w.get('/staff/auth/session', w.staff[as]).expect(200))
+        .body as Session;
+    const owner = await read('owner');
+    expect(owner.roleFamilies).toContain('STORE_OWNER');
+    expect(owner.permissions).toContain('audit:read_all');
+    const finance = await read('finance');
+    expect(finance.roleFamilies).toContain('FINANCE');
+    expect(finance.permissions).toContain('audit:read_finance');
+    expect(finance.permissions).not.toContain('audit:read_all');
+    const sales = await read('sales');
+    expect(sales.roleFamilies).not.toContain('STORE_OWNER');
+    expect(sales.permissions).not.toContain('audit:read_finance');
+    expect(sales.permissions).not.toContain('audit:read_all');
+  });
+
   it('refuses every write to the audit routes', async () => {
     await w.post('/staff/audit-logs', {}, w.staff.owner).expect(404);
     await w.post('/staff/security-events', {}, w.staff.owner).expect(404);

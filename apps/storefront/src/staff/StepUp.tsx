@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { field } from './form';
 import { staffApi } from './api';
+import { useStaffLocale } from './i18n/locale';
 
 export function StepUp({
   onDone,
@@ -9,6 +10,7 @@ export function StepUp({
   onDone: () => void;
   onCancel: () => void;
 }) {
+  const { t } = useStaffLocale();
   const [failed, setFailed] = useState(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -25,24 +27,25 @@ export function StepUp({
   return (
     <form
       className="panel"
-      aria-label="Confirm with a new code"
+      aria-label={t('stepup.label')}
       onSubmit={(e) => void submit(e)}
     >
-      <p>This change needs a fresh authenticator code.</p>
+      <p>{t('stepup.text')}</p>
       <label>
-        Authenticator code
+        {t('signin.code')}
         <input
           name="code"
           inputMode="numeric"
+          dir="ltr"
           autoComplete="one-time-code"
           required
           maxLength={6}
         />
       </label>
-      {failed ? <p role="alert">The code was not accepted.</p> : null}
-      <button type="submit">Confirm</button>
+      {failed ? <p role="alert">{t('stepup.rejected')}</p> : null}
+      <button type="submit">{t('stepup.confirm')}</button>
       <button type="button" onClick={onCancel}>
-        Cancel
+        {t('common.cancel')}
       </button>
     </form>
   );

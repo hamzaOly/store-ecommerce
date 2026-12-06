@@ -75,6 +75,6 @@ docker compose --profile tools run --rm --no-deps web npm run build:staff
 docker compose --profile app --profile web up -d app storefront staff-ui
 ```
 
-Open `http://localhost:5174/staff.html`. The page signs in with the staff login, password and authenticator code and keeps the session in the `__Host-store_staff` cookie. A change that needs a fresh code asks for one and then repeats the action. The styling is neutral by design.
+Open `http://localhost:5174/staff.html`. The page signs in with the staff login, password and authenticator code and keeps the session in the `__Host-store_staff` cookie. A change that needs a fresh code asks for one and then repeats the action. The screens open in Arabic (right to left) and have a language toggle in the header; the choice is kept in `store.staff.locale`. Only the sections the signed-in role may use are shown, and each section starts with one line that says what it is for. The look follows `DESIGN.md` (Lagoon header, Reef actions, white cards, status pills, 44 px targets), shared with the customer app through `src/tokens.css`.
 
 The browser tests also cover the staff screens. Seed a synthetic staff session with `node scripts/seed-e2e-customer.ts --synthetic <customer-token-file> <staff-token-file>` in the API tooling container and pass the file content to the `e2e` service as `E2E_STAFF_TOKEN`; without it the staff tests are skipped.
