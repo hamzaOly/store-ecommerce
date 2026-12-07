@@ -168,6 +168,29 @@ describe('local test seed (db)', () => {
     expect(readFileSync(file, 'utf8')).toMatch(/^[A-Za-z0-9_-]{43}$/);
   });
 
+  it.each(['FINANCE', 'SALES'] as const)(
+    'writes a %s staff session with that role only',
+    async (family) => {
+      await db.query('BEGIN');
+      try {
+        await seedE2eStaff(db, file, family);
+        const token = readFileSync(file, 'utf8');
+        expect(statSync(file).mode & 0o777).toBe(0o600);
+        const row = await db.query<{ family: string; audience: string }>(
+          `SELECT r.family::text AS family, s.audience::text AS audience
+             FROM app.user_sessions s
+             JOIN app.user_roles ur ON ur.user_id = s.user_id
+             JOIN app.roles r ON r.id = ur.role_id
+            WHERE s.token_hash = $1`,
+          [createHash('sha256').update(token).digest()],
+        );
+        expect(row.rows).toEqual([{ family, audience: 'STAFF' }]);
+      } finally {
+        await db.query('ROLLBACK');
+      }
+    },
+  );
+
   it('writes a staff owner session that opens a staff route, and nothing else', async () => {
     await db.query('BEGIN');
     try {
