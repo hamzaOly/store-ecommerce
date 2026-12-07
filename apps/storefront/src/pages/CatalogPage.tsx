@@ -82,7 +82,7 @@ export function CatalogPage({ query }: { query: ListQuery }) {
                     <div
                       aria-hidden="true"
                       data-testid="image"
-                      className={`relative mb-2 aspect-square overflow-hidden rounded-sm bg-muted ${item.available ? '' : 'opacity-50'}`}
+                      className={`relative mb-2 aspect-square overflow-hidden rounded-sm ${item.imageId === null ? 'bg-muted' : 'bg-surface'} ${item.available ? '' : 'opacity-50'}`}
                     >
                       {item.imageId !== null && (
                         <img

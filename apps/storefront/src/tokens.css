@@ -111,6 +111,9 @@
   --color-surface: #ffffff;
   --color-success: #157f3b;
   --color-warning: #a85a00;
+  --color-primary: var(--color-reef);
+  --color-accent: var(--color-lagoon);
+  --color-danger: var(--color-coral);
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 16px;
@@ -121,7 +124,7 @@
   --text-h1--line-height: 2rem;
   --text-h2: 1.125rem;
   --text-h2--line-height: 1.75rem;
-  --text-body: 0.9375rem;
+  --text-body: 1rem;
   --text-body--line-height: 1.5rem;
   --text-title-sm: 0.875rem;
   --text-title-sm--line-height: 1.3125rem;
@@ -133,4 +136,24 @@
   --text-price--line-height: 1.5rem;
   --text-price-lg: 1.625rem;
   --text-price-lg--line-height: 2rem;
+}
+
+@layer base {
+  :where(
+    a,
+    button,
+    input,
+    select,
+    textarea,
+    summary,
+    [tabindex]
+  ):focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+
+  button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
 }

@@ -6446,3 +6446,33 @@ Branch `stage-9b/staff-actions`, from `main` at `90ee6d0`. Local and synthetic d
 - **Who sees late payments:** Finance only (`refunds:execute`). Sales and the owner do not.
 - **Lint exception:** a one-line `no-noninteractive-tabindex` exception in `TableScroll.tsx` instead of a change to the lint configuration.
 - **Table names:** each table region is named after its existing title. One new label, "Order items", names the table on the order page.
+
+## DESIGN.md section 13 applied in code — 2026-12-07
+
+Branch `design/apply-tokens`, cut from `main` at `40a7c0a` after PR #31. The owner approved starting section 13 of the root `DESIGN.md` on a new branch. No merge and no `main` change.
+
+| Step | Commit | Change |
+|---|---|---|
+| 1 | `58dbfd8` | `--text-body` from 15 px to 16 px (owner decision of 2026-12-07) |
+| 2 | `259555d` | Product photos on `surface` in the catalogue card, the product gallery and the thumbnails; `muted` stays only behind a missing photo and the cart row placeholder |
+| 3 | `61ffb8c` | Role aliases `--color-primary`, `--color-accent` and `--color-danger` for `reef`, `lagoon` and `coral` |
+| 4 | `c7e7c98` | One focus ring (2 px `primary` outline, 2 px offset) and one disabled button state (40% opacity, not-allowed cursor) in the base layer of `tokens.css`, shared by both bundles; the copies in `staff.css` were removed and its pointer cursor now applies only to enabled buttons |
+
+### Evidence
+
+| Check | Result |
+|---|---|
+| Storefront Vitest | 160 passed (7 files) |
+| oxlint `--deny-warnings` | 0 warnings, 0 errors |
+| Prettier | clean |
+| Storefront and staff builds | exit 0; both CSS bundles contain `--text-body:1rem`, `--color-primary` and the shared focus rule |
+| Budget | first-page JS 73.2 KiB gzip (limit 200 KiB) |
+| Playwright with axe on a fresh disposable stack (`store-reset-test`, synthetic data, mobile 360 px and desktop) | 30 passed, 2 skipped (mobile-only by design), 0 failed; LCP 1884 ms, CLS 0.000, INP 40 ms |
+| Mutation: photo background forced to `muted` in the card, gallery and thumbnails | 3 tests failed as expected; code restored |
+
+The disposable stack was removed with `down -v` and the synthetic token files were deleted. The `EVIDENCE_STORE_DIR` override outside the repository was used again, as in Stage 9b.
+
+### Decisions adopted by Claude (pending owner review)
+
+- **Placeholders keep `muted`:** a product without a photo and the cart row image box keep the `muted` background, so an empty box stays visible on a white card.
+- **Shared rules in the base layer:** component utilities still win, so places that use an inner outline offset to avoid clipping keep it.
