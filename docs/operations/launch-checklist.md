@@ -28,6 +28,7 @@ Nothing below was decided or activated by Claude. Each line is blocked until a p
 - [ ] Edge security headers, HSTS, WAF and rate limits at the edge (see `hardening.md`).
 - [ ] Host settings: `vm.overcommit_memory=1`, firewall, private networks for PostgreSQL and Redis.
 - [ ] Production image built from `apps/api/Dockerfile`, scanned (Grype), pinned by digest.
+- [ ] Confirm `DEV_FIXED_OTP` is not set in production (local testing only; the app refuses to start with it when `NODE_ENV=production`).
 - [ ] PostgreSQL with `scram-sha-256` only, TLS, encrypted off-site backups, and a tested restore on the real system.
 - [ ] Independent penetration test (Stage 13 recorded it as not run).
 - [ ] Staging regression on a real host (Stage 13 used the local disposable stack).
