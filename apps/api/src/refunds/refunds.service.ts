@@ -54,6 +54,17 @@ export type RefundView = {
   }[];
 };
 
+export type LateReturnView = {
+  verificationId: string;
+  orderReference: string;
+  amountFils: number;
+  walletCode: string;
+  transactionReference: string;
+  creditedAt: string;
+  recordedAt: string;
+  returnRequested: boolean;
+};
+
 export type RefundPolicyView = {
   version: number;
   thresholdFils: number;
@@ -72,6 +83,12 @@ type Row = {
   at: Date;
   changed: Date;
 };
+
+async function orderStatus(tx: Tx, order: string): Promise<string> {
+  const rows = await tx.$queryRaw<{ status: string }[]>`
+    SELECT status::text AS status FROM app.orders WHERE id = ${order}::uuid FOR UPDATE`;
+  return rows[0].status;
+}
 
 @Injectable()
 export class RefundsService {
@@ -203,6 +220,7 @@ export class RefundsService {
     try {
       return await runAsActor(this.prisma.client, actor, async (tx) => {
         const order = await this.exists(tx, id);
+        const before = await orderStatus(tx, order);
         const wallet =
           input.walletCode === null
             ? null
@@ -223,6 +241,18 @@ export class RefundsService {
           action: 'refund.execute',
           details: { outcome: input.outcome, wallet: wallet?.code ?? null },
         });
+        if (
+          before === 'CANCELLED' &&
+          (await orderStatus(tx, order)) === 'CLOSED'
+        ) {
+          await recordAudit(tx, {
+            actorId: actor,
+            entityType: 'order',
+            entityId: order,
+            action: 'order.closed',
+            details: { reason: 'FULLY_REFUNDED', refundId: id },
+          });
+        }
         return this.view(tx, id);
       });
     } catch (error) {
@@ -366,6 +396,47 @@ export class RefundsService {
         action: 'refund.proof_view',
       });
       return file;
+    });
+  }
+
+  async lateReturns(actor: string): Promise<{ items: LateReturnView[] }> {
+    return runAsActor(this.prisma.client, actor, async (tx) => {
+      const rows = await tx.$queryRaw<
+        {
+          verification: string;
+          reference: string;
+          amount: bigint;
+          wallet: string;
+          transfer: string;
+          credited: Date;
+          created: Date;
+          requested: boolean;
+        }[]
+      >`
+        SELECT l.verification_id AS verification, o.reference, l.amount_fils AS amount,
+               c.wallet_code AS wallet, c.transaction_reference AS transfer,
+               c.credited_at AS credited, l.created_at AS created,
+               EXISTS (SELECT 1 FROM app.refund_requests r
+                        WHERE r.order_id = l.order_id AND r.request_key = 'late-' || l.verification_id
+                          AND r.status <> 'FAILED') AS requested
+          FROM app.late_payment_returns l
+          JOIN app.orders o ON o.id = l.order_id
+          JOIN app.wallet_credit_verifications c ON c.id = l.verification_id
+         WHERE o.payment_status <> 'REFUNDED'
+         ORDER BY l.created_at, l.id
+         LIMIT 100`;
+      return {
+        items: rows.map((r) => ({
+          verificationId: r.verification,
+          orderReference: r.reference,
+          amountFils: Number(r.amount),
+          walletCode: r.wallet,
+          transactionReference: r.transfer,
+          creditedAt: r.credited.toISOString(),
+          recordedAt: r.created.toISOString(),
+          returnRequested: r.requested,
+        })),
+      };
     });
   }
 

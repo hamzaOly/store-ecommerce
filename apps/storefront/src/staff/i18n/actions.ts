@@ -42,6 +42,15 @@ const en = {
   'actions.out': 'Out to customer',
   'actions.delivered': 'Arrived',
   'actions.stepDone': 'Recorded. Fulfilment: {status}',
+  'actions.latePayment': 'Record a late payment to return',
+  'late.title': 'Late payments to return',
+  'late.intro':
+    'These payments arrived after the order was fully refunded. The order stays closed. Return each payment to the customer.',
+  'late.order': 'Order',
+  'late.request': 'Request the return',
+  'late.requested': 'Return requested',
+  'late.done': 'Return request created. Approve and send it from Refunds.',
+  'late.empty': 'No late payments to return.',
   'conflict.already_confirmed':
     'Another user already recorded this message. The order was reloaded.',
   'conflict.order_closed': 'The order is closed. Nothing changed.',
@@ -100,6 +109,15 @@ const ar: Record<keyof typeof en, string> = {
   'actions.out': 'طلع للزبون',
   'actions.delivered': 'وصل',
   'actions.stepDone': 'تم التسجيل. حالة التجهيز: {status}',
+  'actions.latePayment': 'تسجيل دفعة متأخرة لإرجاعها',
+  'late.title': 'دفعات متأخرة يجب إرجاعها',
+  'late.intro':
+    'وصلت هذه الدفعات بعد استرداد الطلب بالكامل. يبقى الطلب مغلقاً. أرجع كل دفعة للزبون.',
+  'late.order': 'الطلب',
+  'late.request': 'طلب الإرجاع',
+  'late.requested': 'طُلب الإرجاع',
+  'late.done': 'أُنشئ طلب الإرجاع. اعتمده وأرسله من شاشة الاسترداد.',
+  'late.empty': 'لا توجد دفعات متأخرة لإرجاعها.',
   'conflict.already_confirmed':
     'سجّل موظف آخر هذه الرسالة من قبل. أُعيد تحميل الطلب.',
   'conflict.order_closed': 'الطلب مغلق. لم يتغير شيء.',

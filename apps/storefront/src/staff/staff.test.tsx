@@ -1442,3 +1442,178 @@ describe('Sales fulfilment actions', () => {
     ).not.toBeInTheDocument();
   });
 });
+
+describe('Late payments to return', () => {
+  const ITEM = {
+    verificationId: 'v-1',
+    orderReference: 'KW-EEEE-FFFF',
+    amountFils: 700,
+    walletCode: 'knet-1',
+    transactionReference: 'TX-LATE-1',
+    creditedAt: '2026-12-06T10:00:00.000Z',
+    recordedAt: '2026-12-06T10:05:00.000Z',
+    returnRequested: false,
+  };
+  const CLOSED = {
+    reference: 'KW-EEEE-FFFF',
+    status: 'CLOSED',
+    communicationStatus: 'MESSAGE_MANUALLY_CONFIRMED',
+    paymentStatus: 'REFUNDED',
+    fulfillmentStatus: 'WAITING_FINANCE',
+    productsTotalFils: 1200,
+    currency: 'KWD',
+    deliveryMethod: 'PICKUP',
+    holds: 'NONE',
+    holdsUntil: null,
+    createdAt: '2026-12-03T10:00:00.000Z',
+    items: [],
+    deadline: null,
+  };
+  const FINANCE = [
+    'orders:read_unpaid',
+    'orders:read_paid',
+    'payments:verify',
+    'refunds:request',
+    'refunds:execute',
+  ];
+
+  function routes(state: {
+    permissions: string[];
+    items: (typeof ITEM)[];
+    refund?: { status: number; body: unknown };
+  }) {
+    return (url: URL, method: string) => {
+      const path = url.pathname.replace('/api/staff', '');
+      if (path === '/auth/session') {
+        return { body: { mfaFresh: true } };
+      }
+      if (path === '/me/permissions') {
+        return { body: { permissions: state.permissions } };
+      }
+      if (path === '/catalog/categories') {
+        return { body: { items: [] } };
+      }
+      if (path === '/catalog/products') {
+        return { body: { items: [], total: 0 } };
+      }
+      if (path === '/finance/orders') {
+        return { body: { items: [CLOSED], total: 1 } };
+      }
+      if (path === '/finance/orders/KW-EEEE-FFFF' && method === 'GET') {
+        return { body: { id: 'x', order: CLOSED, deadline: null } };
+      }
+      if (path === '/finance/wallet-methods') {
+        return {
+          body: {
+            items: [
+              { code: 'knet-1', nameAr: 'كي نت', nameEn: 'KNET', active: true },
+            ],
+          },
+        };
+      }
+      if (path === '/late-payments') {
+        return { body: { items: state.items } };
+      }
+      if (path === '/orders/KW-EEEE-FFFF/refunds' && method === 'POST') {
+        return (
+          state.refund ?? {
+            status: 201,
+            body: {
+              replayed: false,
+              refund: { id: 'r-1', status: 'REQUESTED' },
+            },
+          }
+        );
+      }
+      return undefined;
+    };
+  }
+
+  async function finance(state: Parameters<typeof routes>[0]) {
+    const calls = mockApi(routes(state));
+    render(<StaffApp />);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Finance inbox' }),
+    );
+    return calls;
+  }
+
+  it('asks before requesting the return of a late payment', async () => {
+    const calls = await finance({ permissions: FINANCE, items: [ITEM] });
+    const panel = await screen.findByRole('region', {
+      name: 'Late payments to return',
+    });
+    expect(within(panel).getByText('TX-LATE-1')).toBeInTheDocument();
+    fireEvent.click(
+      within(panel).getByRole('button', { name: 'Request the return' }),
+    );
+    const ask = await screen.findByRole('group', {
+      name: 'Are you sure? Request the return',
+    });
+    fireEvent.click(within(ask).getByRole('button', { name: 'Cancel' }));
+    expect(calls.requests.filter((r) => r.method === 'POST')).toHaveLength(0);
+    fireEvent.click(
+      within(panel).getByRole('button', { name: 'Request the return' }),
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Yes, continue' }),
+    );
+    expect(
+      await screen.findByText(
+        'Return request created. Approve and send it from Refunds.',
+      ),
+    ).toBeInTheDocument();
+    expect(calls.requests.filter((r) => r.method === 'POST')).toEqual([
+      expect.objectContaining({
+        path: '/api/staff/orders/KW-EEEE-FFFF/refunds',
+        body: {
+          requestKey: 'late-v-1',
+          reason: 'LATE_PAYMENT',
+          amountFils: 700,
+        },
+      }),
+    ]);
+  });
+
+  it('disables the request once a return was requested', async () => {
+    await finance({
+      permissions: FINANCE,
+      items: [{ ...ITEM, returnRequested: true }],
+    });
+    expect(
+      await screen.findByRole('button', { name: 'Return requested' }),
+    ).toBeDisabled();
+  });
+
+  it('hides late payments without the refund permission', async () => {
+    const calls = await finance({
+      permissions: ['orders:read_unpaid', 'orders:read_paid'],
+      items: [ITEM],
+    });
+    await screen.findByRole('button', { name: 'Open KW-EEEE-FFFF' });
+    expect(
+      screen.queryByRole('region', { name: 'Late payments to return' }),
+    ).toBeNull();
+    expect(
+      calls.requests.some((r) => r.path === '/api/staff/late-payments'),
+    ).toBe(false);
+  });
+
+  it('lets Finance record a late payment on a closed order', async () => {
+    await finance({ permissions: FINANCE, items: [] });
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Open KW-EEEE-FFFF' }),
+    );
+    const form = await screen.findByRole('form', {
+      name: 'Record a late payment to return',
+    });
+    expect(
+      within(form).getByRole('button', {
+        name: 'Record a late payment to return',
+      }),
+    ).toBeEnabled();
+    expect(
+      screen.getByRole('button', { name: 'WhatsApp message received' }),
+    ).toBeDisabled();
+  });
+});

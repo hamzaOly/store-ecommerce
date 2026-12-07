@@ -109,9 +109,11 @@ function PaymentForm({
     null,
   );
   const action =
-    order.paymentStatus === 'UNDERPAID'
-      ? t('actions.settle')
-      : t('actions.verify');
+    order.status === 'CLOSED'
+      ? t('actions.latePayment')
+      : order.paymentStatus === 'UNDERPAID'
+        ? t('actions.settle')
+        : t('actions.verify');
   const options =
     wallets.state.status === 'ready'
       ? wallets.state.data.items.filter((w) => w.active)
@@ -348,7 +350,10 @@ export function FinanceActions({
           order={order}
           run={run}
           onInvalid={onFail}
-          enabled={open && PAYABLE.includes(order.paymentStatus)}
+          enabled={
+            (open && PAYABLE.includes(order.paymentStatus)) ||
+            order.status === 'CLOSED'
+          }
         />
       ) : null}
       {has('payments:verify') && order.paymentStatus === 'UNDERPAID' ? (

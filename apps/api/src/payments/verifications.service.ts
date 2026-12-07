@@ -48,6 +48,12 @@ type Existing = {
   amountFils: number;
 };
 
+async function closedByRefund(tx: Tx, orderId: string): Promise<boolean> {
+  const rows = await tx.$queryRaw<{ closed: boolean }[]>`
+    SELECT app.order_closed_by_refund(${orderId}::uuid) AS closed`;
+  return rows[0].closed;
+}
+
 export async function summary(
   tx: Tx,
   orderId: string,
@@ -161,7 +167,8 @@ export class VerificationsService {
     if (again !== null) {
       return again;
     }
-    if (order.status === 'CLOSED') {
+    const late = order.status === 'CLOSED';
+    if (late && !(await closedByRefund(tx, order.id))) {
       throw conflict('order_closed');
     }
     const created = await tx.$queryRaw<{ at: Date }[]>`
@@ -198,6 +205,15 @@ export class VerificationsService {
         status: payment.paymentStatus,
       },
     });
+    if (late) {
+      await recordAudit(tx, {
+        actorId: actor,
+        entityType: 'order',
+        entityId: order.id,
+        action: 'payment.late_return_due',
+        details: { wallet: wallet.code, amountFils: input.amountFils },
+      });
+    }
     return {
       verification: await this.view(tx, rows[0].id),
       payment,

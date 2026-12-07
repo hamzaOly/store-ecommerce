@@ -171,6 +171,17 @@ function queryOf(filter: Filter, offset: number): string {
   return params.toString();
 }
 
+export type LateReturn = {
+  verificationId: string;
+  orderReference: string;
+  amountFils: number;
+  walletCode: string;
+  transactionReference: string;
+  creditedAt: string;
+  recordedAt: string;
+  returnRequested: boolean;
+};
+
 export type Refund = {
   id: string;
   orderReference: string;
@@ -472,6 +483,8 @@ export const staffApi = {
       signal,
     );
   },
+  lateReturns: (signal?: AbortSignal) =>
+    call<{ items: LateReturn[] }>('GET', '/late-payments', undefined, signal),
   requestRefund: (
     reference: string,
     body: { requestKey: string; reason: RefundReason; amountFils?: number },

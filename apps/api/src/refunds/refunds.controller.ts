@@ -90,6 +90,12 @@ export class RefundsController {
     return this.refunds.list(req.principal.userId, parseRefundQuery(query));
   }
 
+  @Get('late-payments')
+  @Requires('refunds:execute')
+  lateReturns(@Req() req: AuthorizedRequest) {
+    return this.refunds.lateReturns(req.principal.userId);
+  }
+
   @Post('refunds/:id/finance-approval')
   @RateLimit('finance_write')
   @Requires('refunds:approve')
