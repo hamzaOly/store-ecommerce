@@ -2,7 +2,7 @@
 
 **Status: approved by the owner.** The storefront rules were approved on 2026-12-01 (PR #7). The shared tokens, the staff screens and the owner decisions of 2026-12-07 (PR #31) were added on 2026-12-07. This file is the single source of truth for the look of both bundles in `apps/storefront`: the customer storefront and the staff screens. `apps/storefront/DESIGN.md` now only points here.
 
-Tokens live in `apps/storefront/src/tokens.css` and are shared by both bundles. A value that is not yet in code is listed in section 13.
+Tokens live in `apps/storefront/src/tokens.css` and are shared by both bundles. Section 13 lists the code changes made for the 2026-12-07 decisions.
 
 Section numbers 1 to 11 keep the numbering of the approved storefront file, so earlier records that cite them (for example "section 8" or "7.10") still point to the right place.
 
@@ -260,14 +260,14 @@ The staff dashboard is a work tool for Finance, Sales, the warehouse and the own
 - **Destructive actions** always go through the "Are you sure?" confirmation.
 - **Not used in staff:** banners, offer pills, product grids or decoration.
 
-## 13. Changes still to apply in code
+## 13. Code changes from the 2026-12-07 decisions
 
-Applied in a separate pull request after this file is merged, one step at a time, with checks at 360 px and axe:
+Applied on branch `design/apply-tokens`, one commit each, with checks at 360 px and axe:
 
 1. `--text-body` from 15 px (`0.9375rem`) to 16 px (`1rem`).
-2. Product image areas (`CatalogPage`, `ProductPage`) from `bg-muted` to `bg-surface`, keeping `muted` only for the no-image placeholder.
+2. Product image areas (`CatalogPage`, `ProductPage`) from `bg-muted` to `bg-surface` when a photo exists; `muted` stays only for the no-image placeholder and the cart row placeholder.
 3. Role aliases of the existing tokens: `--color-primary` = `reef`, `--color-accent` = `lagoon`, `--color-danger` = `coral`. New code uses the role names; the old names keep working.
-4. The focus ring and disabled state written once in shared CSS, so both bundles match.
+4. The focus ring (2 px `primary` outline, 2 px offset) and the disabled button state (40% opacity, not-allowed cursor) are defined once in the base layer of `tokens.css`, shared by both bundles. Component utilities may still adjust the offset where an outline would be clipped.
 
 ## Not used
 
