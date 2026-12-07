@@ -723,6 +723,7 @@ model Order {
   paymentMismatches    PaymentMismatch[]
   underpaymentNotice   UnderpaymentNotice?
   salesHandoff         SalesHandoff?
+  lateReturns          LatePaymentReturn[]
   salesLinkEvents      SalesLinkEvent[]
   availabilityChecks   SupplierAvailabilityCheck[]
   purchaseOrders       SupplierPurchaseOrder[]
@@ -1030,6 +1031,7 @@ model WalletCreditVerification {
   verifier     User               @relation(fields: [verifiedBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
   mismatch     PaymentMismatch?
   salesHandoff SalesHandoff?
+  lateReturn   LatePaymentReturn?
   postings     FinancialPosting[]
 
   @@index([orderId, verifiedAt])
@@ -1086,6 +1088,20 @@ model SalesHandoff {
   verification WalletCreditVerification @relation(fields: [verificationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@map("sales_handoffs")
+}
+
+model LatePaymentReturn {
+  id             String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  orderId        String   @map("order_id") @db.Uuid
+  verificationId String   @unique @map("verification_id") @db.Uuid
+  amountFils     BigInt   @map("amount_fils")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  order        Order                    @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  verification WalletCreditVerification @relation(fields: [verificationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([orderId])
+  @@map("late_payment_returns")
 }
 
 model SalesLinkEvent {

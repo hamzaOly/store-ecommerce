@@ -4,9 +4,12 @@ import type pg from 'pg';
 
 const SYSTEM = '00000000-0000-4000-8000-000000000001';
 
+export type E2eStaffFamily = 'STORE_OWNER' | 'FINANCE' | 'SALES';
+
 export async function seedE2eStaff(
   client: pg.Client,
   tokenFile: string,
+  family: E2eStaffFamily = 'STORE_OWNER',
 ): Promise<void> {
   await client.query(`SELECT set_config('app.actor_id', $1, false)`, [SYSTEM]);
   const suffix = randomBytes(4).toString('hex');
@@ -20,8 +23,8 @@ export async function seedE2eStaff(
     [id, randomBytes(40)],
   );
   const role = await client.query<{ id: string }>(
-    `INSERT INTO app.roles (code, family) VALUES ($1, 'STORE_OWNER') RETURNING id`,
-    [`e2e_owner_${suffix}`],
+    `INSERT INTO app.roles (code, family) VALUES ($1, $2::app.role_family) RETURNING id`,
+    [`e2e_${family.toLowerCase()}_${suffix}`, family],
   );
   await client.query(
     `INSERT INTO app.user_roles (user_id, role_id, granted_by) VALUES ($1, $2, $3)`,

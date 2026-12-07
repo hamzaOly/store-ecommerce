@@ -73,7 +73,9 @@ export async function seedE2eCustomer(
 async function main(): Promise<void> {
   const file = process.argv[3];
   if (process.argv[2] !== '--synthetic' || file === undefined) {
-    throw new Error('usage: --synthetic <token-file> [staff-token-file]');
+    throw new Error(
+      'usage: --synthetic <token-file> [staff-token-file [finance-token-file sales-token-file]]',
+    );
   }
   const client = new pg.Client({
     host: process.env.PGHOST ?? 'postgres',
@@ -90,6 +92,12 @@ async function main(): Promise<void> {
     if (staffFile !== undefined) {
       await seedE2eStaff(client, staffFile);
       console.log('synthetic staff session written');
+    }
+    const [financeFile, salesFile] = process.argv.slice(5);
+    if (financeFile !== undefined && salesFile !== undefined) {
+      await seedE2eStaff(client, financeFile, 'FINANCE');
+      await seedE2eStaff(client, salesFile, 'SALES');
+      console.log('synthetic finance and sales sessions written');
     }
   } finally {
     await client.end();

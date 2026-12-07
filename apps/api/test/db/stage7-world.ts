@@ -1,3 +1,4 @@
+import { FEE_NOTICE_VERSION } from '../../src/orders/checkout.input.js';
 import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import type { INestApplication } from '@nestjs/common';
@@ -285,6 +286,7 @@ export class World {
       price?: number;
       onHand?: number;
       variant?: { id: string; inventory: string | null };
+      delivery?: boolean;
     } = {},
   ): Promise<
     Placed & {
@@ -312,8 +314,19 @@ export class World {
       '/checkout',
       {
         checkoutKey: randomBytes(12).toString('hex'),
-        deliveryMethod: 'PICKUP',
         consent: true,
+        ...(options.delivery === true
+          ? {
+              deliveryMethod: 'DELIVERY',
+              feeNoticeVersion: FEE_NOTICE_VERSION,
+              address: {
+                area: 'Synthetic area',
+                block: '7',
+                street: 'Synthetic street 99',
+                building: '12',
+              },
+            }
+          : { deliveryMethod: 'PICKUP' }),
       },
       who.cookie,
     ).expect(201);

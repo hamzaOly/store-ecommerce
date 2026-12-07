@@ -11,6 +11,7 @@ import { field } from './form';
 import { useLabel } from './i18n/labels';
 import { useStaffLocale } from './i18n/locale';
 import { useStaffLoad, type Loaded } from './useStaffLoad';
+import { TableScroll } from './TableScroll';
 
 const when = (iso: string) => `${iso.replace('T', ' ').slice(0, 19)}`;
 
@@ -106,27 +107,31 @@ function Records<T>({
       {page.items.length === 0 ? (
         <p className="empty">{empty}</p>
       ) : (
-        <table>
-          <thead>
-            <tr>
-              {head.map((h) => (
-                <th key={h}>{h}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {page.items.map((item) => {
-              const r = row(item);
-              return (
-                <tr key={r.key}>
-                  {r.cells.map((cell, i) => (
-                    <td key={head[i]}>{cell}</td>
-                  ))}
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        <TableScroll
+          label={label === 'audit' ? t('audit.log') : t('audit.events')}
+        >
+          <table>
+            <thead>
+              <tr>
+                {head.map((h) => (
+                  <th key={h}>{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {page.items.map((item) => {
+                const r = row(item);
+                return (
+                  <tr key={r.key}>
+                    {r.cells.map((cell, i) => (
+                      <td key={head[i]}>{cell}</td>
+                    ))}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </TableScroll>
       )}
       <Pager label={label} offset={offset} page={page} onMove={onMove} />
     </>

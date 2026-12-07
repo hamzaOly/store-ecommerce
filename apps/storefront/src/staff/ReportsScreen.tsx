@@ -5,6 +5,7 @@ import { useLabel } from './i18n/labels';
 import { useStaffLocale } from './i18n/locale';
 import { useMoney } from './i18n/money';
 import { useStaffLoad } from './useStaffLoad';
+import { TableScroll } from './TableScroll';
 
 const today = () =>
   new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kuwait' });
@@ -42,40 +43,42 @@ function Revenue({
   const { rows, totals, notes } = report.state.data;
   return (
     <>
-      <table>
-        <thead>
-          <tr>
-            <th>{t('reports.period')}</th>
-            <th>{t('reports.receipts')}</th>
-            <th>{t('reports.refunds')}</th>
-            <th>{t('reports.expenses')}</th>
-            <th>{t('reports.supplierCost')}</th>
-            <th>{t('reports.profit')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr key={row.period}>
-              <td>{row.period}</td>
-              <td>{money(row.receiptsFils)}</td>
-              <td>{money(row.refundsFils)}</td>
-              <td>{money(row.expensesFils)}</td>
-              <td>{money(row.supplierCostFils)}</td>
-              <td>{money(row.profitFils)}</td>
+      <TableScroll label={t('reports.revenue')}>
+        <table>
+          <thead>
+            <tr>
+              <th>{t('reports.period')}</th>
+              <th>{t('reports.receipts')}</th>
+              <th>{t('reports.refunds')}</th>
+              <th>{t('reports.expenses')}</th>
+              <th>{t('reports.supplierCost')}</th>
+              <th>{t('reports.profit')}</th>
             </tr>
-          ))}
-        </tbody>
-        <tfoot>
-          <tr>
-            <th>{t('common.total')}</th>
-            <td>{money(totals.receiptsFils)}</td>
-            <td>{money(totals.refundsFils)}</td>
-            <td>{money(totals.expensesFils)}</td>
-            <td>{money(totals.supplierCostFils)}</td>
-            <td>{money(totals.profitFils)}</td>
-          </tr>
-        </tfoot>
-      </table>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.period}>
+                <td>{row.period}</td>
+                <td>{money(row.receiptsFils)}</td>
+                <td>{money(row.refundsFils)}</td>
+                <td>{money(row.expensesFils)}</td>
+                <td>{money(row.supplierCostFils)}</td>
+                <td>{money(row.profitFils)}</td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr>
+              <th>{t('common.total')}</th>
+              <td>{money(totals.receiptsFils)}</td>
+              <td>{money(totals.refundsFils)}</td>
+              <td>{money(totals.expensesFils)}</td>
+              <td>{money(totals.supplierCostFils)}</td>
+              <td>{money(totals.profitFils)}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </TableScroll>
       {rows.length === 0 ? (
         <p className="empty">{t('reports.noPostings')}</p>
       ) : null}
@@ -102,32 +105,34 @@ function Suppliers() {
     return <Failed code={report.state.code} reload={report.reload} />;
   }
   return (
-    <table>
-      <thead>
-        <tr>
-          <th>{t('reports.supplier')}</th>
-          <th>{t('reports.orders')}</th>
-          <th>{t('reports.confirmedQty')}</th>
-          <th>{t('reports.confirmedCost')}</th>
-          <th>{t('reports.receivedQty')}</th>
-          <th>{t('reports.unreceivedQty')}</th>
-          <th>{t('reports.failedQty')}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {report.state.data.items.map((line) => (
-          <tr key={line.supplierId}>
-            <td>{line.supplierName}</td>
-            <td>{line.purchaseOrders}</td>
-            <td>{line.confirmedQuantity}</td>
-            <td>{money(line.confirmedCostFils)}</td>
-            <td>{line.receivedQuantity}</td>
-            <td>{line.unreceivedQuantity}</td>
-            <td>{line.failedQuantity}</td>
+    <TableScroll label={t('reports.suppliers')}>
+      <table>
+        <thead>
+          <tr>
+            <th>{t('reports.supplier')}</th>
+            <th>{t('reports.orders')}</th>
+            <th>{t('reports.confirmedQty')}</th>
+            <th>{t('reports.confirmedCost')}</th>
+            <th>{t('reports.receivedQty')}</th>
+            <th>{t('reports.unreceivedQty')}</th>
+            <th>{t('reports.failedQty')}</th>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {report.state.data.items.map((line) => (
+            <tr key={line.supplierId}>
+              <td>{line.supplierName}</td>
+              <td>{line.purchaseOrders}</td>
+              <td>{line.confirmedQuantity}</td>
+              <td>{money(line.confirmedCostFils)}</td>
+              <td>{line.receivedQuantity}</td>
+              <td>{line.unreceivedQuantity}</td>
+              <td>{line.failedQuantity}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </TableScroll>
   );
 }
 
@@ -149,28 +154,30 @@ function OpenRefunds() {
   return items.length === 0 ? (
     <p className="empty">{t('reports.noOpenRefunds')}</p>
   ) : (
-    <table>
-      <thead>
-        <tr>
-          <th>{t('reports.order')}</th>
-          <th>{t('reports.amount')}</th>
-          <th>{t('common.status')}</th>
-          <th>{t('reports.age')}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {items.map((item) => (
-          <tr key={item.id}>
-            <td>{item.orderReference}</td>
-            <td>{money(item.amountFils)}</td>
-            <td>
-              <span className="pill">{label(item.status)}</span>
-            </td>
-            <td>{item.ageHours}</td>
+    <TableScroll label={t('reports.openRefunds')}>
+      <table>
+        <thead>
+          <tr>
+            <th>{t('reports.order')}</th>
+            <th>{t('reports.amount')}</th>
+            <th>{t('common.status')}</th>
+            <th>{t('reports.age')}</th>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {items.map((item) => (
+            <tr key={item.id}>
+              <td>{item.orderReference}</td>
+              <td>{money(item.amountFils)}</td>
+              <td>
+                <span className="pill">{label(item.status)}</span>
+              </td>
+              <td>{item.ageHours}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </TableScroll>
   );
 }
 

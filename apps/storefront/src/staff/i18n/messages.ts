@@ -1,4 +1,5 @@
 import type { Locale } from '../../i18n/messages';
+import { ACTIONS } from './actions';
 import { AUDIT } from './audit';
 import { CATALOG } from './catalog';
 import { ORDERS } from './orders';
@@ -15,6 +16,7 @@ const en = {
   ...REFUNDS.en,
   ...REPORTS.en,
   ...AUDIT.en,
+  ...ACTIONS.en,
 };
 const ar = {
   ...SHELL.ar,
@@ -24,6 +26,7 @@ const ar = {
   ...REFUNDS.ar,
   ...REPORTS.ar,
   ...AUDIT.ar,
+  ...ACTIONS.ar,
 };
 
 export type StaffKey = keyof typeof en;

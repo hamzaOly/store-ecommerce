@@ -5,6 +5,7 @@ import {
   type Refund,
   type RefundReason,
 } from './api';
+import { encode } from './file';
 import { field } from './form';
 import { useLabel } from './i18n/labels';
 import { useStaffLocale } from './i18n/locale';
@@ -12,6 +13,7 @@ import { useMoney } from './i18n/money';
 import { parseKwd } from './money';
 import { useGuarded } from './useGuarded';
 import { useStaffLoad } from './useStaffLoad';
+import { TableScroll } from './TableScroll';
 
 const PAGE = 20;
 const REASONS: RefundReason[] = [
@@ -45,24 +47,6 @@ function outcomesFor(status: string): ExecutionOutcome[] {
     return ['VERIFIED_COMPLETE', 'FAILED'];
   }
   return [];
-}
-
-function read(file: File): Promise<ArrayBuffer> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result as ArrayBuffer);
-    reader.onerror = () => reject(new Error('read'));
-    reader.readAsArrayBuffer(file);
-  });
-}
-
-async function encode(file: File): Promise<string> {
-  const bytes = new Uint8Array(await read(file));
-  let text = '';
-  for (let i = 0; i < bytes.length; i += 0x8000) {
-    text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  }
-  return btoa(text);
 }
 
 function RequestForm({
@@ -341,29 +325,31 @@ export function RefundsScreen() {
       ) : null}
       {list.state.status === 'ready' ? (
         <>
-          <table>
-            <thead>
-              <tr>
-                <th>{t('refunds.order')}</th>
-                <th>{t('refunds.amountCol')}</th>
-                <th>{t('refunds.reasonCol')}</th>
-                <th>{t('common.status')}</th>
-                <th>
-                  <span className="sr">{t('common.actions')}</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {list.state.data.items.map((refund) => (
-                <Row
-                  key={refund.id}
-                  refund={refund}
-                  onChanged={changed}
-                  onError={fail}
-                />
-              ))}
-            </tbody>
-          </table>
+          <TableScroll label={t('refunds.title')}>
+            <table>
+              <thead>
+                <tr>
+                  <th>{t('refunds.order')}</th>
+                  <th>{t('refunds.amountCol')}</th>
+                  <th>{t('refunds.reasonCol')}</th>
+                  <th>{t('common.status')}</th>
+                  <th>
+                    <span className="sr">{t('common.actions')}</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {list.state.data.items.map((refund) => (
+                  <Row
+                    key={refund.id}
+                    refund={refund}
+                    onChanged={changed}
+                    onError={fail}
+                  />
+                ))}
+              </tbody>
+            </table>
+          </TableScroll>
           {list.state.data.items.length === 0 ? (
             <p className="empty">{t('refunds.empty')}</p>
           ) : null}

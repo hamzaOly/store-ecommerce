@@ -216,6 +216,11 @@ a {
   padding: 0;
 }
 
+.table-scroll {
+  max-inline-size: 100%;
+  overflow-x: auto;
+}
+
 table {
   inline-size: 100%;
   table-layout: auto;

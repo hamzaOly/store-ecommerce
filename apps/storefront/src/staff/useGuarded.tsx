@@ -1,7 +1,7 @@
 import { useCallback, useState, type ReactNode } from 'react';
 import { StaffApiError } from './api';
 import { useStaffLocale } from './i18n/locale';
-import type { StaffKey } from './i18n/messages';
+import { STAFF_MESSAGES, type StaffKey } from './i18n/messages';
 import { StepUp } from './StepUp';
 
 export function useGuarded(onError: (message: string) => void): {
@@ -56,6 +56,10 @@ export function messageFor(error: unknown, t: Translate): string {
     return t('err.tooMany');
   }
   if (error.status === 409) {
+    const known = `conflict.${error.reason ?? ''}`;
+    if (isKey(known)) {
+      return t(known);
+    }
     return t('err.conflict', {
       reason: (error.reason ?? 'conflict').replaceAll('_', ' '),
     });
@@ -64,4 +68,8 @@ export function messageFor(error: unknown, t: Translate): string {
     return t('err.invalid');
   }
   return t('err.failed');
+}
+
+function isKey(key: string): key is StaffKey {
+  return Object.hasOwn(STAFF_MESSAGES.en, key);
 }

@@ -5,6 +5,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import { formatKwd } from '../i18n/money';
 import { mockApi } from '../test/render';
@@ -960,5 +961,659 @@ describe('staff language and role tabs', () => {
     render(<StaffApp />);
     const nav = await screen.findByRole('navigation', { name: 'Sections' });
     expect(nav.querySelectorAll('button')).toHaveLength(6);
+  });
+});
+
+describe('Finance actions on an order', () => {
+  const BASE = {
+    reference: 'KW-CCCC-DDDD',
+    status: 'OPEN',
+    communicationStatus: 'ORDER_CREATED',
+    paymentStatus: 'AWAITING_WALLET_INSTRUCTIONS',
+    fulfillmentStatus: 'WAITING_FINANCE',
+    productsTotalFils: 3500,
+    currency: 'KWD',
+    deliveryMethod: 'PICKUP',
+    holds: 'ACTIVE',
+    holdsUntil: null,
+    createdAt: '2026-12-03T10:00:00.000Z',
+    items: [],
+  };
+  const FINANCE = ['orders:read_unpaid', 'orders:read_paid', 'payments:verify'];
+  const soon = () => new Date(Date.now() + 10 * 60_000).toISOString();
+  const past = () => new Date(Date.now() - 60_000).toISOString();
+
+  function routes(state: {
+    order: Record<string, unknown>;
+    deadline: { kind: string; at: string } | null;
+    permissions: string[];
+    message?: { status: number; body: unknown };
+  }) {
+    return (url: URL, method: string) => {
+      const path = url.pathname.replace('/api/staff', '');
+      if (path === '/auth/session') {
+        return { body: { mfaFresh: true } };
+      }
+      if (path === '/me/permissions') {
+        return { body: { permissions: state.permissions } };
+      }
+      if (path === '/catalog/categories') {
+        return { body: { items: [] } };
+      }
+      if (path === '/catalog/products') {
+        return { body: { items: [], total: 0 } };
+      }
+      if (path === '/finance/orders') {
+        return {
+          body: {
+            items: [{ ...state.order, deadline: state.deadline }],
+            total: 1,
+          },
+        };
+      }
+      if (path === '/finance/orders/KW-CCCC-DDDD' && method === 'GET') {
+        return {
+          body: { id: 'x', order: state.order, deadline: state.deadline },
+        };
+      }
+      if (path === '/finance/wallet-methods') {
+        return {
+          body: {
+            items: [
+              { code: 'knet-1', nameAr: 'كي نت', nameEn: 'KNET', active: true },
+            ],
+          },
+        };
+      }
+      if (path.endsWith('/message-receipt')) {
+        return state.message ?? { status: 201, body: { matched: true } };
+      }
+      if (path.endsWith('/verifications')) {
+        return {
+          status: 201,
+          body: {
+            replayed: false,
+            payment: { paymentStatus: 'PAID_VERIFIED' },
+          },
+        };
+      }
+      if (path.endsWith('/cancel')) {
+        return { body: { status: 'CANCELLED' } };
+      }
+      if (path.endsWith('/sales-message')) {
+        return { body: { toE164: '+96550000000', text: 'Order KW-CCCC-DDDD' } };
+      }
+      if (path.endsWith('/sales-link-opened')) {
+        return { status: 204, body: null };
+      }
+      return undefined;
+    };
+  }
+
+  async function openOrder(state: Parameters<typeof routes>[0]) {
+    const calls = mockApi(routes(state));
+    render(<StaffApp />);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Finance inbox' }),
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Open KW-CCCC-DDDD' }),
+    );
+    await screen.findByRole('heading', { name: 'Actions' });
+    return calls;
+  }
+
+  const posts = (calls: ReturnType<typeof mockApi>) =>
+    calls.requests.filter((r) => r.method === 'POST');
+
+  it('shows the time left in the list and on the order', async () => {
+    mockApi(
+      routes({
+        order: BASE,
+        deadline: { kind: 'HOLD', at: soon() },
+        permissions: FINANCE,
+      }),
+    );
+    render(<StaffApp />);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Finance inbox' }),
+    );
+    expect(await screen.findByRole('timer')).toHaveTextContent(
+      /Stock hold: 0:(09|10):\d\d/,
+    );
+  });
+
+  it('asks before recording the WhatsApp message and sends nothing on cancel', async () => {
+    const calls = await openOrder({
+      order: BASE,
+      deadline: { kind: 'HOLD', at: soon() },
+      permissions: FINANCE,
+    });
+    fireEvent.change(screen.getByLabelText('Sender phone (+965…)'), {
+      target: { value: '+96512345678' },
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'WhatsApp message received' }),
+    );
+    const ask = await screen.findByRole('group', {
+      name: 'Are you sure? WhatsApp message received',
+    });
+    fireEvent.click(within(ask).getByRole('button', { name: 'Cancel' }));
+    expect(posts(calls)).toHaveLength(0);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'WhatsApp message received' }),
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Yes, continue' }),
+    );
+    expect(
+      await screen.findByText(
+        'Message recorded. The stock hold no longer expires.',
+      ),
+    ).toBeInTheDocument();
+    expect(posts(calls)).toEqual([
+      expect.objectContaining({
+        path: '/api/staff/finance/orders/KW-CCCC-DDDD/message-receipt',
+        body: { senderPhone: '+96512345678' },
+      }),
+    ]);
+  });
+
+  it('explains when another user recorded the message first', async () => {
+    await openOrder({
+      order: BASE,
+      deadline: { kind: 'HOLD', at: soon() },
+      permissions: FINANCE,
+      message: {
+        status: 409,
+        body: { error: 'conflict', reason: 'already_confirmed' },
+      },
+    });
+    fireEvent.change(screen.getByLabelText('Sender phone (+965…)'), {
+      target: { value: '+96512345678' },
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'WhatsApp message received' }),
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Yes, continue' }),
+    );
+    expect(
+      await screen.findByText(
+        'Another user already recorded this message. The order was reloaded.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('confirms a payment with the amount, wallet, time and evidence image', async () => {
+    const calls = await openOrder({
+      order: { ...BASE, communicationStatus: 'MESSAGE_MANUALLY_CONFIRMED' },
+      deadline: null,
+      permissions: FINANCE,
+    });
+    expect(
+      screen.getByRole('button', { name: 'WhatsApp message received' }),
+    ).toBeDisabled();
+    const form = screen.getByRole('form', { name: 'Confirm payment' });
+    await within(form).findByRole('option', { name: 'KNET' });
+    fireEvent.change(within(form).getByLabelText('Wallet'), {
+      target: { value: 'knet-1' },
+    });
+    fireEvent.change(within(form).getByLabelText('Amount received (KWD)'), {
+      target: { value: '3.500' },
+    });
+    fireEvent.change(within(form).getByLabelText('Transfer reference'), {
+      target: { value: 'TX-1' },
+    });
+    fireEvent.change(within(form).getByLabelText('Credited at'), {
+      target: { value: '2026-12-06T10:00' },
+    });
+    fireEvent.change(within(form).getByLabelText('Evidence image'), {
+      target: {
+        files: [
+          new File([new Uint8Array([1, 2, 3])], 'e.png', { type: 'image/png' }),
+        ],
+      },
+    });
+    fireEvent.submit(form);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Yes, continue' }),
+    );
+    expect(
+      await screen.findByText('Payment recorded. Status: Paid and verified'),
+    ).toBeInTheDocument();
+    const [sent] = posts(calls);
+    expect(sent).toBeDefined();
+    expect(sent?.path).toBe(
+      '/api/staff/finance/orders/KW-CCCC-DDDD/verifications',
+    );
+    expect(sent?.body).toEqual({
+      walletCode: 'knet-1',
+      transactionReference: 'TX-1',
+      amountFils: 3500,
+      creditedAt: new Date('2026-12-06T10:00').toISOString(),
+      evidence: { data: 'AQID' },
+    });
+  });
+
+  it('keeps the rejection disabled until the settlement window ends', async () => {
+    await openOrder({
+      order: { ...BASE, paymentStatus: 'UNDERPAID' },
+      deadline: { kind: 'SETTLEMENT', at: soon() },
+      permissions: FINANCE,
+    });
+    expect(
+      screen.getByRole('button', { name: 'Reject and release the stock hold' }),
+    ).toBeDisabled();
+    expect(
+      screen.getByRole('form', { name: 'Record settlement payment' }),
+    ).toBeInTheDocument();
+  });
+
+  it('rejects an underpaid order after the window with a confirmation', async () => {
+    const calls = await openOrder({
+      order: { ...BASE, paymentStatus: 'UNDERPAID' },
+      deadline: { kind: 'SETTLEMENT', at: past() },
+      permissions: FINANCE,
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Reject and release the stock hold' }),
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Yes, continue' }),
+    );
+    expect(
+      await screen.findByText('Order cancelled and stock hold released.'),
+    ).toBeInTheDocument();
+    expect(posts(calls)).toEqual([
+      expect.objectContaining({
+        path: '/api/staff/finance/orders/KW-CCCC-DDDD/cancel',
+        body: { reason: 'UNDERPAID_WINDOW' },
+      }),
+    ]);
+  });
+
+  it('hands a paid order to Sales through the WhatsApp link', async () => {
+    const calls = await openOrder({
+      order: { ...BASE, paymentStatus: 'PAID_VERIFIED' },
+      deadline: null,
+      permissions: FINANCE,
+    });
+    expect(
+      screen.getByRole('button', { name: 'Confirm payment' }),
+    ).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Hand to Sales' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Yes, continue' }),
+    );
+    const link = await screen.findByRole('link', {
+      name: 'Open WhatsApp to Sales',
+    });
+    expect(link).toHaveAttribute(
+      'href',
+      'https://wa.me/96550000000?text=Order%20KW-CCCC-DDDD',
+    );
+    fireEvent.click(link);
+    expect(
+      await screen.findByText('Hand-off to Sales recorded.'),
+    ).toBeInTheDocument();
+    expect(posts(calls).map((r) => r.path)).toEqual([
+      '/api/staff/finance/orders/KW-CCCC-DDDD/sales-link-opened',
+    ]);
+  });
+
+  it('shows the owner only the message action', async () => {
+    await openOrder({
+      order: BASE,
+      deadline: { kind: 'HOLD', at: soon() },
+      permissions: ['orders:read_unpaid', 'orders:read_paid'],
+    });
+    expect(
+      screen.getByRole('button', { name: 'WhatsApp message received' }),
+    ).toBeEnabled();
+    expect(
+      screen.queryByRole('form', { name: 'Confirm payment' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Hand to Sales' }),
+    ).not.toBeInTheDocument();
+  });
+});
+
+describe('Sales fulfilment actions', () => {
+  const ORDER = {
+    reference: 'KW-EEEE-FFFF',
+    status: 'OPEN',
+    communicationStatus: 'MESSAGE_MANUALLY_CONFIRMED',
+    paymentStatus: 'PAID_VERIFIED',
+    fulfillmentStatus: 'SALES_REVIEW',
+    productsTotalFils: 3500,
+    currency: 'KWD',
+    deliveryMethod: 'DELIVERY',
+    holds: 'ACTIVE',
+    holdsUntil: null,
+    createdAt: '2026-12-03T10:00:00.000Z',
+    items: [],
+  };
+
+  function open(
+    order: Record<string, unknown>,
+    permissions: string[],
+    reply: { status: number; body: unknown } = {
+      status: 200,
+      body: { fulfillmentStatus: 'READY_FOR_DELIVERY' },
+    },
+  ) {
+    const calls = mockApi((url, method) => {
+      const path = url.pathname.replace('/api/staff', '');
+      if (path === '/auth/session') {
+        return { body: { mfaFresh: true } };
+      }
+      if (path === '/me/permissions') {
+        return { body: { permissions } };
+      }
+      if (path === '/sales/orders') {
+        return {
+          body: {
+            items: [{ ...order, handedAt: '2026-12-03T11:00:00.000Z' }],
+            total: 1,
+          },
+        };
+      }
+      if (path === '/sales/orders/KW-EEEE-FFFF' && method === 'GET') {
+        return {
+          body: {
+            id: 'x',
+            order,
+            handedAt: '2026-12-03T11:00:00.000Z',
+            salesLinkOpens: { count: 0, lastOpenedAt: null },
+          },
+        };
+      }
+      if (method === 'POST' && path.startsWith('/sales/orders/')) {
+        return reply;
+      }
+      return undefined;
+    });
+    render(<StaffApp />);
+    return calls;
+  }
+
+  async function detail() {
+    fireEvent.click(await screen.findByRole('button', { name: 'Sales queue' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Open KW-EEEE-FFFF' }),
+    );
+    await screen.findByRole('heading', { name: 'KW-EEEE-FFFF' });
+  }
+
+  const SALES = ['orders:read_paid', 'fulfilment:update'];
+
+  it('enables only the next step and asks before recording it', async () => {
+    const calls = open(ORDER, SALES);
+    await detail();
+    await screen.findByRole('heading', { name: 'Actions' });
+    expect(screen.getByRole('button', { name: 'Prepared' })).toBeEnabled();
+    expect(
+      screen.getByRole('button', { name: 'Out to customer' }),
+    ).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Arrived' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Prepared' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+    expect(calls.requests.filter((r) => r.method === 'POST')).toHaveLength(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Prepared' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Yes, continue' }),
+    );
+    expect(
+      await screen.findByText('Recorded. Fulfilment: Ready for delivery'),
+    ).toBeInTheDocument();
+    expect(
+      calls.requests.filter((r) => r.method === 'POST').map((r) => r.path),
+    ).toEqual(['/api/staff/sales/orders/KW-EEEE-FFFF/prepared']);
+  });
+
+  it('records arrival for a delivery order that was handed to delivery', async () => {
+    const calls = open({ ...ORDER, fulfillmentStatus: 'HANDED_OFF' }, SALES, {
+      status: 200,
+      body: { fulfillmentStatus: 'DELIVERED' },
+    });
+    await detail();
+    await screen.findByRole('heading', { name: 'Actions' });
+    expect(screen.getByRole('button', { name: 'Prepared' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Arrived' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Yes, continue' }),
+    );
+    expect(
+      await screen.findByText('Recorded. Fulfilment: Delivered'),
+    ).toBeInTheDocument();
+    expect(
+      calls.requests.filter((r) => r.method === 'POST').map((r) => r.path),
+    ).toEqual(['/api/staff/sales/orders/KW-EEEE-FFFF/delivered']);
+  });
+
+  it('has no arrival step for a pickup order', async () => {
+    open(
+      {
+        ...ORDER,
+        deliveryMethod: 'PICKUP',
+        fulfillmentStatus: 'READY_FOR_PICKUP',
+      },
+      SALES,
+    );
+    await detail();
+    await screen.findByRole('heading', { name: 'Actions' });
+    expect(
+      screen.getByRole('button', { name: 'Out to customer' }),
+    ).toBeEnabled();
+    expect(
+      screen.queryByRole('button', { name: 'Arrived' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('explains a step another user already recorded', async () => {
+    open(ORDER, SALES, {
+      status: 409,
+      body: { error: 'conflict', reason: 'wrong_step' },
+    });
+    await detail();
+    fireEvent.click(await screen.findByRole('button', { name: 'Prepared' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Yes, continue' }),
+    );
+    expect(
+      await screen.findByText(
+        'Another user already recorded this step, or the order is at a different step. The order was reloaded.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('shows no fulfilment buttons without the permission', async () => {
+    open(ORDER, ['orders:read_paid']);
+    await detail();
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('heading', { name: 'Actions' }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(
+      screen.queryByRole('button', { name: 'Prepared' }),
+    ).not.toBeInTheDocument();
+  });
+});
+
+describe('Late payments to return', () => {
+  const ITEM = {
+    verificationId: 'v-1',
+    orderReference: 'KW-EEEE-FFFF',
+    amountFils: 700,
+    walletCode: 'knet-1',
+    transactionReference: 'TX-LATE-1',
+    creditedAt: '2026-12-06T10:00:00.000Z',
+    recordedAt: '2026-12-06T10:05:00.000Z',
+    returnRequested: false,
+  };
+  const CLOSED = {
+    reference: 'KW-EEEE-FFFF',
+    status: 'CLOSED',
+    communicationStatus: 'MESSAGE_MANUALLY_CONFIRMED',
+    paymentStatus: 'REFUNDED',
+    fulfillmentStatus: 'WAITING_FINANCE',
+    productsTotalFils: 1200,
+    currency: 'KWD',
+    deliveryMethod: 'PICKUP',
+    holds: 'NONE',
+    holdsUntil: null,
+    createdAt: '2026-12-03T10:00:00.000Z',
+    items: [],
+    deadline: null,
+  };
+  const FINANCE = [
+    'orders:read_unpaid',
+    'orders:read_paid',
+    'payments:verify',
+    'refunds:request',
+    'refunds:execute',
+  ];
+
+  function routes(state: {
+    permissions: string[];
+    items: (typeof ITEM)[];
+    refund?: { status: number; body: unknown };
+  }) {
+    return (url: URL, method: string) => {
+      const path = url.pathname.replace('/api/staff', '');
+      if (path === '/auth/session') {
+        return { body: { mfaFresh: true } };
+      }
+      if (path === '/me/permissions') {
+        return { body: { permissions: state.permissions } };
+      }
+      if (path === '/catalog/categories') {
+        return { body: { items: [] } };
+      }
+      if (path === '/catalog/products') {
+        return { body: { items: [], total: 0 } };
+      }
+      if (path === '/finance/orders') {
+        return { body: { items: [CLOSED], total: 1 } };
+      }
+      if (path === '/finance/orders/KW-EEEE-FFFF' && method === 'GET') {
+        return { body: { id: 'x', order: CLOSED, deadline: null } };
+      }
+      if (path === '/finance/wallet-methods') {
+        return {
+          body: {
+            items: [
+              { code: 'knet-1', nameAr: 'كي نت', nameEn: 'KNET', active: true },
+            ],
+          },
+        };
+      }
+      if (path === '/late-payments') {
+        return { body: { items: state.items } };
+      }
+      if (path === '/orders/KW-EEEE-FFFF/refunds' && method === 'POST') {
+        return (
+          state.refund ?? {
+            status: 201,
+            body: {
+              replayed: false,
+              refund: { id: 'r-1', status: 'REQUESTED' },
+            },
+          }
+        );
+      }
+      return undefined;
+    };
+  }
+
+  async function finance(state: Parameters<typeof routes>[0]) {
+    const calls = mockApi(routes(state));
+    render(<StaffApp />);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Finance inbox' }),
+    );
+    return calls;
+  }
+
+  it('asks before requesting the return of a late payment', async () => {
+    const calls = await finance({ permissions: FINANCE, items: [ITEM] });
+    const panel = await screen.findByRole('region', {
+      name: 'Late payments to return',
+    });
+    expect(within(panel).getByText('TX-LATE-1')).toBeInTheDocument();
+    fireEvent.click(
+      within(panel).getByRole('button', { name: 'Request the return' }),
+    );
+    const ask = await screen.findByRole('group', {
+      name: 'Are you sure? Request the return',
+    });
+    fireEvent.click(within(ask).getByRole('button', { name: 'Cancel' }));
+    expect(calls.requests.filter((r) => r.method === 'POST')).toHaveLength(0);
+    fireEvent.click(
+      within(panel).getByRole('button', { name: 'Request the return' }),
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Yes, continue' }),
+    );
+    expect(
+      await screen.findByText(
+        'Return request created. Approve and send it from Refunds.',
+      ),
+    ).toBeInTheDocument();
+    expect(calls.requests.filter((r) => r.method === 'POST')).toEqual([
+      expect.objectContaining({
+        path: '/api/staff/orders/KW-EEEE-FFFF/refunds',
+        body: {
+          requestKey: 'late-v-1',
+          reason: 'LATE_PAYMENT',
+          amountFils: 700,
+        },
+      }),
+    ]);
+  });
+
+  it('disables the request once a return was requested', async () => {
+    await finance({
+      permissions: FINANCE,
+      items: [{ ...ITEM, returnRequested: true }],
+    });
+    expect(
+      await screen.findByRole('button', { name: 'Return requested' }),
+    ).toBeDisabled();
+  });
+
+  it('hides late payments without the refund permission', async () => {
+    const calls = await finance({
+      permissions: ['orders:read_unpaid', 'orders:read_paid'],
+      items: [ITEM],
+    });
+    await screen.findByRole('button', { name: 'Open KW-EEEE-FFFF' });
+    expect(
+      screen.queryByRole('region', { name: 'Late payments to return' }),
+    ).toBeNull();
+    expect(
+      calls.requests.some((r) => r.path === '/api/staff/late-payments'),
+    ).toBe(false);
+  });
+
+  it('lets Finance record a late payment on a closed order', async () => {
+    await finance({ permissions: FINANCE, items: [] });
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Open KW-EEEE-FFFF' }),
+    );
+    const form = await screen.findByRole('form', {
+      name: 'Record a late payment to return',
+    });
+    expect(
+      within(form).getByRole('button', {
+        name: 'Record a late payment to return',
+      }),
+    ).toBeEnabled();
+    expect(
+      screen.getByRole('button', { name: 'WhatsApp message received' }),
+    ).toBeDisabled();
   });
 });

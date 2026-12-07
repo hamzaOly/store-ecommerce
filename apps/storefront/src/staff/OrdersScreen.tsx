@@ -1,9 +1,14 @@
 import { useState } from 'react';
 import { staffApi, type QueueKind } from './api';
+import { Countdown } from './Countdown';
+import { FinanceActions } from './FinanceActions';
+import { LateReturns } from './LateReturns';
+import { SalesActions } from './SalesActions';
 import { useStaffLocale } from './i18n/locale';
 import { useLabel } from './i18n/labels';
 import { useMoney } from './i18n/money';
 import { useStaffLoad } from './useStaffLoad';
+import { TableScroll } from './TableScroll';
 
 const PAGE = 20;
 
@@ -19,10 +24,15 @@ function Detail({
   const { t } = useStaffLocale();
   const label = useLabel();
   const money = useMoney();
+  const [notice, setNotice] = useState<string | null>(null);
   const detail = useStaffLoad(
     (signal) => staffApi.order(kind, reference, signal),
     `order:${kind}:${reference}`,
   );
+  const after = (message: string) => {
+    setNotice(message);
+    detail.reload();
+  };
   if (detail.state.status === 'loading') {
     return <output>{t('common.loading')}</output>;
   }
@@ -45,6 +55,7 @@ function Detail({
         {t('orders.backToList')}
       </button>
       <h2>{order.reference}</h2>
+      {notice === null ? null : <output>{notice}</output>}
       <dl>
         <dt>{t('orders.order')}</dt>
         <dd>
@@ -68,27 +79,42 @@ function Detail({
         <dd>{order.holds}</dd>
         <dt>{t('common.total')}</dt>
         <dd className="num">{money(order.productsTotalFils)}</dd>
+        {kind === 'finance' ? (
+          <>
+            <dt>{t('actions.timeLeft')}</dt>
+            <dd>
+              <Countdown deadline={order.deadline} />
+            </dd>
+          </>
+        ) : null}
       </dl>
-      <table>
-        <thead>
-          <tr>
-            <th>{t('orders.sku')}</th>
-            <th>{t('orders.name')}</th>
-            <th>{t('orders.qty')}</th>
-            <th>{t('orders.lineTotal')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {order.items.map((line) => (
-            <tr key={line.sku}>
-              <td dir="ltr">{line.sku}</td>
-              <td>{line.nameEn}</td>
-              <td className="num">{line.quantity}</td>
-              <td className="num">{money(line.lineTotalFils)}</td>
+      <TableScroll label={t('orders.items')}>
+        <table>
+          <thead>
+            <tr>
+              <th>{t('orders.sku')}</th>
+              <th>{t('orders.name')}</th>
+              <th>{t('orders.qty')}</th>
+              <th>{t('orders.lineTotal')}</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {order.items.map((line) => (
+              <tr key={line.sku}>
+                <td dir="ltr">{line.sku}</td>
+                <td>{line.nameEn}</td>
+                <td className="num">{line.quantity}</td>
+                <td className="num">{money(line.lineTotalFils)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </TableScroll>
+      {kind === 'finance' ? (
+        <FinanceActions order={order} onDone={after} onFail={after} />
+      ) : (
+        <SalesActions order={order} onDone={after} onFail={after} />
+      )}
     </section>
   );
 }
@@ -124,42 +150,51 @@ export function OrdersScreen({ kind }: { kind: QueueKind }) {
   return (
     <section>
       <h2>{t(kind === 'finance' ? 'tab.finance' : 'tab.sales')}</h2>
-      <table>
-        <thead>
-          <tr>
-            <th>{t('orders.reference')}</th>
-            <th>{t('orders.order')}</th>
-            <th>{t('orders.payment')}</th>
-            <th>{t('common.total')}</th>
-            <th>
-              <span className="sr">{t('common.open')}</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {page.items.map((row) => (
-            <tr key={row.reference}>
-              <td dir="ltr">{row.reference}</td>
-              <td>
-                <span className="pill">{label(row.status)}</span>
-              </td>
-              <td>
-                <span className="pill">{label(row.paymentStatus)}</span>
-              </td>
-              <td className="num">{money(row.productsTotalFils)}</td>
-              <td>
-                <button
-                  type="button"
-                  aria-label={t('orders.open', { reference: row.reference })}
-                  onClick={() => setOpen(row.reference)}
-                >
-                  {t('common.open')}
-                </button>
-              </td>
+      {kind === 'finance' ? <LateReturns /> : null}
+      <TableScroll label={t(kind === 'finance' ? 'tab.finance' : 'tab.sales')}>
+        <table>
+          <thead>
+            <tr>
+              <th>{t('orders.reference')}</th>
+              <th>{t('orders.order')}</th>
+              <th>{t('orders.payment')}</th>
+              <th>{t('common.total')}</th>
+              {kind === 'finance' ? <th>{t('actions.timeLeft')}</th> : null}
+              <th>
+                <span className="sr">{t('common.open')}</span>
+              </th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {page.items.map((row) => (
+              <tr key={row.reference}>
+                <td dir="ltr">{row.reference}</td>
+                <td>
+                  <span className="pill">{label(row.status)}</span>
+                </td>
+                <td>
+                  <span className="pill">{label(row.paymentStatus)}</span>
+                </td>
+                <td className="num">{money(row.productsTotalFils)}</td>
+                {kind === 'finance' ? (
+                  <td>
+                    <Countdown deadline={row.deadline} />
+                  </td>
+                ) : null}
+                <td>
+                  <button
+                    type="button"
+                    aria-label={t('orders.open', { reference: row.reference })}
+                    onClick={() => setOpen(row.reference)}
+                  >
+                    {t('common.open')}
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </TableScroll>
       {page.items.length === 0 ? (
         <p className="empty">
           {t(kind === 'finance' ? 'orders.emptyFinance' : 'orders.emptySales')}

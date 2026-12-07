@@ -54,7 +54,20 @@ export type ProductFields = {
   descriptionEn: string;
 };
 
+export type Deadline = { kind: 'HOLD' | 'SETTLEMENT'; at: string } | null;
+
+export type FinanceWallet = { code: string; nameAr: string; nameEn: string };
+
+export type PaymentInput = {
+  walletCode: string;
+  transactionReference: string;
+  amountFils: number;
+  creditedAt: string;
+  evidence: { data: string };
+};
+
 export type OrderRow = {
+  deadline?: Deadline;
   reference: string;
   status: string;
   paymentStatus: string;
@@ -84,9 +97,12 @@ export type OrderDetail = {
   holdsUntil: string | null;
   createdAt: string;
   items: OrderLine[];
+  deadline?: Deadline;
 };
 
 export type QueueKind = 'finance' | 'sales';
+
+export type FulfilmentStep = 'prepared' | 'out' | 'delivered';
 
 export type RefundReason =
   | 'OVERPAYMENT'
@@ -154,6 +170,17 @@ function queryOf(filter: Filter, offset: number): string {
   }
   return params.toString();
 }
+
+export type LateReturn = {
+  verificationId: string;
+  orderReference: string;
+  amountFils: number;
+  walletCode: string;
+  transactionReference: string;
+  creditedAt: string;
+  recordedAt: string;
+  returnRequested: boolean;
+};
 
 export type Refund = {
   id: string;
@@ -381,12 +408,57 @@ export const staffApi = {
       })),
     })),
   order: (kind: QueueKind, reference: string, signal?: AbortSignal) =>
-    call<{ order: OrderDetail }>(
+    call<{ order: OrderDetail; deadline?: Deadline }>(
       'GET',
       `/${kind}/orders/${encodeURIComponent(reference)}`,
       undefined,
       signal,
-    ).then((detail) => detail.order),
+    ).then((detail) => ({
+      ...detail.order,
+      deadline: detail.deadline ?? null,
+    })),
+  financeWallets: (signal?: AbortSignal) =>
+    call<{ items: (FinanceWallet & { active: boolean })[] }>(
+      'GET',
+      '/finance/wallet-methods',
+      undefined,
+      signal,
+    ),
+  messageReceipt: (reference: string, senderPhone: string) =>
+    call<{ matched: boolean }>(
+      'POST',
+      `/finance/orders/${encodeURIComponent(reference)}/message-receipt`,
+      { senderPhone },
+    ),
+  verifyPayment: (reference: string, input: PaymentInput) =>
+    call<{ replayed: boolean; payment: { paymentStatus: string } }>(
+      'POST',
+      `/finance/orders/${encodeURIComponent(reference)}/verifications`,
+      input,
+    ),
+  cancelOrder: (reference: string, reason: 'NOT_PAID' | 'UNDERPAID_WINDOW') =>
+    call<{ status: string }>(
+      'POST',
+      `/finance/orders/${encodeURIComponent(reference)}/cancel`,
+      { reason },
+    ),
+  salesMessage: (reference: string) =>
+    call<{ toE164: string | null; text: string }>(
+      'GET',
+      `/finance/orders/${encodeURIComponent(reference)}/sales-message`,
+    ),
+  salesLinkOpened: (reference: string) =>
+    call<void>(
+      'POST',
+      `/finance/orders/${encodeURIComponent(reference)}/sales-link-opened`,
+      {},
+    ),
+  fulfil: (reference: string, step: FulfilmentStep) =>
+    call<{ fulfillmentStatus: string }>(
+      'POST',
+      `/sales/orders/${encodeURIComponent(reference)}/${step}`,
+      {},
+    ),
   prices: (variantId: string, signal?: AbortSignal) =>
     call<{ items: PriceVersion[] }>(
       'GET',
@@ -411,6 +483,8 @@ export const staffApi = {
       signal,
     );
   },
+  lateReturns: (signal?: AbortSignal) =>
+    call<{ items: LateReturn[] }>('GET', '/late-payments', undefined, signal),
   requestRefund: (
     reference: string,
     body: { requestKey: string; reason: RefundReason; amountFils?: number },
