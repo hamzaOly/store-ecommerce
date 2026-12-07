@@ -177,7 +177,7 @@ describe('order and payment policy settings (db)', () => {
       staff.owner,
     ).expect(201);
 
-    const givenPay = past();
+    const givenPay = new Date(Date.now() + 3_600_000).toISOString();
     const pay = (
       await post(
         '/staff/config/payment-policy',
