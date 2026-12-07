@@ -6342,3 +6342,107 @@ The disposable stack used synthetic data only, and the session token files were 
 ### Decisions adopted by Claude (pending owner review)
 
 None. The owner decided the PostgreSQL recreate and approved the test fix.
+
+## Stage 9b: Finance and Sales actions in the staff dashboard — 2026-12-07
+
+Branch `stage-9b/staff-actions`, from `main` at `90ee6d0`. Local and synthetic data only. Every new button asks for confirmation, writes an audit entry, is hidden without the permission and disabled in the wrong state, and lets only one of two concurrent clicks win with a clear message. All labels are in English and Arabic.
+
+### Part A: Finance actions (`fef98ac`)
+
+- WhatsApp message received: Finance and the owner record it, which stops the 15-minute hold timer.
+- Payment confirmation: the wallet, amount, transfer reference, credit time and an evidence image are all required. A different amount gives the existing underpaid or overpaid state. An underpaid order keeps its hold until the settlement window ends.
+- Settlement: a later payment settles the order. After the window, Finance can reject, which cancels the order, releases the hold and sets the payment to `REFUND_DUE`.
+- Hand to Sales, and the time left (hold or settlement window) in the list and on the order. The deadline comes from `apps/api/src/orders/deadline.ts`.
+- Tests: `finance-actions.db-spec.ts` (9, including the races on the message, the same transfer, one transfer with different amounts and the cancel) and 8 UI tests.
+- Mutation note: removing the `status = 'OPEN'` filter in `deadline.ts` failed no test, because cancelled orders already have no active hold or open mismatch. The filter was kept as defence in depth.
+
+### Part B: Sales fulfilment steps (`14f44fa`, `ea0abea`)
+
+- Migration `20261206100000_sales_fulfilment`, routes `POST /staff/sales/orders/:reference/{prepared,out,delivered}` and `SalesActions.tsx`.
+- Pickup: `SALES_REVIEW` → `READY_FOR_PICKUP` → `DELIVERED`. Delivery: `SALES_REVIEW` → `READY_FOR_DELIVERY` → `HANDED_OFF` → `DELIVERED`. The trigger `orders_sales_fulfilment_guard` enforces these steps in the database.
+- "Out to customer" confirms the reservations (stock is deducted once), creates the shipment and its items, and records the tracking event. A supplier order whose goods are not received gets `409 not_ready`, and nothing changes.
+- Sales sees no payment or refund details.
+- Defects found and fixed:
+  - **NULL carrier check:** the new carrier check let a NULL carrier through with a tracking reference, because `char_length(NULL) BETWEEN …` is NULL. A negative control found it, and the check now states `carrier_name IS NOT NULL`.
+  - **Flaky `policies.db-spec.ts`:** the policy listing is capped at 20 rows, and every test world adds a recent payment policy. The test policy now starts one hour ahead. This was proven with 25 seeded rows: the old test failed and the new one passed.
+- Tests: `sales-fulfilment.db-spec.ts` (7) and 5 UI tests.
+- Negative controls: the guard disabled, the role check made a no-op, and the old carrier check restored. Each one made the tests fail.
+
+### Part C: cancelled orders after a full refund
+
+- Migration `20261207100000_refunded_order_close`:
+  - `orders_status_guard` now allows `CANCELLED` → `CLOSED` only from a trigger and only when the payment is `REFUNDED`. A direct update is still refused.
+  - `refund_executions_apply` closes a cancelled order once the refunds cover every verified credit.
+  - A credit on an order closed this way (`order_closed_by_refund`) is accepted. The order stays `CLOSED`, the payment becomes `REFUND_DUE`, there is no Sales handoff, and a row is added to the new insert-only table `late_payment_returns`.
+  - A credit on an order closed any other way is still refused.
+- API:
+  - Audit `order.closed` when a refund execution closes the order.
+  - Audit `payment.late_return_due` when a late payment is recorded on a closed order.
+  - `GET /staff/late-payments` for `refunds:execute` (Finance) lists the late payments not yet returned, and whether a return was requested.
+- UI:
+  - The Finance inbox shows "Late payments to return". Each row has "Request the return", which asks for confirmation and creates a `LATE_PAYMENT` refund request with the key `late-<verification id>`, so two clicks create one request.
+  - The usual refund approvals and execution then apply.
+  - The payment form stays available on a closed order as "Record a late payment to return".
+- Tests:
+  - `refunded-close.db-spec.ts` (9): closing after a full refund, closing only after the last part of a refund, an open order staying open after a full refund, a late payment and its return, a late payment returned in parts, the race on the return request, a credit refused on an order closed some other way, 403 for Sales, the warehouse and the owner, and direct database writes.
+  - 4 UI tests.
+- Negative controls, each on a fresh schema, each making the tests fail:
+  - the guard exception removed;
+  - the late item insert removed;
+  - `CLOSED` removed from the credit status and from the refund status rules;
+  - every closed order refused;
+  - every closed order accepted;
+  - the immutability trigger dropped.
+- Mutations, each making the tests fail:
+  - API: both audits removed, the open filter removed, late payments refused.
+  - UI: the closed order form, the permission check and the requested state.
+
+### Gate (fresh disposable schema)
+
+| Check | Result |
+|---|---|
+| API `prettier`, `tsc`, lint | Exit 0, 0 warnings |
+| API unit | 224 passed |
+| API database | 843 passed, 1 skipped (`smtp-alert.db-spec.ts`); `refunded-close.db-spec.ts` later grew to 9 |
+| `db:check` / `verify-migrations` | No difference detected / OK: 50 migrations, 50 applied |
+| Storefront `tsc`, lint, format | Exit 0, 0 warnings |
+| Staff UI tests | 52 passed (storefront unit 160 after the table change below) |
+| `seed-e2e.db-spec.ts` | 10 passed, including the new Finance and Sales sessions |
+| Playwright with axe | 30 passed, 2 skipped (mobile-only by design), 0 failed |
+
+### Browser test and the staff tables on a phone
+
+- **New browser test:** `e2e/staff-orders.e2e.ts`.
+  - The customer orders. Finance confirms the payment with an evidence image and hands the order to Sales.
+  - Sales records Prepared and Out to customer.
+  - Each role gets 403 on the other role's routes, and Finance sees no Sales buttons.
+  - axe runs on both screens.
+  - `db:seed-e2e` now also writes Finance and Sales staff sessions: `--synthetic <customer> <owner> <finance> <sales>`. The token files were deleted after the run.
+- **Local evidence store for the browser run:** the local `app` service has no `EVIDENCE_STORE_DIR`, a Stage 13 decision, so payment confirmation answered `503 evidence_unavailable`. For the browser run only, an override outside the repository set it to a directory on the container tmpfs. The repository compose files are unchanged.
+- **Staff tables on a phone:** at 360 px the Finance inbox table was about 657 px wide, so the whole page scrolled sideways and the sticky top bar covered the Open buttons. The table was already wide on `main` (PR #22), and the Part A time column made it wider.
+  - The owner chose a scroll container. Every staff table is now inside `TableScroll`, a labelled section with `overflow-x: auto`. It takes the keyboard focus only while it really scrolls, as axe `scrollable-region-focusable` requires. Colours, type and spacing are unchanged.
+  - Two lint rules disagree on this pattern, `no-noninteractive-tabindex` and `prefer-tag-over-role`. One `oxlint-disable-next-line` for the first rule sits on that single line, and the lint configuration is unchanged.
+
+### Owner decisions
+
+- **Close after a full refund:** a cancelled order becomes `CLOSED` automatically once it is fully refunded.
+- **Late payment on a closed order:** a late payment on a fully refunded order does not reopen it. It creates a Finance item "late payment must be returned to the customer", which is shown on the Finance screen and audited.
+- **Message receipt:** Finance and the owner record it.
+- **Evidence image:** mandatory for a payment.
+- **`fulfilment:update`:** granted to SALES and the store owner, and not to WAREHOUSE.
+- **Delivery in release one:** delivery has simple states only, with no shipping company.
+- **Staff styles:** the PR #22 staff styles are reused, with no new design.
+- **Staff tables on a phone:** each staff table scrolls on its own inside a container (owner decision of 2026-12-07).
+
+### Decisions adopted by Claude (pending owner review)
+
+- **NULL carrier:** a delivery shipment may have a NULL carrier when it also has no tracking reference.
+- **Owner shipments:** the owner may create shipments through `fulfilment_staff_check`. Supplier procurement stays Sales only, through the unchanged `supplier_staff_check`.
+- **When stock is deducted:** stock is deducted at "Out to customer", which confirms the reservations. "Arrived" records only the delivery.
+- **Status label:** the `HANDED_OFF` label reads "Handed to delivery".
+- **Which closed orders take late payments:** only orders closed by a full refund take late payments. Other closed orders still refuse credits.
+- **Return amount:** a late payment returns its full amount. The return goes through the normal refund approvals and the owner threshold.
+- **When a late item leaves the list:** a late item leaves the list when the order payment is `REFUNDED` again.
+- **Who sees late payments:** Finance only (`refunds:execute`). Sales and the owner do not.
+- **Lint exception:** a one-line `no-noninteractive-tabindex` exception in `TableScroll.tsx` instead of a change to the lint configuration.
+- **Table names:** each table region is named after its existing title. One new label, "Order items", names the table on the order page.
