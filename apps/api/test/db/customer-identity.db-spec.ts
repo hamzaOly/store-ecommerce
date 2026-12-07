@@ -4,6 +4,7 @@ import { Test } from '@nestjs/testing';
 import pg from 'pg';
 import { FieldCipher } from '../../src/crypto/field-cipher.js';
 import { NetworkFingerprint } from '../../src/crypto/network.js';
+import { OtpHasher } from '../../src/crypto/otp-hash.js';
 import { PhoneIndex } from '../../src/crypto/phone.js';
 import { PrismaService } from '../../src/database/prisma.service.js';
 import {
@@ -16,6 +17,7 @@ import {
   parseJwks,
 } from '../../src/identity/id-token.js';
 import { IdentityModule } from '../../src/identity/identity.module.js';
+import { OtpCodes } from '../../src/identity/otp-code.js';
 import { FakeOtpSender } from '../../src/identity/otp-sender.js';
 import {
   OtpInvalidError,
@@ -35,6 +37,7 @@ const apple = testKey('a1');
 describe('customer identity and OTP (db)', () => {
   let migrator: pg.Client;
   let otp: OtpService;
+  let fixed: OtpService;
   let identity: CustomerIdentityService;
   let sink: FakeOtpSender;
   let phones: PhoneIndex;
@@ -168,6 +171,14 @@ describe('customer identity and OTP (db)', () => {
     phones = moduleRef.get(PhoneIndex);
     networks = moduleRef.get(NetworkFingerprint);
     cipher = moduleRef.get(FieldCipher);
+    fixed = new OtpService(
+      moduleRef.get(PrismaService),
+      phones,
+      moduleRef.get(OtpHasher),
+      networks,
+      sink,
+      new OtpCodes('123456'),
+    );
     close = () => moduleRef.get(PrismaService).client.$disconnect();
   });
 
@@ -475,6 +486,52 @@ describe('customer identity and OTP (db)', () => {
         }),
       ).rejects.toBeInstanceOf(OtpInvalidError);
       expect((await challenges(phone))[0].attempt_count).toBe(0);
+    });
+  });
+
+  describe('fixed local code', () => {
+    const request = (phone: string, network: string) => ({
+      purpose: 'SIGN_IN' as const,
+      phone,
+      network,
+      locale: 'en' as const,
+    });
+    const check = (phone: string, network: string, code: string) =>
+      fixed.verify({ purpose: 'SIGN_IN', phone, code, network }, () =>
+        Promise.resolve(true),
+      );
+
+    it('sends the fixed code and accepts it once', async () => {
+      const phone = newPhone();
+      const network = newNetwork();
+      await fixed.request(request(phone, network));
+      expect(codeFor(phone)).toBe('123456');
+      expect(await check(phone, network, '123456')).toEqual({
+        ok: true,
+        value: true,
+      });
+      expect(await check(phone, network, '123456')).toEqual({ ok: false });
+    });
+
+    it('keeps spacing, attempt counting and expiry', async () => {
+      const phone = newPhone();
+      const network = newNetwork();
+      await fixed.request(request(phone, network));
+      await expect(
+        fixed.request(request(phone, network)),
+      ).rejects.toBeInstanceOf(OtpLimitedError);
+      for (let i = 1; i <= 5; i += 1) {
+        expect(await check(phone, network, '654321')).toEqual({ ok: false });
+        expect((await challenges(phone))[0].attempt_count).toBe(i);
+      }
+      expect(await check(phone, network, '123456')).toEqual({ ok: false });
+      const other = newPhone();
+      await fixed.request(request(other, network));
+      await migrator.query(
+        `UPDATE app.otp_challenges SET created_at = now() - interval '10 minutes', expires_at = now() - interval '5 minutes' WHERE phone_blind_index = $1`,
+        [phones.index(other).index],
+      );
+      expect(await check(other, network, '123456')).toEqual({ ok: false });
     });
   });
 

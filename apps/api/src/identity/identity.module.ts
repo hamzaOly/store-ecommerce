@@ -3,6 +3,7 @@ import { CryptoModule } from '../crypto/crypto.module.js';
 import { DatabaseModule } from '../database/database.module.js';
 import { CustomerIdentityService } from './customer-identity.service.js';
 import { IdTokenVerifier, loadJwks } from './id-token.js';
+import { OtpCodes, otpCodesFromEnv } from './otp-code.js';
 import { chooseOtpSender, FakeOtpSender, OtpSender } from './otp-sender.js';
 import { OtpService } from './otp.service.js';
 
@@ -23,6 +24,7 @@ export function idTokenVerifier(env: NodeJS.ProcessEnv = process.env) {
       inject: [FakeOtpSender],
     },
     { provide: IdTokenVerifier, useFactory: () => idTokenVerifier() },
+    { provide: OtpCodes, useFactory: () => otpCodesFromEnv() },
     OtpService,
     CustomerIdentityService,
   ],
