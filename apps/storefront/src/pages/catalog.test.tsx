@@ -490,6 +490,8 @@ describe('product pictures', () => {
     expect(img).toHaveAttribute('loading', 'lazy');
     const tea = screen.getByRole('link', { name: /شاي أخضر/ });
     expect(within(tea).getByTestId('image').querySelector('img')).toBeNull();
+    expect(within(coffee).getByTestId('image')).toHaveClass('bg-surface');
+    expect(within(tea).getByTestId('image')).toHaveClass('bg-muted');
   });
 
   it('shows the first picture large and switches with the thumbnails', async () => {
@@ -503,6 +505,9 @@ describe('product pictures', () => {
     expect(main).toHaveAttribute('fetchpriority', 'high');
     const thumbs = screen.getAllByRole('button', { name: /^صورة \d من 3$/ });
     expect(thumbs).toHaveLength(3);
+    for (const thumb of thumbs) {
+      expect(thumb).toHaveClass('bg-surface');
+    }
     expect(thumbs.map((b) => b.getAttribute('aria-pressed'))).toEqual([
       'true',
       'false',
@@ -535,6 +540,7 @@ describe('product pictures', () => {
     renderAt('/p/arabic-coffee');
     await screen.findByRole('img', { name: 'قهوة عربية' });
     expect(screen.queryByRole('button', { name: /^صورة/ })).toBeNull();
+    expect(screen.getByTestId('gallery')).toHaveClass('bg-surface');
     cleanup();
     serve([]);
     renderAt('/p/arabic-coffee');
@@ -544,5 +550,6 @@ describe('product pictures', () => {
       'aria-hidden',
       'true',
     );
+    expect(screen.getByTestId('gallery')).toHaveClass('bg-muted');
   });
 });

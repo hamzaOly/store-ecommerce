@@ -63,7 +63,7 @@ export function ProductPage({ slug }: { slug: string }) {
         <div
           aria-hidden={main === undefined ? 'true' : undefined}
           data-testid="gallery"
-          className="relative aspect-square overflow-hidden rounded-md bg-muted"
+          className={`relative aspect-square overflow-hidden rounded-md ${main === undefined ? 'bg-muted' : 'bg-surface'}`}
         >
           {main !== undefined && (
             <img
@@ -88,7 +88,7 @@ export function ProductPage({ slug }: { slug: string }) {
                   })}
                   aria-pressed={main?.id === image.id}
                   onClick={() => setPicture(index)}
-                  className="relative size-14 overflow-hidden rounded-sm border border-field bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-reef aria-pressed:border-reef"
+                  className="relative size-14 overflow-hidden rounded-sm border border-field bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-reef aria-pressed:border-reef"
                 >
                   <img
                     src={imageUrl(product.slug, image.id)}
