@@ -14,6 +14,7 @@ const en = {
   'orders.name': 'Name',
   'orders.qty': 'Qty',
   'orders.lineTotal': 'Line total',
+  'orders.items': 'Order items',
   'orders.reference': 'Reference',
   'orders.open': 'Open {reference}',
   'orders.emptyFinance':
@@ -39,6 +40,7 @@ const ar: Record<keyof typeof en, string> = {
   'orders.name': 'الاسم',
   'orders.qty': 'الكمية',
   'orders.lineTotal': 'إجمالي السطر',
+  'orders.items': 'بنود الطلب',
   'orders.reference': 'الرقم المرجعي',
   'orders.open': 'فتح {reference}',
   'orders.emptyFinance':

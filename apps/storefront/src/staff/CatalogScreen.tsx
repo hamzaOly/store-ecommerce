@@ -5,6 +5,7 @@ import { useLabel } from './i18n/labels';
 import { useStaffLocale } from './i18n/locale';
 import { ProductEditor } from './ProductEditor';
 import { useStaffLoad } from './useStaffLoad';
+import { TableScroll } from './TableScroll';
 
 const PAGE = 20;
 
@@ -91,40 +92,42 @@ export function CatalogScreen() {
       ) : null}
       {list.state.status === 'ready' ? (
         <>
-          <table>
-            <thead>
-              <tr>
-                <th>{t('catalog.name')}</th>
-                <th>{t('catalog.slug')}</th>
-                <th>{t('common.status')}</th>
-                <th>
-                  <span className="sr">{t('common.open')}</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {list.state.data.items.map((item) => (
-                <tr key={item.id}>
-                  <td>{locale === 'ar' ? item.nameAr : item.nameEn}</td>
-                  <td dir="ltr">{item.slug}</td>
-                  <td>
-                    <span className="pill">{label(item.status)}</span>
-                  </td>
-                  <td>
-                    <button
-                      type="button"
-                      aria-label={t('catalog.open', {
-                        name: locale === 'ar' ? item.nameAr : item.nameEn,
-                      })}
-                      onClick={() => setSelected(item.id)}
-                    >
-                      {t('common.open')}
-                    </button>
-                  </td>
+          <TableScroll label={t('catalog.title')}>
+            <table>
+              <thead>
+                <tr>
+                  <th>{t('catalog.name')}</th>
+                  <th>{t('catalog.slug')}</th>
+                  <th>{t('common.status')}</th>
+                  <th>
+                    <span className="sr">{t('common.open')}</span>
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {list.state.data.items.map((item) => (
+                  <tr key={item.id}>
+                    <td>{locale === 'ar' ? item.nameAr : item.nameEn}</td>
+                    <td dir="ltr">{item.slug}</td>
+                    <td>
+                      <span className="pill">{label(item.status)}</span>
+                    </td>
+                    <td>
+                      <button
+                        type="button"
+                        aria-label={t('catalog.open', {
+                          name: locale === 'ar' ? item.nameAr : item.nameEn,
+                        })}
+                        onClick={() => setSelected(item.id)}
+                      >
+                        {t('common.open')}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableScroll>
           {list.state.data.items.length === 0 ? (
             <p className="empty">{t('catalog.empty')}</p>
           ) : null}

@@ -13,6 +13,7 @@ import { useMoney } from './i18n/money';
 import { parseKwd } from './money';
 import { useGuarded } from './useGuarded';
 import { useStaffLoad } from './useStaffLoad';
+import { TableScroll } from './TableScroll';
 
 const PAGE = 20;
 const REASONS: RefundReason[] = [
@@ -324,29 +325,31 @@ export function RefundsScreen() {
       ) : null}
       {list.state.status === 'ready' ? (
         <>
-          <table>
-            <thead>
-              <tr>
-                <th>{t('refunds.order')}</th>
-                <th>{t('refunds.amountCol')}</th>
-                <th>{t('refunds.reasonCol')}</th>
-                <th>{t('common.status')}</th>
-                <th>
-                  <span className="sr">{t('common.actions')}</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {list.state.data.items.map((refund) => (
-                <Row
-                  key={refund.id}
-                  refund={refund}
-                  onChanged={changed}
-                  onError={fail}
-                />
-              ))}
-            </tbody>
-          </table>
+          <TableScroll label={t('refunds.title')}>
+            <table>
+              <thead>
+                <tr>
+                  <th>{t('refunds.order')}</th>
+                  <th>{t('refunds.amountCol')}</th>
+                  <th>{t('refunds.reasonCol')}</th>
+                  <th>{t('common.status')}</th>
+                  <th>
+                    <span className="sr">{t('common.actions')}</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {list.state.data.items.map((refund) => (
+                  <Row
+                    key={refund.id}
+                    refund={refund}
+                    onChanged={changed}
+                    onError={fail}
+                  />
+                ))}
+              </tbody>
+            </table>
+          </TableScroll>
           {list.state.data.items.length === 0 ? (
             <p className="empty">{t('refunds.empty')}</p>
           ) : null}
