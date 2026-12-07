@@ -6492,3 +6492,29 @@ The disposable stack was removed with `down -v` and the synthetic token files we
 | `db:check` | "No difference detected", exit 0 |
 | `prisma migrate status` | up to date |
 
+
+## Fixed OTP for local testing (`DEV_FIXED_OTP`) — 2026-12-07
+
+Branch `dev/fixed-otp`, cut from `main` at `7ee4d70`. Requested by the owner: a fixed OTP for local testing only, with a pull request that is not merged.
+
+- **Behaviour:** when `DEV_FIXED_OTP` holds six digits, every OTP is that value instead of a random code. `OtpCodes` in `apps/api/src/identity/otp-code.ts` is built once at start-up by `otpCodesFromEnv()` and injected into `OtpService`.
+- **Production:** with `NODE_ENV=production` and `DEV_FIXED_OTP` set, the provider factory throws "DEV_FIXED_OTP is set while NODE_ENV=production; remove DEV_FIXED_OTP" and the app does not start. A value that is not six digits also stops the start.
+- **Warning:** one `warn` line at start-up when the fixed code is on. The line does not contain the code.
+- **Unchanged protection:** the fixed code is hashed and stored like a random one, so expiry (5 minutes), the 5-attempt limit, single use, the 60-second spacing and the number and network rate limits still apply.
+- **Where the value lives:** only in the local `.env` (ignored by Git). `compose.yaml` passes `DEV_FIXED_OTP: ${DEV_FIXED_OTP:-}` to the `app` service and `.env.example` lists the empty name; no committed file holds a value.
+- **Launch checklist:** new item "Confirm `DEV_FIXED_OTP` is not set in production".
+
+### Tests
+
+| Check | Result |
+|---|---|
+| Unit `otp-code.spec.ts` | fixed value returned and one warning without the code; random six-digit codes without the variable or with it empty; production with the variable throws; production without it starts; values that are not six digits throw |
+| DB `customer-identity.db-spec.ts`, "fixed local code" | the fixed code is sent and accepted once; a second request inside 60 seconds is limited; five wrong codes are counted and then the fixed code is refused; an expired fixed code is refused |
+| API unit (container, no network) | 231 passed (34 files); `tsc --noEmit` 0; oxlint 0 warnings; Prettier clean |
+| API database suite on a fresh disposable database (`store-reset-test`) | 848 passed, 1 skipped (67 files); `db:verify-migrations` 50/50; `db:check` exit 0 |
+| Mutation M1: production guard removed | 1 unit test failed |
+| Mutation M2: fixed value ignored by `OtpCodes` | 2 unit tests and 1 database test failed |
+| Mutation M3: start-up warning removed | 1 unit test failed |
+| After restore | files identical to the originals (`cmp`); 7 unit tests passed |
+
+The disposable stack was removed with `down -v`. `store_dev` was not touched.

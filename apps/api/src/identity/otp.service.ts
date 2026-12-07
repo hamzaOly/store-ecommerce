@@ -1,4 +1,4 @@
-import { randomInt, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { NetworkFingerprint } from '../crypto/network.js';
 import { OtpHasher, type OtpPurpose } from '../crypto/otp-hash.js';
@@ -6,6 +6,7 @@ import { normalizePhone, PhoneIndex } from '../crypto/phone.js';
 import { runAsActor } from '../database/actor-context.js';
 import { PrismaService } from '../database/prisma.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
+import { OtpCodes } from './otp-code.js';
 import { OTP_POLICY } from './otp-policy.js';
 import { OtpSender, otpText, type OtpLocale } from './otp-sender.js';
 import { recordSecurityEvent } from './security-events.js';
@@ -60,6 +61,7 @@ export class OtpService {
     private readonly hasher: OtpHasher,
     private readonly networks: NetworkFingerprint,
     private readonly sender: OtpSender,
+    private readonly codes: OtpCodes,
   ) {}
 
   phone(input: string): OtpPhone {
@@ -76,9 +78,7 @@ export class OtpService {
     const phone = this.phone(input.phone);
     const network = this.networks.of(input.network);
     const correlationId = randomUUID();
-    const code = randomInt(0, 10 ** OTP_POLICY.digits)
-      .toString()
-      .padStart(OTP_POLICY.digits, '0');
+    const code = this.codes.next();
     const userId = input.userId ?? null;
     const sent = await runAsActor(this.prisma.client, userId, async (tx) => {
       await this.lockPhone(tx, phone.index);
