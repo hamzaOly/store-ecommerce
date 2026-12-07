@@ -6472,7 +6472,23 @@ Branch `design/apply-tokens`, cut from `main` at `40a7c0a` after PR #31. The own
 
 The disposable stack was removed with `down -v` and the synthetic token files were deleted. The `EVIDENCE_STORE_DIR` override outside the repository was used again, as in Stage 9b.
 
-### Decisions adopted by Claude (pending owner review)
+### Decisions adopted by Claude (approved by the owner, 2026-12-07)
 
 - **Placeholders keep `muted`:** a product without a photo and the cart row image box keep the `muted` background, so an empty box stays visible on a white card.
 - **Shared rules in the base layer:** component utilities still win, so places that use an inner outline offset to avoid clipping keep it.
+
+### Owner review and store_dev migration — 2026-12-07
+
+- **Style review:** the owner viewed the PR #32 build on the local `store-local` stack and approved the style. PR #32 was merged by the owner as `0f0b3af`; the branch `design/apply-tokens` was deleted after `git merge-base --is-ancestor` confirmed it was in `main`.
+- **Adopted decisions:** the two decisions above were approved by the owner.
+- **Banners and discounts (owner):** the client supplies banner content and banners stay hidden until then; release one has no discounts. Recorded in `DESIGN.md` sections 2, 7.4 and 11.
+- **store_dev migration:** with the owner's approval, `20261207100000_refunded_order_close` was applied to `store_dev` after a backup.
+
+| Check | Result |
+|---|---|
+| Backup | `~/store-backups/postgres/store_dev-20261207T082828Z.dump`, mode 600, 467403 bytes, SHA-256 `ddcad1ad9ba8b10126d0f12db7127f15334ad098943599faa6b52d4cec7524da`, 70 `app` tables listed by `pg_restore -l` |
+| `db:deploy` | all migrations applied |
+| `db:verify-migrations` | OK: 50 migrations, 50 applied |
+| `db:check` | "No difference detected", exit 0 |
+| `prisma migrate status` | up to date |
+
