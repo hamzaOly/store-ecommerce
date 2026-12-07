@@ -28,6 +28,8 @@ These come from `docs/architecture/release-v1.5.md` and owner decisions, and win
 - **No delivery-fee amount and no "free shipping" claim** anywhere (delivery fee is symbolic, not shown, pending Kuwait legal review).
 - **No invented offers.** A discount pill, was-price or "sale" badge appears only when the catalogue holds a real previous price. No countdowns, no fake stock urgency. Promo banners carry real content or are not shown.
 - **No placeholder discounts or fee amounts on any image** (owner, 2026-12-07).
+- **No discounts in release one** (owner, 2026-12-07). Discount pills, was-prices, sale prices and offer pills ship hidden; the rules for them below apply only if a later release adds discounts.
+- **Promo banners are hidden in release one** until the client supplies the content (owner, 2026-12-07).
 - Checkout ends in a manual WhatsApp message to Finance. The final button says what happens ("Send order on WhatsApp"); no card-payment styling.
 - Fewer than 100 products and few categories at launch: layouts must look full with 4 to 8 categories and 10 to 30 products.
 - Arabic is the default (RTL); English is LTR. Every component works in both.
@@ -151,7 +153,7 @@ Rules:
 - Background is a flat token colour (`lagoon-50`, `sand`, `reef` with white text) with one product photo or our own illustration. No stock "sale" art, no other brands' names.
 - Headline `display`, one line of support text, one button ("Shop now", translated).
 - Banner text must be live text, not inside images (translation and accessibility).
-- Banners are only shown when the owner provides real content.
+- Banners are only shown when the client provides real content. Until then they are hidden (owner, 2026-12-07).
 
 ### 7.5 Category tiles
 
@@ -242,12 +244,14 @@ Owner decision, 2026-12-07:
 - Restyling happens in small steps, one approved step at a time. Each step re-runs the browser, axe and budget checks, including a 360 px width.
 - Banners, category images and the logo wait for real content from the client.
 
-## 11. Open owner decisions
+## 11. Owner decisions
 
 1. Header colour: **Lagoon `#3FE0C5`, chosen 2026-12-01.** Closed.
 2. Store name and logo: **deferred until the client provides them** (2026-12-07). The text placeholder stays.
-3. Banner content: who supplies it, and when. Product photos are closed (section 9.1).
-4. Whether discounts / previous prices exist in release one at all (if not, pills and sale styling ship hidden).
+3. Banner content: **the client supplies it; banners stay hidden until then** (2026-12-07). Product photos are closed (section 9.1).
+4. Discounts: **none in release one** (2026-12-07). Pills, was-prices and sale styling ship hidden.
+
+No design decision is open. The store name and logo wait for the client (item 2).
 
 ## 12. Staff screens
 
