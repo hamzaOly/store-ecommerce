@@ -1279,3 +1279,166 @@ describe('Finance actions on an order', () => {
     ).not.toBeInTheDocument();
   });
 });
+
+describe('Sales fulfilment actions', () => {
+  const ORDER = {
+    reference: 'KW-EEEE-FFFF',
+    status: 'OPEN',
+    communicationStatus: 'MESSAGE_MANUALLY_CONFIRMED',
+    paymentStatus: 'PAID_VERIFIED',
+    fulfillmentStatus: 'SALES_REVIEW',
+    productsTotalFils: 3500,
+    currency: 'KWD',
+    deliveryMethod: 'DELIVERY',
+    holds: 'ACTIVE',
+    holdsUntil: null,
+    createdAt: '2026-12-03T10:00:00.000Z',
+    items: [],
+  };
+
+  function open(
+    order: Record<string, unknown>,
+    permissions: string[],
+    reply: { status: number; body: unknown } = {
+      status: 200,
+      body: { fulfillmentStatus: 'READY_FOR_DELIVERY' },
+    },
+  ) {
+    const calls = mockApi((url, method) => {
+      const path = url.pathname.replace('/api/staff', '');
+      if (path === '/auth/session') {
+        return { body: { mfaFresh: true } };
+      }
+      if (path === '/me/permissions') {
+        return { body: { permissions } };
+      }
+      if (path === '/sales/orders') {
+        return {
+          body: {
+            items: [{ ...order, handedAt: '2026-12-03T11:00:00.000Z' }],
+            total: 1,
+          },
+        };
+      }
+      if (path === '/sales/orders/KW-EEEE-FFFF' && method === 'GET') {
+        return {
+          body: {
+            id: 'x',
+            order,
+            handedAt: '2026-12-03T11:00:00.000Z',
+            salesLinkOpens: { count: 0, lastOpenedAt: null },
+          },
+        };
+      }
+      if (method === 'POST' && path.startsWith('/sales/orders/')) {
+        return reply;
+      }
+      return undefined;
+    });
+    render(<StaffApp />);
+    return calls;
+  }
+
+  async function detail() {
+    fireEvent.click(await screen.findByRole('button', { name: 'Sales queue' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Open KW-EEEE-FFFF' }),
+    );
+    await screen.findByRole('heading', { name: 'KW-EEEE-FFFF' });
+  }
+
+  const SALES = ['orders:read_paid', 'fulfilment:update'];
+
+  it('enables only the next step and asks before recording it', async () => {
+    const calls = open(ORDER, SALES);
+    await detail();
+    await screen.findByRole('heading', { name: 'Actions' });
+    expect(screen.getByRole('button', { name: 'Prepared' })).toBeEnabled();
+    expect(
+      screen.getByRole('button', { name: 'Out to customer' }),
+    ).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Arrived' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Prepared' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+    expect(calls.requests.filter((r) => r.method === 'POST')).toHaveLength(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Prepared' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Yes, continue' }),
+    );
+    expect(
+      await screen.findByText('Recorded. Fulfilment: Ready for delivery'),
+    ).toBeInTheDocument();
+    expect(
+      calls.requests.filter((r) => r.method === 'POST').map((r) => r.path),
+    ).toEqual(['/api/staff/sales/orders/KW-EEEE-FFFF/prepared']);
+  });
+
+  it('records arrival for a delivery order that was handed to delivery', async () => {
+    const calls = open({ ...ORDER, fulfillmentStatus: 'HANDED_OFF' }, SALES, {
+      status: 200,
+      body: { fulfillmentStatus: 'DELIVERED' },
+    });
+    await detail();
+    await screen.findByRole('heading', { name: 'Actions' });
+    expect(screen.getByRole('button', { name: 'Prepared' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Arrived' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Yes, continue' }),
+    );
+    expect(
+      await screen.findByText('Recorded. Fulfilment: Delivered'),
+    ).toBeInTheDocument();
+    expect(
+      calls.requests.filter((r) => r.method === 'POST').map((r) => r.path),
+    ).toEqual(['/api/staff/sales/orders/KW-EEEE-FFFF/delivered']);
+  });
+
+  it('has no arrival step for a pickup order', async () => {
+    open(
+      {
+        ...ORDER,
+        deliveryMethod: 'PICKUP',
+        fulfillmentStatus: 'READY_FOR_PICKUP',
+      },
+      SALES,
+    );
+    await detail();
+    await screen.findByRole('heading', { name: 'Actions' });
+    expect(
+      screen.getByRole('button', { name: 'Out to customer' }),
+    ).toBeEnabled();
+    expect(
+      screen.queryByRole('button', { name: 'Arrived' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('explains a step another user already recorded', async () => {
+    open(ORDER, SALES, {
+      status: 409,
+      body: { error: 'conflict', reason: 'wrong_step' },
+    });
+    await detail();
+    fireEvent.click(await screen.findByRole('button', { name: 'Prepared' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Yes, continue' }),
+    );
+    expect(
+      await screen.findByText(
+        'Another user already recorded this step, or the order is at a different step. The order was reloaded.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('shows no fulfilment buttons without the permission', async () => {
+    open(ORDER, ['orders:read_paid']);
+    await detail();
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('heading', { name: 'Actions' }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(
+      screen.queryByRole('button', { name: 'Prepared' }),
+    ).not.toBeInTheDocument();
+  });
+});

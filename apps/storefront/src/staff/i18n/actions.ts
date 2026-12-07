@@ -38,6 +38,10 @@ const en = {
     'No Sales number is set. Copy the message below and send it yourself.',
   'actions.handedOff': 'Hand-off to Sales recorded.',
   'actions.notAllowed': 'Not available in the current order state.',
+  'actions.prepared': 'Prepared',
+  'actions.out': 'Out to customer',
+  'actions.delivered': 'Arrived',
+  'actions.stepDone': 'Recorded. Fulfilment: {status}',
   'conflict.already_confirmed':
     'Another user already recorded this message. The order was reloaded.',
   'conflict.order_closed': 'The order is closed. Nothing changed.',
@@ -49,6 +53,10 @@ const en = {
   'conflict.not_paid': 'The order is not paid yet.',
   'conflict.reference_reused':
     'This transfer reference was already used with different details.',
+  'conflict.wrong_step':
+    'Another user already recorded this step, or the order is at a different step. The order was reloaded.',
+  'conflict.not_ready':
+    'Not all items are ready. Supplier items must be received first.',
 } as const;
 
 const ar: Record<keyof typeof en, string> = {
@@ -88,6 +96,10 @@ const ar: Record<keyof typeof en, string> = {
     'لا يوجد رقم للمبيعات. انسخ الرسالة التالية وأرسلها بنفسك.',
   'actions.handedOff': 'تم تسجيل التسليم للمبيعات.',
   'actions.notAllowed': 'غير متاح في حالة الطلب الحالية.',
+  'actions.prepared': 'تم التجهيز',
+  'actions.out': 'طلع للزبون',
+  'actions.delivered': 'وصل',
+  'actions.stepDone': 'تم التسجيل. حالة التجهيز: {status}',
   'conflict.already_confirmed':
     'سجّل موظف آخر هذه الرسالة من قبل. أُعيد تحميل الطلب.',
   'conflict.order_closed': 'الطلب مغلق. لم يتغير شيء.',
@@ -97,6 +109,9 @@ const ar: Record<keyof typeof en, string> = {
   'conflict.window_open': 'مهلة التسوية لم تنتهِ بعد.',
   'conflict.not_paid': 'الطلب لم يُدفع بعد.',
   'conflict.reference_reused': 'مرجع التحويل مستخدم من قبل بتفاصيل مختلفة.',
+  'conflict.wrong_step':
+    'سجّل موظف آخر هذه الخطوة، أو الطلب في خطوة مختلفة. أُعيد تحميل الطلب.',
+  'conflict.not_ready': 'ليست كل المواد جاهزة. يجب استلام مواد المورّد أولاً.',
 };
 
 export const ACTIONS = { en, ar };

@@ -33,6 +33,7 @@ const MATRIX: Record<string, string[]> = {
     'customers:read_location_unpaid',
     'customers:read_phone_paid',
     'customers:read_phone_unpaid',
+    'fulfilment:update',
     'orders:read_paid',
     'orders:read_unpaid',
     'prices:edit',
@@ -56,6 +57,7 @@ const MATRIX: Record<string, string[]> = {
   SALES: [
     'customers:read_location_paid',
     'customers:read_phone_paid',
+    'fulfilment:update',
     'orders:read_paid',
     'refunds:request',
     'suppliers:operate',

@@ -15,6 +15,7 @@ export const PERMISSIONS = [
   'refunds:execute',
   'stock:move',
   'suppliers:operate',
+  'fulfilment:update',
   'catalog:edit',
   'prices:edit',
   'costs:read',

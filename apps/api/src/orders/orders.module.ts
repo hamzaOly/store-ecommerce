@@ -10,6 +10,8 @@ import { NotifyModule } from '../notify/notify.module.js';
 import { StaffSessionGuard } from '../staff/staff-session.guard.js';
 import { CheckoutController } from './checkout.controller.js';
 import { CheckoutService } from './checkout.service.js';
+import { FulfilmentController } from './fulfilment.controller.js';
+import { FulfilmentService } from './fulfilment.service.js';
 import { FinanceInboxController } from './finance-inbox.controller.js';
 import { FinanceInboxService } from './finance-inbox.service.js';
 import { MyOrdersController } from './my-orders.controller.js';
@@ -32,12 +34,14 @@ import { RateLimitModule } from '../ratelimit/rate-limit.module.js';
     MyOrdersController,
     FinanceInboxController,
     SalesQueueController,
+    FulfilmentController,
   ],
   providers: [
     CheckoutService,
     MyOrdersService,
     FinanceInboxService,
     SalesQueueService,
+    FulfilmentService,
     CustomerSessionGuard,
     StaffSessionGuard,
     AuthzService,

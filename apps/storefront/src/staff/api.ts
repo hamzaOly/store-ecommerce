@@ -102,6 +102,8 @@ export type OrderDetail = {
 
 export type QueueKind = 'finance' | 'sales';
 
+export type FulfilmentStep = 'prepared' | 'out' | 'delivered';
+
 export type RefundReason =
   | 'OVERPAYMENT'
   | 'LATE_PAYMENT'
@@ -438,6 +440,12 @@ export const staffApi = {
     call<void>(
       'POST',
       `/finance/orders/${encodeURIComponent(reference)}/sales-link-opened`,
+      {},
+    ),
+  fulfil: (reference: string, step: FulfilmentStep) =>
+    call<{ fulfillmentStatus: string }>(
+      'POST',
+      `/sales/orders/${encodeURIComponent(reference)}/${step}`,
       {},
     ),
   prices: (variantId: string, signal?: AbortSignal) =>

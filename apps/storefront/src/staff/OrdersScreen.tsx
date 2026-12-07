@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { staffApi, type QueueKind } from './api';
 import { Countdown } from './Countdown';
 import { FinanceActions } from './FinanceActions';
+import { SalesActions } from './SalesActions';
 import { useStaffLocale } from './i18n/locale';
 import { useLabel } from './i18n/labels';
 import { useMoney } from './i18n/money';
@@ -107,7 +108,9 @@ function Detail({
       </table>
       {kind === 'finance' ? (
         <FinanceActions order={order} onDone={after} onFail={after} />
-      ) : null}
+      ) : (
+        <SalesActions order={order} onDone={after} onFail={after} />
+      )}
     </section>
   );
 }
