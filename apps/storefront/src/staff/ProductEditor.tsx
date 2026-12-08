@@ -117,21 +117,24 @@ export function ProductEditor({
       quantity: raw === '' ? 0 : Number(raw),
       image,
     };
-    void guarded.run(async () => {
-      try {
-        const created = await createWhole(whole, progress.current);
-        setResume(null);
-        setNotice(t('editor.createdWhole'));
-        onOpen(created);
-      } catch (error) {
-        const again =
-          error instanceof StaffApiError && error.code === 'step_up_required';
-        if (!again && progress.current.productId !== undefined) {
-          setResume(progress.current.step);
+    void guarded.run(
+      async () => {
+        try {
+          const created = await createWhole(whole, progress.current);
+          setResume(null);
+          setNotice(t('editor.createdWhole'));
+          onOpen(created);
+        } catch (error) {
+          const again =
+            error instanceof StaffApiError && error.code === 'step_up_required';
+          if (!again && progress.current.productId !== undefined) {
+            setResume(progress.current.step);
+          }
+          throw error;
         }
-        throw error;
-      }
-    });
+      },
+      { sku: whole.sku },
+    );
   }
 
   function addVariant(event: FormEvent<HTMLFormElement>) {
@@ -143,17 +146,20 @@ export function ProductEditor({
       setNotice(t('editor.attributesError'));
       return;
     }
-    void guarded.run(async () => {
-      await staffApi.createVariant(
-        product.id,
-        read(data, 'sku').toUpperCase(),
-        read(data, 'mode') as Mode,
-        attributes,
-      );
-      form.reset();
-      setNotice(t('editor.itemAdded'));
-      detail.reload();
-    });
+    void guarded.run(
+      async () => {
+        await staffApi.createVariant(
+          product.id,
+          read(data, 'sku').toUpperCase(),
+          read(data, 'mode') as Mode,
+          attributes,
+        );
+        form.reset();
+        setNotice(t('editor.itemAdded'));
+        detail.reload();
+      },
+      { sku: read(data, 'sku').toUpperCase() },
+    );
   }
 
   function toggle() {
@@ -224,6 +230,7 @@ export function ProductEditor({
           {t('catalog.slug')}
           <input
             name="slug"
+            autoComplete="off"
             required
             readOnly={product !== null}
             pattern="[a-z0-9]+(-[a-z0-9]+)*"
@@ -274,6 +281,7 @@ export function ProductEditor({
               {t('editor.sku')}
               <input
                 name="sku"
+                autoComplete="off"
                 required
                 pattern="[A-Za-z0-9][A-Za-z0-9\-]{1,63}"
                 maxLength={64}
@@ -351,6 +359,7 @@ export function ProductEditor({
               {t('editor.sku')}
               <input
                 name="sku"
+                autoComplete="off"
                 required
                 pattern="[A-Za-z0-9][A-Za-z0-9\-]{1,63}"
                 maxLength={64}
