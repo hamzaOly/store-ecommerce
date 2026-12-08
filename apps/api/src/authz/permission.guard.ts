@@ -14,6 +14,7 @@ import {
   type AuthzRule,
   type Permission,
 } from './permissions.js';
+import { stepUpSkipEnabled } from './step-up-skip.js';
 
 export type AuthorizedRequest = AuthedRequest & {
   permissions: Set<Permission>;
@@ -21,6 +22,8 @@ export type AuthorizedRequest = AuthedRequest & {
 
 @Injectable()
 export class PermissionGuard implements CanActivate {
+  private readonly skipStepUp = stepUpSkipEnabled();
+
   constructor(
     private readonly reflector: Reflector,
     private readonly authz: AuthzService,
@@ -53,7 +56,7 @@ export class PermissionGuard implements CanActivate {
     const needsStepUp = rule.permissions.some(
       (p) => held.has(p) && STEP_UP_PERMISSIONS.has(p),
     );
-    if (needsStepUp && !req.principal.mfaFresh) {
+    if (needsStepUp && !this.skipStepUp && !req.principal.mfaFresh) {
       await this.denied(req, 'step_up_required');
       throw new ForbiddenException({ error: 'step_up_required' });
     }

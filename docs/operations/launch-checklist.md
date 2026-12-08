@@ -30,6 +30,7 @@ Nothing below was decided or activated by Claude. Each line is blocked until a p
 - [ ] Choose the production storage for product photos (the local stack uses a named Docker volume mounted at `/home/node/images` of the `app` service, with `IMAGE_STORE_DIR=/home/node/images`).
 - [ ] Production image built from `apps/api/Dockerfile`, scanned (Grype), pinned by digest.
 - [ ] Confirm `DEV_FIXED_OTP` is not set in production (local testing only; the app refuses to start with it when `NODE_ENV=production`).
+- [ ] Confirm `DEV_SKIP_STEP_UP` is not set in production (local testing only; it turns off the step-up code, and the app refuses to start with it when `NODE_ENV=production`).
 - [ ] PostgreSQL with `scram-sha-256` only, TLS, encrypted off-site backups, and a tested restore on the real system.
 - [ ] Independent penetration test (Stage 13 recorded it as not run).
 - [ ] Staging regression on a real host (Stage 13 used the local disposable stack).

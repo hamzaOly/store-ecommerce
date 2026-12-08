@@ -158,6 +158,7 @@ services:
       ALLOWED_ORIGINS: http://127.0.0.1:5173,http://localhost:5173,http://127.0.0.1:5174,http://localhost:5174
       OTP_SENDER: dev-log
       DEV_FIXED_OTP: ${DEV_FIXED_OTP:-}
+      DEV_SKIP_STEP_UP: ${DEV_SKIP_STEP_UP:-}
       FINANCE_ALERT_EMAIL: ${FINANCE_ALERT_EMAIL:-}
       MAIL_FROM: ${MAIL_FROM:-}
       SMTP_HOST: ${SMTP_HOST:-mailpit}
