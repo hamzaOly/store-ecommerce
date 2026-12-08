@@ -7,6 +7,7 @@ import { useStaffLocale } from './i18n/locale';
 import { useMoney } from './i18n/money';
 import { parseKwd } from './money';
 import { useGuarded } from './useGuarded';
+import { StockLine } from './StockLine';
 import { useStaffLoad } from './useStaffLoad';
 
 export function VariantRow({
@@ -113,6 +114,7 @@ export function VariantRow({
         </label>
         <button type="submit">{t('variant.savePrice')}</button>
       </form>
+      <StockLine variant={variant} onNotice={onNotice} />
       <form
         key={variant.updatedAt}
         aria-label={t('variant.attributesForm', { sku: variant.sku })}

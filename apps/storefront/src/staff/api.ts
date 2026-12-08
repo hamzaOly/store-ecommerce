@@ -31,6 +31,31 @@ export type Variant = {
   updatedAt: string;
 };
 
+export type ImageRow = {
+  id: string;
+  variantId: string | null;
+  position: number;
+  scanStatus: 'PENDING' | 'CLEAN' | 'REJECTED';
+};
+
+export type StockLocation = { id: string; code: string; status: string };
+
+export type Balance = {
+  locationId: string;
+  locationCode: string;
+  onHand: number;
+  reserved: number;
+  available: number;
+};
+
+export type Movement = {
+  variantId: string;
+  locationId: string;
+  reason: 'INITIAL' | 'ADJUSTMENT';
+  delta: number;
+  operationKey: string;
+};
+
 export type PriceVersion = {
   id: string;
   amountFils: number;
@@ -459,6 +484,37 @@ export const staffApi = {
       `/sales/orders/${encodeURIComponent(reference)}/${step}`,
       {},
     ),
+  images: (productId: string, signal?: AbortSignal) =>
+    call<{ items: ImageRow[] }>(
+      'GET',
+      `/catalog/products/${encodeURIComponent(productId)}/images`,
+      undefined,
+      signal,
+    ),
+  uploadImage: (productId: string, data: string, variantId: string | null) =>
+    call<ImageRow>(
+      'POST',
+      `/catalog/products/${encodeURIComponent(productId)}/images`,
+      { data, variantId },
+    ),
+  locations: async (signal?: AbortSignal): Promise<StockLocation[]> => {
+    const res = await call<{
+      items: { status: string; locations: StockLocation[] }[];
+    }>('GET', '/warehouses', undefined, signal);
+    return res.items
+      .filter((w) => w.status === 'ACTIVE')
+      .flatMap((w) => w.locations)
+      .filter((l) => l.status === 'ACTIVE');
+  },
+  balances: (variantId: string, signal?: AbortSignal) =>
+    call<{ items: Balance[] }>(
+      'GET',
+      `/inventory?variantId=${encodeURIComponent(variantId)}`,
+      undefined,
+      signal,
+    ),
+  moveStock: (movement: Movement) =>
+    call<unknown>('POST', '/inventory/movements', movement),
   prices: (variantId: string, signal?: AbortSignal) =>
     call<{ items: PriceVersion[] }>(
       'GET',

@@ -1849,3 +1849,303 @@ describe('Delete a product from the list', () => {
     ).toBeVisible();
   });
 });
+
+describe('Create a whole product and manage photos and stock', () => {
+  type State = {
+    failImage: number;
+    failStock: number;
+    deny: boolean;
+    noStore: boolean;
+    stock: { items: unknown[] };
+  };
+  beforeEach(() => {
+    URL.createObjectURL = () => 'blob:preview';
+    URL.revokeObjectURL = () => undefined;
+  });
+  const NEW = { ...PRODUCT, id: 'p9', slug: 'new-tea', nameEn: 'New tea' };
+  const NEWV = {
+    ...VARIANT,
+    id: 'v9',
+    productId: 'p9',
+    sku: 'NEW-1',
+    attributes: {},
+  };
+
+  function routes(state: State) {
+    return (url: URL, method: string) => {
+      const path = url.pathname.replace('/api/staff', '');
+      if (path === '/auth/session') {
+        return { body: { mfaFresh: true } };
+      }
+      if (path === '/catalog/categories') {
+        return { body: { items: [CATEGORY] } };
+      }
+      if (path === '/catalog/products' && method === 'GET') {
+        return { body: { items: [PRODUCT], total: 1 } };
+      }
+      if (path === '/catalog/products' && method === 'POST') {
+        return { status: 201, body: NEW };
+      }
+      if (path === '/catalog/products/p9/variants') {
+        return { status: 201, body: NEWV };
+      }
+      if (path === '/catalog/products/p9' && method === 'GET') {
+        return { body: { ...NEW, variants: [NEWV] } };
+      }
+      if (path === '/catalog/products/p1' && method === 'GET') {
+        return { body: { ...PRODUCT, variants: [VARIANT] } };
+      }
+      if (path === '/warehouses') {
+        return {
+          body: {
+            items: [
+              {
+                status: 'ACTIVE',
+                locations: [{ id: 'l1', code: 'A1', status: 'ACTIVE' }],
+              },
+            ],
+          },
+        };
+      }
+      if (path === '/inventory/movements') {
+        if (state.deny) {
+          return { status: 403, body: { error: 'forbidden' } };
+        }
+        if (state.failStock > 0) {
+          state.failStock -= 1;
+          return { status: 500, body: { error: 'boom' } };
+        }
+        return { status: 201, body: {} };
+      }
+      if (path === '/inventory') {
+        return { body: state.stock };
+      }
+      if (path.endsWith('/images') && method === 'POST') {
+        if (state.noStore) {
+          return { status: 503, body: { error: 'images_unavailable' } };
+        }
+        if (state.failImage > 0) {
+          state.failImage -= 1;
+          return { status: 500, body: { error: 'boom' } };
+        }
+        return { status: 201, body: {} };
+      }
+      if (path.endsWith('/images')) {
+        return {
+          body: {
+            items: [
+              { id: 'i1', variantId: null, position: 0, scanStatus: 'CLEAN' },
+            ],
+          },
+        };
+      }
+      if (path.endsWith('/prices') && method === 'GET') {
+        return { body: { items: [] } };
+      }
+      if (path.endsWith('/prices')) {
+        return { status: 201, body: {} };
+      }
+      return undefined;
+    };
+  }
+  const fresh = (): State => ({
+    failImage: 0,
+    failStock: 0,
+    deny: false,
+    noStore: false,
+    stock: { items: [] },
+  });
+  const png = () => new File(['abc'], 'a.png', { type: 'image/png' });
+
+  async function fill(image = true) {
+    render(<StaffApp />);
+    fireEvent.click(await screen.findByRole('button', { name: 'New product' }));
+    await screen.findByRole('form', { name: 'Product' });
+    fireEvent.change(screen.getByLabelText('Category'), {
+      target: { value: 'c1' },
+    });
+    for (const [label, value] of [
+      ['Slug', 'new-tea'],
+      ['Name (English)', 'New tea'],
+      ['Name (Arabic)', 'شاي'],
+      ['SKU', 'new-1'],
+      ['Price (KWD)', '2.500'],
+      ['Starting quantity', '7'],
+    ] as const) {
+      fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    }
+    if (image) {
+      fireEvent.change(screen.getByLabelText(/Photo \(PNG/), {
+        target: { files: [png()] },
+      });
+    }
+  }
+  const save = () =>
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  const posts = (calls: {
+    requests: { method: string; path: string; body: unknown }[];
+  }) => calls.requests.filter((r) => r.method === 'POST').map((r) => r.path);
+
+  it('saves product, item, quantity, photo and price with one click and the price comes last', async () => {
+    const calls = mockApi(routes(fresh()));
+    await fill();
+    save();
+    await screen.findByRole('heading', { name: 'New tea' });
+    expect(posts(calls)).toEqual([
+      '/api/staff/catalog/products',
+      '/api/staff/catalog/products/p9/variants',
+      '/api/staff/inventory/movements',
+      '/api/staff/catalog/products/p9/images',
+      '/api/staff/variants/v9/prices',
+    ]);
+    const move = calls.requests.find((r) => r.path.endsWith('/movements'));
+    expect(move?.body).toMatchObject({
+      variantId: 'v9',
+      locationId: 'l1',
+      reason: 'INITIAL',
+      delta: 7,
+      operationKey: 'initial-v9',
+    });
+    const price = calls.requests.find((r) => r.path.endsWith('/v9/prices'));
+    expect(price?.body).toEqual({ amountFils: 2500 });
+  });
+
+  it('stops before the price when the photo fails, then continues without repeating earlier steps', async () => {
+    const state = fresh();
+    state.failImage = 1;
+    const calls = mockApi(routes(state));
+    await fill();
+    save();
+    expect(await screen.findByText(/not in the store yet/)).toHaveTextContent(
+      'continue from: photo',
+    );
+    expect(posts(calls)).not.toContain('/api/staff/variants/v9/prices');
+    save();
+    await screen.findByRole('heading', { name: 'New tea' });
+    const sent = posts(calls);
+    expect(
+      sent.filter((p) => p === '/api/staff/catalog/products'),
+    ).toHaveLength(1);
+    expect(sent.filter((p) => p.endsWith('/variants'))).toHaveLength(1);
+    expect(sent.filter((p) => p.endsWith('/movements'))).toHaveLength(1);
+    expect(sent.filter((p) => p.endsWith('/images'))).toHaveLength(2);
+    expect(sent[sent.length - 1]).toBe('/api/staff/variants/v9/prices');
+  });
+
+  it('repeats the quantity with the same operation key after a failure', async () => {
+    const state = fresh();
+    state.failStock = 1;
+    const calls = mockApi(routes(state));
+    await fill(false);
+    save();
+    expect(await screen.findByText(/not in the store yet/)).toHaveTextContent(
+      'continue from: quantity',
+    );
+    save();
+    await screen.findByRole('heading', { name: 'New tea' });
+    const keys = calls.requests
+      .filter((r) => r.path.endsWith('/movements'))
+      .map((r) => (r.body as { operationKey: string }).operationKey);
+    expect(keys).toEqual(['initial-v9', 'initial-v9']);
+  });
+
+  it('explains a missing location grant at the quantity step', async () => {
+    const state = fresh();
+    state.deny = true;
+    mockApi(routes(state));
+    await fill(false);
+    save();
+    expect(
+      await screen.findByText(/no access to this stock location/),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByText(/continue from: quantity/),
+    ).toBeInTheDocument();
+  });
+
+  it('says photo storage is not set up and keeps the product out of the store', async () => {
+    const state = fresh();
+    state.noStore = true;
+    const calls = mockApi(routes(state));
+    await fill();
+    save();
+    expect(
+      await screen.findByText(/Photo storage is not set up/),
+    ).toBeInTheDocument();
+    expect(await screen.findByText(/continue from: photo/)).toBeInTheDocument();
+    expect(posts(calls)).not.toContain('/api/staff/variants/v9/prices');
+  });
+
+  it('refuses a bad price and a wrong file type without calling the server', async () => {
+    const calls = mockApi(routes(fresh()));
+    await fill(false);
+    fireEvent.change(screen.getByLabelText('Price (KWD)'), {
+      target: { value: 'abc' },
+    });
+    save();
+    expect(await screen.findByText(/Enter a price in KWD/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/Photo \(PNG/), {
+      target: {
+        files: [new File(['x'], 'a.gif', { type: 'image/gif' })],
+      },
+    });
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Choose a PNG or JPEG file.',
+    );
+    expect(posts(calls)).toEqual([]);
+  });
+
+  it('uploads a photo for an existing product', async () => {
+    const calls = mockApi(routes(fresh()));
+    render(<StaffApp />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Open Tea' }));
+    const form = await screen.findByRole('form', { name: 'Upload a photo' });
+    expect(await screen.findByText('Photo 1: Ready')).toBeInTheDocument();
+    fireEvent.change(within(form).getByLabelText(/Photo \(PNG/), {
+      target: { files: [png()] },
+    });
+    fireEvent.click(within(form).getByRole('button', { name: 'Upload photo' }));
+    await screen.findByText('Photo uploaded.');
+    const sent = calls.requests.find(
+      (r) => r.path.endsWith('/p1/images') && r.method === 'POST',
+    );
+    expect(sent?.body).toMatchObject({ variantId: null });
+  });
+
+  it('changes the stock and keeps the same key when the same change is repeated', async () => {
+    const state = fresh();
+    state.failStock = 1;
+    const calls = mockApi(routes(state));
+    render(<StaffApp />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Open Tea' }));
+    const form = await screen.findByRole('form', { name: 'Stock for TEA-1' });
+    fireEvent.change(within(form).getByLabelText('Change by (+ or -)'), {
+      target: { value: '-3' },
+    });
+    fireEvent.click(within(form).getByRole('button', { name: 'Save stock' }));
+    await screen.findByRole('alert').catch(() => null);
+    await waitFor(() =>
+      expect(
+        calls.requests.filter((r) => r.path.endsWith('/movements')),
+      ).toHaveLength(1),
+    );
+    fireEvent.click(within(form).getByRole('button', { name: 'Save stock' }));
+    await screen.findByText('Stock saved.');
+    const moves = calls.requests
+      .filter((r) => r.path.endsWith('/movements'))
+      .map(
+        (r) =>
+          r.body as { operationKey: string; delta: number; reason: string },
+      );
+    expect(moves).toHaveLength(2);
+    expect(moves[0]?.operationKey).toBe(moves[1]?.operationKey);
+    expect(moves[1]).toMatchObject({ delta: -3, reason: 'ADJUSTMENT' });
+    fireEvent.change(within(form).getByLabelText('Change by (+ or -)'), {
+      target: { value: '0' },
+    });
+    fireEvent.click(within(form).getByRole('button', { name: 'Save stock' }));
+    expect(
+      await screen.findByText(/whole number that is not zero/),
+    ).toBeInTheDocument();
+  });
+});

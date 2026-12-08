@@ -42,14 +42,13 @@ test('a staff save shows on the storefront with no refresh or build', async ({
   await staff.getByLabel('Slug').fill(slug);
   await staff.getByLabel('Name (English)').fill(first);
   await staff.getByLabel('Name (Arabic)').fill(first);
+  await staff.getByLabel('SKU').fill(`E2E-${id.toUpperCase()}`);
+  await staff.getByLabel('Price (KWD)').fill('1.250');
   await staff.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(staff.getByRole('heading', { name: first })).toBeVisible();
-
-  await staff.getByLabel('SKU').fill(`E2E-${id.toUpperCase()}`);
-  await staff.getByRole('button', { name: 'Add item' }).click();
-  await expect(staff.getByText(`E2E-${id.toUpperCase()}`)).toBeVisible();
-  await staff.getByLabel('New price (KWD)').fill('1.250');
-  await staff.getByRole('button', { name: 'Save price' }).click();
+  await expect(
+    staff.getByText(`E2E-${id.toUpperCase()}`, { exact: true }),
+  ).toBeVisible();
   await expect(staff.getByText(/Price: .*1\.250/)).toBeVisible();
 
   await shop.goto(`/p/${slug}`);
@@ -94,12 +93,25 @@ test('an unused product is removed for good', async ({ browser, request }) => {
   const staff = await (await browser.newContext()).newPage();
   await signIn(staff);
   const slug = `e2e-gone-${Math.random().toString(36).slice(2, 8)}`;
-  await staff.getByRole('button', { name: 'New product' }).click();
-  await staff.getByLabel('Category').selectOption({ index: 1 });
-  await staff.getByLabel('Slug').fill(slug);
-  await staff.getByLabel('Name (English)').fill('Gone soon');
-  await staff.getByLabel('Name (Arabic)').fill('Gone soon');
-  await staff.getByRole('button', { name: 'Save', exact: true }).click();
+  await staff.evaluate(async (target) => {
+    const headers = { 'Content-Type': 'application/json' };
+    const categories = (await (
+      await fetch('/api/staff/catalog/categories')
+    ).json()) as { items: { id: string }[] };
+    await fetch('/api/staff/catalog/products', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        categoryId: categories.items[0]?.id,
+        slug: target,
+        nameAr: 'Gone soon',
+        nameEn: 'Gone soon',
+      }),
+    });
+  }, slug);
+  await staff.getByRole('textbox', { name: 'Search' }).fill(slug);
+  await staff.getByRole('button', { name: 'Search' }).click();
+  await staff.getByRole('button', { name: 'Open Gone soon' }).click();
   await expect(staff.getByRole('heading', { name: 'Gone soon' })).toBeVisible();
   await staff.getByRole('button', { name: 'Delete product' }).click();
   await staff.getByRole('button', { name: 'Confirm delete' }).click();

@@ -52,6 +52,9 @@ export function messageFor(error: unknown, t: Translate): string {
   if (error.status === 403) {
     return t('err.forbidden');
   }
+  if (error.status === 503 && error.code === 'images_unavailable') {
+    return t('err.imagesUnavailable');
+  }
   if (error.status === 429) {
     return t('err.tooMany');
   }

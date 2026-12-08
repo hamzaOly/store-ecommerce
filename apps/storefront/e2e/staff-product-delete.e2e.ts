@@ -95,13 +95,13 @@ test('the owner deletes a product from the list and restores it from the Deleted
   await page.getByLabel('Slug').fill(slug);
   await page.getByLabel('Name (English)').fill(name);
   await page.getByLabel('Name (Arabic)').fill(name);
+  await page.getByLabel('SKU').fill(`DEL-${id.toUpperCase()}`);
+  await page.getByLabel('Price (KWD)').fill('1.250');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('heading', { name })).toBeVisible();
-  await page.getByLabel('SKU').fill(`DEL-${id.toUpperCase()}`);
-  await page.getByRole('button', { name: 'Add item' }).click();
-  await expect(page.getByText(`DEL-${id.toUpperCase()}`)).toBeVisible();
-  await page.getByLabel('New price (KWD)').fill('1.250');
-  await page.getByRole('button', { name: 'Save price' }).click();
+  await expect(
+    page.getByText(`DEL-${id.toUpperCase()}`, { exact: true }),
+  ).toBeVisible();
   await expect(page.getByText(/Price: .*1\.250/)).toBeVisible();
   expect((await request.get(`/api/catalog/products/${slug}`)).status()).toBe(
     200,
