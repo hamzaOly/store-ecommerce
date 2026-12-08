@@ -530,6 +530,7 @@ export class CatalogAdminService {
       if (current.length === 0) {
         throw notFound();
       }
+      await this.requireNoOpenWork(tx, id);
       await tx.$executeRaw`SAVEPOINT erase_try`;
       try {
         await tx.$executeRaw`DELETE FROM app.product_variants WHERE product_id = ${id}::uuid`;
