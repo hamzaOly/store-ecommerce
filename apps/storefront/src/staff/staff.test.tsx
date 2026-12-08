@@ -1855,6 +1855,7 @@ describe('Create a whole product and manage photos and stock', () => {
     failImage: number;
     failStock: number;
     deny: boolean;
+    stepUp: boolean;
     noStore: boolean;
     stock: { items: unknown[] };
   };
@@ -1943,6 +1944,9 @@ describe('Create a whole product and manage photos and stock', () => {
         return { body: { items: [] } };
       }
       if (path.endsWith('/prices')) {
+        if (state.stepUp) {
+          return { status: 403, body: { error: 'step_up_required' } };
+        }
         return { status: 201, body: {} };
       }
       return undefined;
@@ -1952,6 +1956,7 @@ describe('Create a whole product and manage photos and stock', () => {
     failImage: 0,
     failStock: 0,
     deny: false,
+    stepUp: false,
     noStore: false,
     stock: { items: [] },
   });
@@ -2010,43 +2015,49 @@ describe('Create a whole product and manage photos and stock', () => {
     expect(price?.body).toEqual({ amountFils: 2500 });
   });
 
-  it('stops before the price when the photo fails, then continues without repeating earlier steps', async () => {
+  it('opens the unfinished product when the photo fails and keeps the price for last', async () => {
     const state = fresh();
     state.failImage = 1;
     const calls = mockApi(routes(state));
     await fill();
     save();
-    expect(await screen.findByText(/not in the store yet/)).toHaveTextContent(
-      'continue from: photo',
-    );
+    expect(
+      await screen.findByText(/the photo step did not finish/),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'New tea' }),
+    ).toBeInTheDocument();
+    const panel = await screen.findByRole('region', {
+      name: 'Not finished: this product is not in the store yet',
+    });
+    expect(panel).toHaveTextContent('Item NEW-1 has no price');
+    expect(panel).toHaveTextContent('Item NEW-1 has no stock');
     expect(posts(calls)).not.toContain('/api/staff/variants/v9/prices');
-    save();
-    await screen.findByRole('heading', { name: 'New tea' });
     const sent = posts(calls);
     expect(
       sent.filter((p) => p === '/api/staff/catalog/products'),
     ).toHaveLength(1);
     expect(sent.filter((p) => p.endsWith('/variants'))).toHaveLength(1);
     expect(sent.filter((p) => p.endsWith('/movements'))).toHaveLength(1);
-    expect(sent.filter((p) => p.endsWith('/images'))).toHaveLength(2);
-    expect(sent[sent.length - 1]).toBe('/api/staff/variants/v9/prices');
+    expect(sent.filter((p) => p.endsWith('/images'))).toHaveLength(1);
   });
 
-  it('repeats the quantity with the same operation key after a failure', async () => {
+  it('opens the unfinished product when the quantity fails and does not create a second product', async () => {
     const state = fresh();
     state.failStock = 1;
     const calls = mockApi(routes(state));
     await fill(false);
     save();
-    expect(await screen.findByText(/not in the store yet/)).toHaveTextContent(
-      'continue from: quantity',
-    );
-    save();
-    await screen.findByRole('heading', { name: 'New tea' });
-    const keys = calls.requests
-      .filter((r) => r.path.endsWith('/movements'))
-      .map((r) => (r.body as { operationKey: string }).operationKey);
-    expect(keys).toEqual(['initial-v9', 'initial-v9']);
+    expect(
+      await screen.findByText(/the quantity step did not finish/),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'New tea' }),
+    ).toBeInTheDocument();
+    expect(
+      posts(calls).filter((p) => p === '/api/staff/catalog/products'),
+    ).toHaveLength(1);
+    expect(posts(calls)).not.toContain('/api/staff/variants/v9/prices');
   });
 
   it('explains a missing location grant at the quantity step', async () => {
@@ -2059,7 +2070,7 @@ describe('Create a whole product and manage photos and stock', () => {
       await screen.findByText(/no access to this stock location/),
     ).toBeInTheDocument();
     expect(
-      await screen.findByText(/continue from: quantity/),
+      await screen.findByText(/the quantity step did not finish/),
     ).toBeInTheDocument();
   });
 
@@ -2072,8 +2083,110 @@ describe('Create a whole product and manage photos and stock', () => {
     expect(
       await screen.findByText(/Photo storage is not set up/),
     ).toBeInTheDocument();
-    expect(await screen.findByText(/continue from: photo/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/the photo step did not finish/),
+    ).toBeInTheDocument();
     expect(posts(calls)).not.toContain('/api/staff/variants/v9/prices');
+  });
+
+  it('opens the unfinished product when the step-up code is cancelled', async () => {
+    const state = fresh();
+    state.stepUp = true;
+    const calls = mockApi(routes(state));
+    await fill(false);
+    save();
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+    expect(
+      await screen.findByText(/the price step did not finish/),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByText(/confirmation code was not entered/),
+    ).toBeInTheDocument();
+    expect(
+      posts(calls).filter((p) => p === '/api/staff/catalog/products'),
+    ).toHaveLength(1);
+  });
+
+  it('shows nothing missing for a finished product', async () => {
+    const state = fresh();
+    const base = routes(state);
+    mockApi((url, method) => {
+      const path = url.pathname.replace('/api/staff', '');
+      if (path === '/variants/v1/prices' && method === 'GET') {
+        return {
+          body: {
+            items: [
+              { id: 'x', amountFils: 1000, validFrom: 'now', current: true },
+            ],
+          },
+        };
+      }
+      if (path === '/inventory') {
+        return {
+          body: {
+            items: [
+              {
+                locationId: 'l1',
+                locationCode: 'A1',
+                onHand: 5,
+                reserved: 0,
+                available: 5,
+              },
+            ],
+          },
+        };
+      }
+      return base(url, method);
+    });
+    render(<StaffApp />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Open Tea' }));
+    await screen.findByText('Photo 1: Ready');
+    await screen.findByText(/On hand 5/);
+    expect(screen.queryByRole('region', { name: /Not finished/ })).toBeNull();
+  });
+
+  it('lists what a product lacks and explains dropshipping, with a way to change the mode', async () => {
+    const state = fresh();
+    const base = routes(state);
+    const calls = mockApi((url, method) => {
+      const path = url.pathname.replace('/api/staff', '');
+      if (path === '/catalog/products/p1' && method === 'GET') {
+        return {
+          body: {
+            ...PRODUCT,
+            variants: [{ ...VARIANT, fulfillmentMode: 'DROPSHIPPING' }],
+          },
+        };
+      }
+      if (path === '/catalog/variants/v1' && method === 'PATCH') {
+        return { body: VARIANT };
+      }
+      if (path === '/catalog/products/p1/images' && method === 'GET') {
+        return { body: { items: [] } };
+      }
+      return base(url, method);
+    });
+    render(<StaffApp />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Open Tea' }));
+    const panel = await screen.findByRole('region', { name: /Not finished/ });
+    expect(panel).toHaveTextContent('Item TEA-1 has no price');
+    expect(panel).not.toHaveTextContent('no stock');
+    expect(panel).toHaveTextContent('The product has no photo');
+    expect(
+      await screen.findByText(
+        /holds no stock and sells only with a supplier offer/,
+      ),
+    ).toBeInTheDocument();
+    const form = screen.getByRole('form', { name: 'Mode for TEA-1' });
+    fireEvent.change(within(form).getByLabelText('Fulfillment'), {
+      target: { value: 'WAREHOUSE' },
+    });
+    fireEvent.click(within(form).getByRole('button', { name: 'Save mode' }));
+    await screen.findByText('Mode saved.');
+    const patch = calls.requests.find(
+      (r) => r.method === 'PATCH' && r.path.endsWith('/variants/v1'),
+    );
+    expect(patch?.body).toMatchObject({ fulfillmentMode: 'WAREHOUSE' });
   });
 
   it('refuses a bad price and a wrong file type without calling the server', async () => {

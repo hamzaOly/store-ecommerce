@@ -17,6 +17,7 @@ export function CatalogScreen() {
   const [selected, setSelected] = useState<string | null | undefined>(
     undefined,
   );
+  const [carried, setCarried] = useState<string | null>(null);
   const [q, setQ] = useState('');
   const [status, setStatus] = useState('');
   const [offset, setOffset] = useState(0);
@@ -60,8 +61,13 @@ export function CatalogScreen() {
         categories={
           categories.state.status === 'ready' ? categories.state.data.items : []
         }
-        onOpen={setSelected}
+        initialNotice={carried}
+        onOpen={(opened, message) => {
+          setCarried(message ?? null);
+          setSelected(opened);
+        }}
         onBack={() => {
+          setCarried(null);
           setSelected(undefined);
           list.reload();
         }}

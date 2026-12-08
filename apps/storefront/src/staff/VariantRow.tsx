@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { field } from './form';
-import { staffApi, type Variant } from './api';
+import { staffApi, type Mode, type Variant } from './api';
 import { parseAttributes, showAttributes } from './attributes';
 import { useLabel } from './i18n/labels';
 import { useStaffLocale } from './i18n/locale';
@@ -9,6 +9,8 @@ import { parseKwd } from './money';
 import { useGuarded } from './useGuarded';
 import { StockLine } from './StockLine';
 import { useStaffLoad } from './useStaffLoad';
+
+const MODES: Mode[] = ['HYBRID', 'WAREHOUSE', 'DROPSHIPPING'];
 
 export function VariantRow({
   variant,
@@ -47,6 +49,16 @@ export function VariantRow({
       form.reset();
       prices.reload();
       onNotice(t('variant.priceSaved'));
+    });
+  }
+
+  function saveMode(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const mode = field(new FormData(event.currentTarget), 'mode') as Mode;
+    void guarded.run(async () => {
+      await staffApi.setMode(variant.id, variant.updatedAt, mode);
+      onChanged();
+      onNotice(t('variant.modeSaved'));
     });
   }
 
@@ -113,6 +125,23 @@ export function VariantRow({
           <input name="price" inputMode="decimal" maxLength={10} />
         </label>
         <button type="submit">{t('variant.savePrice')}</button>
+      </form>
+      <form
+        key={`mode-${variant.updatedAt}`}
+        aria-label={t('variant.modeForm', { sku: variant.sku })}
+        onSubmit={saveMode}
+      >
+        <label>
+          {t('editor.fulfillment')}
+          <select name="mode" defaultValue={variant.fulfillmentMode}>
+            {MODES.map((mode) => (
+              <option key={mode} value={mode}>
+                {label(mode)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button type="submit">{t('variant.saveMode')}</button>
       </form>
       <StockLine variant={variant} onNotice={onNotice} />
       <form

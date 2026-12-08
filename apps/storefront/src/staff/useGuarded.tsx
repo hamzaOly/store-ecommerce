@@ -4,7 +4,10 @@ import { useStaffLocale } from './i18n/locale';
 import { STAFF_MESSAGES, type StaffKey } from './i18n/messages';
 import { StepUp } from './StepUp';
 
-export function useGuarded(onError: (message: string) => void): {
+export function useGuarded(
+  onError: (message: string) => void,
+  onCancel?: () => void,
+): {
   run: (action: () => Promise<unknown>, vars?: Vars) => Promise<void>;
   prompt: ReactNode;
 } {
@@ -35,7 +38,10 @@ export function useGuarded(onError: (message: string) => void): {
   const prompt =
     pending === null ? null : (
       <StepUp
-        onCancel={() => setPending(null)}
+        onCancel={() => {
+          setPending(null);
+          onCancel?.();
+        }}
         onDone={() => {
           const { action, vars } = pending;
           setPending(null);

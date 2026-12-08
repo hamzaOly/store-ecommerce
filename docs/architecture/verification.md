@@ -6707,3 +6707,23 @@ Branch `staff/error-messages`, cut from `main` at `18fdd15`. Requested by the ow
 | oxlint, `tsc`, Prettier | clean |
 
 `store_dev` was not touched by this change.
+
+
+## Finish an unfinished product from its own screen — 2026-12-08
+
+Branch `staff/finish-unfinished`, cut from `main` at `e381345`. Requested by the owner after two half-saved products and a handbag set to DROPSHIPPING that showed "unavailable".
+
+- **Failure opens the product:** when a step fails after the product exists (or the step-up code is cancelled), the editor opens that product with a message naming the step and the reason, instead of staying on New product. A second product is no longer created by a retry.
+- **Unfinished panel:** an ACTIVE product shows what is missing, computed from data: an item, a current price per item, stock for items that are not DROPSHIPPING, and a photo that is not rejected. It refreshes after every save and disappears when nothing is missing.
+- **DROPSHIPPING:** the stock line explains that the item holds no stock and sells only with a supplier offer; each item has a "Save mode" form (the existing PATCH with `fulfillmentMode`).
+- **Removed:** the "press Save to continue from" message and its state.
+- **Adopted by Claude, pending owner review:** the half-saved product is never deleted automatically; the panel is shown on every ACTIVE product, including ones created before this change.
+
+| Check | Result |
+|---|---|
+| Storefront unit tests | 186 passed (4 rewritten, 3 new: step-up cancel opens the product, nothing shown for a finished product, missing parts listed with the DROPSHIPPING note and the mode change) |
+| Mutations: failure does not open, panel hidden, price ignored, dropship exemption removed, mode not sent, cancel not wired, note removed, photo ignored, stock ignored | 9 of 9 caught |
+| Playwright full gate | 41 passed, 2 skipped, 1 failed: the throttled-phone performance test (LCP over 2500 ms under load, load average 8 to 13); alone on a fresh stack it passed (LCP 2188 ms, close to the limit), so it is recorded as a recurring flake and not changed here |
+| oxlint, `tsc`, Prettier | clean |
+
+`store_dev` was not touched by this change.
