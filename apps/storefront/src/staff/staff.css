@@ -165,6 +165,15 @@ button[type='submit']:hover:not(:disabled) {
   background: var(--color-reef-700);
 }
 
+button.danger {
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+
+button.danger:hover:not(:disabled) {
+  background: var(--color-muted);
+}
+
 button.ghost {
   border-color: transparent;
   background: transparent;

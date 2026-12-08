@@ -1617,3 +1617,217 @@ describe('Late payments to return', () => {
     ).toBeDisabled();
   });
 });
+
+describe('Delete a product from the list', () => {
+  const GONE = {
+    ...PRODUCT,
+    id: 'p2',
+    slug: 'old',
+    nameEn: 'Old',
+    status: 'ARCHIVED',
+  };
+  type State = {
+    items: (typeof PRODUCT)[];
+    archive: { status?: number; body: unknown };
+    stepUp: boolean;
+  };
+
+  function routes(state: State, permissions?: string[]) {
+    return (url: URL, method: string) => {
+      const path = url.pathname.replace('/api/staff', '');
+      if (path === '/auth/session') {
+        return {
+          body: {
+            mfaFresh: true,
+            ...(permissions === undefined ? {} : { permissions }),
+          },
+        };
+      }
+      if (path === '/catalog/categories') {
+        return { body: { items: [CATEGORY] } };
+      }
+      if (path === '/catalog/products' && method === 'GET') {
+        const wanted = url.searchParams.get('status');
+        const items = state.items.filter(
+          (i) => wanted === null || i.status === wanted,
+        );
+        return { body: { items, total: items.length } };
+      }
+      if (path === '/catalog/products/p1/archive' && method === 'POST') {
+        if (state.stepUp) {
+          return { status: 403, body: { error: 'step_up_required' } };
+        }
+        if (state.archive.status === undefined) {
+          state.items = state.items.map((i) =>
+            i.id === 'p1' ? { ...i, status: 'ARCHIVED' } : i,
+          );
+        }
+        return state.archive;
+      }
+      if (path === '/auth/step-up') {
+        state.stepUp = false;
+        return { body: { mfaFresh: true } };
+      }
+      return undefined;
+    };
+  }
+  const fresh = (): State => ({
+    items: [PRODUCT, GONE],
+    archive: { body: { ...PRODUCT, status: 'ARCHIVED' } },
+    stepUp: false,
+  });
+
+  it('puts a Delete button on active rows only and calls the other status Deleted', async () => {
+    mockApi(routes(fresh()));
+    render(<StaffApp />);
+    expect(
+      await screen.findByRole('button', { name: 'Delete Tea' }),
+    ).toHaveClass('danger');
+    expect(
+      screen.queryByRole('button', { name: 'Delete Old' }),
+    ).not.toBeInTheDocument();
+    const old = screen.getByText('Old').closest('tr');
+    expect(old).not.toBeNull();
+    expect(within(old as HTMLElement).getByText('Deleted')).toBeVisible();
+    expect(
+      within(screen.getByLabelText('Status')).getByRole('option', {
+        name: 'Deleted',
+      }),
+    ).toHaveValue('ARCHIVED');
+  });
+
+  it('asks with the product name and changes nothing on No', async () => {
+    const calls = mockApi(routes(fresh()));
+    render(<StaffApp />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete Tea' }));
+    expect(
+      screen.getByText('Are you sure? Delete "Tea" from the store'),
+    ).toBeInTheDocument();
+    expect(calls.requests.some((r) => r.method !== 'GET')).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByText(/Are you sure/)).not.toBeInTheDocument();
+    expect(calls.requests.some((r) => r.method !== 'GET')).toBe(false);
+  });
+
+  it('archives on Yes, never erases, and reloads the list', async () => {
+    const state = fresh();
+    const calls = mockApi(routes(state));
+    render(<StaffApp />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete Tea' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, continue' }));
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      '"Tea" was deleted. Choose Deleted in the status filter to restore it.',
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: 'Delete Tea' }),
+      ).not.toBeInTheDocument(),
+    );
+    const writes = calls.requests.filter((r) => r.method !== 'GET');
+    expect(writes.map((r) => `${r.method} ${r.path}`)).toEqual([
+      'POST /api/staff/catalog/products/p1/archive',
+    ]);
+    expect(writes[0]?.body).toEqual({});
+    expect(calls.requests.some((r) => r.method === 'DELETE')).toBe(false);
+  });
+
+  it('explains why a product with an open order or a reservation stays', async () => {
+    for (const [reason, text] of [
+      ['has_open_order', 'This product is in an open order'],
+      ['has_open_reservation', 'This product has a stock reservation'],
+    ] as const) {
+      const state = fresh();
+      state.archive = { status: 409, body: { error: 'conflict', reason } };
+      mockApi(routes(state));
+      render(<StaffApp />);
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Delete Tea' }),
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Yes, continue' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent(text);
+      expect(screen.getByRole('button', { name: 'Delete Tea' })).toBeVisible();
+      cleanup();
+    }
+  });
+
+  it('asks for a fresh code, then repeats the delete', async () => {
+    const state = fresh();
+    state.stepUp = true;
+    const calls = mockApi(routes(state));
+    render(<StaffApp />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete Tea' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, continue' }));
+    fireEvent.change(await screen.findByLabelText('Authenticator code'), {
+      target: { value: '654321' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    await waitFor(() =>
+      expect(
+        calls.requests.filter(
+          (r) => r.method === 'POST' && r.path.endsWith('/archive'),
+        ),
+      ).toHaveLength(2),
+    );
+  });
+
+  it('lists the deleted products through the status filter', async () => {
+    const calls = mockApi(routes(fresh()));
+    render(<StaffApp />);
+    await screen.findByRole('button', { name: 'Delete Tea' });
+    fireEvent.change(screen.getByLabelText('Status'), {
+      target: { value: 'ARCHIVED' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    expect(await screen.findByText('Old')).toBeInTheDocument();
+    expect(screen.queryByText('Tea')).not.toBeInTheDocument();
+    expect(calls.requests.some((r) => r.path.includes('status=ARCHIVED'))).toBe(
+      true,
+    );
+    expect(
+      screen.queryByRole('button', { name: /^Delete / }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('shows the button and the texts in Arabic', async () => {
+    const state = fresh();
+    state.items = [{ ...PRODUCT, nameAr: 'شاي' }];
+    mockApi(routes(state));
+    render(
+      <StaffLocaleProvider start="ar">
+        <StaffApp />
+      </StaffLocaleProvider>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'حذف شاي' }));
+    expect(
+      screen.getByText('هل أنت متأكد؟ حذف «شاي» من المتجر'),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'نعم، تابع' }));
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'تم حذف «شاي». اختر «محذوف» في فلتر الحالة لاسترجاعه.',
+    );
+    expect(
+      within(screen.getByLabelText('الحالة')).getByRole('option', {
+        name: 'محذوف',
+      }),
+    ).toBeInTheDocument();
+    window.localStorage.removeItem('store.staff.locale');
+  });
+
+  it('shows no products screen and no Delete button without the catalog permission', async () => {
+    mockApi(routes(fresh(), ['orders:read_paid']));
+    render(<StaffApp />);
+    await screen.findByRole('navigation', { name: 'Sections' });
+    expect(
+      screen.queryByRole('button', { name: 'Catalog' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /^Delete / }),
+    ).not.toBeInTheDocument();
+    cleanup();
+    mockApi(routes(fresh(), ['catalog:edit']));
+    render(<StaffApp />);
+    expect(
+      await screen.findByRole('button', { name: 'Delete Tea' }),
+    ).toBeVisible();
+  });
+});

@@ -99,6 +99,36 @@ export class CatalogAdminService {
     return rows[0] ?? null;
   }
 
+  private async requireNoOpenWork(tx: Tx, id: string): Promise<void> {
+    const rows = await tx.$queryRaw<{ reserved: boolean; ordered: boolean }[]>`
+      SELECT
+        EXISTS (
+          SELECT 1 FROM app.stock_reservations r
+            JOIN app.inventory i ON i.id = r.inventory_id
+            JOIN app.product_variants v ON v.id = i.variant_id
+           WHERE v.product_id = ${id}::uuid
+             AND r.status IN ('ACTIVE', 'EXTENDED', 'EXPIRED_RECONCILIATION')
+        ) AS reserved,
+        EXISTS (
+          SELECT 1 FROM app.order_items oi
+            JOIN app.product_variants v ON v.id = oi.variant_id
+            JOIN app.order_versions ov ON ov.id = oi.version_id
+            JOIN app.orders o ON o.id = ov.order_id
+           WHERE v.product_id = ${id}::uuid
+             AND o.status = 'OPEN'
+             AND o.fulfillment_status <> 'DELIVERED'
+             AND ov.version_number = (
+               SELECT max(version_number) FROM app.order_versions WHERE order_id = o.id
+             )
+        ) AS ordered`;
+    if (rows[0].reserved) {
+      throw conflict('has_open_reservation');
+    }
+    if (rows[0].ordered) {
+      throw conflict('has_open_order');
+    }
+  }
+
   private async requireActiveCategory(tx: Tx, id: string): Promise<void> {
     const state = await this.categoryState(tx, id);
     if (state === null) {
@@ -362,6 +392,8 @@ export class CatalogAdminService {
       }
       if (status === 'ACTIVE') {
         await this.requireActiveCategory(tx, row.categoryId);
+      } else {
+        await this.requireNoOpenWork(tx, id);
       }
       const rows = await tx.$queryRaw<ProductView[]>(
         Prisma.sql`UPDATE app.products SET status = ${status}::app.catalog_status, updated_at = now()

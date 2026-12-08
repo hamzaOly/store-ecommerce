@@ -180,7 +180,7 @@ Rules:
 | Primary | `reef` fill, white 600 text, radius `md`, height 48 (44 min) | Add to cart (product page), Checkout, Send order, the main staff action |
 | Secondary | white, 1px `reef` border, `reef` text | Continue shopping, Edit |
 | Ghost | no border, `ink` text, `muted` on hover | Header actions, sign out |
-| Danger text | `coral` text, no fill | Remove from cart, destructive staff actions |
+| Danger text | `coral` text, no fill; on staff screens a 1 px `coral` border too (class `danger`), `muted` on hover (coral on `coral-50` measures 4.49 : 1 and fails axe) | Remove from cart, destructive staff actions such as Delete in the product list |
 
 States: hover darker (`reef-700`), pressed scale 0.98, focus 2px `reef` outline with 2px offset, disabled 40% opacity with no hover and `cursor: not-allowed`, busy shows a spinner and keeps width. These states are the same in both bundles.
 
