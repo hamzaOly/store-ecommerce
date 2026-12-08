@@ -8,13 +8,14 @@ import {
   type ProductFields,
 } from './api';
 import { parseAttributes } from './attributes';
-import { createWhole, type Progress, type Step } from './createWhole';
+import { createWhole, type Progress } from './createWhole';
 import { useLabel } from './i18n/labels';
 import { ImagePicker } from './ImagePicker';
 import { ImagesPanel } from './ImagesPanel';
 import { useStaffLocale } from './i18n/locale';
 import { parseKwd } from './money';
-import { useGuarded } from './useGuarded';
+import { Unfinished } from './Unfinished';
+import { messageFor, useGuarded } from './useGuarded';
 import { useStaffLoad } from './useStaffLoad';
 import { VariantRow } from './VariantRow';
 
@@ -34,12 +35,14 @@ function read(form: FormData, key: string): string {
 export function ProductEditor({
   id,
   categories,
+  initialNotice = null,
   onOpen,
   onBack,
 }: {
   id: string | null;
   categories: Category[];
-  onOpen: (id: string) => void;
+  initialNotice?: string | null;
+  onOpen: (id: string, notice?: string) => void;
   onBack: () => void;
 }) {
   const { t, locale } = useStaffLocale();
@@ -49,12 +52,28 @@ export function ProductEditor({
       id === null ? Promise.resolve(null) : staffApi.product(id, signal),
     `product:${id ?? 'new'}`,
   );
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(initialNotice);
+  const [tick, setTick] = useState(0);
   const [confirming, setConfirming] = useState(false);
   const [image, setImage] = useState<File | null>(null);
-  const [resume, setResume] = useState<Step | null>(null);
   const progress = useRef<Progress>({ step: null });
-  const guarded = useGuarded(setNotice);
+
+  function noticed(message: string) {
+    setNotice(message);
+    setTick((n) => n + 1);
+  }
+
+  function openUnfinished(reason: string) {
+    const created = progress.current.productId;
+    if (created !== undefined) {
+      const step = t(STEPS[progress.current.step ?? 'price']);
+      onOpen(created, t('editor.unfinished', { step, reason }));
+    }
+  }
+
+  const guarded = useGuarded(setNotice, () =>
+    openUnfinished(t('stepup.cancelled')),
+  );
 
   if (detail.state.status === 'loading') {
     return <output>{t('common.loading')}</output>;
@@ -121,16 +140,15 @@ export function ProductEditor({
       async () => {
         try {
           const created = await createWhole(whole, progress.current);
-          setResume(null);
           setNotice(t('editor.createdWhole'));
           onOpen(created);
         } catch (error) {
           const again =
             error instanceof StaffApiError && error.code === 'step_up_required';
-          if (!again && progress.current.productId !== undefined) {
-            setResume(progress.current.step);
+          if (again || progress.current.productId === undefined) {
+            throw error;
           }
-          throw error;
+          openUnfinished(messageFor(error, t, { sku: whole.sku }));
         }
       },
       { sku: whole.sku },
@@ -204,6 +222,7 @@ export function ProductEditor({
             : product.nameEn}
       </h2>
       {notice === null ? null : <output>{notice}</output>}
+      {product === null ? null : <Unfinished product={product} tick={tick} />}
       <form
         key={product?.updatedAt ?? 'new'}
         aria-label={t('editor.product')}
@@ -310,9 +329,6 @@ export function ProductEditor({
         ) : null}
         <button type="submit">{t('editor.save')}</button>
       </form>
-      {resume === null ? null : (
-        <output>{t('editor.resume', { step: t(STEPS[resume]) })}</output>
-      )}
       {guarded.prompt}
       {product === null ? null : (
         <>
@@ -345,14 +361,14 @@ export function ProductEditor({
                 key={variant.id}
                 variant={variant}
                 onChanged={detail.reload}
-                onNotice={setNotice}
+                onNotice={noticed}
               />
             ))}
           </ul>
           <ImagesPanel
             productId={product.id}
             variants={product.variants}
-            onNotice={setNotice}
+            onNotice={noticed}
           />
           <form aria-label={t('editor.addItemForm')} onSubmit={addVariant}>
             <label>

@@ -64,7 +64,7 @@ export function StockLine({
   }
 
   if (variant.fulfillmentMode === 'DROPSHIPPING') {
-    return null;
+    return <p>{t('stock.dropship')}</p>;
   }
   return (
     <>

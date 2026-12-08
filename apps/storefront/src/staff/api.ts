@@ -401,6 +401,11 @@ export const staffApi = {
       expectedUpdatedAt,
       attributes,
     }),
+  setMode: (id: string, expectedUpdatedAt: string, fulfillmentMode: Mode) =>
+    call<Variant>('PATCH', `/catalog/variants/${encodeURIComponent(id)}`, {
+      expectedUpdatedAt,
+      fulfillmentMode,
+    }),
   variantStatus: (id: string, action: 'archive' | 'restore') =>
     call<Variant>(
       'POST',

@@ -27,8 +27,19 @@ const en = {
   'editor.quantity': 'Starting quantity',
   'editor.quantityInvalid': 'Quantity must be a whole number.',
   'editor.createdWhole': 'Saved. The product is now in the store.',
-  'editor.resume':
-    'The product is saved but not in the store yet. Press Save to continue from: {step}.',
+  'editor.unfinished':
+    'The product is saved, but the {step} step did not finish. {reason} Finish it below; the product stays out of the store until then.',
+  'needs.title': 'Not finished: this product is not in the store yet',
+  'needs.item': 'Add an item below.',
+  'needs.price': 'Item {sku} has no price. Set its price on the item.',
+  'needs.stock':
+    'Item {sku} has no stock, so the store shows it as unavailable. Add a quantity on the item.',
+  'needs.image': 'The product has no photo. Add one under Photos.',
+  'stock.dropship':
+    'This item is dropshipping, so it holds no stock and sells only with a supplier offer. To sell from stock, change its mode above.',
+  'variant.modeForm': 'Mode for {sku}',
+  'variant.saveMode': 'Save mode',
+  'variant.modeSaved': 'Mode saved.',
   'editor.step.product': 'product',
   'editor.step.item': 'item',
   'editor.step.stock': 'quantity',
@@ -127,8 +138,19 @@ const ar: Record<keyof typeof en, string> = {
   'editor.quantity': 'الكمية الابتدائية',
   'editor.quantityInvalid': 'الكمية يجب أن تكون عدداً صحيحاً.',
   'editor.createdWhole': 'تم الحفظ. المنتج الآن في المتجر.',
-  'editor.resume':
-    'تم حفظ المنتج لكنه ليس في المتجر بعد. اضغط حفظ للمتابعة من: {step}.',
+  'editor.unfinished':
+    'تم حفظ المنتج لكن خطوة {step} لم تكتمل. {reason} أكملها من هنا؛ يبقى المنتج خارج المتجر حتى ذلك الحين.',
+  'needs.title': 'غير مكتمل: هذا المنتج ليس في المتجر بعد',
+  'needs.item': 'أضف صنفاً من الأسفل.',
+  'needs.price': 'الصنف {sku} بلا سعر. حدّد سعره من الصنف.',
+  'needs.stock':
+    'الصنف {sku} بلا مخزون، لذلك يعرضه المتجر غير متوفر. أضف كمية من الصنف.',
+  'needs.image': 'المنتج بلا صورة. أضف واحدة من قسم الصور.',
+  'stock.dropship':
+    'هذا الصنف بنمط الشحن المباشر، فلا يحتفظ بمخزون ويُباع فقط بوجود عرض مورّد. للبيع من المخزون غيّر نمطه من الأعلى.',
+  'variant.modeForm': 'نمط {sku}',
+  'variant.saveMode': 'حفظ النمط',
+  'variant.modeSaved': 'تم حفظ النمط.',
   'editor.step.product': 'المنتج',
   'editor.step.item': 'الصنف',
   'editor.step.stock': 'الكمية',
