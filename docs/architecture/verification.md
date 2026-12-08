@@ -6631,3 +6631,39 @@ Branch `staff/new-product-complete`, cut from `main` at `89646e0`. Requested by 
 One earlier run of the database suite had a single failure in `supplier-admin.db-spec.ts`; the file passed twice alone and the next full run passed. The `identity-rbac` owner-guard specs fail when the suite runs on a stack that already holds the browser seed; run it on an unseeded database.
 
 The disposable stack was removed with `down -v`. `store_dev` was not touched.
+
+
+## Local photo storage volume — 2026-12-08
+
+Branch `dev/image-store-volume`, cut from `main` at `2df4f40`. Requested by the owner after the finding that photo upload answered 503 `images_unavailable` because the `app` service had no `IMAGE_STORE_DIR`.
+
+- **Change:** `infrastructure/api-tools/Dockerfile` creates `/home/node/images` owned by `node`; `compose.yaml` adds the named volume `image-store`, mounted only at `/home/node/images` of the `app` service, and sets `IMAGE_STORE_DIR=/home/node/images`. No secret is involved.
+- **Why the Dockerfile line:** a new named volume copies the owner of the directory it covers. At a path that does not exist in the image it is owned by root and the app user (uid 1000) cannot write, so the directory is created in the image with the right owner and the volume covers only it.
+- **Launch checklist:** new item "Choose the production storage for product photos".
+
+| Check | Result |
+|---|---|
+| `docker compose config` | valid |
+| `app` recreated on `store-local` | started; `IMAGE_STORE_DIR` set; a file written and removed under `/home/node/images` as uid 1000 |
+| Storefront catalog route | 200 |
+
+`store_dev` was not touched. The volume holds photos only; removing it with `down -v` deletes them.
+
+
+## Break-glass location grant for the dev owner — 2026-12-08
+
+On the same branch as the photo volume. The store owner cannot grant a location to themselves (`409 self_grant`), and only a store owner can grant, so a first owner cannot get a location through the routes. A manual stock movement needs that grant for every actor, the owner included; this protection stays.
+
+- **Script:** `apps/api/scripts/dev-location-grant.ts`, run by the owner or by Claude with the owner's approval as `node scripts/dev-location-grant.ts` in the tools container. It refuses `NODE_ENV=production`, connects as `store_migrator` (the break-glass database role the invite scripts already use), sets `app.actor_id` to the system user, and grants every active location to the login `dev.owner`, only if that login is an active store owner. It touches no credential and prints no secret.
+- **Audit:** each new grant has an `audit_logs` row (`location_grant`, `grant`, actor the system user, details `via: break_glass`) and the run adds one `staff.break_glass_grant` security event with severity HIGH. A second run adds nothing.
+- **Not done:** the stock movement trigger was not changed, and no other account gets a grant.
+
+| Check | Result |
+|---|---|
+| Database spec `dev-location-grant.db-spec.ts` (fresh disposable database) | 3 passed: the owner's movement is refused (403) before and accepted (201) after the grant; one grant row from the system user, one audit row, one security event; the second run adds nothing; an unknown login is refused |
+| Mutation: audit insert removed | 2 tests failed |
+| Mutation: security event removed | 2 tests failed |
+| Mutation: duplicate check removed | 1 test failed |
+| oxlint, `tsc`, Prettier | clean |
+
+Production needs a documented way to give the first owner a location (a second owner or a recorded break-glass run); it is in the launch checklist.
