@@ -6727,3 +6727,21 @@ Branch `staff/finish-unfinished`, cut from `main` at `e381345`. Requested by the
 | oxlint, `tsc`, Prettier | clean |
 
 `store_dev` was not touched by this change.
+
+
+## Archived items hint after a product restore — 2026-12-08
+
+Branch `staff/restore-hint`, cut from `main` at `0cb2ed8`. Found on `store_dev`: the owner archived and restored the test handbag; archiving a product archives its items (audit `variantsArchived: 1`) but restoring it restores none (`variantsArchived: 0`), so the product stayed out of the store with no active item.
+
+- **Unfinished panel:** when every item is archived it says so and asks to restore an item, instead of asking to add one.
+- **After a product restore:** a note says the items are still archived and must be restored for the product to show in the store.
+- **Adopted by Claude, pending owner review:** the API is unchanged. Restoring a product does not restore its items, because the audit row keeps only a count and cannot tell items archived by the cascade from items archived by hand.
+
+| Check | Result |
+|---|---|
+| Storefront unit tests | 188 passed (2 new: all-archived text, note after restore with the restore request sent) |
+| Mutations: always "add an item", no note after restore, note on archive | 3 of 3 caught |
+| oxlint, `tsc`, Prettier | clean |
+| Playwright, database suite | not run (text and panel only) |
+
+`store_dev` was not touched by this change.

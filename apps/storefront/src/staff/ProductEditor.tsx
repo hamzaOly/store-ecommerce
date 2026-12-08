@@ -184,11 +184,15 @@ export function ProductEditor({
     if (product === null) {
       return;
     }
+    const restoring = product.status === 'ARCHIVED';
     void guarded.run(async () => {
       await staffApi.productStatus(
         product.id,
-        product.status === 'ARCHIVED' ? 'restore' : 'archive',
+        restoring ? 'restore' : 'archive',
       );
+      if (restoring && product.variants.some((v) => v.status === 'ARCHIVED')) {
+        setNotice(t('editor.restoredItems'));
+      }
       detail.reload();
     });
   }

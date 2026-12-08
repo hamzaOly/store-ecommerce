@@ -32,7 +32,12 @@ export function Unfinished({
       );
       const needs: Need[] = [];
       if (active.length === 0) {
-        needs.push({ key: 'item', text: t('needs.item') });
+        needs.push({
+          key: 'item',
+          text: t(
+            product.variants.length === 0 ? 'needs.item' : 'needs.archived',
+          ),
+        });
       }
       for (const row of rows) {
         if (!row.priced) {
