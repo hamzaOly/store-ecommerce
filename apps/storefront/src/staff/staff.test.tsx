@@ -260,6 +260,24 @@ describe('staff catalog', () => {
     );
   });
 
+  it('shows why the editor cannot delete a product with open work', async () => {
+    const base = routes({ erase: 'DELETED', stepUp: false });
+    mockApi((url, method) =>
+      url.pathname === '/api/staff/catalog/products/p1' && method === 'DELETE'
+        ? {
+            status: 409,
+            body: { error: 'conflict', reason: 'has_open_order' },
+          }
+        : base(url, method),
+    );
+    await open();
+    fireEvent.click(screen.getByRole('button', { name: 'Delete product' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm delete' }));
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'This product is in an open order, so it cannot be deleted.',
+    );
+  });
+
   it('sends every unsafe request as JSON, also a delete without fields', async () => {
     const calls = mockApi(routes({ erase: 'DELETED', stepUp: false }));
     await open();

@@ -6538,7 +6538,7 @@ Branch `staff/product-delete`, cut from `main` at `61d35cb`. Requested by the ow
 - **What counts as open work:** a stock reservation in `ACTIVE`, `EXTENDED` or `EXPIRED_RECONCILIATION`, or an order that is `OPEN`, not `DELIVERED`, in its latest version, with an item of the product. A delivered order stays `OPEN` in the data, so it is excluded explicitly. Cancelled and closed orders do not block.
 - **Wording:** "Deleted" for the filter option and the list pill.
 - **Danger hover colour:** `muted`, because coral on `coral-50` measures 4.498:1 and fails axe at 4.5:1. The contrast table in `DESIGN.md` lists that pair as 4.5:1; it should be read as slightly below.
-- **Editor unchanged:** the product editor's older "Delete product" button still erases an unused product and archives a used one without the open-work check. It was left as is and is a candidate for the same guard.
+- **Editor guard (owner approved, 2026-12-08):** the editor's "Delete product" route now runs the same open-work check before erasing or archiving, in a separate commit.
 - **Restore:** restoring a product does not restore its archived variants (existing behaviour); there is no row-level Restore button.
 
 ### Evidence
@@ -6569,3 +6569,21 @@ Branch `staff/product-delete`, cut from `main` at `61d35cb`. Requested by the ow
 | U4 old filter wording | 2 failed |
 
 All files were restored and compared with `cmp`. `store_dev` was not touched by this work.
+
+### Editor guard — 2026-12-08
+
+`eraseProduct` calls `requireNoOpenWork` before the erase and its archive fallback, so the editor's Delete product returns the same 409 reasons.
+
+| Check | Result |
+|---|---|
+| Database specs `product-delete` and `catalog-admin` | 25 passed, including a new test that the editor erase is refused with an open order or reservation and writes no `erase` audit row |
+| Storefront Vitest | 169 passed, including a new test that the editor shows the refusal |
+| oxlint, Prettier, `tsc` | clean |
+| Mutation: guard removed from `eraseProduct` | 2 tests failed; file restored and compared with `cmp` |
+| Full Playwright gate on a fresh disposable stack | 40 passed, 2 skipped (mobile-only by design), 0 failed; LCP 1964 ms, CLS 0.000, INP 56 ms |
+
+The disposable stack was removed with `down -v`.
+
+### store_dev test data reset — 2026-12-08
+
+With the owner's approval, after a backup (`~/store-backups/postgres/store_dev-20261208T065919Z.dump`, mode 600, SHA-256 `d373d75492f23b48ff457636963e361df8690e13e321d0a1740c5485bc979a59`), 2 carts, 3 OTP challenges, 1 customer session and 1 customer phone were deleted and the one `store:*` Redis key was removed. Staff accounts, staff sessions, audit rows (7) and security events (26) were not touched. The demo products are archived by the owner through the staff screen.

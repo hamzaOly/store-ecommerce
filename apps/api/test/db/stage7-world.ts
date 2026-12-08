@@ -279,6 +279,14 @@ export class World {
     return req.send(JSON.stringify(body));
   };
 
+  del = (path: string, cookie?: string, origin = ORIGIN) => {
+    const req = request(this.app.getHttpServer())
+      .delete(path)
+      .set('Origin', origin)
+      .set('Content-Type', 'application/json');
+    return cookie === undefined ? req : req.set('Cookie', cookie);
+  };
+
   async order(
     quantity = 2,
     options: {

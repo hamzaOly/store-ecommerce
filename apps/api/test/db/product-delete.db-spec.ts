@@ -153,6 +153,24 @@ describe('product delete is an archive (db)', () => {
     expect(await status()).toBe('ARCHIVED');
   });
 
+  it('refuses the editor erase while an order or reservation holds the product', async () => {
+    await call('restore').expect(200);
+    const open = await w.order(1, { mode: 'WAREHOUSE' });
+    const res = await w.del(base(), w.staff.owner).expect(409);
+    expect(['has_open_order', 'has_open_reservation']).toContain(
+      (res.body as Json).reason,
+    );
+    expect(await status()).toBe('ACTIVE');
+    expect(await audits('erase')).toBe(0);
+    await w
+      .post(
+        `/staff/finance/orders/${open.reference}/cancel`,
+        { reason: 'NOT_PAID' },
+        w.staff.finance,
+      )
+      .expect(200);
+  });
+
   it('allows only the catalog permission', async () => {
     await call('restore').expect(200);
     for (const as of ['finance', 'sales', 'keeper']) {
