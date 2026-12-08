@@ -6688,3 +6688,22 @@ Branch `dev/staff-only`, cut from `main` at `d25048e`. Requested by the owner af
 | oxlint, `tsc`, Prettier | clean |
 
 `store_dev` was not touched by this change.
+
+
+## Staff error messages: reason and fix, never a raw code — 2026-12-08
+
+Branch `staff/error-messages`, cut from `main` at `18fdd15`. Requested by the owner after the screen showed "sku taken. Reload and try again".
+
+- **One place:** `messageFor` in `useGuarded.tsx` maps every status and conflict reason to Arabic and English text in `i18n/errors.ts`. Unknown errors show a general message with the status number only. The old "Reload and try again" text is gone.
+- **SKU named:** the SKU typed by the user is passed with the action and survives the step-up prompt, so the message says which number is taken.
+- **Autocomplete:** the SKU and slug inputs use `autocomplete="off"`.
+- **Adopted by Claude, pending owner review:** reasons whose meaning is not clear to staff (cart, checkout, payment observation and allocation limits) have no special text and use the general message; "تصنيف" is used for categories and "صنف" for items.
+
+| Check | Result |
+|---|---|
+| Storefront unit tests | 183 passed (6 new: key parity, no raw code for 77 reasons and 12 statuses in both languages, SKU and slug text, unknown error with number, taken SKU on the screen) |
+| Playwright full gate | 41 passed, 2 skipped, 1 failed: the throttled-phone performance test timed out on the product count; it passed alone on rerun (7.1 s), so it is recorded as a flake |
+| Mutation: raw reason shown, SKU not named, SKU autocomplete removed, slug text changed, SKU dropped from the add-item call | 5 of 5 caught |
+| oxlint, `tsc`, Prettier | clean |
+
+`store_dev` was not touched by this change.

@@ -41,13 +41,6 @@ const en = {
   'stepup.text': 'This change needs a fresh authenticator code.',
   'stepup.rejected': 'The code was not accepted.',
   'stepup.confirm': 'Confirm',
-  'err.failed': 'The request failed.',
-  'err.forbidden': 'You do not have permission for this action.',
-  'err.tooMany': 'Too many requests. Wait and try again.',
-  'err.conflict': 'Not saved: {reason}. Reload and try again.',
-  'err.invalid': 'Some values are not valid.',
-  'err.imagesUnavailable':
-    'Photo storage is not set up on this server, so photos cannot be saved.',
 } as const;
 
 const ar: Record<keyof typeof en, string> = {
@@ -92,13 +85,6 @@ const ar: Record<keyof typeof en, string> = {
   'stepup.text': 'هذا التغيير يحتاج إلى رمز مصادقة جديد.',
   'stepup.rejected': 'لم يُقبل الرمز.',
   'stepup.confirm': 'تأكيد',
-  'err.failed': 'فشل الطلب.',
-  'err.forbidden': 'ليست لديك صلاحية لهذا الإجراء.',
-  'err.tooMany': 'طلبات كثيرة. انتظر ثم أعد المحاولة.',
-  'err.conflict': 'لم يُحفظ: {reason}. أعد التحميل ثم حاول مجدداً.',
-  'err.invalid': 'بعض القيم غير صالحة.',
-  'err.imagesUnavailable':
-    'تخزين الصور غير مهيّأ على هذا الخادم، لذلك لا يمكن حفظ الصور.',
 };
 
 export const SHELL = { en, ar };

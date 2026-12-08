@@ -2,6 +2,7 @@ import type { Locale } from '../../i18n/messages';
 import { ACTIONS } from './actions';
 import { AUDIT } from './audit';
 import { CATALOG } from './catalog';
+import { ERRORS } from './errors';
 import { ORDERS } from './orders';
 import { REFUNDS } from './refunds';
 import { REPORTS } from './reports';
@@ -17,6 +18,7 @@ const en = {
   ...REPORTS.en,
   ...AUDIT.en,
   ...ACTIONS.en,
+  ...ERRORS.en,
 };
 const ar = {
   ...SHELL.ar,
@@ -27,6 +29,7 @@ const ar = {
   ...REPORTS.ar,
   ...AUDIT.ar,
   ...ACTIONS.ar,
+  ...ERRORS.ar,
 };
 
 export type StaffKey = keyof typeof en;
