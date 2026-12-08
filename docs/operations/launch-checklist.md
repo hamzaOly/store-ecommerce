@@ -27,6 +27,7 @@ Nothing below was decided or activated by Claude. Each line is blocked until a p
 - [ ] Secrets manager and rotation owners for the three keyrings and the database and Redis passwords.
 - [ ] Edge security headers, HSTS, WAF and rate limits at the edge (see `hardening.md`).
 - [ ] Host settings: `vm.overcommit_memory=1`, firewall, private networks for PostgreSQL and Redis.
+- [ ] Choose the production storage for product photos (the local stack uses a named Docker volume mounted at `/home/node/images` of the `app` service, with `IMAGE_STORE_DIR=/home/node/images`).
 - [ ] Production image built from `apps/api/Dockerfile`, scanned (Grype), pinned by digest.
 - [ ] Confirm `DEV_FIXED_OTP` is not set in production (local testing only; the app refuses to start with it when `NODE_ENV=production`).
 - [ ] PostgreSQL with `scram-sha-256` only, TLS, encrypted off-site backups, and a tested restore on the real system.
@@ -40,5 +41,6 @@ Nothing below was decided or activated by Claude. Each line is blocked until a p
 - [ ] Runbooks in `runbooks.md` reviewed and every `<owner decides>` filled in.
 - [ ] On-call roster, alert destinations and incident contacts.
 - [ ] Real staff accounts created through the invite flow, with the roles the owner chooses.
+- [ ] Decide how the first owner gets a stock location in production (a second owner, or a recorded break-glass run); an owner cannot grant a location to themselves and stock movements need it.
 - [ ] Product catalog, prices, costs and stock loaded by the owner (not synthetic).
 - [ ] Explicit production approval from the owner, recorded in `verification.md`.
