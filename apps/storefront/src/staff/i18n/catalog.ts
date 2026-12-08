@@ -31,6 +31,10 @@ const en = {
     'The product is saved, but the {step} step did not finish. {reason} Finish it below; the product stays out of the store until then.',
   'needs.title': 'Not finished: this product is not in the store yet',
   'needs.item': 'Add an item below.',
+  'needs.archived':
+    'All items of this product are archived. Restore an item below.',
+  'editor.restoredItems':
+    'The product is restored, but its items are still archived. Restore an item below so the product shows in the store.',
   'needs.price': 'Item {sku} has no price. Set its price on the item.',
   'needs.stock':
     'Item {sku} has no stock, so the store shows it as unavailable. Add a quantity on the item.',
@@ -142,6 +146,9 @@ const ar: Record<keyof typeof en, string> = {
     'تم حفظ المنتج لكن خطوة {step} لم تكتمل. {reason} أكملها من هنا؛ يبقى المنتج خارج المتجر حتى ذلك الحين.',
   'needs.title': 'غير مكتمل: هذا المنتج ليس في المتجر بعد',
   'needs.item': 'أضف صنفاً من الأسفل.',
+  'needs.archived': 'كل أصناف هذا المنتج مؤرشفة. استعد صنفاً من الأسفل.',
+  'editor.restoredItems':
+    'تمت استعادة المنتج، لكن أصنافه ما زالت مؤرشفة. استعد صنفاً من الأسفل ليظهر المنتج في المتجر.',
   'needs.price': 'الصنف {sku} بلا سعر. حدّد سعره من الصنف.',
   'needs.stock':
     'الصنف {sku} بلا مخزون، لذلك يعرضه المتجر غير متوفر. أضف كمية من الصنف.',

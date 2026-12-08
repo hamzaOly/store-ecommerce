@@ -2189,6 +2189,57 @@ describe('Create a whole product and manage photos and stock', () => {
     expect(patch?.body).toMatchObject({ fulfillmentMode: 'WAREHOUSE' });
   });
 
+  it('says all items are archived instead of asking for a new one', async () => {
+    const base = routes(fresh());
+    mockApi((url, method) => {
+      const path = url.pathname.replace('/api/staff', '');
+      if (path === '/catalog/products/p1' && method === 'GET') {
+        return {
+          body: {
+            ...PRODUCT,
+            variants: [{ ...VARIANT, status: 'ARCHIVED' }],
+          },
+        };
+      }
+      return base(url, method);
+    });
+    render(<StaffApp />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Open Tea' }));
+    const panel = await screen.findByRole('region', { name: /Not finished/ });
+    expect(panel).toHaveTextContent('All items of this product are archived');
+    expect(panel).not.toHaveTextContent('Add an item below');
+  });
+
+  it('warns after restoring a product whose items are still archived', async () => {
+    const base = routes(fresh());
+    const calls = mockApi((url, method) => {
+      const path = url.pathname.replace('/api/staff', '');
+      if (path === '/catalog/products/p1' && method === 'GET') {
+        return {
+          body: {
+            ...PRODUCT,
+            status: 'ARCHIVED',
+            variants: [{ ...VARIANT, status: 'ARCHIVED' }],
+          },
+        };
+      }
+      if (path === '/catalog/products/p1/restore') {
+        return { body: PRODUCT };
+      }
+      return base(url, method);
+    });
+    render(<StaffApp />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Open Tea' }));
+    await screen.findByRole('heading', { name: 'Tea' });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Restore' })[0]!);
+    expect(
+      await screen.findByText(/items are still archived/),
+    ).toBeInTheDocument();
+    expect(calls.requests.some((r) => r.path.endsWith('/p1/restore'))).toBe(
+      true,
+    );
+  });
+
   it('refuses a bad price and a wrong file type without calling the server', async () => {
     const calls = mockApi(routes(fresh()));
     await fill(false);
