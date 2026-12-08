@@ -46,6 +46,8 @@ const en = {
   'err.tooMany': 'Too many requests. Wait and try again.',
   'err.conflict': 'Not saved: {reason}. Reload and try again.',
   'err.invalid': 'Some values are not valid.',
+  'err.imagesUnavailable':
+    'Photo storage is not set up on this server, so photos cannot be saved.',
 } as const;
 
 const ar: Record<keyof typeof en, string> = {
@@ -95,6 +97,8 @@ const ar: Record<keyof typeof en, string> = {
   'err.tooMany': 'طلبات كثيرة. انتظر ثم أعد المحاولة.',
   'err.conflict': 'لم يُحفظ: {reason}. أعد التحميل ثم حاول مجدداً.',
   'err.invalid': 'بعض القيم غير صالحة.',
+  'err.imagesUnavailable':
+    'تخزين الصور غير مهيّأ على هذا الخادم، لذلك لا يمكن حفظ الصور.',
 };
 
 export const SHELL = { en, ar };

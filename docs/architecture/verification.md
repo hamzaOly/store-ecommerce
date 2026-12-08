@@ -6587,3 +6587,47 @@ The disposable stack was removed with `down -v`.
 ### store_dev test data reset — 2026-12-08
 
 With the owner's approval, after a backup (`~/store-backups/postgres/store_dev-20261208T065919Z.dump`, mode 600, SHA-256 `d373d75492f23b48ff457636963e361df8690e13e321d0a1740c5485bc979a59`), 2 carts, 3 OTP challenges, 1 customer session and 1 customer phone were deleted and the one `store:*` Redis key was removed. Staff accounts, staff sessions, audit rows (7) and security events (26) were not touched. The demo products are archived by the owner through the staff screen.
+
+
+## New product with first item, price, quantity and photo — 2026-12-08
+
+Branch `staff/new-product-complete`, cut from `main` at `89646e0`. Requested by the owner: the New product screen saves the product, its first item with a price and quantity, and a photo with one click, and the edit screen gains photo upload and quantity change. A pull request that is not merged.
+
+- **Existing routes only:** `POST /staff/catalog/products`, `POST /staff/catalog/products/:id/variants`, `POST /staff/inventory/movements`, `POST /staff/catalog/products/:id/images`, `POST /staff/variants/:id/prices`, `GET /staff/warehouses`. No API source file changed.
+- **One click, five calls:** the screen runs product, item, quantity, photo and price in that order. The price is the last step.
+- **Hidden until complete:** the public catalog needs an active item with a current price, so the product is absent from the list and its page returns 404 until the last step succeeds. The database spec `product-incomplete.db-spec.ts` checks this after the product, the item and the quantity.
+- **Failure in the middle:** the product stays saved, the screen says which step failed and that the product is not in the store yet, and Save resumes from that step without repeating the earlier ones.
+- **Same key on retry:** the first quantity uses the operation key `initial-<item id>`, so a repeated request returns `replayed: true` and adds nothing (database spec). The quantity change on the edit screen keeps one random key for the same change until it succeeds, and a new key for a different number.
+- **Photo preview:** square box with `object-fit: contain` on `surface` (DESIGN.md section 9.1). PNG or JPEG up to 5 MB are checked in the browser; the server checks them again.
+- **Edit screen:** a Photos section (list, upload with an optional item) and a stock line per item with a Change by field. Drop-shipping items have no stock line.
+
+### Decisions adopted by Claude, pending owner review
+
+- **No hidden product status:** the status values are only `ACTIVE` and `ARCHIVED`, and an item cannot be added to an archived product (an existing tested rule). The product is therefore saved as `ACTIVE`, and the missing price keeps it out of the store. A real draft status would need a migration; it was not added.
+- **Quantity reason:** the first quantity is `INITIAL`; changes on the edit screen are `ADJUSTMENT`, positive or negative.
+- **Photo and quantity optional:** the price and the item are required.
+- **Location:** the first active location of an active warehouse is used.
+- **Success message:** the editor of the new product opens at once and shows its own state; the earlier "Saved" notice is not shown after the screen changes.
+
+### Findings for the owner
+
+- **Location grant:** a manual stock movement needs a row in `user_location_grants` for the actor and the location, even for the store owner. In `store_dev` the owner has none, so the quantity step is refused. The screen says so (`You have no access to this stock location`). Nothing was granted.
+- **Photo storage:** the compose `app` service has no `IMAGE_STORE_DIR`, so the server answers 503 `images_unavailable` and the photo step fails with "Photo storage is not set up". The browser run used an override outside the repository (`IMAGE_STORE_DIR=/tmp/images`). A storage volume is a hosting decision and was not added.
+- **Removal test:** an item with a price makes "Delete product" archive the product, so the browser test for erasing an unused product now creates it through the API.
+
+### Evidence
+
+| Check | Result |
+|---|---|
+| Storefront Vitest | 177 passed (9 new: whole save in order with the price last, photo failure and resume, repeated quantity with the same key, missing grant, missing photo storage, bad price and file type, photo upload on edit, quantity change with a repeated key) |
+| oxlint `--deny-warnings`, Prettier, `tsc` | clean |
+| Mutation: price moved before the quantity | 2 tests failed |
+| Mutation: random key for the first quantity | 2 failed |
+| Mutation: resume creates the product again | 1 failed |
+| Mutation: new key on every quantity change | 1 failed |
+| API database suite on a fresh disposable database (`store-reset-test`) | 858 passed, 1 skipped; 2 new tests; `db:verify-migrations` 50/50; `db:check` exit 0 |
+| Full Playwright with axe on a fresh stack | 42 passed, 2 skipped (mobile-only by design), 0 failed; the new spec checks the square preview, axe and no sideways scroll at 360 px |
+
+One earlier run of the database suite had a single failure in `supplier-admin.db-spec.ts`; the file passed twice alone and the next full run passed. The `identity-rbac` owner-guard specs fail when the suite runs on a stack that already holds the browser seed; run it on an unseeded database.
+
+The disposable stack was removed with `down -v`. `store_dev` was not touched.
