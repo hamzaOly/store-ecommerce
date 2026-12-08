@@ -8,6 +8,16 @@ const en = {
   'catalog.open': 'Open {name}',
   'catalog.empty': 'No products. Use New product to add the first one.',
   'catalog.count': '{count} products',
+  'catalog.delete': 'Delete',
+  'catalog.deleteName': 'Delete {name}',
+  'catalog.deleteAction': 'Delete "{name}" from the store',
+  'catalog.deleteDone':
+    '"{name}" was deleted. Choose Deleted in the status filter to restore it.',
+  'catalog.deleted': 'Deleted',
+  'conflict.has_open_order':
+    'This product is in an open order, so it cannot be deleted.',
+  'conflict.has_open_reservation':
+    'This product has a stock reservation, so it cannot be deleted.',
   'editor.error': 'Could not load the item.',
   'editor.back': 'Back to products',
   'editor.product': 'Product',
@@ -59,6 +69,14 @@ const ar: Record<keyof typeof en, string> = {
   'catalog.open': 'فتح {name}',
   'catalog.empty': 'لا توجد منتجات. استخدم «منتج جديد» لإضافة أول منتج.',
   'catalog.count': '{count} منتج',
+  'catalog.delete': 'حذف',
+  'catalog.deleteName': 'حذف {name}',
+  'catalog.deleteAction': 'حذف «{name}» من المتجر',
+  'catalog.deleteDone':
+    'تم حذف «{name}». اختر «محذوف» في فلتر الحالة لاسترجاعه.',
+  'catalog.deleted': 'محذوف',
+  'conflict.has_open_order': 'هذا المنتج ضمن طلب مفتوح، لذلك لا يمكن حذفه.',
+  'conflict.has_open_reservation': 'لهذا المنتج حجز مخزون، لذلك لا يمكن حذفه.',
   'editor.error': 'تعذّر تحميل المنتج.',
   'editor.back': 'العودة إلى المنتجات',
   'editor.product': 'المنتج',

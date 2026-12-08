@@ -6518,3 +6518,54 @@ Branch `dev/fixed-otp`, cut from `main` at `7ee4d70`. Requested by the owner: a 
 | After restore | files identical to the originals (`cmp`); 7 unit tests passed |
 
 The disposable stack was removed with `down -v`. `store_dev` was not touched.
+
+
+## Delete button on the staff Products list — 2026-12-08
+
+Branch `staff/product-delete`, cut from `main` at `61d35cb`. Requested by the owner: a Delete button on every product row, next to Open, with a pull request that is not merged.
+
+- **Soft delete only:** the button calls the existing Stage 9 route `POST /api/staff/catalog/products/:id/archive`. No new endpoint. The product leaves the storefront (404) and the default list at once, and every row stays in the database. The existing hard `DELETE` route is not used by the list.
+- **Confirmation:** the row opens a full-width confirmation naming the product ("Delete "{name}" from the store"); Cancel changes nothing.
+- **Refusal:** archiving is refused with 409 when the product has open work. The reasons `has_open_reservation` and `has_open_order` map to Arabic and English messages in the screen.
+- **Audit:** `setProductStatus` already writes an `archive` audit row with the acting user; the database spec checks it.
+- **Restore:** the status filter has a "Deleted" option; the product is restored from its editor with the existing Restore.
+- **Permission:** `catalog:edit`, held only by STORE_OWNER. The Catalog tab and the button are hidden without it, and the server returns 403 for Finance, Sales and warehouse sessions and 401 without a session.
+- **Style:** class `danger` (coral text, 1 px coral border, `muted` on hover). `DESIGN.md` row 7.7 records it.
+
+### Decisions adopted by Claude, pending owner review
+
+- **No Admin role exists:** the button reuses `catalog:edit` (Owner only). A separate `catalog:delete` permission would need a migration; add it only if wanted.
+- **What counts as open work:** a stock reservation in `ACTIVE`, `EXTENDED` or `EXPIRED_RECONCILIATION`, or an order that is `OPEN`, not `DELIVERED`, in its latest version, with an item of the product. A delivered order stays `OPEN` in the data, so it is excluded explicitly. Cancelled and closed orders do not block.
+- **Wording:** "Deleted" for the filter option and the list pill.
+- **Danger hover colour:** `muted`, because coral on `coral-50` measures 4.498:1 and fails axe at 4.5:1. The contrast table in `DESIGN.md` lists that pair as 4.5:1; it should be read as slightly below.
+- **Editor unchanged:** the product editor's older "Delete product" button still erases an unused product and archives a used one without the open-work check. It was left as is and is a candidate for the same guard.
+- **Restore:** restoring a product does not restore its archived variants (existing behaviour); there is no row-level Restore button.
+
+### Evidence
+
+| Check | Result |
+|---|---|
+| Storefront Vitest | 168 passed, including 8 new tests for the button, confirmation, Cancel, single archive POST, both refusals, step-up repeat, filter, Arabic and permissions |
+| API unit | 231 passed |
+| API database suite on a fresh disposable database (`store-reset-test`) | 855 passed, 1 skipped; 7 new tests in `product-delete.db-spec.ts` |
+| `db:verify-migrations` / `db:check` | 50/50; exit 0 |
+| `tsc`, oxlint `--deny-warnings`, Prettier | clean, 0 warnings |
+| Builds and budget | both exit 0; first-page JS 73.2 KiB gzip (limit 200 KiB) |
+| Playwright with axe (mobile 360 px and desktop), new spec | 10 passed (delete and restore, open-order refusal, Finance and Sales denied, no session 401) |
+| Full Playwright gate | 40 passed, 2 skipped (mobile-only by design), 0 failed on a fresh disposable stack |
+
+### Mutation checks
+
+| Mutation | Result |
+|---|---|
+| A1 guard never called | 3 tests failed |
+| A2 delivered order blocks | 4 failed |
+| A3 reservation check removed | 3 failed |
+| A4 cancelled order blocks | 2 failed |
+| A5 order check removed | 3 failed |
+| U1 Delete on every row | 3 failed |
+| U2 hard delete instead of archive | 4 failed |
+| U3 no confirmation | 5 failed |
+| U4 old filter wording | 2 failed |
+
+All files were restored and compared with `cmp`. `store_dev` was not touched by this work.
