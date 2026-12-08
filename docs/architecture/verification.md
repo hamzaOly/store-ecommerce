@@ -6667,3 +6667,24 @@ On the same branch as the photo volume. The store owner cannot grant a location 
 | oxlint, `tsc`, Prettier | clean |
 
 Production needs a documented way to give the first owner a location (a second owner or a recorded break-glass run); it is in the launch checklist.
+
+
+## dev-staff: one role at a time, and no revoke before the start — 2026-12-08
+
+Branch `dev/staff-only`, cut from `main` at `d25048e`. Requested by the owner after two `dev-staff.ts` runs hit the `staff_invite` limit (10 requests an hour, 6 per full run) and left `dev.owner` and `dev.sales` without a credential.
+
+- **`--only owner|finance|sales`:** the script handles one account; a single run then uses 2 requests, not 6.
+- **Order:** every invite is issued and started first; a credential is revoked only afterwards, one account at a time, right before its enrollment is completed. A failure in the first phase (for example the rate limit) revokes nothing. Each finished account is printed at once, so its secrets are not lost when a later one fails.
+- **Limit that remains:** the database allows one active credential per user and a revocation is final, and the new credential is inserted by the server in the complete request. The old credential therefore has to be revoked just before that request; if the request itself fails, the account has no credential. The error then names the account and the command to repeat (`--only <name>`). Making the swap atomic needs a change in the server's invite completion and was not done.
+- **`staff-invite.ts`:** `issueInvite` takes `keepCredential` (default off, so the break-glass CLI behaves as before) and `revokeCredential` is now a separate function.
+
+| Check | Result |
+|---|---|
+| Unit `dev-staff.spec.ts` | 8 passed (role selection, starts before revokes, no revoke when a start fails, finished accounts reported and the failing one named, a single role touches only itself) |
+| Database `staff.db-spec.ts` (fresh disposable database) | 11 passed, including the new test that `keepCredential` leaves the credential active and the default revokes it |
+| Mutation: revoke moved to the first phase | 2 unit tests failed |
+| Mutation: `--only` ignored | 2 failed |
+| Mutation: `keepCredential` ignored | 1 database test failed |
+| oxlint, `tsc`, Prettier | clean |
+
+`store_dev` was not touched by this change.

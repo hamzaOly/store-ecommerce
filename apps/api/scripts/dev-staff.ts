@@ -3,16 +3,100 @@ import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import pg from 'pg';
 import { fromBase32, totpAt } from '../src/staff/totp.ts';
-import { issueInvite } from './staff-invite.ts';
+import { issueInvite, revokeCredential } from './staff-invite.ts';
 
 const SYSTEM = '00000000-0000-4000-8000-000000000001';
 const SECRET = '/run/secrets/pg_migrator_password';
 
 export const DEV_ROLES = [
-  { login: 'dev.owner', code: 'dev_owner', family: 'STORE_OWNER' },
-  { login: 'dev.finance', code: 'dev_finance', family: 'FINANCE' },
-  { login: 'dev.sales', code: 'dev_sales', family: 'SALES' },
+  {
+    name: 'owner',
+    login: 'dev.owner',
+    code: 'dev_owner',
+    family: 'STORE_OWNER',
+  },
+  {
+    name: 'finance',
+    login: 'dev.finance',
+    code: 'dev_finance',
+    family: 'FINANCE',
+  },
+  { name: 'sales', login: 'dev.sales', code: 'dev_sales', family: 'SALES' },
 ] as const;
+
+export type DevRole = (typeof DEV_ROLES)[number];
+
+export function selectRoles(args: string[]): readonly DevRole[] {
+  const at = args.findIndex((a) => a === '--only' || a.startsWith('--only='));
+  if (at === -1) {
+    return DEV_ROLES;
+  }
+  const arg = args[at] ?? '';
+  const value = arg.startsWith('--only=')
+    ? arg.slice('--only='.length)
+    : (args[at + 1] ?? '');
+  const role = DEV_ROLES.find((r) => r.name === value);
+  if (role === undefined) {
+    throw new Error('--only takes owner, finance or sales');
+  }
+  return [role];
+}
+
+export type Steps = {
+  issue: (login: string) => Promise<{ userId: string; token: string }>;
+  grant: (userId: string, role: DevRole) => Promise<void>;
+  start: (token: string) => Promise<{ secret: string; uri: string }>;
+  revoke: (userId: string) => Promise<void>;
+  complete: (token: string, password: string, code: string) => Promise<void>;
+};
+
+export type Enrolled = {
+  role: DevRole;
+  password: string;
+  secret: string;
+  uri: string;
+};
+
+export async function enroll(
+  roles: readonly DevRole[],
+  steps: Steps,
+  report: (done: Enrolled) => void,
+): Promise<void> {
+  const open: {
+    role: DevRole;
+    userId: string;
+    token: string;
+    secret: string;
+    uri: string;
+  }[] = [];
+  for (const role of roles) {
+    const invite = await steps.issue(role.login);
+    await steps.grant(invite.userId, role);
+    const started = await steps.start(invite.token);
+    open.push({ role, ...invite, ...started });
+  }
+  for (const item of open) {
+    const password = `Dev-${randomBytes(12).toString('base64url')}`;
+    const code = totpAt(
+      fromBase32(item.secret),
+      Math.floor(Date.now() / 30_000),
+    );
+    await steps.revoke(item.userId);
+    try {
+      await steps.complete(item.token, password, code);
+    } catch (error) {
+      throw new Error(
+        `${item.role.login} lost its old credential and was not enrolled; run again with --only ${item.role.name} (${error instanceof Error ? error.message : 'failed'})`,
+      );
+    }
+    report({
+      role: item.role,
+      password,
+      secret: item.secret,
+      uri: item.uri,
+    });
+  }
+}
 
 export function assertDevelopment(env: NodeJS.ProcessEnv): void {
   if (env.NODE_ENV === 'production') {
@@ -73,30 +157,27 @@ async function main(): Promise<void> {
   });
   await client.connect();
   try {
-    for (const role of DEV_ROLES) {
-      const invite = await issueInvite(client, role.login);
-      await grant(client, invite.userId, role.code, role.family);
-      const started = await post<{ secret: string; uri: string }>(
-        base,
-        '/staff/invites/start',
-        { token: invite.token },
-      );
-      const password = `Dev-${randomBytes(12).toString('base64url')}`;
-      const code = totpAt(
-        fromBase32(started.secret),
-        Math.floor(Date.now() / 30_000),
-      );
-      await post(base, '/staff/invites/complete', {
-        token: invite.token,
-        password,
-        code,
-      });
-      console.log(`${role.family}`);
-      console.log(`  login:    ${role.login}`);
-      console.log(`  password: ${password}`);
-      console.log(`  totp:     ${started.secret}`);
-      console.log(`  uri:      ${started.uri}`);
-    }
+    await enroll(
+      selectRoles(process.argv.slice(2)),
+      {
+        issue: (login) => issueInvite(client, login, { keepCredential: true }),
+        grant: (userId, role) => grant(client, userId, role.code, role.family),
+        start: (token) =>
+          post<{ secret: string; uri: string }>(base, '/staff/invites/start', {
+            token,
+          }),
+        revoke: (userId) => revokeCredential(client, userId),
+        complete: (token, password, code) =>
+          post(base, '/staff/invites/complete', { token, password, code }),
+      },
+      (done) => {
+        console.log(`${done.role.family}`);
+        console.log(`  login:    ${done.role.login}`);
+        console.log(`  password: ${done.password}`);
+        console.log(`  totp:     ${done.secret}`);
+        console.log(`  uri:      ${done.uri}`);
+      },
+    );
     console.log('Synthetic accounts for local development only.');
   } finally {
     await client.end();

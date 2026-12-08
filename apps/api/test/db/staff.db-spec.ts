@@ -681,4 +681,21 @@ describe('staff sign-in, MFA and recovery over HTTP (db)', () => {
       expect(JSON.stringify(details)).not.toMatch(/[0-9]{6}|horse/);
     }
   });
+
+  it('keeps the old credential until it is revoked when asked to', async () => {
+    const owner = await storeOwner(`keep.${t}`);
+    const active = async () =>
+      (
+        await migrator.query<{ n: string }>(
+          `SELECT count(*) AS n FROM app.staff_credentials c JOIN app.staff_accounts a ON a.user_id = c.user_id
+            WHERE a.login_name = $1 AND c.revoked_at IS NULL`,
+          [owner.login],
+        )
+      ).rows[0].n;
+    expect(await active()).toBe('1');
+    await issueInvite(migrator, owner.login, { keepCredential: true });
+    expect(await active()).toBe('1');
+    await issueInvite(migrator, owner.login);
+    expect(await active()).toBe('0');
+  });
 });
