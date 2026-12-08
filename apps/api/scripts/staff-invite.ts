@@ -13,9 +13,21 @@ export type BreakGlassInvite = {
   created: boolean;
 };
 
+export async function revokeCredential(
+  client: pg.Client,
+  userId: string,
+): Promise<void> {
+  await client.query(
+    `UPDATE app.staff_credentials SET revoked_at = clock_timestamp(), revoked_by = $1
+      WHERE user_id = $1 AND revoked_at IS NULL`,
+    [userId],
+  );
+}
+
 export async function issueInvite(
   client: pg.Client,
   loginName: string,
+  options: { keepCredential?: boolean } = {},
 ): Promise<BreakGlassInvite> {
   if (!LOGIN_NAME.test(loginName)) {
     throw new Error('login name must match ^[a-z][a-z0-9._-]{2,31}$');
@@ -44,11 +56,9 @@ export async function issueInvite(
         WHERE user_id = $1 AND used_at IS NULL AND revoked_at IS NULL`,
       [userId],
     );
-    await client.query(
-      `UPDATE app.staff_credentials SET revoked_at = clock_timestamp(), revoked_by = $1
-        WHERE user_id = $1 AND revoked_at IS NULL`,
-      [userId],
-    );
+    if (options.keepCredential !== true) {
+      await revokeCredential(client, userId);
+    }
     const token = randomBytes(32).toString('base64url');
     const invite = await client.query<{ expires_at: Date }>(
       `INSERT INTO app.staff_invites (user_id, token_hash, created_by, expires_at)
