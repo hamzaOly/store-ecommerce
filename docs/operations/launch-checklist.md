@@ -43,6 +43,6 @@ Nothing below was decided or activated by Claude. Each line is blocked until a p
 - [ ] Runbooks in `runbooks.md` reviewed and every `<owner decides>` filled in.
 - [ ] On-call roster, alert destinations and incident contacts.
 - [ ] Real staff accounts created through the invite flow, with the roles the owner chooses.
-- [ ] Decide how the first owner gets a stock location in production (a second owner, or a recorded break-glass run); an owner cannot grant a location to themselves and stock movements need it.
+- [ ] Create the first store owner and its first location grant with `apps/api/scripts/ops-bootstrap-owner.ts` (runbook section 6), run once by a person with host access; every later owner and grant goes through the staff screen. Confirm the run is recorded (audit row and the two HIGH security events).
 - [ ] Product catalog, prices, costs and stock loaded by the owner (not synthetic).
 - [ ] Explicit production approval from the owner, recorded in `verification.md`.
