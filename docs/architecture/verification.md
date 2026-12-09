@@ -6697,7 +6697,7 @@ Branch `staff/error-messages`, cut from `main` at `18fdd15`. Requested by the ow
 - **One place:** `messageFor` in `useGuarded.tsx` maps every status and conflict reason to Arabic and English text in `i18n/errors.ts`. Unknown errors show a general message with the status number only. The old "Reload and try again" text is gone.
 - **SKU named:** the SKU typed by the user is passed with the action and survives the step-up prompt, so the message says which number is taken.
 - **Autocomplete:** the SKU and slug inputs use `autocomplete="off"`.
-- **Adopted by Claude, pending owner review:** reasons whose meaning is not clear to staff (cart, checkout, payment observation and allocation limits) have no special text and use the general message; "تصنيف" is used for categories and "صنف" for items.
+- **Adopted by Claude, pending owner review:** reasons whose meaning is not clear to staff (cart, checkout, payment observation and allocation limits) have no special text and use the general message; the Arabic words for category and for item are used consistently.
 
 | Check | Result |
 |---|---|
