@@ -60,3 +60,13 @@ For orders that include supplier-fulfilled lines (`GET /staff/suppliers/orders`)
 | Backup job failed or older than `<owner decides>` | backup tool | No recovery point |
 | Disk, memory and database connections | host monitoring | Capacity |
 | Certificate expiry | edge | Customers see errors |
+
+## 6. First store owner (break-glass, once)
+
+The database refuses a user who grants a role or a location to themselves, so the first owner cannot be made from the staff screen. A person with host access runs the script as `store_migrator`; it never prints the database password, and the invite token is a secret shown once.
+
+1. `node scripts/ops-bootstrap-owner.ts create-owner <login>` is a dry run (nothing is saved). Add `--yes` to create the account, the `store_owner` role and an invite. It refuses when any active store owner exists or the login exists. Give the token to the owner over a private channel; the owner finishes the invite on the staff screen (password and authenticator code).
+2. The owner creates the warehouse and its location on the staff screen.
+3. `node scripts/ops-bootstrap-owner.ts grant-locations <login>` (dry run, then `--yes`) grants every active location. It refuses unless that user is the only active owner, holds no grant yet, and at least one active location exists.
+4. The owner invites a second owner and grants locations from the staff screen; the script then refuses to run again.
+5. Check the record: a `role.grant` audit row, a `location_grant` audit row per grant, and the `staff.break_glass_invite` and `staff.break_glass_grant` security events (severity HIGH).

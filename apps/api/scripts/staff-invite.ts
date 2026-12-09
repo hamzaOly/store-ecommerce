@@ -27,12 +27,15 @@ export async function revokeCredential(
 export async function issueInvite(
   client: pg.Client,
   loginName: string,
-  options: { keepCredential?: boolean } = {},
+  options: { keepCredential?: boolean; inTransaction?: boolean } = {},
 ): Promise<BreakGlassInvite> {
   if (!LOGIN_NAME.test(loginName)) {
     throw new Error('login name must match ^[a-z][a-z0-9._-]{2,31}$');
   }
-  await client.query('BEGIN');
+  const own = options.inTransaction !== true;
+  if (own) {
+    await client.query('BEGIN');
+  }
   try {
     let created = false;
     const found = await client.query<{ user_id: string }>(
@@ -70,10 +73,14 @@ export async function issueInvite(
        VALUES ('staff.break_glass_invite', 'HIGH', $1, gen_random_uuid(), '{"reason":"store_migrator"}')`,
       [userId],
     );
-    await client.query('COMMIT');
+    if (own) {
+      await client.query('COMMIT');
+    }
     return { userId, token, expiresAt: invite.rows[0].expires_at, created };
   } catch (error) {
-    await client.query('ROLLBACK');
+    if (own) {
+      await client.query('ROLLBACK');
+    }
     throw error;
   }
 }

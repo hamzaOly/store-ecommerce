@@ -6827,3 +6827,24 @@ Branch `claude/project-thread-m76uwl`, cut from `main` at `150ecbf`. Requested b
 | `staff-login.sh code` vs `totpAt` for the same secret and time | same code |
 | oxlint, `tsc`, Prettier | clean |
 | Run against a live stack | not run here (no Docker in this environment); the owner runs `setup owner` locally |
+
+
+## First store owner in production — 2026-12-09
+
+Branch `ops/bootstrap-owner`, cut from `main` at `150ecbf`. Requested by the owner: a first owner needs an account, the owner role and a stock location, and the database refuses a user who grants either to themselves. Only dev scripts did this and they refuse `NODE_ENV=production`.
+
+- **Script:** `apps/api/scripts/ops-bootstrap-owner.ts` with two commands, `create-owner <login>` and `grant-locations <login>`; both are a dry run until `--yes` and run in one transaction as `store_migrator` with the system actor. `create-owner` reuses `issueInvite` (new `inTransaction` option) and creates the `store_owner` role if missing. `grant-locations` shares `break-glass.ts` with the dev script (`dev-location-grant.ts` keeps its behaviour).
+- **Why two steps:** the owner creates the warehouse and its location, so no location exists when the owner is created.
+- **Guards:** `create-owner` refuses when any active owner exists (same advisory lock as the last-owner guard) or the login exists; `grant-locations` refuses unless the user is the only active owner, holds no active grant and an active location exists. No `NODE_ENV` check, because this script is meant for production.
+- **Records:** the database writes the `role.grant` audit row; the script adds a `location_grant` audit row per grant and a HIGH `staff.break_glass_grant` event; `issueInvite` writes the HIGH `staff.break_glass_invite` event. The invite token is not stored anywhere readable (only its hash) and a test searches the audit and security rows for it.
+- **Adopted by Claude, pending owner review:** the two-step design and its guards (a security decision), the role code `store_owner`, and that the script may be run only by someone with host access to the database.
+- **Not done here:** no run on `store_dev` and no production action.
+
+| Check | Result |
+|---|---|
+| `ops-bootstrap-owner.db-spec.ts` (new, 6 tests, each in a rolled-back transaction) | 6 passed |
+| Mutations: owner guard, other-owner guard, held-grant guard, grant event, existing-login guard, no-location guard | 6 of 6 caught |
+| Full DB suite on a fresh disposable database | 72 files passed, 1 skipped; 882 tests passed, 1 skipped |
+| `db:check` | No difference detected |
+| CLI on the disposable database | dry run saves nothing; `--yes` created the owner, role, invite and both events; a second create, a grant with no location and a missing login each refused |
+| `tsc`, oxlint, Prettier | clean |
