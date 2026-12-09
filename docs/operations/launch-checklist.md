@@ -27,7 +27,8 @@ Nothing below was decided or activated by Claude. Each line is blocked until a p
 - [ ] Secrets manager and rotation owners for the three keyrings and the database and Redis passwords.
 - [ ] Edge security headers, HSTS, WAF and rate limits at the edge (see `hardening.md`).
 - [ ] Host settings: `vm.overcommit_memory=1`, firewall, private networks for PostgreSQL and Redis.
-- [ ] Choose the production storage for product photos (the local stack uses a named Docker volume mounted at `/home/node/images` of the `app` service, with `IMAGE_STORE_DIR=/home/node/images`).
+- [ ] Product photos use a Docker volume on the production host (`IMAGE_STORE_DIR`), separate from the payment evidence volume; both are in the encrypted off-site backup and covered by the restore drill (owner decision 2026-12-09).
+- [ ] Mount a separate private volume for `EVIDENCE_STORE_DIR` in the production `app` service and confirm a receipt upload works (the local stack leaves it unset).
 - [ ] Production image built from `apps/api/Dockerfile`, scanned (Grype), pinned by digest.
 - [ ] Confirm `DEV_FIXED_OTP` is not set in production (local testing only; the app refuses to start with it when `NODE_ENV=production`).
 - [ ] Confirm `DEV_SKIP_STEP_UP` is not set in production (local testing only; it turns off the step-up code, and the app refuses to start with it when `NODE_ENV=production`).
