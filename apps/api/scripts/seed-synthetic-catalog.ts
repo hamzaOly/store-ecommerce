@@ -18,19 +18,36 @@ type Item = {
   }[];
 };
 
-const CATEGORIES = [
-  { slug: 'demo-drinks', parent: null, ar: 'مشروبات', en: 'Drinks' },
-  { slug: 'demo-coffee', parent: 'demo-drinks', ar: 'قهوة', en: 'Coffee' },
-  { slug: 'demo-tea', parent: 'demo-drinks', ar: 'شاي', en: 'Tea' },
-  { slug: 'demo-pantry', parent: null, ar: 'مؤونة', en: 'Pantry' },
+export const CATEGORIES = [
+  { slug: 'mens-fashion', ar: 'ملابس رجالي', en: "Men's Fashion" },
+  { slug: 'womens-fashion', ar: 'ملابس نسائي', en: "Women's Fashion" },
+  { slug: 'kids-fashion', ar: 'ملابس أطفال', en: "Kids' Fashion" },
+  { slug: 'shoes-bags', ar: 'أحذية وشنط', en: 'Shoes & Bags' },
+  {
+    slug: 'accessories-watches',
+    ar: 'إكسسوارات وساعات',
+    en: 'Accessories & Watches',
+  },
+  { slug: 'beauty-fragrance', ar: 'عطور وتجميل', en: 'Beauty & Fragrance' },
+  { slug: 'home-kitchen', ar: 'البيت والمطبخ', en: 'Home & Kitchen' },
+  {
+    slug: 'electronics-mobile',
+    ar: 'إلكترونيات وإكسسوارات الموبايل',
+    en: 'Electronics & Mobile Accessories',
+  },
+  { slug: 'toys-baby', ar: 'ألعاب وأطفال', en: 'Toys & Baby' },
+  { slug: 'sports', ar: 'رياضة', en: 'Sports' },
+  { slug: 'gifts-misc', ar: 'هدايا ومتفرقات', en: 'Gifts & Misc' },
 ];
+
+export const DEMO_CATEGORY = 'gifts-misc';
 
 const BASE: Item[] = [
   {
     slug: 'demo-arabic-coffee',
     ar: 'قهوة عربية',
     en: 'Arabic coffee',
-    category: 'demo-coffee',
+    category: DEMO_CATEGORY,
     variants: [
       { size: '250g', fils: 1250, stock: 20 },
       { size: '1kg', fils: 4500, stock: 0 },
@@ -40,24 +57,24 @@ const BASE: Item[] = [
     slug: 'demo-green-tea',
     ar: 'شاي أخضر',
     en: 'Green tea',
-    category: 'demo-tea',
+    category: DEMO_CATEGORY,
     variants: [{ size: '100g', fils: 900, stock: 0 }],
   },
   {
     slug: 'demo-saffron',
     ar: 'زعفران',
     en: 'Saffron',
-    category: 'demo-pantry',
+    category: DEMO_CATEGORY,
     variants: [{ size: '5g', fils: 3750, stock: 0, mode: 'DROPSHIPPING' }],
   },
 ];
 
-function items(): Item[] {
+export function items(): Item[] {
   const extra: Item[] = Array.from({ length: 27 }, (_, i) => ({
     slug: `demo-date-box-${i + 1}`,
     ar: `علبة تمر ${i + 1}`,
     en: `Date box ${i + 1}`,
-    category: 'demo-pantry',
+    category: DEMO_CATEGORY,
     variants: [{ size: `${(i % 3) + 1}kg`, fils: 1500 + i * 125, stock: 5 }],
   }));
   return [...BASE, ...extra];
@@ -90,18 +107,15 @@ export async function seedSyntheticCatalog(
     );
     const categories = new Map<string, string>();
     for (const c of CATEGORIES) {
+      await client.query(
+        `INSERT INTO app.categories (slug, name_ar, name_en, updated_at) VALUES ($1, $2, $3, now()) ON CONFLICT (slug) DO NOTHING`,
+        [c.slug, c.ar, c.en],
+      );
       categories.set(
         c.slug,
-        await one(
-          client,
-          `INSERT INTO app.categories (parent_id, slug, name_ar, name_en, updated_at) VALUES ($1, $2, $3, $4, now()) RETURNING id`,
-          [
-            c.parent === null ? null : categories.get(c.parent),
-            c.slug,
-            c.ar,
-            c.en,
-          ],
-        ),
+        await one(client, 'SELECT id FROM app.categories WHERE slug = $1', [
+          c.slug,
+        ]),
       );
     }
     const warehouse = await one(

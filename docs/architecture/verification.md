@@ -6776,3 +6776,24 @@ Added on the same branch after a full review (API unit 250, storefront unit 187,
 - **Two database tests:** an archived category and a category that does not exist are refused with 409 (`reference_archived`, `reference_missing`) and save nothing. Removing either check fails its test.
 - **Guard in the wipe spec:** the destructive tests of `dev-wipe-catalog.db-spec.ts` skip themselves when the database holds a product, order or cart older than 6 hours, so running the suite against the real local stack cannot empty it. Checked by ageing the products of a disposable database: 2 tests passed, 2 skipped, nothing wiped. The guard is a heuristic: a database whose data is all newer than 6 hours is not protected.
 - **Left as is (review notes):** the advisory lock and the `stock:move` check have no test (every role that holds the catalog and price rights also holds `stock:move`); a repeated `requestKey` with different values returns the first product; the audit action list repeats `price.set` and `stock.initial`.
+
+
+## Synthetic seed uses the store categories — 2026-12-09
+
+Branch `dev/seed-new-categories`, cut from `main` at `1b346c7`. Requested by the owner: `seed-synthetic-catalog.ts` still created the old `demo-drinks`, `demo-coffee`, `demo-tea` and `demo-pantry` categories on every fresh stack.
+
+- **Categories:** the seed now creates the 11 store categories (same slugs and Arabic and English names as the owner's set, all top level). A category that already exists is reused (`ON CONFLICT (slug) DO NOTHING`), so running the seed on a database that has them, such as `store_dev`, does not fail.
+- **Products:** the 30 `demo-` products keep their slugs and names (the browser tests use `demo-arabic-coffee`) and all sit under `gifts-misc`.
+- **Adopted by Claude, pending owner review:** every demo product goes under `gifts-misc`, because none of them is clothing; no database test was added because the seed changes shared state (a warehouse and a supplier).
+
+| Check | Result |
+|---|---|
+| API unit `seed-synthetic-catalog.spec.ts` | 3 passed (store categories only, every product in a known category, browser test slug kept) |
+| Mutations: old category back, a category dropped, product slug renamed | 3 of 3 caught |
+| Script on a fresh disposable database | `seeded 30 demo products`; 11 categories, 0 `demo-` categories, 30 products under `gifts-misc` |
+| Second run | `demo products already present; nothing changed` |
+| Script on a database that already had 2 of the categories | seeded 30 products, 11 categories |
+| Playwright full gate on a stack seeded by the new script | 42 passed, 2 skipped |
+| oxlint, `tsc`, Prettier | clean |
+
+`store_dev` was not touched by this change.
