@@ -6808,3 +6808,22 @@ Branch `docs/production-photo-storage`, cut from `main` at `738175f`. Documentat
 - **Gap found:** the runbook said the folders are backed up with the database, but no job does it yet; the runbook and the checklist now name the volumes and the restore drill checks one photo and one receipt. `EVIDENCE_STORE_DIR` is still unset in `compose.yaml` (a Stage 13 decision); the checklist now requires mounting it in production.
 - **Adopted by Claude, pending owner review:** the owner chose the volume option; the separate evidence volume and the restore-drill check are my additions.
 - **Revisit when:** more than one `app` server or a large photo volume; then add an object store behind the same interface.
+
+
+## Stable local dev logins — 2026-12-09
+
+Branch `claude/project-thread-m76uwl`, cut from `main` at `150ecbf`. Requested by the owner: the local `dev.owner` login needed a new password and TOTP secret every time, because `dev-staff.ts` revoked the credential on every run and printed the new one only once.
+
+- **No rotation by default:** `dev-staff.ts` skips an account that already has an active credential, so a repeat run changes nothing and uses no `staff_invite` request. `--rotate` keeps the old behaviour.
+- **Saved once, outside the repo:** `infrastructure/dev/staff-login.sh` runs the script with `--format=env` and saves login, password, TOTP secret, `otpauth://` URI and the recovery codes to `~/.store-dev/dev.<role>.env` (umask 077, folder 700, file 600). The secrets go only to that file, not to the terminal. `.store-dev/` is also gitignored in case the folder is pointed inside the repo.
+- **Codes without oathtool:** `qr` shows the secret for an authenticator app; `code` prints the current code with the Python standard library, reading the file path, not the secret, from its arguments.
+- **Production unchanged:** no API, session, rate-limit, lockout or database change. The script still refuses `NODE_ENV=production`. Staff sessions stay at 30 minutes idle and 8 hours absolute.
+- **Adopted by Claude, pending owner review:** recovery codes are now kept in the saved file (before, they were discarded); the session lifetime was reviewed and left as is.
+
+| Check | Result |
+|---|---|
+| Unit `dev-staff.spec.ts` | 13 passed (adds: options, saved-file format, active account untouched, `--rotate` replaces, recovery codes kept) |
+| Full API unit suite | 258 passed |
+| `staff-login.sh code` vs `totpAt` for the same secret and time | same code |
+| oxlint, `tsc`, Prettier | clean |
+| Run against a live stack | not run here (no Docker in this environment); the owner runs `setup owner` locally |

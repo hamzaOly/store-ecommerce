@@ -42,12 +42,24 @@ export function selectRoles(args: string[]): readonly DevRole[] {
   return [role];
 }
 
+export type Options = { rotate: boolean; format: 'text' | 'env' };
+
+export function selectOptions(args: string[]): Options {
+  const format = args.includes('--format=env') ? 'env' : 'text';
+  return { rotate: args.includes('--rotate'), format };
+}
+
 export type Steps = {
+  active: (login: string) => Promise<boolean>;
   issue: (login: string) => Promise<{ userId: string; token: string }>;
   grant: (userId: string, role: DevRole) => Promise<void>;
   start: (token: string) => Promise<{ secret: string; uri: string }>;
   revoke: (userId: string) => Promise<void>;
-  complete: (token: string, password: string, code: string) => Promise<void>;
+  complete: (
+    token: string,
+    password: string,
+    code: string,
+  ) => Promise<{ recoveryCodes: string[] }>;
 };
 
 export type Enrolled = {
@@ -55,13 +67,25 @@ export type Enrolled = {
   password: string;
   secret: string;
   uri: string;
+  recoveryCodes: string[];
 };
 
 export async function enroll(
   roles: readonly DevRole[],
   steps: Steps,
   report: (done: Enrolled) => void,
+  options: { rotate: boolean; kept?: (role: DevRole) => void } = {
+    rotate: true,
+  },
 ): Promise<void> {
+  const chosen: DevRole[] = [];
+  for (const role of roles) {
+    if (!options.rotate && (await steps.active(role.login))) {
+      options.kept?.(role);
+    } else {
+      chosen.push(role);
+    }
+  }
   const open: {
     role: DevRole;
     userId: string;
@@ -69,7 +93,7 @@ export async function enroll(
     secret: string;
     uri: string;
   }[] = [];
-  for (const role of roles) {
+  for (const role of chosen) {
     const invite = await steps.issue(role.login);
     await steps.grant(invite.userId, role);
     const started = await steps.start(invite.token);
@@ -82,8 +106,9 @@ export async function enroll(
       Math.floor(Date.now() / 30_000),
     );
     await steps.revoke(item.userId);
+    let recoveryCodes: string[];
     try {
-      await steps.complete(item.token, password, code);
+      ({ recoveryCodes } = await steps.complete(item.token, password, code));
     } catch (error) {
       throw new Error(
         `${item.role.login} lost its old credential and was not enrolled; run again with --only ${item.role.name} (${error instanceof Error ? error.message : 'failed'})`,
@@ -94,8 +119,42 @@ export async function enroll(
       password,
       secret: item.secret,
       uri: item.uri,
+      recoveryCodes,
     });
   }
+}
+
+export function asEnv(done: Enrolled): string {
+  return [
+    `login=${done.role.login}`,
+    `password=${done.password}`,
+    `totp_secret=${done.secret}`,
+    `totp_uri=${done.uri}`,
+    `recovery_codes=${done.recoveryCodes.join(',')}`,
+    '',
+  ].join('\n');
+}
+
+export function asText(done: Enrolled): string {
+  return [
+    done.role.family,
+    `  login:    ${done.role.login}`,
+    `  password: ${done.password}`,
+    `  totp:     ${done.secret}`,
+    `  uri:      ${done.uri}`,
+    `  recovery: ${done.recoveryCodes.join(' ')}`,
+    '',
+  ].join('\n');
+}
+
+async function active(client: pg.Client, login: string): Promise<boolean> {
+  const found = await client.query(
+    `SELECT 1 FROM app.staff_credentials c
+       JOIN app.staff_accounts a ON a.user_id = c.user_id
+      WHERE a.login_name = $1 AND c.revoked_at IS NULL`,
+    [login],
+  );
+  return (found.rowCount ?? 0) > 0;
 }
 
 export function assertDevelopment(env: NodeJS.ProcessEnv): void {
@@ -155,11 +214,14 @@ async function main(): Promise<void> {
     user: 'store_migrator',
     password: readFileSync(SECRET, 'utf8').trim(),
   });
+  const args = process.argv.slice(2);
+  const options = selectOptions(args);
   await client.connect();
   try {
     await enroll(
-      selectRoles(process.argv.slice(2)),
+      selectRoles(args),
       {
+        active: (login) => active(client, login),
         issue: (login) => issueInvite(client, login, { keepCredential: true }),
         grant: (userId, role) => grant(client, userId, role.code, role.family),
         start: (token) =>
@@ -168,17 +230,27 @@ async function main(): Promise<void> {
           }),
         revoke: (userId) => revokeCredential(client, userId),
         complete: (token, password, code) =>
-          post(base, '/staff/invites/complete', { token, password, code }),
+          post<{ recoveryCodes: string[] }>(base, '/staff/invites/complete', {
+            token,
+            password,
+            code,
+          }),
       },
       (done) => {
-        console.log(`${done.role.family}`);
-        console.log(`  login:    ${done.role.login}`);
-        console.log(`  password: ${done.password}`);
-        console.log(`  totp:     ${done.secret}`);
-        console.log(`  uri:      ${done.uri}`);
+        process.stdout.write(
+          options.format === 'env' ? asEnv(done) : asText(done),
+        );
+      },
+      {
+        rotate: options.rotate,
+        kept: (role) => {
+          console.error(
+            `${role.login}: already active, nothing changed (--rotate replaces it)`,
+          );
+        },
       },
     );
-    console.log('Synthetic accounts for local development only.');
+    console.error('Synthetic accounts for local development only.');
   } finally {
     await client.end();
   }
