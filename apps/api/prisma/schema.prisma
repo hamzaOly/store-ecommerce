@@ -351,6 +351,7 @@ model UserRole {
 enum CatalogStatus {
   ACTIVE
   ARCHIVED
+  DRAFT
 
   @@map("catalog_status")
 }
