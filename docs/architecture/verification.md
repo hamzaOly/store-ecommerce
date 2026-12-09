@@ -6848,3 +6848,25 @@ Branch `ops/bootstrap-owner`, cut from `main` at `150ecbf`. Requested by the own
 | `db:check` | No difference detected |
 | CLI on the disposable database | dry run saves nothing; `--yes` created the owner, role, invite and both events; a second create, a grant with no location and a missing login each refused |
 | `tsc`, oxlint, Prettier | clean |
+
+
+## Product draft status, migration first — 2026-12-09
+
+Branch `dev/product-draft-status`, cut from `main` at `e0a1ac8`. Requested by the owner: a new product should stay hidden until it is published on purpose, instead of being `ACTIVE` and hidden only because it has no price. This step is the migration only; the routes, the staff screen and the new tests of the public reads come in later steps of the same branch.
+
+- **Migration `20261209100000_product_draft_status`:** adds `DRAFT` to `catalog_status`, which three tables share, so two checks keep it off `categories` and `product_variants` (`status::text <> 'DRAFT'`, because a value added in a migration cannot be used by a check in the same migration). A trigger `products_no_return_to_draft` refuses to move a product from `ACTIVE` or `ARCHIVED` back to `DRAFT`, for every database user. The column default stays `ACTIVE` so existing seeds and tests are unchanged; existing `ACTIVE` products stay `ACTIVE`.
+- **Already safe, no change needed:** the public catalog, the cart and the order lines read only `status = 'ACTIVE'`, so a draft product never reaches them. A later step adds tests that prove it.
+- **Adopted by Claude, pending owner review (owner said "as you recommend"):** a new product is always a draft and is published by an explicit action; publishing needs an active category, at least one active item and a current KWD price, while stock and a photo are only warnings; restoring an archived product keeps returning it to `ACTIVE`; a published product never goes back to draft.
+- **Not done yet:** the publish route and its audit event, the quick and the older create routes writing `DRAFT`, the staff screen (badge, filter, Publish button, the Unfinished panel for drafts) and the Playwright tests that create a product and expect it in the shop.
+
+| Check | Result |
+|---|---|
+| `db:verify-migrations` | 51 migrations, 51 applied |
+| `db:check` | No difference detected |
+| `product-draft-status.db-spec.ts` (new, 5 tests, each rolled back) | 5 passed |
+| Negative controls (trigger disabled; each check dropped, inside a rolled-back savepoint) | the refused change is accepted, so each rule is what the tests observe |
+| Full DB suite on a fresh disposable database | second run: 73 files passed, 1 skipped; 887 tests passed, 1 skipped |
+| API unit tests | 37 files, 258 tests passed |
+| `tsc`, oxlint, Prettier | clean |
+
+The first full DB run failed one older test, `dev-location-grant.db-spec.ts` ("does nothing the second time"), which counts exactly one active grant and so depends on how many locations earlier files left behind; the repeat on a freshly reset database passed. It was not changed here and its cause is the test's assumption, not this migration (it has no relation to products).
