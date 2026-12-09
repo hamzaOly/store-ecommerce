@@ -6894,3 +6894,24 @@ Second step on `dev/product-draft-status`. API only; the staff screen and the Pl
 | `tsc`, oxlint, Prettier | clean |
 
 Not done yet: the staff screen (draft badge, filter, Publish button, the Unfinished panel for drafts, Arabic and English messages for `no_active_item`, `no_price`, `archived_product` and `draft_product`) and the Playwright tests that create a product and expect it in the shop.
+
+### Product draft status, staff screen — 2026-12-09
+
+Third step on `dev/product-draft-status`.
+
+- **Product list:** a Draft filter, a Draft label on the row, and Delete is offered on a draft (it was only offered on `ACTIVE`).
+- **Editor:** a draft shows "Status: Draft" and a Publish button; Publish sends an empty JSON body, shows "Published. The product is now in the store." and the status becomes Active. An active product has no Publish button.
+- **Unfinished panel:** it now also shows for a draft, titled "Draft: this product is not in the store yet", with the same needs (item, price, stock, photo) as before. When nothing is missing it says "Ready. Press Publish to put the product in the store." The Publish button is not disabled by the missing stock or photo, because only the item and the price are required; the server decides and answers in plain words.
+- **Messages (English and Arabic):** `no_active_item`, `no_price`, `archived_product` and `draft_product` have their own text and are in the raw-code test. The text after the one-step New product save changed from "now in the store" to "Saved as a draft. Press Publish to put the product in the store."
+- **Browser tests:** the three tests that create a product through the screen now check the shop answers 404 first, press Publish and then check 200 (`staff-new-product`, `staff-catalog`, `staff-product-delete`).
+- **Adopted by Claude, pending owner review:** the Publish button is always enabled for a draft (the server is the single judge); the wording of the new messages; the draft title and the ready line.
+
+| Check | Result |
+|---|---|
+| Storefront unit tests | 8 files, 194 tests passed (9 new draft tests, 1 changed text) |
+| `tsc`, oxlint, Prettier (including `e2e`), bundle budget | clean; first-page JS 73.2 KiB gzip (limit 200) |
+| Playwright full gate on a fresh disposable stack, mobile and desktop | 42 passed, 2 skipped, on two runs in a row |
+
+**Intermittent failure, not explained:** in two of four complete browser runs, the desktop test "a signed-in customer confirms an order and gets the ready WhatsApp message" timed out waiting for the Continue button on the cart page. It is a test this change does not touch. Run alone, and run for mobile and desktop together, it passed; the last two full runs passed. No cause was found, so it is open.
+
+**Side effect on the local stack:** the browser run built `apps/api/dist`, `apps/storefront/dist` and `dist-staff` in the shared working folder, so the running `store-local` staff screen now serves the new bundle while `store_dev` has no `DRAFT` value yet. The local database has not been changed and the migration has not been applied to `store_dev`. The local stack is rebuilt and the migration applied (after a backup) only when the owner approves.
