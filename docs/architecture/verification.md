@@ -6870,3 +6870,27 @@ Branch `dev/product-draft-status`, cut from `main` at `e0a1ac8`. Requested by th
 | `tsc`, oxlint, Prettier | clean |
 
 The first full DB run failed one older test, `dev-location-grant.db-spec.ts` ("does nothing the second time"), which counts exactly one active grant and so depends on how many locations earlier files left behind; the repeat on a freshly reset database passed. It was not changed here and its cause is the test's assumption, not this migration (it has no relation to products).
+
+### Product draft status, publish route and draft creation — 2026-12-09
+
+Second step on `dev/product-draft-status`. API only; the staff screen and the Playwright tests are the next step.
+
+- **Publish:** `POST /staff/catalog/products/:id/publish` (`catalog:edit`) moves a draft to `ACTIVE` and writes the audit action `publish`. It refuses an archived category (`reference_archived`), an archived product (`archived_product`), a product with no active item (`no_active_item`) and a product with no current KWD price on an active item (`no_price`); a product that is already `ACTIVE` answers the same again with no second audit row. Stock and photos are not required.
+- **Draft on create:** both `POST /staff/catalog/products` and `POST /staff/catalog/quick-products` insert the product as `DRAFT`.
+- **Restore is not publish:** the restore route refuses a draft (`draft_product`); archiving a draft is allowed, and restoring that archived product returns it to `ACTIVE` (adopted decision).
+- **Items on drafts:** an item can be created and restored while its product is a draft; only an archived product refuses them.
+- **Categories:** archiving a category is refused while it holds any product that is not archived, so a draft counts (`has_active_children`).
+- **Delete:** a draft with no references is deleted; a draft whose item is still referenced is archived (before this change the archive step skipped drafts and still reported `ARCHIVED`).
+- **Product list filter:** `status=DRAFT` is accepted.
+- **Registered:** the `publish` action under `product` in `audit-events.ts` and the route in the route inventory.
+- **Tests changed:** the tests that created a product by the API and expected it in the shop now publish first, and check it is hidden before. `dev-location-grant.db-spec.ts` now compares with the number of grants it made instead of exactly one, because the number of locations depends on which files ran before it.
+
+| Check | Result |
+|---|---|
+| `product-publish.db-spec.ts` (new, 9 tests) | 9 passed |
+| Mutations: item check, price check, restore guard, draft on create (old route and quick route), category busy check, archive of a referenced draft, publish audit, items on drafts, archived-product check | 10 of 10 caught |
+| API unit tests | 37 files, 258 tests passed |
+| Full DB suite on a fresh disposable database | 74 files passed, 1 skipped; 896 tests passed, 1 skipped |
+| `tsc`, oxlint, Prettier | clean |
+
+Not done yet: the staff screen (draft badge, filter, Publish button, the Unfinished panel for drafts, Arabic and English messages for `no_active_item`, `no_price`, `archived_product` and `draft_product`) and the Playwright tests that create a product and expect it in the shop.
