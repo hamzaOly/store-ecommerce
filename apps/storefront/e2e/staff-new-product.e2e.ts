@@ -53,14 +53,13 @@ test('one save creates the product with its first item, price and photo', async 
   }, OWNER);
   await page.reload();
   const id = Math.random().toString(36).slice(2, 8);
-  const slug = `e2e-whole-${id}`;
+  const slug = `whole-${id}`;
 
   await page.getByRole('button', { name: 'New product' }).click();
   await page.getByLabel('Category').selectOption({ index: 1 });
-  await page.getByLabel('Slug').fill(slug);
   await page.getByLabel('Name (English)').fill(`Whole ${id}`);
   await page.getByLabel('Name (Arabic)').fill(`Whole ${id}`);
-  await page.getByLabel('SKU').fill(`WHOLE-${id.toUpperCase()}`);
+  await page.getByLabel('Quantity in stock').fill('0');
   await page.getByLabel('Price (KWD)').fill('4.500');
   await page.getByLabel(/Photo \(PNG/).setInputFiles({
     name: 'photo.png',

@@ -22,13 +22,16 @@ const en = {
     'There is no active stock location. Add one under Warehouses first.',
   'conflict.no_location_grant':
     'You have no access to this stock location. Ask for a location grant first.',
-  'editor.firstItem': 'First item',
   'editor.price': 'Price (KWD)',
-  'editor.quantity': 'Starting quantity',
   'editor.quantityInvalid': 'Quantity must be a whole number.',
-  'editor.createdWhole': 'Saved. The product is now in the store.',
-  'editor.unfinished':
-    'The product is saved, but the {step} step did not finish. {reason} Finish it below; the product stays out of the store until then.',
+  'quick.hint':
+    'Fill these and press Save. The product goes into the store at once; its code and link are made for you.',
+  'quick.quantity': 'Quantity in stock',
+  'quick.more': 'More details (optional)',
+  'quick.saving': 'Saving…',
+  'quick.saved': 'Saved. The product is now in the store.',
+  'quick.photoFailed':
+    'The product is saved and in the store, but the photo did not upload. {reason} Add the photo under Photos below.',
   'needs.title': 'Not finished: this product is not in the store yet',
   'needs.item': 'Add an item below.',
   'needs.archived':
@@ -44,11 +47,6 @@ const en = {
   'variant.modeForm': 'Mode for {sku}',
   'variant.saveMode': 'Save mode',
   'variant.modeSaved': 'Mode saved.',
-  'editor.step.product': 'product',
-  'editor.step.item': 'item',
-  'editor.step.stock': 'quantity',
-  'editor.step.image': 'photo',
-  'editor.step.price': 'price',
   'image.choose': 'Photo (PNG or JPEG, up to 5 MB)',
   'image.type': 'Choose a PNG or JPEG file.',
   'image.size': 'The file is larger than 5 MB.',
@@ -137,13 +135,16 @@ const ar: Record<keyof typeof en, string> = {
     'لا يوجد موقع مخزون فعّال. أضف موقعاً من المستودعات أولاً.',
   'conflict.no_location_grant':
     'ليس لديك صلاحية على موقع المخزون هذا. اطلب منحك صلاحية الموقع أولاً.',
-  'editor.firstItem': 'الصنف الأول',
   'editor.price': 'السعر (د.ك)',
-  'editor.quantity': 'الكمية الابتدائية',
   'editor.quantityInvalid': 'الكمية يجب أن تكون عدداً صحيحاً.',
-  'editor.createdWhole': 'تم الحفظ. المنتج الآن في المتجر.',
-  'editor.unfinished':
-    'تم حفظ المنتج لكن خطوة {step} لم تكتمل. {reason} أكملها من هنا؛ يبقى المنتج خارج المتجر حتى ذلك الحين.',
+  'quick.hint':
+    'املأ هذه الخانات واضغط حفظ. يظهر المنتج في المتجر فوراً، ورمز المنتج ورابطه يُنشآن تلقائياً.',
+  'quick.quantity': 'الكمية المتوفرة',
+  'quick.more': 'تفاصيل إضافية (اختياري)',
+  'quick.saving': 'جارٍ الحفظ…',
+  'quick.saved': 'تم الحفظ. المنتج الآن في المتجر.',
+  'quick.photoFailed':
+    'تم حفظ المنتج وهو في المتجر، لكن الصورة لم تُرفع. {reason} أضف الصورة من قسم الصور في الأسفل.',
   'needs.title': 'غير مكتمل: هذا المنتج ليس في المتجر بعد',
   'needs.item': 'أضف صنفاً من الأسفل.',
   'needs.archived': 'كل أصناف هذا المنتج مؤرشفة. استعد صنفاً من الأسفل.',
@@ -158,11 +159,6 @@ const ar: Record<keyof typeof en, string> = {
   'variant.modeForm': 'نمط {sku}',
   'variant.saveMode': 'حفظ النمط',
   'variant.modeSaved': 'تم حفظ النمط.',
-  'editor.step.product': 'المنتج',
-  'editor.step.item': 'الصنف',
-  'editor.step.stock': 'الكمية',
-  'editor.step.image': 'الصورة',
-  'editor.step.price': 'السعر',
   'image.choose': 'الصورة (PNG أو JPEG حتى 5 ميغابايت)',
   'image.type': 'اختر ملف PNG أو JPEG.',
   'image.size': 'حجم الملف أكبر من 5 ميغابايت.',

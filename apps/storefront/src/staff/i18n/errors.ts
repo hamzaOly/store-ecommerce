@@ -14,7 +14,6 @@ const en = {
     'The photo is not valid. Use a PNG or JPEG file up to 5 MB, between 16 and 4096 pixels.',
   'err.imagesUnavailable':
     'Photo storage is not set up on this server, so photos cannot be saved.',
-  'stepup.cancelled': 'The confirmation code was not entered.',
   'err.loginTaken':
     'This login name is used by another account. Choose a different one.',
   'conflict.sku_taken':
@@ -88,7 +87,6 @@ const ar: Record<keyof typeof en, string> = {
     'الصورة غير صالحة. استخدم ملف PNG أو JPEG لا يزيد عن 5 ميغابايت، وأبعاده بين 16 و4096 بكسل.',
   'err.imagesUnavailable':
     'تخزين الصور غير مهيّأ على هذا الخادم، لذلك لا يمكن حفظ الصور.',
-  'stepup.cancelled': 'لم يُدخل رمز التأكيد.',
   'err.loginTaken': 'اسم الدخول مستخدم لحساب آخر. اختر اسماً غيره.',
   'conflict.sku_taken':
     'رقم الـ SKU مستخدم لصنف ثاني. غيّر الرقم أو عدّل الصنف الموجود.',

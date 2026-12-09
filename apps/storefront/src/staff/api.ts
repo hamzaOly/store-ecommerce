@@ -79,6 +79,24 @@ export type ProductFields = {
   descriptionEn: string;
 };
 
+export type QuickInput = {
+  requestKey: string;
+  categoryId: string;
+  nameAr: string;
+  nameEn: string;
+  descriptionAr: string;
+  descriptionEn: string;
+  amountFils: number;
+  quantity: number;
+};
+
+export type QuickMade = {
+  id: string;
+  variantId: string;
+  slug: string;
+  sku: string;
+};
+
 export type Deadline = { kind: 'HOLD' | 'SETTLEMENT'; at: string } | null;
 
 export type FinanceWallet = { code: string; nameAr: string; nameEn: string };
@@ -362,6 +380,8 @@ export const staffApi = {
       undefined,
       signal,
     ),
+  quickProduct: (input: QuickInput) =>
+    call<QuickMade>('POST', '/catalog/quick-products', input),
   createProduct: (fields: ProductFields) =>
     call<Product>('POST', '/catalog/products', fields),
   patchProduct: (

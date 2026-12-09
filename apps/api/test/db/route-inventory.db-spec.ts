@@ -43,6 +43,7 @@ const REVIEWED = [
   'POST staff/catalog/products/:id/images',
   'POST staff/catalog/products/:id/restore',
   'POST staff/catalog/products/:id/variants',
+  'POST staff/catalog/quick-products',
   'POST staff/catalog/variants/:id/archive',
   'POST staff/catalog/variants/:id/restore',
   'POST staff/config/order-policy',

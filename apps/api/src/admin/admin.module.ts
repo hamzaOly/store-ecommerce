@@ -14,6 +14,8 @@ import { InventoryAdminController } from './inventory-admin.controller.js';
 import { InventoryAdminService } from './inventory-admin.service.js';
 import { PricingAdminController } from './pricing-admin.controller.js';
 import { PricingAdminService } from './pricing-admin.service.js';
+import { QuickProductController } from './quick-product.controller.js';
+import { QuickProductService } from './quick-product.service.js';
 import { SupplierAdminController } from './supplier-admin.controller.js';
 import { SupplierAdminService } from './supplier-admin.service.js';
 import { WarehouseAdminController } from './warehouse-admin.controller.js';
@@ -28,6 +30,7 @@ import { WarehouseAdminService } from './warehouse-admin.service.js';
     PricingAdminController,
     SupplierAdminController,
     ImageAdminController,
+    QuickProductController,
   ],
   providers: [
     StaffSessionGuard,
@@ -39,6 +42,7 @@ import { WarehouseAdminService } from './warehouse-admin.service.js';
     PricingAdminService,
     SupplierAdminService,
     ImageAdminService,
+    QuickProductService,
   ],
 })
 export class AdminModule {}

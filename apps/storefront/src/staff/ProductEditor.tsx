@@ -1,32 +1,17 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { field } from './form';
-import {
-  staffApi,
-  StaffApiError,
-  type Category,
-  type Mode,
-  type ProductFields,
-} from './api';
+import { staffApi, type Category, type Mode, type ProductFields } from './api';
 import { parseAttributes } from './attributes';
-import { createWhole, type Progress } from './createWhole';
 import { useLabel } from './i18n/labels';
-import { ImagePicker } from './ImagePicker';
 import { ImagesPanel } from './ImagesPanel';
 import { useStaffLocale } from './i18n/locale';
-import { parseKwd } from './money';
+import { NewProductForm } from './NewProductForm';
 import { Unfinished } from './Unfinished';
-import { messageFor, useGuarded } from './useGuarded';
+import { useGuarded } from './useGuarded';
 import { useStaffLoad } from './useStaffLoad';
 import { VariantRow } from './VariantRow';
 
-const MODES: Mode[] = ['HYBRID', 'WAREHOUSE', 'DROPSHIPPING'];
-const STEPS = {
-  product: 'editor.step.product',
-  item: 'editor.step.item',
-  stock: 'editor.step.stock',
-  image: 'editor.step.image',
-  price: 'editor.step.price',
-} as const;
+const MODES: Mode[] = ['WAREHOUSE', 'HYBRID', 'DROPSHIPPING'];
 
 function read(form: FormData, key: string): string {
   return field(form, key).trim();
@@ -55,25 +40,13 @@ export function ProductEditor({
   const [notice, setNotice] = useState<string | null>(initialNotice);
   const [tick, setTick] = useState(0);
   const [confirming, setConfirming] = useState(false);
-  const [image, setImage] = useState<File | null>(null);
-  const progress = useRef<Progress>({ step: null });
 
   function noticed(message: string) {
     setNotice(message);
     setTick((n) => n + 1);
   }
 
-  function openUnfinished(reason: string) {
-    const created = progress.current.productId;
-    if (created !== undefined) {
-      const step = t(STEPS[progress.current.step ?? 'price']);
-      onOpen(created, t('editor.unfinished', { step, reason }));
-    }
-  }
-
-  const guarded = useGuarded(setNotice, () =>
-    openUnfinished(t('stepup.cancelled')),
-  );
+  const guarded = useGuarded(setNotice);
 
   if (detail.state.status === 'loading') {
     return <output>{t('common.loading')}</output>;
@@ -88,7 +61,19 @@ export function ProductEditor({
       </p>
     );
   }
-  const product = detail.state.data;
+  const loaded = detail.state.data;
+  if (loaded === null) {
+    return (
+      <section>
+        <button type="button" onClick={onBack}>
+          {t('editor.back')}
+        </button>
+        <h2>{t('catalog.new')}</h2>
+        <NewProductForm categories={categories} onOpen={onOpen} />
+      </section>
+    );
+  }
+  const product = loaded;
 
   function fieldsOf(form: FormData): ProductFields {
     return {
@@ -105,10 +90,6 @@ export function ProductEditor({
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const fields = fieldsOf(data);
-    if (product === null) {
-      createAll(data, fields);
-      return;
-    }
     void guarded.run(async () => {
       const { slug: _slug, ...rest } = fields;
       await staffApi.patchProduct(product.id, product.updatedAt, rest);
@@ -117,50 +98,12 @@ export function ProductEditor({
     });
   }
 
-  function createAll(data: FormData, fields: ProductFields) {
-    const fils = parseKwd(read(data, 'price'));
-    if (fils === null) {
-      setNotice(t('variant.priceInvalid'));
-      return;
-    }
-    const raw = read(data, 'quantity');
-    if (raw !== '' && !/^\d{1,7}$/.test(raw)) {
-      setNotice(t('editor.quantityInvalid'));
-      return;
-    }
-    const whole = {
-      product: fields,
-      sku: read(data, 'sku').toUpperCase(),
-      mode: read(data, 'mode') as Mode,
-      fils,
-      quantity: raw === '' ? 0 : Number(raw),
-      image,
-    };
-    void guarded.run(
-      async () => {
-        try {
-          const created = await createWhole(whole, progress.current);
-          setNotice(t('editor.createdWhole'));
-          onOpen(created);
-        } catch (error) {
-          const again =
-            error instanceof StaffApiError && error.code === 'step_up_required';
-          if (again || progress.current.productId === undefined) {
-            throw error;
-          }
-          openUnfinished(messageFor(error, t, { sku: whole.sku }));
-        }
-      },
-      { sku: whole.sku },
-    );
-  }
-
   function addVariant(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
     const data = new FormData(form);
     const attributes = parseAttributes(read(data, 'attributes'));
-    if (product === null || attributes === null) {
+    if (attributes === null) {
       setNotice(t('editor.attributesError'));
       return;
     }
@@ -181,9 +124,6 @@ export function ProductEditor({
   }
 
   function toggle() {
-    if (product === null) {
-      return;
-    }
     const restoring = product.status === 'ARCHIVED';
     void guarded.run(async () => {
       await staffApi.productStatus(
@@ -198,9 +138,6 @@ export function ProductEditor({
   }
 
   function erase() {
-    if (product === null) {
-      return;
-    }
     setConfirming(false);
     void guarded.run(async () => {
       const result = await staffApi.eraseProduct(product.id);
@@ -218,27 +155,17 @@ export function ProductEditor({
       <button type="button" onClick={onBack}>
         {t('editor.back')}
       </button>
-      <h2>
-        {product === null
-          ? t('catalog.new')
-          : locale === 'ar'
-            ? product.nameAr
-            : product.nameEn}
-      </h2>
+      <h2>{locale === 'ar' ? product.nameAr : product.nameEn}</h2>
       {notice === null ? null : <output>{notice}</output>}
-      {product === null ? null : <Unfinished product={product} tick={tick} />}
+      <Unfinished product={product} tick={tick} />
       <form
-        key={product?.updatedAt ?? 'new'}
+        key={product.updatedAt}
         aria-label={t('editor.product')}
         onSubmit={save}
       >
         <label>
           {t('editor.category')}
-          <select
-            name="categoryId"
-            required
-            defaultValue={product?.categoryId ?? ''}
-          >
+          <select name="categoryId" required defaultValue={product.categoryId}>
             <option value="" disabled>
               {t('editor.choose')}
             </option>
@@ -255,10 +182,10 @@ export function ProductEditor({
             name="slug"
             autoComplete="off"
             required
-            readOnly={product !== null}
+            readOnly
             pattern="[a-z0-9]+(-[a-z0-9]+)*"
             maxLength={120}
-            defaultValue={product?.slug ?? ''}
+            defaultValue={product.slug}
           />
         </label>
         <label>
@@ -267,7 +194,7 @@ export function ProductEditor({
             name="nameEn"
             required
             maxLength={200}
-            defaultValue={product?.nameEn ?? ''}
+            defaultValue={product.nameEn}
           />
         </label>
         <label>
@@ -277,7 +204,7 @@ export function ProductEditor({
             required
             maxLength={200}
             dir="rtl"
-            defaultValue={product?.nameAr ?? ''}
+            defaultValue={product.nameAr}
           />
         </label>
         <label>
@@ -285,7 +212,7 @@ export function ProductEditor({
           <textarea
             name="descriptionEn"
             rows={3}
-            defaultValue={product?.descriptionEn ?? ''}
+            defaultValue={product.descriptionEn}
           />
         </label>
         <label>
@@ -294,115 +221,79 @@ export function ProductEditor({
             name="descriptionAr"
             rows={3}
             dir="rtl"
-            defaultValue={product?.descriptionAr ?? ''}
+            defaultValue={product.descriptionAr}
           />
         </label>
-        {product === null ? (
-          <fieldset>
-            <legend>{t('editor.firstItem')}</legend>
-            <label>
-              {t('editor.sku')}
-              <input
-                name="sku"
-                autoComplete="off"
-                required
-                pattern="[A-Za-z0-9][A-Za-z0-9\-]{1,63}"
-                maxLength={64}
-              />
-            </label>
-            <label>
-              {t('editor.fulfillment')}
-              <select name="mode" defaultValue="HYBRID">
-                {MODES.map((mode) => (
-                  <option key={mode} value={mode}>
-                    {label(mode)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              {t('editor.price')}
-              <input name="price" required inputMode="decimal" maxLength={10} />
-            </label>
-            <label>
-              {t('editor.quantity')}
-              <input name="quantity" inputMode="numeric" maxLength={7} />
-            </label>
-            <ImagePicker file={image} onChange={setImage} />
-          </fieldset>
-        ) : null}
         <button type="submit">{t('editor.save')}</button>
       </form>
       {guarded.prompt}
-      {product === null ? null : (
-        <>
-          <div className="row">
-            <span>{t('editor.status', { status: label(product.status) })}</span>
-            <button type="button" onClick={toggle}>
-              {product.status === 'ARCHIVED'
-                ? t('editor.restore')
-                : t('editor.archive')}
-            </button>
-            {confirming ? (
-              <>
-                <button type="button" onClick={erase}>
-                  {t('editor.confirmDelete')}
-                </button>
-                <button type="button" onClick={() => setConfirming(false)}>
-                  {t('editor.keep')}
-                </button>
-              </>
-            ) : (
-              <button type="button" onClick={() => setConfirming(true)}>
-                {t('editor.delete')}
+      <>
+        <div className="row">
+          <span>{t('editor.status', { status: label(product.status) })}</span>
+          <button type="button" onClick={toggle}>
+            {product.status === 'ARCHIVED'
+              ? t('editor.restore')
+              : t('editor.archive')}
+          </button>
+          {confirming ? (
+            <>
+              <button type="button" onClick={erase}>
+                {t('editor.confirmDelete')}
               </button>
-            )}
-          </div>
-          <h3>{t('editor.items')}</h3>
-          <ul className="plain">
-            {product.variants.map((variant) => (
-              <VariantRow
-                key={variant.id}
-                variant={variant}
-                onChanged={detail.reload}
-                onNotice={noticed}
-              />
-            ))}
-          </ul>
-          <ImagesPanel
-            productId={product.id}
-            variants={product.variants}
-            onNotice={noticed}
-          />
-          <form aria-label={t('editor.addItemForm')} onSubmit={addVariant}>
-            <label>
-              {t('editor.sku')}
-              <input
-                name="sku"
-                autoComplete="off"
-                required
-                pattern="[A-Za-z0-9][A-Za-z0-9\-]{1,63}"
-                maxLength={64}
-              />
-            </label>
-            <label>
-              {t('editor.fulfillment')}
-              <select name="mode" defaultValue="HYBRID">
-                {MODES.map((mode) => (
-                  <option key={mode} value={mode}>
-                    {label(mode)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              {t('editor.attributes')}
-              <textarea name="attributes" rows={2} />
-            </label>
-            <button type="submit">{t('editor.addItem')}</button>
-          </form>
-        </>
-      )}
+              <button type="button" onClick={() => setConfirming(false)}>
+                {t('editor.keep')}
+              </button>
+            </>
+          ) : (
+            <button type="button" onClick={() => setConfirming(true)}>
+              {t('editor.delete')}
+            </button>
+          )}
+        </div>
+        <h3>{t('editor.items')}</h3>
+        <ul className="plain">
+          {product.variants.map((variant) => (
+            <VariantRow
+              key={variant.id}
+              variant={variant}
+              onChanged={detail.reload}
+              onNotice={noticed}
+            />
+          ))}
+        </ul>
+        <ImagesPanel
+          productId={product.id}
+          variants={product.variants}
+          onNotice={noticed}
+        />
+        <form aria-label={t('editor.addItemForm')} onSubmit={addVariant}>
+          <label>
+            {t('editor.sku')}
+            <input
+              name="sku"
+              autoComplete="off"
+              required
+              pattern="[A-Za-z0-9][A-Za-z0-9\-]{1,63}"
+              maxLength={64}
+            />
+          </label>
+          <label>
+            {t('editor.fulfillment')}
+            <select name="mode" defaultValue="WAREHOUSE">
+              {MODES.map((mode) => (
+                <option key={mode} value={mode}>
+                  {label(mode)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            {t('editor.attributes')}
+            <textarea name="attributes" rows={2} />
+          </label>
+          <button type="submit">{t('editor.addItem')}</button>
+        </form>
+      </>
     </section>
   );
 }

@@ -33,22 +33,19 @@ test('a staff save shows on the storefront with no refresh or build', async ({
   });
 
   const id = Math.random().toString(36).slice(2, 8);
-  const slug = `e2e-${id}`;
   const first = `Live ${id} one`;
+  const slug = `live-${id}-one`;
   const second = `Live ${id} two`;
 
   await staff.getByRole('button', { name: 'New product' }).click();
   await staff.getByLabel('Category').selectOption({ index: 1 });
-  await staff.getByLabel('Slug').fill(slug);
   await staff.getByLabel('Name (English)').fill(first);
   await staff.getByLabel('Name (Arabic)').fill(first);
-  await staff.getByLabel('SKU').fill(`E2E-${id.toUpperCase()}`);
+  await staff.getByLabel('Quantity in stock').fill('0');
   await staff.getByLabel('Price (KWD)').fill('1.250');
   await staff.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(staff.getByRole('heading', { name: first })).toBeVisible();
-  await expect(
-    staff.getByText(`E2E-${id.toUpperCase()}`, { exact: true }),
-  ).toBeVisible();
+  await expect(staff.getByText(/^[A-Z0-9]{2,3}-\d{4}$/)).toBeVisible();
   await expect(staff.getByText(/Price: .*1\.250/)).toBeVisible();
 
   await shop.goto(`/p/${slug}`);
