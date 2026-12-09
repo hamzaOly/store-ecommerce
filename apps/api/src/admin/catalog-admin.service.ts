@@ -18,6 +18,7 @@ import { conflict, mapError, notFound, type Rule } from './errors.js';
 
 type Tx = Prisma.TransactionClient;
 type State = { status: 'ACTIVE' | 'ARCHIVED' };
+type ProductState = { status: 'DRAFT' | 'ACTIVE' | 'ARCHIVED' };
 
 export type EraseResult = { outcome: 'DELETED' | 'ARCHIVED' };
 
@@ -51,7 +52,7 @@ export type ProductView = {
   nameEn: string;
   descriptionAr: string;
   descriptionEn: string;
-  status: 'ACTIVE' | 'ARCHIVED';
+  status: 'DRAFT' | 'ACTIVE' | 'ARCHIVED';
   createdAt: Date;
   updatedAt: Date;
 };
@@ -230,7 +231,7 @@ export class CatalogAdminService {
       const current = await tx.$queryRaw<(CategoryView & { busy: boolean })[]>(
         Prisma.sql`SELECT ${CATEGORY},
             (EXISTS (SELECT 1 FROM app.categories c WHERE c.parent_id = categories.id AND c.status = 'ACTIVE')
-             OR EXISTS (SELECT 1 FROM app.products p WHERE p.category_id = categories.id AND p.status = 'ACTIVE')) AS busy
+             OR EXISTS (SELECT 1 FROM app.products p WHERE p.category_id = categories.id AND p.status <> 'ARCHIVED')) AS busy
           FROM app.categories WHERE id = ${id}::uuid FOR UPDATE`,
       );
       const row = current[0];
@@ -315,8 +316,8 @@ export class CatalogAdminService {
     return this.write(actor, async (tx) => {
       await this.requireActiveCategory(tx, input.categoryId);
       const rows = await tx.$queryRaw<ProductView[]>(
-        Prisma.sql`INSERT INTO app.products (category_id, slug, name_ar, name_en, description_ar, description_en, updated_at)
-          VALUES (${input.categoryId}::uuid, ${input.slug}, ${input.nameAr}, ${input.nameEn}, ${input.descriptionAr}, ${input.descriptionEn}, now())
+        Prisma.sql`INSERT INTO app.products (category_id, slug, name_ar, name_en, description_ar, description_en, status, updated_at)
+          VALUES (${input.categoryId}::uuid, ${input.slug}, ${input.nameAr}, ${input.nameEn}, ${input.descriptionAr}, ${input.descriptionEn}, 'DRAFT', now())
           RETURNING ${PRODUCT}`,
       );
       await recordAudit(tx, {
@@ -390,6 +391,9 @@ export class CatalogAdminService {
       if (row.status === status) {
         return row;
       }
+      if (status === 'ACTIVE' && row.status === 'DRAFT') {
+        throw conflict('draft_product');
+      }
       if (status === 'ACTIVE') {
         await this.requireActiveCategory(tx, row.categoryId);
       } else {
@@ -416,18 +420,69 @@ export class CatalogAdminService {
     });
   }
 
+  publishProduct(actor: string, id: string): Promise<ProductView> {
+    return this.write(actor, async (tx) => {
+      const current = await tx.$queryRaw<ProductView[]>(
+        Prisma.sql`SELECT ${PRODUCT} FROM app.products WHERE id = ${id}::uuid FOR UPDATE`,
+      );
+      const row = current[0];
+      if (row === undefined) {
+        throw notFound();
+      }
+      if (row.status === 'ACTIVE') {
+        return row;
+      }
+      if (row.status === 'ARCHIVED') {
+        throw conflict('archived_product');
+      }
+      await this.requireActiveCategory(tx, row.categoryId);
+      const ready = await tx.$queryRaw<{ items: boolean; priced: boolean }[]>`
+        SELECT
+          EXISTS (
+            SELECT 1 FROM app.product_variants v
+             WHERE v.product_id = ${id}::uuid AND v.status = 'ACTIVE'
+          ) AS items,
+          EXISTS (
+            SELECT 1 FROM app.product_variants v
+             WHERE v.product_id = ${id}::uuid AND v.status = 'ACTIVE'
+               AND EXISTS (
+                 SELECT 1 FROM app.variant_prices p
+                  WHERE p.variant_id = v.id AND p.currency = 'KWD'
+                    AND p.valid_from <= clock_timestamp())
+          ) AS priced`;
+      if (!ready[0].items) {
+        throw conflict('no_active_item');
+      }
+      if (!ready[0].priced) {
+        throw conflict('no_price');
+      }
+      const rows = await tx.$queryRaw<ProductView[]>(
+        Prisma.sql`UPDATE app.products SET status = 'ACTIVE', updated_at = now()
+          WHERE id = ${id}::uuid RETURNING ${PRODUCT}`,
+      );
+      await recordAudit(tx, {
+        actorId: actor,
+        entityType: 'product',
+        entityId: id,
+        action: 'publish',
+        details: { slug: row.slug },
+      });
+      return rows[0];
+    });
+  }
+
   createVariant(
     actor: string,
     productId: string,
     input: VariantCreate,
   ): Promise<VariantView> {
     return this.write(actor, async (tx) => {
-      const product = await tx.$queryRaw<State[]>`
+      const product = await tx.$queryRaw<ProductState[]>`
         SELECT status FROM app.products WHERE id = ${productId}::uuid FOR SHARE`;
       if (product.length === 0) {
         throw notFound();
       }
-      if (product[0].status !== 'ACTIVE') {
+      if (product[0].status === 'ARCHIVED') {
         throw conflict('reference_archived');
       }
       const rows = await tx.$queryRaw<VariantView[]>(
@@ -502,9 +557,9 @@ export class CatalogAdminService {
         return row;
       }
       if (status === 'ACTIVE') {
-        const product = await tx.$queryRaw<State[]>`
+        const product = await tx.$queryRaw<ProductState[]>`
           SELECT status FROM app.products WHERE id = ${row.productId}::uuid FOR SHARE`;
-        if (product[0]?.status !== 'ACTIVE') {
+        if (product[0] === undefined || product[0].status === 'ARCHIVED') {
           throw conflict('reference_archived');
         }
       }
@@ -545,7 +600,7 @@ export class CatalogAdminService {
            WHERE product_id = ${id}::uuid AND status = 'ACTIVE'`;
         await tx.$executeRaw`
           UPDATE app.products SET status = 'ARCHIVED', updated_at = now()
-           WHERE id = ${id}::uuid AND status = 'ACTIVE'`;
+           WHERE id = ${id}::uuid AND status <> 'ARCHIVED'`;
         await recordAudit(tx, {
           actorId: actor,
           entityType: 'product',

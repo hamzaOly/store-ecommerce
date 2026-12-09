@@ -7,7 +7,7 @@ const ATTRIBUTE_KEY = /^[a-z][a-z0-9_]{0,39}$/;
 
 export const MODES = ['WAREHOUSE', 'DROPSHIPPING', 'HYBRID'] as const;
 export type Mode = (typeof MODES)[number];
-export const STATUSES = ['ACTIVE', 'ARCHIVED'] as const;
+export const STATUSES = ['DRAFT', 'ACTIVE', 'ARCHIVED'] as const;
 export type Status = (typeof STATUSES)[number];
 
 export type Attributes = Record<string, string | number>;

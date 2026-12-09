@@ -146,6 +146,12 @@ export class CatalogAdminController {
     );
   }
 
+  @Post('products/:id/publish')
+  @HttpCode(200)
+  publishProduct(@Req() req: AuthorizedRequest, @Param('id') target: string) {
+    return this.catalog.publishProduct(req.principal.userId, id(target));
+  }
+
   @Post('products/:id/variants')
   createVariant(
     @Req() req: AuthorizedRequest,

@@ -100,9 +100,9 @@ export class QuickProductService {
     );
 
     const product = await tx.$queryRaw<{ id: string }[]>`
-      INSERT INTO app.products (category_id, slug, name_ar, name_en, description_ar, description_en, updated_at)
+      INSERT INTO app.products (category_id, slug, name_ar, name_en, description_ar, description_en, status, updated_at)
       VALUES (${input.categoryId}::uuid, ${slug}, ${input.nameAr}, ${input.nameEn},
-              ${input.descriptionAr}, ${input.descriptionEn}, now())
+              ${input.descriptionAr}, ${input.descriptionEn}, 'DRAFT', now())
       RETURNING id`;
     const productId = product[0].id;
     await recordAudit(tx, {

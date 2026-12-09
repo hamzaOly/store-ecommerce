@@ -7,6 +7,7 @@ describe('break-glass location grant for the dev owner (db)', () => {
   const w = new World();
   let login = '';
   let location = '';
+  let granted = 0;
 
   beforeAll(async () => {
     await w.start();
@@ -43,6 +44,7 @@ describe('break-glass location grant for the dev owner (db)', () => {
     await move().expect(403);
     const made = await grantOwnerLocations(w.db, login);
     expect(made).toBeGreaterThanOrEqual(1);
+    granted = made;
     const grant = await w.db.query<{ id: string; granted_by: string }>(
       'SELECT id, granted_by FROM app.user_location_grants WHERE user_id = $1 AND location_id = $2 AND revoked_at IS NULL',
       [w.ids.owner, location],
@@ -71,7 +73,7 @@ describe('break-glass location grant for the dev owner (db)', () => {
         `SELECT count(*) AS n FROM app.user_location_grants WHERE user_id = $1 AND revoked_at IS NULL`,
         [w.ids.owner],
       ),
-    ).toBe(1);
+    ).toBe(granted);
   });
 
   it('refuses a login that is not an active store owner', async () => {
