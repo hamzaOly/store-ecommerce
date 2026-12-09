@@ -6797,3 +6797,14 @@ Branch `dev/seed-new-categories`, cut from `main` at `1b346c7`. Requested by the
 | oxlint, `tsc`, Prettier | clean |
 
 `store_dev` was not touched by this change.
+
+
+## Production photo storage — 2026-12-09
+
+Branch `docs/production-photo-storage`, cut from `main` at `738175f`. Documentation only; no code, compose or database change.
+
+- **Decision:** release one keeps the existing `FilesystemImageStore` on a Docker volume of the production host. Product photos (`IMAGE_STORE_DIR`) and payment evidence (`EVIDENCE_STORE_DIR`) use two separate volumes.
+- **Why:** Kuwait only and small volume; no new code or external provider; the `ImageStore` interface lets a different store replace it later.
+- **Gap found:** the runbook said the folders are backed up with the database, but no job does it yet; the runbook and the checklist now name the volumes and the restore drill checks one photo and one receipt. `EVIDENCE_STORE_DIR` is still unset in `compose.yaml` (a Stage 13 decision); the checklist now requires mounting it in production.
+- **Adopted by Claude, pending owner review:** the owner chose the volume option; the separate evidence volume and the restore-drill check are my additions.
+- **Revisit when:** more than one `app` server or a large photo volume; then add an object store behind the same interface.

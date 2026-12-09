@@ -41,8 +41,8 @@ For orders that include supplier-fulfilled lines (`GET /staff/suppliers/orders`)
 
 ## 5. Backup, restore and rollback
 
-- Backup: `pg_dump -Fc` of the application database to private encrypted storage; schedule, retention, location and encryption are `<owner decides>`. Evidence and image folders are backed up with the database.
-- Restore drill (done locally with synthetic data): restore into a fresh volume, drop the empty `app` schema the init script creates, `pg_restore --exit-on-error`, compare per-table row counts, run `prisma migrate status`, start the app and read the catalog. Repeat on the real system before launch and after every schema change; the target restore time is `<owner decides>`.
+- Backup: `pg_dump -Fc` of the application database to private encrypted storage; schedule, retention, location and encryption are `<owner decides>`. The image volume (`IMAGE_STORE_DIR`) and the evidence volume (`EVIDENCE_STORE_DIR`) are separate and are backed up with the database in the same encrypted job; `pg_dump` alone does not cover them.
+- Restore drill (done locally with synthetic data): restore into a fresh volume, drop the empty `app` schema the init script creates, `pg_restore --exit-on-error`, compare per-table row counts, run `prisma migrate status`, start the app, read the catalog, open one product photo and one payment receipt. Repeat on the real system before launch and after every schema change; the target restore time is `<owner decides>`.
 - Application rollback: deploy the previous image by digest. Migrations are forward only; a migration that cannot run on old code needs a documented plan before it ships.
 - Data rollback: restore to a new database, verify, then switch the app to it. Never restore over the live database.
 
