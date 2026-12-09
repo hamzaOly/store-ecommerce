@@ -8,6 +8,7 @@ import { World } from './stage7-world.js';
 describe('dev wipe of products and test orders (db)', () => {
   const w = new World();
   let category = '';
+  let real = false;
 
   const total = (table: string) =>
     w.count(`SELECT count(*) AS n FROM app.${table}`);
@@ -27,6 +28,12 @@ describe('dev wipe of products and test orders (db)', () => {
 
   beforeAll(async () => {
     await w.start();
+    real =
+      (await w.count(
+        `SELECT (SELECT count(*) FROM app.products WHERE created_at < now() - interval '6 hours')
+              + (SELECT count(*) FROM app.orders WHERE created_at < now() - interval '6 hours')
+              + (SELECT count(*) FROM app.carts WHERE created_at < now() - interval '6 hours') AS n`,
+      )) > 0;
     await w.variant('WAREHOUSE');
     category = await w.one(
       'SELECT category_id AS id FROM app.products WHERE slug = $1',
@@ -50,7 +57,10 @@ describe('dev wipe of products and test orders (db)', () => {
     expect(await total('products')).toBe(before);
   });
 
-  it('empties products and orders, keeps staff, categories and the audit log', async () => {
+  it('empties products and orders, keeps staff, categories and the audit log', async (ctx) => {
+    if (real) {
+      ctx.skip();
+    }
     expect((await quick(`Wipe ${w.t}`)).status).toBe(201);
     const users = await total('users');
     const categories = await total('categories');
@@ -80,7 +90,10 @@ describe('dev wipe of products and test orders (db)', () => {
     expect(row).toBeGreaterThanOrEqual(1);
   });
 
-  it('frees the old names for new products', async () => {
+  it('frees the old names for new products', async (ctx) => {
+    if (real) {
+      ctx.skip();
+    }
     const res = await quick(`Wipe ${w.t}`);
     expect(res.status).toBe(201);
     expect((res.body as { slug: string }).slug).toBe(`wipe-${w.t}`);

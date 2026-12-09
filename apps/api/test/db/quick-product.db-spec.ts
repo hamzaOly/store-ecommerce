@@ -67,6 +67,31 @@ describe('one-step product create (db)', () => {
     expect(await products(name)).toBe(0);
   });
 
+  it('refuses an archived category and saves nothing', async () => {
+    const archived = await w.one(
+      `INSERT INTO app.categories (slug, name_ar, name_en, status, updated_at)
+       VALUES ($1, 'ا', 'Old', 'ARCHIVED', now()) RETURNING id`,
+      [`old-${w.t}`],
+    );
+    const name = `Archived Category ${w.t}`;
+    const res = await send(
+      body({ nameEn: name, categoryId: archived, quantity: 0 }),
+    );
+    expect(res.status).toBe(409);
+    expect((res.body as Made).reason).toBe('reference_archived');
+    expect(await products(name)).toBe(0);
+  });
+
+  it('refuses a category that does not exist and saves nothing', async () => {
+    const name = `Missing Category ${w.t}`;
+    const res = await send(
+      body({ nameEn: name, categoryId: randomUUID(), quantity: 0 }),
+    );
+    expect(res.status).toBe(409);
+    expect((res.body as Made).reason).toBe('reference_missing');
+    expect(await products(name)).toBe(0);
+  });
+
   it('makes product, item, price and stock in one save', async () => {
     await w.db.query(
       'INSERT INTO app.user_location_grants (user_id, location_id, granted_by) VALUES ($1, $2, $3)',

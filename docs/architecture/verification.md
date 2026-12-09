@@ -6768,3 +6768,11 @@ Branch `claude/project-thread-j5w4om`, cut from `main` at `76f5a07`. Requested b
 | Playwright | updated for the new form, not run (needs the local stack) |
 
 `store_dev` was not touched by this change. The wipe runs only when the owner runs the script with `--yes`, after a backup.
+
+### Review follow-up for the one-step product create — 2026-12-09
+
+Added on the same branch after a full review (API unit 250, storefront unit 187, database suite 874 passed and 1 skipped on a fresh disposable PostgreSQL 18, Playwright 42 passed and 2 skipped).
+
+- **Two database tests:** an archived category and a category that does not exist are refused with 409 (`reference_archived`, `reference_missing`) and save nothing. Removing either check fails its test.
+- **Guard in the wipe spec:** the destructive tests of `dev-wipe-catalog.db-spec.ts` skip themselves when the database holds a product, order or cart older than 6 hours, so running the suite against the real local stack cannot empty it. Checked by ageing the products of a disposable database: 2 tests passed, 2 skipped, nothing wiped. The guard is a heuristic: a database whose data is all newer than 6 hours is not protected.
+- **Left as is (review notes):** the advisory lock and the `stock:move` check have no test (every role that holds the catalog and price rights also holds `stock:move`); a repeated `requestKey` with different values returns the first product; the audit action list repeats `price.set` and `stock.initial`.
