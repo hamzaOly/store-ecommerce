@@ -1,4 +1,5 @@
 .secrets/
+.store-dev/
 .env
 .env.*
 !.env.example

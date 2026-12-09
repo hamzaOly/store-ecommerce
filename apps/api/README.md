@@ -88,6 +88,23 @@ Only for an operator on the server; it uses the `store_migrator` secret.
 
 Every break-glass invite records a `staff.break_glass_invite` security event with severity `HIGH`.
 
+### Local dev logins (owner, Finance, Sales)
+
+Local development only. Run from the repo root with `postgres` and `app` up.
+
+```sh
+infrastructure/dev/staff-login.sh setup owner
+infrastructure/dev/staff-login.sh qr owner
+infrastructure/dev/staff-login.sh code owner
+```
+
+- **setup:** creates `dev.owner` once and saves login, password, TOTP secret and recovery codes to `~/.store-dev/dev.owner.env` (folder 700, file 600, outside the repo). If the account already has an active credential it changes nothing and uses no invite request.
+- **qr:** shows the TOTP secret as a QR code (needs `qrencode`) or as a setup key, to add once to an authenticator app.
+- **code:** prints the current 6-digit code from the saved secret, when the phone is not at hand.
+- **rotate:** replaces the password and TOTP secret and saves the new ones. Only this revokes the old credential.
+- `dev-staff.ts` itself keeps an active credential unless `--rotate` is passed, and `--format=env` writes the saved-file format. It still refuses `NODE_ENV=production`.
+- Sign-in rules do not change: password and TOTP on every sign-in, the 5-failure pause, and the staff session (30 minutes idle, 8 hours at most).
+
 ## Staff permissions (Stage 3, S3.6)
 
 - **Where the matrix lives:** the owner-approved matrix (2026-11-30) is seeded in `role_family_permissions`, and `store_app` can only read it. Permissions come from the active roles of an active staff user.

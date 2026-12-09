@@ -1,7 +1,9 @@
 import {
   DEV_ROLES,
+  asEnv,
   assertDevelopment,
   enroll,
+  selectOptions,
   selectRoles,
   type Steps,
 } from '../scripts/dev-staff.ts';
@@ -42,10 +44,45 @@ describe('dev staff script', () => {
   });
 });
 
+describe('dev staff options', () => {
+  it('keeps credentials and prints text by default', () => {
+    expect(selectOptions(['--only', 'owner'])).toEqual({
+      rotate: false,
+      format: 'text',
+    });
+    expect(selectOptions(['--rotate', '--format=env'])).toEqual({
+      rotate: true,
+      format: 'env',
+    });
+  });
+
+  it('writes one key per line for the saved file', () => {
+    const text = asEnv({
+      role: DEV_ROLES[0],
+      password: 'Dev-p',
+      secret: 'JBSWY3DPEHPK3PXP',
+      uri: 'otpauth://x',
+      recoveryCodes: ['a', 'b'],
+    });
+    expect(text.split('\n')).toEqual([
+      'login=dev.owner',
+      'password=Dev-p',
+      'totp_secret=JBSWY3DPEHPK3PXP',
+      'totp_uri=otpauth://x',
+      'recovery_codes=a,b',
+      '',
+    ]);
+  });
+});
+
 describe('dev staff enrollment order', () => {
-  function fake(fail: { start?: string; complete?: string } = {}) {
+  function fake(
+    fail: { start?: string; complete?: string } = {},
+    activeLogins: string[] = [],
+  ) {
     const log: string[] = [];
     const steps: Steps = {
+      active: (login) => Promise.resolve(activeLogins.includes(login)),
       issue: (login) => {
         log.push(`issue ${login}`);
         return Promise.resolve({ userId: `u-${login}`, token: `t-${login}` });
@@ -70,7 +107,7 @@ describe('dev staff enrollment order', () => {
           return Promise.reject(new Error('429'));
         }
         log.push(`complete ${token}`);
-        return Promise.resolve();
+        return Promise.resolve({ recoveryCodes: ['r1'] });
       },
     };
     return { log, steps };
@@ -108,5 +145,40 @@ describe('dev staff enrollment order', () => {
     const { log, steps } = fake();
     await enroll(selectRoles(['--only', 'sales']), steps, () => undefined);
     expect(log.every((l) => l.includes('dev.sales'))).toBe(true);
+  });
+
+  it('leaves an active account untouched unless rotate is set', async () => {
+    const { log, steps } = fake({}, ['dev.owner']);
+    const kept: string[] = [];
+    const done: string[] = [];
+    await enroll(DEV_ROLES, steps, (d) => done.push(d.role.login), {
+      rotate: false,
+      kept: (r) => kept.push(r.login),
+    });
+    expect(kept).toEqual(['dev.owner']);
+    expect(done).toEqual(['dev.finance', 'dev.sales']);
+    expect(log.some((l) => l.includes('dev.owner'))).toBe(false);
+  });
+
+  it('replaces an active account with rotate', async () => {
+    const { log, steps } = fake({}, ['dev.owner']);
+    const done: string[] = [];
+    await enroll(
+      selectRoles(['--only', 'owner']),
+      steps,
+      (d) => done.push(d.role.login),
+      { rotate: true },
+    );
+    expect(done).toEqual(['dev.owner']);
+    expect(log).toContain('revoke u-dev.owner');
+  });
+
+  it('keeps the recovery codes for the saved file', async () => {
+    const { steps } = fake();
+    const codes: string[][] = [];
+    await enroll(selectRoles(['--only=owner']), steps, (d) =>
+      codes.push(d.recoveryCodes),
+    );
+    expect(codes).toEqual([['r1']]);
   });
 });
