@@ -47,6 +47,8 @@ test('a staff save shows on the storefront with no refresh or build', async ({
   await expect(staff.getByRole('heading', { name: first })).toBeVisible();
   await expect(staff.getByText(/^[A-Z0-9]{2,3}-\d{4}$/)).toBeVisible();
   await expect(staff.getByText(/Price: .*1\.250/)).toBeVisible();
+  await staff.getByRole('button', { name: 'Publish' }).click();
+  await expect(staff.getByText(/^Published\./)).toBeVisible();
 
   await shop.goto(`/p/${slug}`);
   await expect(shop.getByText(first).first()).toBeVisible();

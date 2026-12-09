@@ -92,6 +92,7 @@ export function CatalogScreen() {
             {t('common.status')}
             <select name="status" defaultValue={status}>
               <option value="">{t('common.all')}</option>
+              <option value="DRAFT">{label('DRAFT')}</option>
               <option value="ACTIVE">{label('ACTIVE')}</option>
               <option value="ARCHIVED">{t('catalog.deleted')}</option>
             </select>
@@ -154,7 +155,7 @@ export function CatalogScreen() {
                             >
                               {t('common.open')}
                             </button>
-                            {item.status === 'ACTIVE' ? (
+                            {item.status !== 'ARCHIVED' ? (
                               <button
                                 type="button"
                                 className="danger"

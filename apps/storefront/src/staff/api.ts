@@ -1,4 +1,5 @@
 export type Status = 'ACTIVE' | 'ARCHIVED';
+export type ProductStatus = Status | 'DRAFT';
 export type Mode = 'WAREHOUSE' | 'DROPSHIPPING' | 'HYBRID';
 
 export type Category = {
@@ -17,7 +18,7 @@ export type Product = {
   nameEn: string;
   descriptionAr: string;
   descriptionEn: string;
-  status: Status;
+  status: ProductStatus;
   updatedAt: string;
 };
 
@@ -393,7 +394,7 @@ export const staffApi = {
       expectedUpdatedAt,
       ...fields,
     }),
-  productStatus: (id: string, action: 'archive' | 'restore') =>
+  productStatus: (id: string, action: 'archive' | 'restore' | 'publish') =>
     call<Product>(
       'POST',
       `/catalog/products/${encodeURIComponent(id)}/${action}`,

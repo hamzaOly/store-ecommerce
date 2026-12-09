@@ -29,10 +29,13 @@ const en = {
   'quick.quantity': 'Quantity in stock',
   'quick.more': 'More details (optional)',
   'quick.saving': 'Saving…',
-  'quick.saved': 'Saved. The product is now in the store.',
+  'quick.saved':
+    'Saved as a draft. Press Publish to put the product in the store.',
   'quick.photoFailed':
     'The product is saved and in the store, but the photo did not upload. {reason} Add the photo under Photos below.',
   'needs.title': 'Not finished: this product is not in the store yet',
+  'needs.draftTitle': 'Draft: this product is not in the store yet',
+  'needs.ready': 'Ready. Press Publish to put the product in the store.',
   'needs.item': 'Add an item below.',
   'needs.archived':
     'All items of this product are archived. Restore an item below.',
@@ -88,6 +91,8 @@ const en = {
   'editor.status': 'Status: {status}',
   'editor.archive': 'Archive',
   'editor.restore': 'Restore',
+  'editor.publish': 'Publish',
+  'editor.published': 'Published. The product is now in the store.',
   'editor.confirmDelete': 'Confirm delete',
   'editor.keep': 'Keep',
   'editor.delete': 'Delete product',
@@ -142,10 +147,12 @@ const ar: Record<keyof typeof en, string> = {
   'quick.quantity': 'الكمية المتوفرة',
   'quick.more': 'تفاصيل إضافية (اختياري)',
   'quick.saving': 'جارٍ الحفظ…',
-  'quick.saved': 'تم الحفظ. المنتج الآن في المتجر.',
+  'quick.saved': 'تم الحفظ كمسودة. اضغط «انشر» لعرض المنتج في المتجر.',
   'quick.photoFailed':
     'تم حفظ المنتج وهو في المتجر، لكن الصورة لم تُرفع. {reason} أضف الصورة من قسم الصور في الأسفل.',
   'needs.title': 'غير مكتمل: هذا المنتج ليس في المتجر بعد',
+  'needs.draftTitle': 'مسودة: هذا المنتج ليس في المتجر بعد',
+  'needs.ready': 'جاهز. اضغط «انشر» لعرض المنتج في المتجر.',
   'needs.item': 'أضف صنفاً من الأسفل.',
   'needs.archived': 'كل أصناف هذا المنتج مؤرشفة. استعد صنفاً من الأسفل.',
   'editor.restoredItems':
@@ -200,6 +207,8 @@ const ar: Record<keyof typeof en, string> = {
   'editor.status': 'الحالة: {status}',
   'editor.archive': 'أرشفة',
   'editor.restore': 'استعادة',
+  'editor.publish': 'انشر',
+  'editor.published': 'تم النشر. المنتج الآن في المتجر.',
   'editor.confirmDelete': 'تأكيد الحذف',
   'editor.keep': 'إبقاء',
   'editor.delete': 'حذف المنتج',

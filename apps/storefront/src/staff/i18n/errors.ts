@@ -34,6 +34,13 @@ const en = {
     'A linked record does not exist. Choose it again.',
   'conflict.reference_archived':
     'The linked record is deleted or archived. Restore it first, or choose another.',
+  'conflict.no_active_item':
+    'This product has no active item. Add an item or restore one, then publish.',
+  'conflict.no_price':
+    'No active item has a price yet. Set a price on an item, then publish.',
+  'conflict.archived_product': 'This product is deleted. Restore it first.',
+  'conflict.draft_product':
+    'This product is a draft. Use Publish to put it in the store.',
   'conflict.variant_archived': 'This item is archived. Restore it first.',
   'conflict.variant_mismatch': 'This item does not belong to this product.',
   'conflict.has_active_children':
@@ -100,6 +107,12 @@ const ar: Record<keyof typeof en, string> = {
   'conflict.reference_missing': 'سجل مرتبط غير موجود. اخترْه من جديد.',
   'conflict.reference_archived':
     'السجل المرتبط محذوف أو مؤرشف. استعده أولاً أو اختر غيره.',
+  'conflict.no_active_item':
+    'ما في صنف فعّال بهذا المنتج. أضف صنفاً أو استعد صنفاً ثم انشر.',
+  'conflict.no_price': 'ما في سعر لأي صنف فعّال. حدّد سعراً لصنف ثم انشر.',
+  'conflict.archived_product': 'هذا المنتج محذوف. استعده أولاً.',
+  'conflict.draft_product':
+    'هذا المنتج مسودة. استخدم زر «انشر» لعرضه في المتجر.',
   'conflict.variant_archived': 'هذا الصنف مؤرشف. استعده أولاً.',
   'conflict.variant_mismatch': 'هذا الصنف لا يتبع هذا المنتج.',
   'conflict.has_active_children':

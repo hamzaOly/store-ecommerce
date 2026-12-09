@@ -60,16 +60,19 @@ export function Unfinished({
     },
     `needs:${product.id}:${product.updatedAt}:${stamp.join(',')}:${tick}`,
   );
+  const draft = product.status === 'DRAFT';
   if (
-    product.status !== 'ACTIVE' ||
+    product.status === 'ARCHIVED' ||
     found.state.status !== 'ready' ||
-    found.state.data.length === 0
+    (found.state.data.length === 0 && !draft)
   ) {
     return null;
   }
+  const title = t(draft ? 'needs.draftTitle' : 'needs.title');
   return (
-    <section className="panel" aria-label={t('needs.title')}>
-      <h3>{t('needs.title')}</h3>
+    <section className="panel" aria-label={title}>
+      <h3>{title}</h3>
+      {found.state.data.length === 0 ? <p>{t('needs.ready')}</p> : null}
       <ul className="plain">
         {found.state.data.map((need) => (
           <li key={need.key}>{need.text}</li>
