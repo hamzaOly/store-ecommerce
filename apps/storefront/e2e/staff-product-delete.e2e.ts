@@ -101,6 +101,11 @@ test('the owner deletes a product from the list and restores it from the Deleted
   await expect(page.getByText(/^[A-Z0-9]{2,3}-\d{4}$/)).toBeVisible();
   await expect(page.getByText(/Price: .*1\.250/)).toBeVisible();
   expect((await request.get(`/api/catalog/products/${slug}`)).status()).toBe(
+    404,
+  );
+  await page.getByRole('button', { name: 'Publish' }).click();
+  await expect(page.getByText(/^Published\./)).toBeVisible();
+  expect((await request.get(`/api/catalog/products/${slug}`)).status()).toBe(
     200,
   );
 

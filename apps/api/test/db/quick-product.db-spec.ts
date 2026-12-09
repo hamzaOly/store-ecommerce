@@ -112,8 +112,7 @@ describe('one-step product create (db)', () => {
       [made.variantId],
     );
     expect(onHand).toBe('5');
-    const detail = await w.get(`/catalog/products/${made.slug}`);
-    expect(detail.status).toBe(200);
+    expect((await w.get(`/catalog/products/${made.slug}`)).status).toBe(404);
     const audits = await w.count(
       `SELECT count(*) AS n FROM app.audit_logs
         WHERE actor_id = $1 AND entity_id = ANY($2::uuid[])`,
@@ -126,6 +125,15 @@ describe('one-step product create (db)', () => {
       [made.variantId],
     );
     expect(stock).toBe(1);
+    const status = await w.one(
+      'SELECT status::text AS id FROM app.products WHERE id = $1',
+      [made.id],
+    );
+    expect(status).toBe('DRAFT');
+    await w
+      .post(`/staff/catalog/products/${made.id}/publish`, {}, w.staff.owner)
+      .expect(200);
+    expect((await w.get(`/catalog/products/${made.slug}`)).status).toBe(200);
   });
 
   it('returns the same product when the same save is sent twice', async () => {

@@ -137,6 +137,14 @@ export function ProductEditor({
     });
   }
 
+  function publish() {
+    void guarded.run(async () => {
+      await staffApi.productStatus(product.id, 'publish');
+      setNotice(t('editor.published'));
+      detail.reload();
+    });
+  }
+
   function erase() {
     setConfirming(false);
     void guarded.run(async () => {
@@ -230,6 +238,11 @@ export function ProductEditor({
       <>
         <div className="row">
           <span>{t('editor.status', { status: label(product.status) })}</span>
+          {product.status === 'DRAFT' ? (
+            <button type="button" onClick={publish}>
+              {t('editor.publish')}
+            </button>
+          ) : null}
           <button type="button" onClick={toggle}>
             {product.status === 'ARCHIVED'
               ? t('editor.restore')

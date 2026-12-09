@@ -33,7 +33,7 @@ describe('an incomplete new product never reaches the store (db)', () => {
     return { detail: detail.status, listed: slugs.includes(slug) };
   };
 
-  it('stays out of the store at every step until the price is set', async () => {
+  it('stays out of the store at every step until it is published', async () => {
     const created = await w
       .post(
         '/staff/catalog/products',
@@ -80,6 +80,11 @@ describe('an incomplete new product never reaches the store (db)', () => {
         w.staff.owner,
       )
       .expect(201);
+    expect(await visible()).toEqual({ detail: 404, listed: false });
+
+    await w
+      .post(`/staff/catalog/products/${product}/publish`, {}, w.staff.owner)
+      .expect(200);
     expect(await visible()).toEqual({ detail: 200, listed: true });
   });
 

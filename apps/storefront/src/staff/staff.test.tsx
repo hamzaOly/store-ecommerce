@@ -2011,7 +2011,9 @@ describe('Create a whole product and manage photos and stock', () => {
     save();
     await screen.findByRole('heading', { name: 'New tea' });
     expect(
-      await screen.findByText('Saved. The product is now in the store.'),
+      await screen.findByText(
+        'Saved as a draft. Press Publish to put the product in the store.',
+      ),
     ).toBeInTheDocument();
     expect(posts(calls)).toEqual([
       '/api/staff/catalog/quick-products',
@@ -2299,5 +2301,181 @@ describe('Create a whole product and manage photos and stock', () => {
     expect(
       await screen.findByText(/whole number that is not zero/),
     ).toBeInTheDocument();
+  });
+});
+
+describe('draft products', () => {
+  type Mock = {
+    status: string;
+    publish: 'ok' | 'no_price';
+    price: boolean;
+    photo?: boolean;
+  };
+
+  function routes(state: Mock) {
+    return (url: URL, method: string) => {
+      const path = url.pathname.replace('/api/staff', '');
+      if (path === '/auth/session') {
+        return { body: { mfaFresh: false } };
+      }
+      if (path === '/catalog/categories') {
+        return { body: { items: [CATEGORY] } };
+      }
+      const product = { ...PRODUCT, status: state.status };
+      if (path === '/catalog/products' && method === 'GET') {
+        return { body: { items: [product], total: 1 } };
+      }
+      if (path === '/catalog/products/p1' && method === 'GET') {
+        return { body: { ...product, variants: [VARIANT] } };
+      }
+      if (path === '/catalog/products/p1/publish' && method === 'POST') {
+        if (state.publish === 'no_price') {
+          return {
+            status: 409,
+            body: { error: 'conflict', reason: 'no_price' },
+          };
+        }
+        state.status = 'ACTIVE';
+        return { body: { ...PRODUCT, status: 'ACTIVE' } };
+      }
+      if (path === '/catalog/products/p1/images') {
+        return {
+          body: {
+            items: state.photo
+              ? [
+                  {
+                    id: 'i1',
+                    variantId: null,
+                    position: 0,
+                    scanStatus: 'CLEAN',
+                  },
+                ]
+              : [],
+          },
+        };
+      }
+      if (path === '/variants/v1/prices' && method === 'GET') {
+        return {
+          body: {
+            items: state.price
+              ? [{ id: 'x', amountFils: 1000, validFrom: 'now', current: true }]
+              : [],
+          },
+        };
+      }
+      if (path === '/inventory') {
+        return {
+          body: {
+            items: [
+              {
+                locationId: 'l1',
+                locationCode: 'A1',
+                onHand: 5,
+                reserved: 0,
+                available: 5,
+              },
+            ],
+          },
+        };
+      }
+      return undefined;
+    };
+  }
+
+  async function open() {
+    render(<StaffApp />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Open Tea' }));
+    await screen.findByText('TEA-1');
+  }
+
+  it('shows a draft with a Publish button and says what is missing', async () => {
+    mockApi(routes({ status: 'DRAFT', publish: 'ok', price: false }));
+    await open();
+    expect(screen.getByText('Status: Draft')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Publish' })).toBeInTheDocument();
+    const panel = await screen.findByRole('region', { name: /^Draft:/ });
+    expect(within(panel).getByText(/TEA-1 has no price/)).toBeInTheDocument();
+  });
+
+  it('says the draft is ready when nothing is missing', async () => {
+    mockApi(
+      routes({ status: 'DRAFT', publish: 'ok', price: true, photo: true }),
+    );
+    await open();
+    const panel = await screen.findByRole('region', { name: /^Draft:/ });
+    expect(
+      within(panel).getByText(
+        'Ready. Press Publish to put the product in the store.',
+      ),
+    ).toBeInTheDocument();
+    expect(within(panel).queryByRole('listitem')).toBeNull();
+  });
+
+  it('lists the missing photo as a note, not a blocker', async () => {
+    mockApi(routes({ status: 'DRAFT', publish: 'ok', price: true }));
+    await open();
+    const panel = await screen.findByRole('region', { name: /^Draft:/ });
+    expect(within(panel).getByText(/no photo/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Publish' })).toBeEnabled();
+  });
+
+  it('publishes with an empty JSON body and shows the result', async () => {
+    const calls = mockApi(
+      routes({ status: 'DRAFT', publish: 'ok', price: true }),
+    );
+    await open();
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Published. The product is now in the store.',
+    );
+    const sent = calls.requests.find((r) => r.path.endsWith('/publish'));
+    expect(sent?.method).toBe('POST');
+    expect(sent?.body).toEqual({});
+    expect(sent?.init.headers).toMatchObject({
+      'Content-Type': 'application/json',
+    });
+    await screen.findByText('Status: Active');
+    expect(screen.queryByRole('button', { name: 'Publish' })).toBeNull();
+  });
+
+  it('explains a refused publish in plain words with no code', async () => {
+    mockApi(routes({ status: 'DRAFT', publish: 'no_price', price: false }));
+    await open();
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
+    const note = await screen.findByRole('status');
+    expect(note).toHaveTextContent(
+      'No active item has a price yet. Set a price on an item, then publish.',
+    );
+    expect(note.textContent).not.toMatch(/no_price/);
+    expect(screen.getByText('Status: Draft')).toBeInTheDocument();
+  });
+
+  it('has no Publish button for a published product', async () => {
+    mockApi(routes({ status: 'ACTIVE', publish: 'ok', price: true }));
+    await open();
+    expect(screen.queryByRole('button', { name: 'Publish' })).toBeNull();
+  });
+
+  it('lists drafts, filters by Draft and offers Delete on them', async () => {
+    const calls = mockApi(
+      routes({ status: 'DRAFT', publish: 'ok', price: true }),
+    );
+    render(<StaffApp />);
+    await screen.findByRole('button', { name: 'Open Tea' });
+    expect(
+      screen.getByRole('button', { name: 'Delete Tea' }),
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('row', { name: /Tea/ })).getByText('Draft'),
+    ).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Status'), {
+      target: { value: 'DRAFT' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    await waitFor(() =>
+      expect(calls.requests.some((r) => r.path.includes('status=DRAFT'))).toBe(
+        true,
+      ),
+    );
   });
 });

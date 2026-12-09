@@ -447,7 +447,7 @@ describe('staff catalog management (db)', () => {
     const filtered = (
       await call(
         'get',
-        `/products?categoryId=${cat.id}&status=ACTIVE`,
+        `/products?categoryId=${cat.id}&status=DRAFT`,
         'owner',
       ).expect(200)
     ).body as { items: Row[]; total: number };
@@ -685,6 +685,11 @@ describe('staff catalog management (db)', () => {
       `INSERT INTO app.variant_prices (variant_id, amount_fils, currency, valid_from, created_by) VALUES ($1, 2500, 'KWD', now() - interval '1 day', $2)`,
       [made.id, admin],
     );
+    const draftView = await request(app.getHttpServer()).get(
+      `/catalog/products/${slug('pub-prod')}`,
+    );
+    expect(draftView.status).toBe(404);
+    await call('post', `/products/${item.id}/publish`, 'owner').expect(200);
     const shown = await request(app.getHttpServer()).get(
       `/catalog/products/${slug('pub-prod')}`,
     );

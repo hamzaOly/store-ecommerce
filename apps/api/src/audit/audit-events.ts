@@ -1,6 +1,6 @@
 export const AUDIT_ACTIONS: Readonly<Record<string, readonly string[]>> = {
   category: ['create', 'update', 'archive', 'restore'],
-  product: ['create', 'update', 'archive', 'restore', 'erase'],
+  product: ['create', 'update', 'publish', 'archive', 'restore', 'erase'],
   variant: [
     'create',
     'update',

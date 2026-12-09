@@ -84,6 +84,14 @@ test('one save creates the product with its first item, price and photo', async 
     page.getByRole('heading', { name: `Whole ${id}` }),
   ).toBeVisible();
   await expect(page.getByText(/Photo 1:/)).toBeVisible();
+  await expect(page.getByText('Status: Draft')).toBeVisible();
+  expect((await request.get(`/api/catalog/products/${slug}`)).status()).toBe(
+    404,
+  );
+  await page.getByRole('button', { name: 'Publish' }).click();
+  await expect(
+    page.getByText('Published. The product is now in the store.'),
+  ).toBeVisible();
   const shop = await request.get(`/api/catalog/products/${slug}`);
   expect(shop.status()).toBe(200);
   expect(

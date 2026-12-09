@@ -6848,3 +6848,70 @@ Branch `ops/bootstrap-owner`, cut from `main` at `150ecbf`. Requested by the own
 | `db:check` | No difference detected |
 | CLI on the disposable database | dry run saves nothing; `--yes` created the owner, role, invite and both events; a second create, a grant with no location and a missing login each refused |
 | `tsc`, oxlint, Prettier | clean |
+
+
+## Product draft status, migration first — 2026-12-09
+
+Branch `dev/product-draft-status`, cut from `main` at `e0a1ac8`. Requested by the owner: a new product should stay hidden until it is published on purpose, instead of being `ACTIVE` and hidden only because it has no price. This step is the migration only; the routes, the staff screen and the new tests of the public reads come in later steps of the same branch.
+
+- **Migration `20261209100000_product_draft_status`:** adds `DRAFT` to `catalog_status`, which three tables share, so two checks keep it off `categories` and `product_variants` (`status::text <> 'DRAFT'`, because a value added in a migration cannot be used by a check in the same migration). A trigger `products_no_return_to_draft` refuses to move a product from `ACTIVE` or `ARCHIVED` back to `DRAFT`, for every database user. The column default stays `ACTIVE` so existing seeds and tests are unchanged; existing `ACTIVE` products stay `ACTIVE`.
+- **Already safe, no change needed:** the public catalog, the cart and the order lines read only `status = 'ACTIVE'`, so a draft product never reaches them. A later step adds tests that prove it.
+- **Adopted by Claude, pending owner review (owner said "as you recommend"):** a new product is always a draft and is published by an explicit action; publishing needs an active category, at least one active item and a current KWD price, while stock and a photo are only warnings; restoring an archived product keeps returning it to `ACTIVE`; a published product never goes back to draft.
+- **Not done yet:** the publish route and its audit event, the quick and the older create routes writing `DRAFT`, the staff screen (badge, filter, Publish button, the Unfinished panel for drafts) and the Playwright tests that create a product and expect it in the shop.
+
+| Check | Result |
+|---|---|
+| `db:verify-migrations` | 51 migrations, 51 applied |
+| `db:check` | No difference detected |
+| `product-draft-status.db-spec.ts` (new, 5 tests, each rolled back) | 5 passed |
+| Negative controls (trigger disabled; each check dropped, inside a rolled-back savepoint) | the refused change is accepted, so each rule is what the tests observe |
+| Full DB suite on a fresh disposable database | second run: 73 files passed, 1 skipped; 887 tests passed, 1 skipped |
+| API unit tests | 37 files, 258 tests passed |
+| `tsc`, oxlint, Prettier | clean |
+
+The first full DB run failed one older test, `dev-location-grant.db-spec.ts` ("does nothing the second time"), which counts exactly one active grant and so depends on how many locations earlier files left behind; the repeat on a freshly reset database passed. It was not changed here and its cause is the test's assumption, not this migration (it has no relation to products).
+
+### Product draft status, publish route and draft creation — 2026-12-09
+
+Second step on `dev/product-draft-status`. API only; the staff screen and the Playwright tests are the next step.
+
+- **Publish:** `POST /staff/catalog/products/:id/publish` (`catalog:edit`) moves a draft to `ACTIVE` and writes the audit action `publish`. It refuses an archived category (`reference_archived`), an archived product (`archived_product`), a product with no active item (`no_active_item`) and a product with no current KWD price on an active item (`no_price`); a product that is already `ACTIVE` answers the same again with no second audit row. Stock and photos are not required.
+- **Draft on create:** both `POST /staff/catalog/products` and `POST /staff/catalog/quick-products` insert the product as `DRAFT`.
+- **Restore is not publish:** the restore route refuses a draft (`draft_product`); archiving a draft is allowed, and restoring that archived product returns it to `ACTIVE` (adopted decision).
+- **Items on drafts:** an item can be created and restored while its product is a draft; only an archived product refuses them.
+- **Categories:** archiving a category is refused while it holds any product that is not archived, so a draft counts (`has_active_children`).
+- **Delete:** a draft with no references is deleted; a draft whose item is still referenced is archived (before this change the archive step skipped drafts and still reported `ARCHIVED`).
+- **Product list filter:** `status=DRAFT` is accepted.
+- **Registered:** the `publish` action under `product` in `audit-events.ts` and the route in the route inventory.
+- **Tests changed:** the tests that created a product by the API and expected it in the shop now publish first, and check it is hidden before. `dev-location-grant.db-spec.ts` now compares with the number of grants it made instead of exactly one, because the number of locations depends on which files ran before it.
+
+| Check | Result |
+|---|---|
+| `product-publish.db-spec.ts` (new, 9 tests) | 9 passed |
+| Mutations: item check, price check, restore guard, draft on create (old route and quick route), category busy check, archive of a referenced draft, publish audit, items on drafts, archived-product check | 10 of 10 caught |
+| API unit tests | 37 files, 258 tests passed |
+| Full DB suite on a fresh disposable database | 74 files passed, 1 skipped; 896 tests passed, 1 skipped |
+| `tsc`, oxlint, Prettier | clean |
+
+Not done yet: the staff screen (draft badge, filter, Publish button, the Unfinished panel for drafts, Arabic and English messages for `no_active_item`, `no_price`, `archived_product` and `draft_product`) and the Playwright tests that create a product and expect it in the shop.
+
+### Product draft status, staff screen — 2026-12-09
+
+Third step on `dev/product-draft-status`.
+
+- **Product list:** a Draft filter, a Draft label on the row, and Delete is offered on a draft (it was only offered on `ACTIVE`).
+- **Editor:** a draft shows "Status: Draft" and a Publish button; Publish sends an empty JSON body, shows "Published. The product is now in the store." and the status becomes Active. An active product has no Publish button.
+- **Unfinished panel:** it now also shows for a draft, titled "Draft: this product is not in the store yet", with the same needs (item, price, stock, photo) as before. When nothing is missing it says "Ready. Press Publish to put the product in the store." The Publish button is not disabled by the missing stock or photo, because only the item and the price are required; the server decides and answers in plain words.
+- **Messages (English and Arabic):** `no_active_item`, `no_price`, `archived_product` and `draft_product` have their own text and are in the raw-code test. The text after the one-step New product save changed from "now in the store" to "Saved as a draft. Press Publish to put the product in the store."
+- **Browser tests:** the three tests that create a product through the screen now check the shop answers 404 first, press Publish and then check 200 (`staff-new-product`, `staff-catalog`, `staff-product-delete`).
+- **Adopted by Claude, pending owner review:** the Publish button is always enabled for a draft (the server is the single judge); the wording of the new messages; the draft title and the ready line.
+
+| Check | Result |
+|---|---|
+| Storefront unit tests | 8 files, 194 tests passed (9 new draft tests, 1 changed text) |
+| `tsc`, oxlint, Prettier (including `e2e`), bundle budget | clean; first-page JS 73.2 KiB gzip (limit 200) |
+| Playwright full gate on a fresh disposable stack, mobile and desktop | 42 passed, 2 skipped, on two runs in a row |
+
+**Intermittent failure, not explained:** in two of four complete browser runs, the desktop test "a signed-in customer confirms an order and gets the ready WhatsApp message" timed out waiting for the Continue button on the cart page. It is a test this change does not touch. Run alone, and run for mobile and desktop together, it passed; the last two full runs passed. No cause was found, so it is open.
+
+**Side effect on the local stack:** the browser run built `apps/api/dist`, `apps/storefront/dist` and `dist-staff` in the shared working folder, so the running `store-local` staff screen now serves the new bundle while `store_dev` has no `DRAFT` value yet. The local database has not been changed and the migration has not been applied to `store_dev`. The local stack is rebuilt and the migration applied (after a backup) only when the owner approves.
