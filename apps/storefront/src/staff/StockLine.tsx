@@ -1,7 +1,7 @@
 import { useRef, type FormEvent } from 'react';
 import { staffApi, StaffApiError, type Variant } from './api';
 import { field } from './form';
-import { stockProblem } from './createWhole';
+import { stockProblem } from './stock-problem';
 import { useStaffLocale } from './i18n/locale';
 import { useGuarded } from './useGuarded';
 import { useStaffLoad } from './useStaffLoad';

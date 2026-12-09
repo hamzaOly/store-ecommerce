@@ -1,0 +1,88 @@
+import { randomUUID } from 'node:crypto';
+import {
+  assertDevDatabase,
+  wipeCatalog,
+} from '../../scripts/dev-wipe-catalog.ts';
+import { World } from './stage7-world.js';
+
+describe('dev wipe of products and test orders (db)', () => {
+  const w = new World();
+  let category = '';
+
+  const total = (table: string) =>
+    w.count(`SELECT count(*) AS n FROM app.${table}`);
+  const quick = (nameEn: string) =>
+    w.post(
+      '/staff/catalog/quick-products',
+      {
+        requestKey: randomUUID(),
+        categoryId: category,
+        nameAr: 'ا',
+        nameEn,
+        amountFils: 1000,
+        quantity: 0,
+      },
+      w.staff.owner,
+    );
+
+  beforeAll(async () => {
+    await w.start();
+    await w.variant('WAREHOUSE');
+    category = await w.one(
+      'SELECT category_id AS id FROM app.products WHERE slug = $1',
+      [`s7-p-${w.t}`],
+    );
+  });
+  afterAll(async () => {
+    await w.stop();
+  });
+
+  it('refuses any database but store_dev', () => {
+    expect(() => assertDevDatabase('store_prod')).toThrow(/refused/);
+    expect(() => assertDevDatabase('store_dev')).not.toThrow();
+  });
+
+  it('changes nothing on a dry run', async () => {
+    const before = await total('products');
+    const report = await wipeCatalog(w.db, false);
+    expect(report.wiped).toBe(false);
+    expect(report.counts.products).toBe(before);
+    expect(await total('products')).toBe(before);
+  });
+
+  it('empties products and orders, keeps staff, categories and the audit log', async () => {
+    expect((await quick(`Wipe ${w.t}`)).status).toBe(201);
+    const users = await total('users');
+    const categories = await total('categories');
+    const locations = await total('inventory_locations');
+    const audits = await total('audit_logs');
+    const report = await wipeCatalog(w.db, true);
+    expect(report.wiped).toBe(true);
+    for (const table of [
+      'products',
+      'product_variants',
+      'variant_prices',
+      'inventory',
+      'stock_movements',
+      'product_images',
+      'orders',
+      'carts',
+    ]) {
+      expect(await total(table)).toBe(0);
+    }
+    expect(await total('users')).toBe(users);
+    expect(await total('categories')).toBe(categories);
+    expect(await total('inventory_locations')).toBe(locations);
+    expect(await total('audit_logs')).toBe(audits + 1);
+    const row = await w.count(
+      `SELECT count(*) AS n FROM app.audit_logs WHERE entity_type = 'catalog' AND action = 'dev.wipe'`,
+    );
+    expect(row).toBeGreaterThanOrEqual(1);
+  });
+
+  it('frees the old names for new products', async () => {
+    const res = await quick(`Wipe ${w.t}`);
+    expect(res.status).toBe(201);
+    expect((res.body as { slug: string }).slug).toBe(`wipe-${w.t}`);
+  });
+});

@@ -6745,3 +6745,26 @@ Branch `staff/restore-hint`, cut from `main` at `0cb2ed8`. Found on `store_dev`:
 | Playwright, database suite | not run (text and panel only) |
 
 `store_dev` was not touched by this change.
+
+
+## One-step new product and dev wipe of products and test orders — 2026-12-09
+
+Branch `claude/project-thread-j5w4om`, cut from `main` at `76f5a07`. Requested by the owner: adding a product was too complex (manual slug and SKU, a five-call save that could leave half-made products, dropshipping as the default, raw codes), and all existing products should be removed from `store_dev`.
+
+- **New product form:** Arabic name, English name, category, price, quantity in stock (default 1) and photo. Descriptions sit under "More details (optional)". No slug, SKU or mode fields; the form has `autocomplete="off"`.
+- **`POST /staff/catalog/quick-products`:** one database transaction creates the product, one WAREHOUSE item, the price and the INITIAL stock movement at the first active location the actor holds a grant for. All or nothing: a failed step leaves no product. Requires `catalog:edit` and `prices:edit` (so one step-up code in production), plus `stock:move` when the quantity is above 0. The same audit rows as the separate routes are written (`product:create` with `requestKey`, `variant:create`, `variant:price.set`, `inventory:stock.initial`).
+- **Generated values:** the slug comes from the English name (`blue-shirt`, then `blue-shirt-2` if taken, archived products included). The SKU is the first three letters of the category slug plus the next free number (`MEN-0001`).
+- **Repeat safety:** the client sends a `requestKey` (UUID) once per form. A repeated key from the same actor returns the first product with status 200 and creates nothing. A transaction-level advisory lock serialises quick creates so generated values never collide.
+- **Photo:** uploaded after the save. If it fails, the product page opens with the reason and the existing "Not finished" panel lists the missing photo. The product is already in the store at that point (adopted by Claude, pending owner review).
+- **Add item form:** the mode list now starts with Warehouse and defaults to it.
+- **`apps/api/scripts/dev-wipe-catalog.ts`:** a dry run by default; `--yes` empties products, items, prices, costs, images, stock, carts, orders and everything that references them (42 tables, found from foreign keys at run time) with one `TRUNCATE … CASCADE` in a transaction, and writes one `catalog:dev.wipe` audit row with the row counts. It refuses `NODE_ENV=production`, any database other than `store_dev`, and any referencing table not on its reviewed list. Staff, customers, categories, warehouses, locations, grants, suppliers, settings and the audit log are kept. Photo files in the image volume are not removed. Owner decision 2026-12-09: wipe products and test orders together.
+
+| Check | Result |
+|---|---|
+| API unit tests | 250 passed (5 new for slug, SKU and input rules) |
+| Database suite, disposable PostgreSQL 16 with a `uuidv7()` shim (compose uses 18) | 866 passed, 3 failed, 1 skipped. New: `quick-product.db-spec.ts` 8 passed (nothing saved when the stock step fails, one-save create with audit rows, repeated key returns the same product, free slug and next SKU, zero quantity needs no location, bad input saves nothing, Sales refused, old sign-in asked for step-up), `dev-wipe-catalog.db-spec.ts` 4 passed. Failures not from this change: 2 in `identity-rbac` (PostgreSQL 16 lacks `uuid_extract_version` and reports `23503` instead of `23001`), 1 in `dev-location-grant` (counts rows left by earlier files; passes alone on a fresh database) |
+| Storefront unit tests | 187 passed (old five-call create tests replaced by 5 for the new form) |
+| oxlint, `tsc`, Prettier (API and storefront) | clean |
+| Playwright | updated for the new form, not run (needs the local stack) |
+
+`store_dev` was not touched by this change. The wipe runs only when the owner runs the script with `--yes`, after a backup.

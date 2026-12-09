@@ -87,21 +87,18 @@ test('the owner deletes a product from the list and restores it from the Deleted
   test.skip(OWNER === '', 'needs a synthetic staff session (db:seed-e2e)');
   const page = await staff(browser, OWNER);
   const id = Math.random().toString(36).slice(2, 8);
-  const slug = `e2e-del-${id}`;
   const name = `Delete me ${id}`;
+  const slug = `delete-me-${id}`;
 
   await page.getByRole('button', { name: 'New product' }).click();
   await page.getByLabel('Category').selectOption({ index: 1 });
-  await page.getByLabel('Slug').fill(slug);
   await page.getByLabel('Name (English)').fill(name);
   await page.getByLabel('Name (Arabic)').fill(name);
-  await page.getByLabel('SKU').fill(`DEL-${id.toUpperCase()}`);
+  await page.getByLabel('Quantity in stock').fill('0');
   await page.getByLabel('Price (KWD)').fill('1.250');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('heading', { name })).toBeVisible();
-  await expect(
-    page.getByText(`DEL-${id.toUpperCase()}`, { exact: true }),
-  ).toBeVisible();
+  await expect(page.getByText(/^[A-Z0-9]{2,3}-\d{4}$/)).toBeVisible();
   await expect(page.getByText(/Price: .*1\.250/)).toBeVisible();
   expect((await request.get(`/api/catalog/products/${slug}`)).status()).toBe(
     200,
