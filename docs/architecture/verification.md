@@ -7082,3 +7082,55 @@ All checks ran on throwaway stacks with random secrets and throwaway age keys; n
 **Proposed fixes (adopted by Claude, pending owner review; none is done):** remove npm from the `runtime` image; move to a newer pinned base image digest or run `apt-get upgrade` for the fixable Debian packages; replace the Debian `age` package in the backup image with the project's release binary built with a newer Go, checked against a pinned checksum; then rescan and compare. Accepting the `wont-fix` findings is a decision for the owner and is not made here.
 
 **Limit:** one scanner, one database snapshot; false positives and false negatives are possible. The launch checklist item stays open until the fixes and a rescan are recorded.
+
+### Image hardening and rescan — 2026-12-10
+
+**Scope:** the three production images after the fixes proposed in the scan above. Branch `ops/image-hardening`, commits `a063de9` (API images and tooling image) and `36b2e08` (backup image). Every decision below is adopted by Claude, pending owner review.
+
+**Changes:**
+
+- `runtime` image: `npm`, `npx` and the global npm package are removed (`rm -r`, no `-f`, so a missing path fails the build). The `migrate` stage keeps npm because its command is `npm run db:deploy`; changing that command is deferred.
+- Base image: `node:24.22.3-trixie-slim` is replaced by `node:24.24.0-trixie-slim@sha256:dba4ec11…aa6f7` (openssl 3.5.10). The old tag has no newer digest; the newer image is a minor Node upgrade inside Node 24. The tooling image (`infrastructure/api-tools/Dockerfile`), its name in `compose.yaml` and the version text in two documents move with it, so tests run on the shipped Node version.
+- Base stage: `apt-get install --only-upgrade libc6 libc-bin libc-l10n locales` (glibc `2.41-12+deb13u6`).
+- Backup image: `age` and `age-keygen` 1.4.0 are built from source in a pinned `golang:1.26.12-trixie` stage (`go install` with the version, checked against the public Go checksum database) instead of the Debian package built with Go 1.24.4. The PostgreSQL 18.7 base digest is refreshed to `64c8b0d3…a9328` and `openssl`, `libssl3t64`, `openssl-provider-legacy`, `libc6`, `libc-bin`, `libc-l10n` and `locales` are upgraded with `--only-upgrade`.
+
+**Candidate base images, measured before the change (Grype `v0.122.1`, same settings):**
+
+| Candidate | Critical, High, Medium, Low, Negligible | openssl Critical and High |
+|---|---|---|
+| `node:24.24.0-trixie-slim` | 0, 82, 66, 14, 53 | 0 (was 18) |
+| `postgres:18.7-trixie` at the newer digest | 1, 121, 118, 39, 116 | 27 (unchanged; Debian's fix 3.5.10 was not in the image) |
+
+**Results of the rescan (same method as the first scan; the backup row counts the `age` and `age-keygen` binaries once, as the first scan table did):**
+
+| Image | Before (Critical, High, Medium, Low, Negligible) | After | Critical and High with a fix |
+|---|---|---|---|
+| `runtime` | 0, 100, 74, 14, 53 | 0, 56, 52, 10, 53 | 0 |
+| `migrate` | 0, 100, 74, 15, 53 | 0, 78, 58, 11, 53 | 22 (npm, kept on purpose) |
+| backup | 4, 154, 143, 40, 116 | 1, 86, 90, 31, 116 | 0 |
+
+**Tests (all on disposable stacks; `store_dev` and the five `store-local` containers were not touched):**
+
+| Check | Result |
+|---|---|
+| `runtime` image: `npm` and `npx` absent, `node v24.24.0`, `/data/images` and `/data/evidence` owned by 1000, user 1000 | as expected |
+| backup image: `age` and `age-keygen` `v1.4.0`, no `/usr/bin/age`, openssl and `libssl3t64` `3.5.10-1~deb13u1`, user 1000 | as expected |
+| tooling image: `tsc --noEmit`, `npm run lint`, `npm test` | exit 0; 0 warnings and 0 errors on 281 files; 39 files and 276 tests passed |
+| `db:deploy`, `db:status`, `db:check`, `test:db` on a fresh PostgreSQL | 51 migrations applied, schema up to date, no difference; 74 files passed, 1 skipped (`smtp-alert`, skips itself); 896 tests passed, 1 skipped |
+| `infrastructure/backup/backup.test.sh` (builds the backup and migrate images) | 33 ok, 0 FAIL; no leftover containers, volumes or images |
+| `migrate` image from the production template layout: `mig` service, user 1000, read-only root | 51 migrations applied on a fresh PostgreSQL |
+| `runtime` image with `NODE_ENV=production` and no `OTP_SENDER` | exit 1, `production needs a real OTP_SENDER` (the guard works inside the image) |
+| `runtime` image with `NODE_ENV=development` and `OTP_SENDER=dev-log`, read-only root, all capabilities dropped | `/health` returned 200 `{"status":"ok"}` two seconds after start; a write to `/data/images` worked as uid 1000; a write to `/app` failed with `EROFS`; the logs held no password or key text |
+
+**Remaining and limits:**
+
+- The 56 `wont-fix` Debian findings in `runtime` and `migrate`, and 87 in the backup image (including the Critical `CVE-2026-6653` in `libxml2`, assessed on 2026-11-26), have no fix at Debian. Accepting them is the owner's decision and is not made here.
+- `migrate` still has 22 High npm findings because its command uses npm. Running Prisma with `node` directly would remove them; it needs its own test.
+- `corepack` stays in the base image; the scan showed no High finding in it.
+- A real production start is not proven: the application refuses to start in production without a real OTP sender and none is built until the owner chooses a provider. The positive start used development mode.
+- The `--only-upgrade` layers are not pinned to a package version, so those builds are not byte-for-byte repeatable. Pinned versions disappear from the Debian mirror when the next one ships. Remove the layers when the next pinned base digest carries these versions.
+- npm is removed in the last layers of the `runtime` image only; the earlier image layers in the build history still hold it. The scanner and the running container see the final filesystem.
+- `age` is built from the version tag and the Go checksum database; there is no checksum pinned by us. A tag rewritten upstream is the residual trust point.
+- Archives written by `age` 1.2.1 were not decrypted with 1.4.0 here; `backup.test.sh` creates and reads archives with the new binary only. The age file format is stable, but this was not tested.
+- The production template still pins the older PostgreSQL digest `c6993038…`; the backup image uses the newer one of the same 18.7 release. Refresh the template digest at deploy time and rescan.
+- One scanner and one database snapshot; false positives and false negatives are possible.

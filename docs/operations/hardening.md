@@ -60,9 +60,13 @@ Open gaps (none is solved by the template):
 
 Closed in the migrate image change: the production runtime image has no `prisma`, so `apps/api/Dockerfile` now has a `migrate` stage (the build stage plus `scripts/verify-migrations.ts`, user 1000, `npm run db:deploy`). Build it with `--target migrate`; it is large (about 1.3 GB on disk) because it carries the full dependencies, so keep it out of the serving path and scan and pin it by digest like the API image. `prisma.config.ts` and `verify-migrations.ts` read `PGHOST`, `PGPORT` and `PGDATABASE` (defaults `postgres`, 5432, `store_dev`, so the local stack is unchanged). A wrong `PGDATABASE` makes `verify-migrations` fail with code `3D000` before anything is applied.
 
+## Image hardening
+
+The `runtime` image has no npm, runs on the pinned Node 24.24.0 base with glibc upgraded in place, and the backup image builds `age` from source with a current Go. The rescan and its limits are in `verification.md` ("Image hardening and rescan — 2026-12-10"). Open points: 56 `wont-fix` Debian findings in each API image, the `migrate` image keeps npm (22 High), the `--only-upgrade` layers are not pinned to a package version, and the production template pins an older PostgreSQL digest than the backup image.
+
 ## Backups
 
-`infrastructure/backup/` holds a backup image (the pinned PostgreSQL 18.7 image plus `age` 1.2.1, user 1000), the scripts and an overlay for the production template; the procedure is runbook section 9.
+`infrastructure/backup/` holds a backup image (the pinned PostgreSQL 18.7 image plus `age` 1.4.0 built from source, user 1000), the scripts and an overlay for the production template; the procedure is runbook section 9.
 
 - One archive per run, encrypted with age to one or more public keys: database dump, photo volume, evidence volume, manifest with hashes and row counts. The private keys never reach the host.
 - The dump runs as `store_migrator` (it owns every object; the schema has no row-level security), so the job needs no superuser password.
