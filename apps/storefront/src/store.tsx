@@ -17,6 +17,7 @@ type SessionState =
 type StoreValue = {
   session: SessionState;
   cart: Cart | null;
+  loadFailed: boolean;
   refresh: () => Promise<void>;
   setCart: (cart: Cart) => void;
   signOut: () => Promise<void>;
@@ -24,36 +25,54 @@ type StoreValue = {
 
 const StoreContext = createContext<StoreValue | null>(null);
 
-async function load(): Promise<[Session | null, Cart | null]> {
-  const found = await authApi.session().catch(() => null);
-  const cart = await cartApi.get().catch(() => null);
-  return [found, cart];
+type Loaded = {
+  found: Session | null | undefined;
+  cart: Cart | undefined;
+  failed: boolean;
+};
+
+async function load(): Promise<Loaded> {
+  let failed = false;
+  const found = await authApi.session().catch(() => {
+    failed = true;
+    return undefined;
+  });
+  const cart = await cartApi.get().catch(() => {
+    failed = true;
+    return undefined;
+  });
+  return { found, cart, failed };
 }
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<SessionState>({ status: 'loading' });
   const [cart, setCart] = useState<Cart | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
 
-  const apply = useCallback((found: Session | null, nextCart: Cart | null) => {
-    setSession(
-      found === null
-        ? { status: 'anonymous' }
-        : { status: 'signedIn', session: found },
-    );
-    setCart(nextCart);
+  const apply = useCallback((loaded: Loaded) => {
+    if (loaded.found !== undefined) {
+      setSession(
+        loaded.found === null
+          ? { status: 'anonymous' }
+          : { status: 'signedIn', session: loaded.found },
+      );
+    }
+    if (loaded.cart !== undefined) {
+      setCart(loaded.cart);
+    }
+    setLoadFailed(loaded.failed);
   }, []);
 
   const refresh = useCallback(async () => {
-    const [found, nextCart] = await load();
-    apply(found, nextCart);
+    apply(await load());
   }, [apply]);
 
   useEffect(() => {
     let live = true;
     load().then(
-      ([found, nextCart]) => {
+      (loaded) => {
         if (live) {
-          apply(found, nextCart);
+          apply(loaded);
         }
       },
       () => undefined,
@@ -69,8 +88,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [refresh]);
 
   const value = useMemo(
-    () => ({ session, cart, refresh, setCart, signOut }),
-    [session, cart, refresh, signOut],
+    () => ({ session, cart, loadFailed, refresh, setCart, signOut }),
+    [session, cart, loadFailed, refresh, signOut],
   );
   return (
     <StoreContext.Provider value={value}>{children}</StoreContext.Provider>

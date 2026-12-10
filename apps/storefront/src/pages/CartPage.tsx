@@ -7,6 +7,7 @@ import { Notice } from '../Notice';
 import { Price } from '../Price';
 import { PRIMARY, SECONDARY } from '../ui';
 import { Link, useRouter } from '../router';
+import { LoadFailed } from '../LoadFailed';
 import { useStore } from '../store';
 
 const MAX_QUANTITY = 10;
@@ -84,7 +85,7 @@ function Stepper({
 
 export function CartPage() {
   const { locale, t } = useLocale();
-  const { cart, setCart, session } = useStore();
+  const { cart, setCart, session, loadFailed } = useStore();
   const { navigate } = useRouter();
   const [message, setMessage] = useState<MessageKey | null>(null);
   const [busy, setBusy] = useState(false);
@@ -113,6 +114,9 @@ export function CartPage() {
     }
   };
 
+  if (loadFailed && (cart === null || session.status === 'loading')) {
+    return <LoadFailed />;
+  }
   if (cart === null) {
     return <p aria-live="polite">{t('catalog.loading')}</p>;
   }

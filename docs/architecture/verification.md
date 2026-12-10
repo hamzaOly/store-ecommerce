@@ -6930,3 +6930,22 @@ Third step on `dev/product-draft-status`.
 | Mutation checks | 4 of 4 caught (production refusal removed, a sign-in bucket added to the list, `max` not multiplied, `networkMax` not multiplied) |
 | `tsc`, oxlint, Prettier | clean |
 | Browser runs with `DEV_RATE_LIMIT_SCALE=10`, fresh disposable stack per run | three complete runs: 42 passed, 2 skipped each; two isolated runs of 15 repeats of the order test: 15 passed each; no `429` in any output (before the change: failures in 2 of 3 complete runs and 3 of 15 repeats in both isolated runs) |
+
+### Failed cart or session load on the storefront — 2026-12-10
+
+**Finding:** the browser failures explained in the rate limit entry above show a second weakness. `store.tsx` swallowed any failed cart or session request. A failed cart load left the cart and checkout pages on "Loading" for ever (no message, no Continue button, no retry), and a failed session load (anything but 401) made a signed-in customer look signed out.
+
+**Change (storefront only; no API, database or migration change):**
+
+- `load()` reports which requests failed. A failed part keeps its previous state (the session stays "loading" instead of becoming "anonymous"; the cart is not cleared) and the store exposes `loadFailed`. A 401 on the session still means signed out.
+- New `LoadFailed` component (an alert with the message and a "Try again" button that calls `refresh`), shown by the cart page and the checkout page instead of "Loading" when `loadFailed` is set and the cart or the session did not load. The order page only uses the session status as a reload key, so it is unchanged.
+- New text `store.loadFailed` in Arabic and English; the button reuses `catalog.retry`.
+
+- **Adopted by Claude, pending owner review:** the wording of the message; keeping the session "loading" (not "anonymous") when its request fails, because claiming the customer is signed out would be false; covering the cart and checkout pages only.
+
+| Check | Result |
+|---|---|
+| Storefront unit tests | 9 files, 198 tests passed (4 new in `load-failure.test.tsx`) |
+| Mutation checks | 3 of 3 caught (errors swallowed again: 3 tests failed; failed session turned into anonymous: 1 failed; pages ignoring `loadFailed`: 2 failed) |
+| Browser test (new): the first `GET /api/cart` answers 429, the message shows, retry shows the cart (axe clean) | passed on mobile and desktop |
+| `tsc`, oxlint, Prettier (including `e2e`), bundle budget | clean; first-page JS 73.3 KiB gzip (limit 200) |

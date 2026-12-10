@@ -12,6 +12,7 @@ import type { MessageKey } from '../i18n/messages';
 import { FieldError } from '../FieldError';
 import { Link, useRouter } from '../router';
 import { Price } from '../Price';
+import { LoadFailed } from '../LoadFailed';
 import { useStore } from '../store';
 import { CHOICE, FIELD, LABEL, PRIMARY, SECONDARY } from '../ui';
 
@@ -83,7 +84,7 @@ export function checkoutError(error: unknown): MessageKey {
 
 export function CheckoutPage() {
   const { locale, t } = useLocale();
-  const { session, cart, refresh } = useStore();
+  const { session, cart, loadFailed, refresh } = useStore();
   const { navigate } = useRouter();
   const [method, setMethod] = useState<Method>('PICKUP');
   const [address, setAddress] = useState<Address>(EMPTY);
@@ -96,6 +97,9 @@ export function CheckoutPage() {
   const key = useRef<string | null>(null);
 
   if (session.status === 'loading' || cart === null) {
+    if (loadFailed) {
+      return <LoadFailed />;
+    }
     return <p aria-live="polite">{t('catalog.loading')}</p>;
   }
   if (session.status !== 'signedIn' || !session.session.phoneVerified) {
