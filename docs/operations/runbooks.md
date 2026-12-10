@@ -74,3 +74,12 @@ The database refuses a user who grants a role or a location to themselves, so th
 ## 7. Pre-deploy environment check
 
 Run before every production deploy, from `apps/api`, against the exact environment the `app` service will receive: `node scripts/ops-preflight.ts --file <env file>` (or without `--file` to read the current process environment). It exits 0 when clean, 1 when a problem is found and 2 when the file cannot be read. It fails when `NODE_ENV` is not `production` or when any variable starting with `DEV_` has a value (for example `DEV_FIXED_OTP`, `DEV_SKIP_STEP_UP`, `DEV_RATE_LIMIT_SCALE`, `DEV_FINANCE_WHATSAPP_E164`). It prints variable names only, never values. The app also refuses to start with these set when `NODE_ENV=production`; the check covers the case where `NODE_ENV` itself is wrong.
+
+## 8. Apply database migrations
+
+Run on the production host after a new API image is chosen and before it starts serving. Needs `MIGRATE_IMAGE` (the `--target migrate` image, pinned by digest like the API image), `POSTGRES_DB` and the secrets directory.
+
+1. Back up first (section 5). Migrations are forward only.
+2. `docker compose --profile migrate run --rm migrate` runs `npm run db:deploy`: `verify-migrations` compares the migration files with the lock file and with the database, then `prisma migrate deploy` applies what is pending.
+3. Success prints `OK: <n> migrations, <n> applied` and `All migrations have been successfully applied` (or `No pending migrations to apply` on a repeat run). Any `FAIL:` line stops before anything is applied; fix the cause and do not skip the check.
+4. Start or recreate the API only after step 3 succeeds.
