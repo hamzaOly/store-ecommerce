@@ -1,5 +1,8 @@
 # syntax=docker/dockerfile:1
-FROM docker.io/library/node:24.22.3-trixie-slim@sha256:4d00acb4bcc42c454c4eb801526f7ad7f772ea3bd4fd168c5cc2e384abcbb9d4 AS base
+FROM docker.io/library/node:24.24.0-trixie-slim@sha256:dba4ec110a0d6a2f5c030319586a231e634325e344b80577e25f9cbf303aa6f7 AS base
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends --only-upgrade libc6 libc-bin libc-l10n locales \
+ && find /var/lib/apt/lists -type f -delete
 RUN npm install -g npm@12.2.3 && npm cache clean --force
 WORKDIR /app
 
@@ -26,7 +29,8 @@ ENV NODE_ENV=production
 COPY --from=deps --chown=root:root /app/node_modules ./node_modules
 COPY --from=build --chown=root:root /app/dist ./dist
 COPY --chown=root:root package.json ./
-RUN mkdir -p /data/images /data/evidence && chown 1000:1000 /data/images /data/evidence
+RUN rm -r /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx \
+ && mkdir -p /data/images /data/evidence && chown 1000:1000 /data/images /data/evidence
 USER 1000:1000
 EXPOSE 3000
 CMD ["node", "dist/main.js"]
