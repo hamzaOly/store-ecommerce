@@ -6915,3 +6915,22 @@ Third step on `dev/product-draft-status`.
 **Intermittent failure, not explained:** in two of four complete browser runs, the desktop test "a signed-in customer confirms an order and gets the ready WhatsApp message" timed out waiting for the Continue button on the cart page. It is a test this change does not touch. Run alone, and run for mobile and desktop together, it passed; the last two full runs passed. No cause was found, so it is open.
 
 **Side effect on the local stack:** the browser run built `apps/api/dist`, `apps/storefront/dist` and `dist-staff` in the shared working folder, so the running `store-local` staff screen now serves the new bundle while `store_dev` has no `DRAFT` value yet. The local database has not been changed and the migration has not been applied to `store_dev`. The local stack is rebuilt and the migration applied (after a backup) only when the owner approves.
+
+### Failed cart or session load on the storefront — 2026-12-10
+
+**Finding:** the browser failures explained in the rate limit entry above show a second weakness. `store.tsx` swallowed any failed cart or session request. A failed cart load left the cart and checkout pages on "Loading" for ever (no message, no Continue button, no retry), and a failed session load (anything but 401) made a signed-in customer look signed out.
+
+**Change (storefront only; no API, database or migration change):**
+
+- `load()` reports which requests failed. A failed part keeps its previous state (the session stays "loading" instead of becoming "anonymous"; the cart is not cleared) and the store exposes `loadFailed`. A 401 on the session still means signed out.
+- New `LoadFailed` component (an alert with the message and a "Try again" button that calls `refresh`), shown by the cart page and the checkout page instead of "Loading" when `loadFailed` is set and the cart or the session did not load. The order page only uses the session status as a reload key, so it is unchanged.
+- New text `store.loadFailed` in Arabic and English; the button reuses `catalog.retry`.
+
+- **Adopted by Claude, pending owner review:** the wording of the message; keeping the session "loading" (not "anonymous") when its request fails, because claiming the customer is signed out would be false; covering the cart and checkout pages only.
+
+| Check | Result |
+|---|---|
+| Storefront unit tests | 9 files, 198 tests passed (4 new in `load-failure.test.tsx`) |
+| Mutation checks | 3 of 3 caught (errors swallowed again: 3 tests failed; failed session turned into anonymous: 1 failed; pages ignoring `loadFailed`: 2 failed) |
+| Browser test (new): the first `GET /api/cart` answers 429, the message shows, retry shows the cart (axe clean) | passed on mobile and desktop |
+| `tsc`, oxlint, Prettier (including `e2e`), bundle budget | clean; first-page JS 73.3 KiB gzip (limit 200) |

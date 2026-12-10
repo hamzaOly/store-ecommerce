@@ -347,3 +347,32 @@ test('a signed-in customer confirms an order and gets the ready WhatsApp message
   ).toBeVisible();
   await expect(page.getByText('سلتك فارغة.')).toBeVisible();
 });
+
+test('a failed cart load shows a message and recovers on retry', async ({
+  page,
+}) => {
+  let failed = false;
+  await page.route('**/api/cart', async (route) => {
+    if (!failed && route.request().method() === 'GET') {
+      failed = true;
+      await route.fulfill({
+        status: 429,
+        contentType: 'application/json',
+        body: '{"error":"rate_limited"}',
+      });
+      return;
+    }
+    await route.fallback();
+  });
+  await page.goto('/cart');
+  await expect(page.getByRole('alert')).toContainText(
+    'تعذّر تحميل سلتك أو حسابك.',
+  );
+  await expect(page.getByRole('button', { name: 'متابعة' })).toHaveCount(0);
+  await noViolations(page);
+  await page.getByRole('button', { name: 'أعد المحاولة' }).click();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'سلة التسوق' }),
+  ).toBeVisible();
+  await expect(page.getByText('سلتك فارغة.')).toBeVisible();
+});
