@@ -6986,3 +6986,18 @@ The slowest value is always the first (cold) load. Load adds about 10 % to the L
 | Negative control: the LCP limit temporarily set to 1000 ms | failed on all three attempts (first run and retries 1 and 2), so a real regression is not hidden; file restored |
 | 20 repeats under load (mean 8.5, peak 10.1) | 20 passed, LCP 2020 / 2082 / 2172 ms |
 | `tsc`, Prettier (including `e2e`) | clean |
+
+### Pre-deploy environment check — 2026-12-10
+
+**Finding:** the app refuses to start when `DEV_FIXED_OTP`, `DEV_SKIP_STEP_UP` or `DEV_RATE_LIMIT_SCALE` is set with `NODE_ENV=production`, but that guard does not run when `NODE_ENV` itself is wrong (for example `development` left in a production file), so the app would start with a fixed OTP.
+
+**Change (script, test and documents only; no change to the app or the database):** `apps/api/scripts/ops-preflight.ts` reads an env file (`--file <path>`) or the process environment and fails when `NODE_ENV` is not `production` or when any `DEV_` variable has a value. Unknown `DEV_` names are rejected too. It prints names only, never values. Exit codes: 0 clean, 1 problem found, 2 unreadable file. The flag is `--file` because Node itself reads `--env-file` from anywhere on the command line and exits with code 9 when the file is missing.
+
+- **Adopted by Claude, pending owner review, chosen by the owner:** read an env file (not the production compose file, which does not exist yet) and reject every unknown `DEV_` variable. Wiring the check into the deploy procedure belongs to the production compose and deployment work.
+
+| Check | Result |
+|---|---|
+| `test/ops-preflight.spec.ts` (11 tests, no database) | passed |
+| Mutation: the `DEV_` prefix test changed | 3 tests failed; file restored |
+| Mutation: the `NODE_ENV` test removed | 1 test failed; file restored |
+| oxlint (`--deny-warnings --type-aware`), Prettier | clean |
