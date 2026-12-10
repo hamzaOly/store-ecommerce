@@ -33,7 +33,8 @@ Nothing below was decided or activated by Claude. Each line is blocked until a p
 - [ ] Confirm `DEV_FIXED_OTP` is not set in production (local testing only; the app refuses to start with it when `NODE_ENV=production`). Checked by `scripts/ops-preflight.ts` (runbook section 7).
 - [ ] Confirm `DEV_SKIP_STEP_UP` is not set in production (local testing only; it turns off the step-up code, and the app refuses to start with it when `NODE_ENV=production`). Checked by `scripts/ops-preflight.ts` (runbook section 7).
 - [ ] Confirm `DEV_RATE_LIMIT_SCALE` is not set in production (local testing only; it multiplies the traffic limits, and the app refuses to start with it when `NODE_ENV=production`). Checked by `scripts/ops-preflight.ts` (runbook section 7).
-- [ ] PostgreSQL with `scram-sha-256` only, TLS, encrypted off-site backups, and a tested restore on the real system.
+- [ ] PostgreSQL with `scram-sha-256` only, TLS, encrypted off-site backups, and a tested restore on the real system. Scripts: runbook section 9.
+- [ ] Backup decisions: age key pairs generated offline with at least two private-key holders, the schedule, the retention (`BACKUP_KEEP_LAST`), the off-site upload command, and a restore drill on the real system with a real archive (runbook section 9).
 - [ ] Independent penetration test (Stage 13 recorded it as not run).
 - [ ] Staging regression on a real host (Stage 13 used the local disposable stack).
 - [ ] Manual screen reader testing of the storefront and the staff screens.

@@ -7038,3 +7038,25 @@ All checks ran on a disposable PostgreSQL started from the production template (
 | Resolved template with profile `migrate` | no published ports, every service read-only with all capabilities dropped and `no-new-privileges`, no `DEV_` variable, `migrate` only on `db`, `db`, `cache` and `front` internal: no problems |
 | oxlint, Prettier, `tsc --noEmit` on the changed files | clean |
 | Not done | Grype scan of the images (a separate checklist item); a real start of the API from the production image |
+
+### Encrypted backup and restore drill scripts — 2026-12-10
+
+**Finding:** the repository had no backup or restore script, only two lines in the runbook; earlier backups of `store_dev` were manual `pg_dump` runs.
+
+**Change (new files under `infrastructure/backup/`, runbook, hardening and checklist text; no change to the app, the database, the local stack or the existing template):** a backup image (PostgreSQL 18.7 image plus `age` 1.2.1-1+b5), `backup.sh` (database dump, both volumes, manifest with hashes and row counts, one archive encrypted with age, atomic rename, checksum file, optional retention), `run-backup.sh` (host wrapper that runs the job and then the owner's upload command), `restore-drill.sh`, the compose overlay and `backup.test.sh`.
+
+- **Adopted by Claude, pending owner review, chosen by the owner:** age as the encryption tool; a local backup directory with an external upload command supplied later; one archive for the database and both volumes.
+- **Adopted by Claude, pending owner review:** the dump runs as `store_migrator` (it worked, so the superuser fallback was not needed); retention off by default; the upload command unset is a warning (exit 0), a failing upload command is exit 5; row counts in the manifest are informational, hashes are strict.
+- **Owner decisions left open:** schedule, retention, off-site command, who holds the private keys.
+
+All checks ran on throwaway stacks with random secrets and throwaway age keys; nothing touched `store_dev` and no real key exists yet.
+
+| Check | Result |
+|---|---|
+| `backup.test.sh` (31 checks) | all ok: backup, checksum file, no staging directory left, no plaintext in the archive, drill on a second empty database (manifest, restore, 0 differing row counts, photo and receipt hashes), wrong key refused, corrupted archive refused, tampered contents refused by the manifest, empty recipients and private-key recipients refused, upload command received the file, failing upload exits 5, retention keeps the newest two and their checksum files |
+| Mutation: the manifest check in the drill disabled | the test failed |
+| Mutation: the private-key check in `backup.sh` disabled | the test passed at first (a pure private-key file is refused anyway for having no public key); a case with a public and a private key in one file was added and then failed as it should |
+| After each run | no containers, volumes or images of the test left |
+| `bash -n` on every script | clean |
+| Not done | a real off-site upload, a restore drill on the real system, a scan of the backup image |
+| Environment note | Docker here is rootless, so files made by the container user are unreadable to the host user; the test reads them through a container. On a rootful host the owner of the files is uid 1000 (runbook section 9) |
