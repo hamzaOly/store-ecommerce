@@ -7001,3 +7001,17 @@ The slowest value is always the first (cold) load. Load adds about 10 % to the L
 | Mutation: the `DEV_` prefix test changed | 3 tests failed; file restored |
 | Mutation: the `NODE_ENV` test removed | 1 test failed; file restored |
 | oxlint (`--deny-warnings --type-aware`), Prettier | clean |
+
+### Production compose template, single host — 2026-12-10
+
+**Change (template and documents only; no change to the local compose file, the app or the database):** `infrastructure/production/compose.production.template.yaml` now holds PostgreSQL, Redis and the API with internal networks, separate photo and evidence volumes, file secrets from a directory outside Git, required variables for the image, env file and secrets, health checks and `restart: unless-stopped`. `hardening.md` describes it and lists five open gaps (no migrate job in the image, volume directories not created in the image, no TLS from the app to PostgreSQL, no edge service, an unused `store_shadow` database from the shared roles script).
+
+- **Adopted by Claude, pending owner review:** PostgreSQL inside the template for the one-server scenario (delete the service for a managed database); the template stops at the API, and the web and edge service waits for the hosting choice. Chosen by the owner: start with this unit only.
+
+| Check | Result |
+|---|---|
+| `docker compose config` with dummy values | valid; services `api`, `postgres`, `redis` |
+| One required variable unset | `config` fails with the variable name |
+| Property check on the resolved config | no published ports, every service read-only with all capabilities dropped and `no-new-privileges`, restart `unless-stopped`, no `DEV_` variable, `db`, `cache` and `front` internal, PostgreSQL and Redis not on `front` or `egress`: no problems |
+| Negative control on a broken copy (port published, `cache` not internal, `DEV_FIXED_OTP` set) | all three caught; the copy was deleted |
+| Not proven | a real start: no secrets, no certificates and no host exist, so nothing was run |
