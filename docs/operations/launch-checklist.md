@@ -30,9 +30,9 @@ Nothing below was decided or activated by Claude. Each line is blocked until a p
 - [ ] Product photos use a Docker volume on the production host (`IMAGE_STORE_DIR`), separate from the payment evidence volume; both are in the encrypted off-site backup and covered by the restore drill (owner decision 2026-12-09).
 - [ ] Mount a separate private volume for `EVIDENCE_STORE_DIR` in the production `app` service and confirm a receipt upload works (the local stack leaves it unset).
 - [ ] Production image built from `apps/api/Dockerfile`, scanned (Grype), pinned by digest.
-- [ ] Confirm `DEV_FIXED_OTP` is not set in production (local testing only; the app refuses to start with it when `NODE_ENV=production`).
-- [ ] Confirm `DEV_SKIP_STEP_UP` is not set in production (local testing only; it turns off the step-up code, and the app refuses to start with it when `NODE_ENV=production`).
-- [ ] Confirm `DEV_RATE_LIMIT_SCALE` is not set in production (local testing only; it multiplies the traffic limits, and the app refuses to start with it when `NODE_ENV=production`).
+- [ ] Confirm `DEV_FIXED_OTP` is not set in production (local testing only; the app refuses to start with it when `NODE_ENV=production`). Checked by `scripts/ops-preflight.ts` (runbook section 7).
+- [ ] Confirm `DEV_SKIP_STEP_UP` is not set in production (local testing only; it turns off the step-up code, and the app refuses to start with it when `NODE_ENV=production`). Checked by `scripts/ops-preflight.ts` (runbook section 7).
+- [ ] Confirm `DEV_RATE_LIMIT_SCALE` is not set in production (local testing only; it multiplies the traffic limits, and the app refuses to start with it when `NODE_ENV=production`). Checked by `scripts/ops-preflight.ts` (runbook section 7).
 - [ ] PostgreSQL with `scram-sha-256` only, TLS, encrypted off-site backups, and a tested restore on the real system.
 - [ ] Independent penetration test (Stage 13 recorded it as not run).
 - [ ] Staging regression on a real host (Stage 13 used the local disposable stack).
