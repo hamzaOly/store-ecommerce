@@ -2,7 +2,8 @@ node_modules
 dist
 coverage
 test
-scripts
+scripts/*
+!scripts/verify-migrations.ts
 .secrets
 .env
 .env.*

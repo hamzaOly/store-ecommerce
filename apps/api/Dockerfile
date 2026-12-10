@@ -11,6 +11,12 @@ COPY prisma ./prisma
 COPY src ./src
 RUN npx prisma generate && npm run build
 
+FROM build AS migrate
+ENV HOME=/tmp
+COPY scripts/verify-migrations.ts ./scripts/verify-migrations.ts
+USER 1000:1000
+CMD ["npm", "run", "db:deploy"]
+
 FROM base AS deps
 COPY package.json package-lock.json .npmrc ./
 RUN npm ci --omit=dev --omit=optional && npm cache clean --force
@@ -20,6 +26,7 @@ ENV NODE_ENV=production
 COPY --from=deps --chown=root:root /app/node_modules ./node_modules
 COPY --from=build --chown=root:root /app/dist ./dist
 COPY --chown=root:root package.json ./
+RUN mkdir -p /data/images /data/evidence && chown 1000:1000 /data/images /data/evidence
 USER 1000:1000
 EXPOSE 3000
 CMD ["node", "dist/main.js"]

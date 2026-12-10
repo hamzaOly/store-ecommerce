@@ -2,7 +2,9 @@
 # Single-host layout: PostgreSQL, Redis and the API on private networks.
 # Every ${NAME:?} must be set by the host operator; nothing here is a real value.
 # Check the real env file first: node scripts/ops-preflight.ts --file <env file>
-# Not included yet: the static web and edge service (TLS, headers) and the migrate job.
+# Migrations: docker compose --profile migrate run --rm migrate (see runbook section 8).
+# MIGRATE_IMAGE is required even when it is not run: pin both images by digest together.
+# Not included yet: the static web and edge service (TLS, headers).
 name: store-production
 
 x-logging: &default-logging
@@ -107,6 +109,28 @@ services:
       retries: 3
     logging: *default-logging
     restart: unless-stopped
+
+  migrate:
+    image: ${MIGRATE_IMAGE:?}
+    profiles: ["migrate"]
+    user: "1000:1000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      PGHOST: postgres
+      PGDATABASE: ${POSTGRES_DB:?}
+    secrets:
+      - pg_migrator_password
+    tmpfs:
+      - /tmp
+    networks:
+      - db
+    depends_on:
+      postgres:
+        condition: service_healthy
+    logging: *default-logging
+    restart: "no"
 
 secrets:
   postgres_password:

@@ -44,18 +44,18 @@ Security headers (CSP, frame, content type, permissions and cross-origin policie
 
 ## Production compose template
 
-`infrastructure/production/compose.production.template.yaml` describes a single-host layout: PostgreSQL, Redis and the API. It is a template and is never started by this repository.
+`infrastructure/production/compose.production.template.yaml` describes a single-host layout: PostgreSQL, Redis, the API and a one-shot `migrate` job (profile `migrate`). It is a template and is never started by this repository.
 
 - Every service is read-only, drops all capabilities, sets `no-new-privileges` and restarts `unless-stopped`. No service publishes a port.
 - The `db`, `cache` and `front` networks are internal. PostgreSQL and Redis are on their own internal network only; the API also joins `front` (for the future edge service) and `egress` (SMTP and the OTP vendor).
-- Product photos and payment evidence use two separate volumes, `image-store` and `evidence-store`, at `/data/images` and `/data/evidence`.
-- The image, the env file and the secrets directory come from required variables (`API_IMAGE`, `API_ENV_FILE`, `SECRETS_DIR`, `POSTGRES_USER`, `POSTGRES_DB`), so a missing value stops `docker compose config`. Run `node scripts/ops-preflight.ts --file <env file>` on the env file first.
+- Product photos and payment evidence use two separate volumes, `image-store` and `evidence-store`, at `/data/images` and `/data/evidence`; the runtime image creates both directories owned by user 1000.
+- The image, the env file and the secrets directory come from required variables (`API_IMAGE`, `MIGRATE_IMAGE`, `API_ENV_FILE`, `SECRETS_DIR`, `POSTGRES_USER`, `POSTGRES_DB`), so a missing value stops `docker compose config`. Run `node scripts/ops-preflight.ts --file <env file>` on the env file first.
 - With a managed PostgreSQL, remove the `postgres` service and set `PGHOST`.
 
-Open gaps recorded while writing it (none is solved by the template):
+Open gaps (none is solved by the template):
 
-1. The production image cannot apply migrations: `prisma` is a dev dependency and the runtime stage installs production dependencies only. A migrate stage and job are needed.
-2. The runtime image does not create `/data/images` or `/data/evidence`, so a new named volume would be owned by root and the API user (1000) could not write. The Dockerfile must create both directories owned by 1000.
-3. The API connects to PostgreSQL without TLS (`prisma.service.ts` sets no `ssl` option). On one host over an internal network this is acceptable; with a managed PostgreSQL TLS must be added to the code first.
-4. The static web and edge service (storefront, staff site, TLS, security headers) is not in the template; it depends on the hosting choice.
-5. `infrastructure/postgres/10-roles.sql` also creates an empty `store_shadow` database, which only local Prisma work uses. On a production host it is unused; drop it or give production its own roles script.
+1. The API connects to PostgreSQL without TLS (`prisma.service.ts` sets no `ssl` option). On one host over an internal network this is acceptable; with a managed PostgreSQL TLS must be added to the code first.
+2. The static web and edge service (storefront, staff site, TLS, security headers) is not in the template; it depends on the hosting choice.
+3. `infrastructure/postgres/10-roles.sql` also creates an empty `store_shadow` database, which only local Prisma work uses. On a production host it is unused; drop it or give production its own roles script.
+
+Closed in the migrate image change: the production runtime image has no `prisma`, so `apps/api/Dockerfile` now has a `migrate` stage (the build stage plus `scripts/verify-migrations.ts`, user 1000, `npm run db:deploy`). Build it with `--target migrate`; it is large (about 1.3 GB on disk) because it carries the full dependencies, so keep it out of the serving path and scan and pin it by digest like the API image. `prisma.config.ts` and `verify-migrations.ts` read `PGHOST`, `PGPORT` and `PGDATABASE` (defaults `postgres`, 5432, `store_dev`, so the local stack is unchanged). A wrong `PGDATABASE` makes `verify-migrations` fail with code `3D000` before anything is applied.

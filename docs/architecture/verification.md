@@ -7015,3 +7015,26 @@ The slowest value is always the first (cold) load. Load adds about 10 % to the L
 | Property check on the resolved config | no published ports, every service read-only with all capabilities dropped and `no-new-privileges`, restart `unless-stopped`, no `DEV_` variable, `db`, `cache` and `front` internal, PostgreSQL and Redis not on `front` or `egress`: no problems |
 | Negative control on a broken copy (port published, `cache` not internal, `DEV_FIXED_OTP` set) | all three caught; the copy was deleted |
 | Not proven | a real start: no secrets, no certificates and no host exist, so nothing was run |
+
+### Migrate image and data directories — 2026-12-10
+
+**Finding:** the production image could not apply migrations (`prisma` is a dev dependency) and had no `/data/images` or `/data/evidence`, so a fresh volume would be owned by root and the API user (1000) could not write. The migration tools also had the host `postgres` and the database `store_dev` written in the code, while the production template takes the database name from `POSTGRES_DB`.
+
+**Change (Dockerfile, two scripts, the template and documents; no change to the app, the database or the local stack):** `apps/api/Dockerfile` has a `migrate` stage and the runtime stage creates both directories owned by 1000; `.dockerignore` lets `scripts/verify-migrations.ts` into the build context (the other scripts stay out); `prisma.config.ts` and `verify-migrations.ts` read `PGHOST`, `PGPORT` and `PGDATABASE` with the old values as defaults; the production template has a `migrate` service under profile `migrate`; runbook section 8 and `hardening.md` describe it.
+
+- **Adopted by Claude, pending owner review, chosen by the owner:** a separate migrate image (the serving image stays free of `prisma`), and the host and database from the environment in the two scripts. Not changed: `store_shadow` stays in the shared roles script (recorded as an open gap).
+
+All checks ran on a disposable PostgreSQL started from the production template (random disposable secrets, database `pcdb`); nothing touched `store_dev`.
+
+| Check | Result |
+|---|---|
+| Build of `--target runtime` and `--target migrate` | both built; the runtime image has no `prisma` and `/data/images` and `/data/evidence` are owned by `node` |
+| Migrate run on an empty database | exit 0, 51 migrations applied, 71 tables in schema `app`, 51 finished rows in `_prisma_migrations` (51 migration folders in the repo) |
+| Second run | `OK: 51 migrations, 51 applied`, `No pending migrations to apply`, exit 0 |
+| Negative control: `PGDATABASE=nosuchdb` | `FAIL: database: 3D000`, nothing applied |
+| Write test: new runtime image, user 1000, read-only root, no capabilities, fresh volumes | `WRITE_OK` on both directories |
+| Negative control: runtime image built from the previous `Dockerfile` | `Permission denied` on the same write |
+| Local stack unchanged | `npm run db:verify-migrations` on `store-local` (read only): `OK: 51 migrations, 51 applied` |
+| Resolved template with profile `migrate` | no published ports, every service read-only with all capabilities dropped and `no-new-privileges`, no `DEV_` variable, `migrate` only on `db`, `db`, `cache` and `front` internal: no problems |
+| oxlint, Prettier, `tsc --noEmit` on the changed files | clean |
+| Not done | Grype scan of the images (a separate checklist item); a real start of the API from the production image |

@@ -64,9 +64,9 @@ async function appliedMigrations(): Promise<Applied[]> {
     throw new Error('pg_migrator_password secret missing or too short');
   }
   const client = new pg.Client({
-    host: 'postgres',
-    port: 5432,
-    database: 'store_dev',
+    host: process.env.PGHOST ?? 'postgres',
+    port: Number(process.env.PGPORT ?? 5432),
+    database: process.env.PGDATABASE ?? 'store_dev',
     user: 'store_migrator',
     password,
   });

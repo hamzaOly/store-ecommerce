@@ -2,7 +2,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { defineConfig } from 'prisma/config';
 
 const SECRET = '/run/secrets/pg_migrator_password';
-const HOST = 'postgres:5432';
+const HOST = `${process.env.PGHOST ?? 'postgres'}:${process.env.PGPORT ?? '5432'}`;
+const DATABASE = process.env.PGDATABASE ?? 'store_dev';
 
 function migratorUrl(database: string): string {
   const password = readFileSync(SECRET, 'utf8').trim();
@@ -18,7 +19,7 @@ export default defineConfig({
   // Optional without secret
   ...(existsSync(SECRET) && {
     datasource: {
-      url: migratorUrl('store_dev'),
+      url: migratorUrl(DATABASE),
       shadowDatabaseUrl: migratorUrl('store_shadow'),
     },
   }),
