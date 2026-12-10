@@ -116,7 +116,7 @@ docker compose --profile tools build api
 docker compose --profile tools run --rm --no-deps api sh -c 'node --version; npm --version'
 ```
 
-- [ ] `v24.22.3` and `12.2.3`.
+- [ ] `v24.24.0` and `12.2.3`.
 
 ## 7. Dependencies (needs egress)
 

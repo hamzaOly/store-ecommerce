@@ -70,7 +70,7 @@ services:
   api:
     build:
       context: ./infrastructure/api-tools
-    image: store-local/api-tools:node24.22.3-npm12.2.3
+    image: store-local/api-tools:node24.24.0-npm12.2.3
     profiles: ["tools"]
     # Rootless bind mount
     user: "0:0"
@@ -121,7 +121,7 @@ services:
     restart: "no"
 
   web:
-    image: store-local/api-tools:node24.22.3-npm12.2.3
+    image: store-local/api-tools:node24.24.0-npm12.2.3
     profiles: ["tools"]
     # Rootless bind mount
     user: "0:0"
@@ -144,7 +144,7 @@ services:
     restart: "no"
 
   app:
-    image: store-local/api-tools:node24.22.3-npm12.2.3
+    image: store-local/api-tools:node24.24.0-npm12.2.3
     profiles: ["app"]
     user: "1000:1000"
     command: ["node", "dist/main.js"]
@@ -191,7 +191,7 @@ services:
     restart: "no"
 
   storefront:
-    image: store-local/api-tools:node24.22.3-npm12.2.3
+    image: store-local/api-tools:node24.24.0-npm12.2.3
     profiles: ["web"]
     user: "1000:1000"
     command: ["node", "node_modules/vite/bin/vite.js", "preview", "--configLoader", "runner", "--host", "0.0.0.0", "--port", "5173", "--strictPort"]
@@ -217,7 +217,7 @@ services:
     restart: "no"
 
   staff-ui:
-    image: store-local/api-tools:node24.22.3-npm12.2.3
+    image: store-local/api-tools:node24.24.0-npm12.2.3
     profiles: ["web"]
     user: "1000:1000"
     command: ["node", "node_modules/vite/bin/vite.js", "preview", "--config", "vite.staff.config.ts", "--configLoader", "runner", "--host", "0.0.0.0", "--port", "5174", "--strictPort"]

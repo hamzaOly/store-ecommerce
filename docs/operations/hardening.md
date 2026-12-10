@@ -8,7 +8,7 @@ Everything here was done and tested on this machine with synthetic data. Nothing
 
 | Property | Value |
 |---|---|
-| Base | the same pinned Node 24.22.3 image as the local tooling image |
+| Base | the same pinned Node 24.24.0 image as the local tooling image |
 | Dependencies | `npm ci --omit=dev --omit=optional`: 131 packages (a full install is 437) |
 | Why `--omit=optional` | `prisma` and `typescript` are optional peers of `@prisma/client`; npm keeps them as `devOptional`, so `--omit=dev` alone installs them (263 packages, 388 MB). The only real optional package is `pg-cloudflare`, which Node does not use |
 | User | `1000:1000`, no shell login, files owned by root and read-only to the app |
