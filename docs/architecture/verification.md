@@ -7060,3 +7060,25 @@ All checks ran on throwaway stacks with random secrets and throwaway age keys; n
 | `bash -n` on every script | clean |
 | Not done | a real off-site upload, a restore drill on the real system, a scan of the backup image |
 | Environment note | Docker here is rootless, so files made by the container user are unreadable to the host user; the test reads them through a container. On a rootful host the owner of the files is uid 1000 (runbook section 9) |
+
+### Image scans of the three production images — 2026-12-10
+
+**Scope:** the `runtime` and `migrate` targets of `apps/api/Dockerfile` and the backup image of `infrastructure/backup/`, all built from `main` at `5f2c481`. This is the first scan of the production images (Stage 14 and the launch checklist ask for it). The earlier scan of 2026-11-26 covered only the PostgreSQL and Redis base images.
+
+**Method:** Grype `v0.122.1`, the same image as before (`anchore/grype@sha256:661583704a253c0448ed63998b5ea2cd9d5a76ee71eedc4aed439b8ce3e93a1c`), run with `--read-only`, a tmpfs, `--cap-drop ALL` and `no-new-privileges`, a named cache volume for the vulnerability database, no Docker socket and no secrets. Each image was exported with `docker save` and read as a `docker-archive`. Vulnerability database built 2026-12-10T06:26:23Z (the log of the first scan holds a warning about the older cached database, which was replaced by the update). The raw JSON results are outside the repository.
+
+| Image | Critical | High | Medium | Low | Negligible | Critical and High with a fix available |
+|---|---|---|---|---|---|---|
+| `runtime` | 0 | 100 | 74 | 14 | 53 | 44 of 100 |
+| `migrate` | 0 | 100 | 74 | 15 | 53 | 44 of 100 |
+| backup | 4 | 154 | 143 | 40 | 116 | 71 of 158 |
+
+**Assessment (from the scanner descriptions and the package paths; no exploit was tried):**
+
+- `runtime` and `migrate` have the same findings except one Low. The application's own packages have no findings. All 28 npm findings (22 High) are inside the npm command line tool installed globally in the base image (`/usr/local/lib/node_modules/npm`: `tar` 7.5.22, `glob` and `minimatch`); the serving process runs `node dist/main.js` and does not use npm.
+- 78 High findings are Debian packages. 22 have a fix (openssl `3.5.10-1~deb13u1` for `libssl3t64` and `openssl-provider-legacy`, glibc `2.41-12+deb13u6` for `libc6` and `libc-bin`), which a newer base image or `apt-get upgrade` brings. 56 are marked `wont-fix` by Debian (util-linux family, ncurses, perl-base, sqlite, gcc runtime libraries, acl and part of glibc).
+- The backup image has 4 Critical findings. `CVE-2026-6653` in `libxml2` is `wont-fix` and was assessed on 2026-11-26: it needs PostgreSQL's XML functions on the server, and this image holds client tools only. Three Go standard library findings (`GO-2026-4337` TLS session resumption, `GO-2026-6612` HTTP/2 server flow control, `GO-2026-6604` Windows only) are in the `age` and `age-keygen` binaries that Debian built with Go 1.24.4. `age` here encrypts local files and runs on Linux with no TLS or HTTP server, so these look unreachable; 33 distinct Go High findings are in the same binaries.
+
+**Proposed fixes (adopted by Claude, pending owner review; none is done):** remove npm from the `runtime` image; move to a newer pinned base image digest or run `apt-get upgrade` for the fixable Debian packages; replace the Debian `age` package in the backup image with the project's release binary built with a newer Go, checked against a pinned checksum; then rescan and compare. Accepting the `wont-fix` findings is a decision for the owner and is not made here.
+
+**Limit:** one scanner, one database snapshot; false positives and false negatives are possible. The launch checklist item stays open until the fixes and a rescan are recorded.
