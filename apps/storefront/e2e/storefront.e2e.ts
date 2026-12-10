@@ -163,102 +163,105 @@ test('checkout, not found and accessibility of other pages', async ({
   await noSideScroll(page);
 });
 
-test('performance budget on a throttled phone', async ({
-  page,
-  browserName,
-}, info) => {
-  test.skip(info.project.name !== 'mobile' || browserName !== 'chromium');
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send('Network.enable');
-  await cdp.send('Network.emulateNetworkConditions', {
-    offline: false,
-    latency: 150,
-    downloadThroughput: (1.6 * 1024 * 1024) / 8,
-    uploadThroughput: (750 * 1024) / 8,
-  });
-  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
-  await page.addInitScript(() => {
-    const w = window as unknown as {
-      __lcp: number;
-      __shifts: { t: number; v: number }[];
-      __inp: Map<number, number>;
-    };
-    w.__lcp = 0;
-    w.__shifts = [];
-    w.__inp = new Map();
-    new PerformanceObserver((list) => {
-      for (const e of list.getEntries()) {
-        w.__lcp = Math.max(w.__lcp, e.startTime);
-      }
-    }).observe({ type: 'largest-contentful-paint', buffered: true });
-    new PerformanceObserver((list) => {
-      for (const e of list.getEntries() as (PerformanceEntry & {
-        value: number;
-        hadRecentInput: boolean;
-      })[]) {
-        if (!e.hadRecentInput) {
-          w.__shifts.push({ t: e.startTime, v: e.value });
+test.describe('performance', () => {
+  test.describe.configure({ retries: 2 });
+  test('performance budget on a throttled phone', async ({
+    page,
+    browserName,
+  }, info) => {
+    test.skip(info.project.name !== 'mobile' || browserName !== 'chromium');
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Network.enable');
+    await cdp.send('Network.emulateNetworkConditions', {
+      offline: false,
+      latency: 150,
+      downloadThroughput: (1.6 * 1024 * 1024) / 8,
+      uploadThroughput: (750 * 1024) / 8,
+    });
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+    await page.addInitScript(() => {
+      const w = window as unknown as {
+        __lcp: number;
+        __shifts: { t: number; v: number }[];
+        __inp: Map<number, number>;
+      };
+      w.__lcp = 0;
+      w.__shifts = [];
+      w.__inp = new Map();
+      new PerformanceObserver((list) => {
+        for (const e of list.getEntries()) {
+          w.__lcp = Math.max(w.__lcp, e.startTime);
         }
-      }
-    }).observe({ type: 'layout-shift', buffered: true });
-    new PerformanceObserver((list) => {
-      for (const e of list.getEntries() as (PerformanceEntry & {
-        interactionId: number;
-      })[]) {
-        if (e.interactionId > 0) {
-          w.__inp.set(
-            e.interactionId,
-            Math.max(w.__inp.get(e.interactionId) ?? 0, e.duration),
-          );
+      }).observe({ type: 'largest-contentful-paint', buffered: true });
+      new PerformanceObserver((list) => {
+        for (const e of list.getEntries() as (PerformanceEntry & {
+          value: number;
+          hadRecentInput: boolean;
+        })[]) {
+          if (!e.hadRecentInput) {
+            w.__shifts.push({ t: e.startTime, v: e.value });
+          }
         }
+      }).observe({ type: 'layout-shift', buffered: true });
+      new PerformanceObserver((list) => {
+        for (const e of list.getEntries() as (PerformanceEntry & {
+          interactionId: number;
+        })[]) {
+          if (e.interactionId > 0) {
+            w.__inp.set(
+              e.interactionId,
+              Math.max(w.__inp.get(e.interactionId) ?? 0, e.duration),
+            );
+          }
+        }
+      }).observe({
+        type: 'event',
+        buffered: true,
+        durationThreshold: 16,
+      } as PerformanceObserverInit);
+    });
+    await page.goto('/', { waitUntil: 'load' });
+    await expect(page.getByText('30 منتج')).toBeVisible();
+    await page.waitForTimeout(500);
+    await page.getByRole('link', { name: 'التالي' }).click();
+    await expect(page.getByText('صفحة 2 من 2')).toBeVisible();
+    await page.getByRole('button', { name: 'English' }).click();
+    await page.waitForTimeout(500);
+    const m = await page.evaluate(() => {
+      const w = window as unknown as {
+        __lcp: number;
+        __shifts: { t: number; v: number }[];
+        __inp: Map<number, number>;
+      };
+      let cls = 0;
+      let windowValue = 0;
+      let start = -Infinity;
+      let last = -Infinity;
+      for (const s of w.__shifts) {
+        if (s.t - last > 1000 || s.t - start > 5000) {
+          windowValue = 0;
+          start = s.t;
+        }
+        windowValue += s.v;
+        last = s.t;
+        cls = Math.max(cls, windowValue);
       }
-    }).observe({
-      type: 'event',
-      buffered: true,
-      durationThreshold: 16,
-    } as PerformanceObserverInit);
+      return {
+        lcp: w.__lcp,
+        cls,
+        inp: Math.max(0, ...w.__inp.values()),
+        interactions: w.__inp.size,
+      };
+    });
+    console.log(
+      `LCP ${m.lcp.toFixed(0)} ms, CLS ${m.cls.toFixed(3)}, INP ${m.inp.toFixed(0)} ms over ${m.interactions} interactions`,
+    );
+    expect(m.lcp).toBeGreaterThan(0);
+    expect(m.interactions).toBeGreaterThanOrEqual(2);
+    expect(m.lcp).toBeLessThan(2500);
+    expect(m.cls).toBeLessThan(0.1);
+    expect(m.inp).toBeLessThan(200);
   });
-  await page.goto('/', { waitUntil: 'load' });
-  await expect(page.getByText('30 منتج')).toBeVisible();
-  await page.waitForTimeout(500);
-  await page.getByRole('link', { name: 'التالي' }).click();
-  await expect(page.getByText('صفحة 2 من 2')).toBeVisible();
-  await page.getByRole('button', { name: 'English' }).click();
-  await page.waitForTimeout(500);
-  const m = await page.evaluate(() => {
-    const w = window as unknown as {
-      __lcp: number;
-      __shifts: { t: number; v: number }[];
-      __inp: Map<number, number>;
-    };
-    let cls = 0;
-    let windowValue = 0;
-    let start = -Infinity;
-    let last = -Infinity;
-    for (const s of w.__shifts) {
-      if (s.t - last > 1000 || s.t - start > 5000) {
-        windowValue = 0;
-        start = s.t;
-      }
-      windowValue += s.v;
-      last = s.t;
-      cls = Math.max(cls, windowValue);
-    }
-    return {
-      lcp: w.__lcp,
-      cls,
-      inp: Math.max(0, ...w.__inp.values()),
-      interactions: w.__inp.size,
-    };
-  });
-  console.log(
-    `LCP ${m.lcp.toFixed(0)} ms, CLS ${m.cls.toFixed(3)}, INP ${m.inp.toFixed(0)} ms over ${m.interactions} interactions`,
-  );
-  expect(m.lcp).toBeGreaterThan(0);
-  expect(m.interactions).toBeGreaterThanOrEqual(2);
-  expect(m.lcp).toBeLessThan(2500);
-  expect(m.cls).toBeLessThan(0.1);
-  expect(m.inp).toBeLessThan(200);
 });
 
 test('brand font renders on first visit and no sideways scroll at 360 px', async ({

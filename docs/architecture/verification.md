@@ -6964,3 +6964,25 @@ Third step on `dev/product-draft-status`.
 **Decision (adopted by Claude, pending owner review, chosen by the owner among three options):** keep the server as it is. A server-side swap would need a new invite column, a migration, a rule for who may issue an invite that replaces a live credential, concurrency tests and a security review, all to serve a local script. The accepted limit is the one written in the dev-staff entry. If a "replace my own credential" feature is ever added, revisit with that rule and a review.
 
 No code, database or test change.
+
+### Throttled-phone performance test: retries for load spikes — 2026-12-10
+
+**Finding:** the recurring flake of the throttled-phone performance test (LCP over 2500 ms) depends on the load of the machine, not on the page. Measured on a fresh disposable stack with `DEV_RATE_LIMIT_SCALE=10`, mobile only, 20 repeats of the test alone:
+
+| Machine load (1-minute average) | LCP min / median / max | Over 2500 ms | INP max | CLS |
+|---|---|---|---|---|
+| 0.5 to 1.7 (idle) | 1880 / 1904 / 2128 ms | 0 of 20 | 72 ms | 0.000 |
+| 1.5 to 10.4, mean 8.5 (8 busy loops on 4 cores) | 2028 / 2082 / 2352 ms | 0 of 20 | 176 ms | 0.000 |
+| 8.5 mean, 10.1 peak (second loaded run, with the retry setting) | 2020 / 2082 / 2172 ms | 0 of 20 | not recorded | not recorded |
+
+The slowest value is always the first (cold) load. Load adds about 10 % to the LCP and more than doubles the INP, so the margin to the 2500 ms limit falls from about 600 ms to about 150 ms; the recorded failures happened at a load average of 8 to 13. The cost of the font preload (6 files, about 190 KB, decision of 2026-12-02) is what keeps the LCP near 1.9 s; it is unchanged.
+
+**Change (browser test only; no page, API or database change):** the performance test sits in its own `test.describe('performance')` with `retries: 2`. A load spike that pushes one attempt over the limit passes on the next attempt; a real regression is slow in all three attempts and still fails. The limits (LCP 2500 ms, CLS 0.1, INP 200 ms) are unchanged.
+
+- **Adopted by Claude, pending owner review, chosen by the owner among three options:** retries for this one test, instead of the median of three fresh loads (more exact, three times longer, more code) or accepting the flake. Not changed: the limits and the fonts (the 700 weight is used by `font-bold` in nine places, so dropping a face is a design decision).
+
+| Check | Result |
+|---|---|
+| Negative control: the LCP limit temporarily set to 1000 ms | failed on all three attempts (first run and retries 1 and 2), so a real regression is not hidden; file restored |
+| 20 repeats under load (mean 8.5, peak 10.1) | 20 passed, LCP 2020 / 2082 / 2172 ms |
+| `tsc`, Prettier (including `e2e`) | clean |
