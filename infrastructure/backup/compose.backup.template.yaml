@@ -1,0 +1,31 @@
+# TEMPLATE ONLY. Overlay for compose.production.template.yaml; never started by this repository.
+# Use both files: docker compose -f <template> -f <this file> --profile backup run --rm backup
+# Every ${NAME:?} must be set by the host operator. BACKUP_DIR must be writable by user 1000.
+# AGE_RECIPIENTS_FILE holds age PUBLIC keys only; the private keys stay off this host.
+services:
+  backup:
+    image: ${BACKUP_IMAGE:?}
+    profiles: ["backup"]
+    user: "1000:1000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      PGHOST: postgres
+      PGDATABASE: ${POSTGRES_DB:?}
+      KEEP_LAST: ${BACKUP_KEEP_LAST:-0}
+    secrets:
+      - pg_migrator_password
+    volumes:
+      - image-store:/data/images:ro
+      - evidence-store:/data/evidence:ro
+      - ${BACKUP_DIR:?}:/backups
+      - ${AGE_RECIPIENTS_FILE:?}:/run/age-recipients:ro
+    tmpfs:
+      - /tmp
+    networks:
+      - db
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"

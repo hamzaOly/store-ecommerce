@@ -59,3 +59,15 @@ Open gaps (none is solved by the template):
 3. `infrastructure/postgres/10-roles.sql` also creates an empty `store_shadow` database, which only local Prisma work uses. On a production host it is unused; drop it or give production its own roles script.
 
 Closed in the migrate image change: the production runtime image has no `prisma`, so `apps/api/Dockerfile` now has a `migrate` stage (the build stage plus `scripts/verify-migrations.ts`, user 1000, `npm run db:deploy`). Build it with `--target migrate`; it is large (about 1.3 GB on disk) because it carries the full dependencies, so keep it out of the serving path and scan and pin it by digest like the API image. `prisma.config.ts` and `verify-migrations.ts` read `PGHOST`, `PGPORT` and `PGDATABASE` (defaults `postgres`, 5432, `store_dev`, so the local stack is unchanged). A wrong `PGDATABASE` makes `verify-migrations` fail with code `3D000` before anything is applied.
+
+## Backups
+
+`infrastructure/backup/` holds a backup image (the pinned PostgreSQL 18.7 image plus `age` 1.2.1, user 1000), the scripts and an overlay for the production template; the procedure is runbook section 9.
+
+- One archive per run, encrypted with age to one or more public keys: database dump, photo volume, evidence volume, manifest with hashes and row counts. The private keys never reach the host.
+- The dump runs as `store_migrator` (it owns every object; the schema has no row-level security), so the job needs no superuser password.
+- The backup service is read-only, drops all capabilities, is on the `db` network only, gets only the migrator secret and mounts both volumes read-only.
+- Retention is off by default; nothing is deleted unless `BACKUP_KEEP_LAST` is set.
+- The off-site copy is a command the owner supplies (`BACKUP_UPLOAD_COMMAND`); none is chosen. Until it is set the backup sits on the same host as the database and does not protect against losing the host.
+
+Open points: schedule, retention, off-site command and key holders are owner decisions; a crash can leave a plaintext `.work-*` directory in `BACKUP_DIR`; the row counts in the manifest are taken right after the dump, not in its snapshot; the job runs only when something starts it (no timer is provided).

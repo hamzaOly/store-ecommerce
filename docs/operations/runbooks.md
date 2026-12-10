@@ -41,8 +41,8 @@ For orders that include supplier-fulfilled lines (`GET /staff/suppliers/orders`)
 
 ## 5. Backup, restore and rollback
 
-- Backup: `pg_dump -Fc` of the application database to private encrypted storage; schedule, retention, location and encryption are `<owner decides>`. The image volume (`IMAGE_STORE_DIR`) and the evidence volume (`EVIDENCE_STORE_DIR`) are separate and are backed up with the database in the same encrypted job; `pg_dump` alone does not cover them.
-- Restore drill (done locally with synthetic data): restore into a fresh volume, drop the empty `app` schema the init script creates, `pg_restore --exit-on-error`, compare per-table row counts, run `prisma migrate status`, start the app, read the catalog, open one product photo and one payment receipt. Repeat on the real system before launch and after every schema change; the target restore time is `<owner decides>`.
+- Backup: section 9 (`infrastructure/backup`) makes one encrypted archive of the database, the image volume and the evidence volume. Schedule, retention, off-site location and key holders are `<owner decides>`.
+- Restore drill (done locally with synthetic data): restore into a fresh volume, drop the empty `app` schema the init script creates, `pg_restore --exit-on-error`, compare per-table row counts, run `prisma migrate status`, start the app, read the catalog, open one product photo and one payment receipt. Repeat on the real system before launch and after every schema change; the target restore time is `<owner decides>`. The scripted drill is in section 9.
 - Application rollback: deploy the previous image by digest. Migrations are forward only; a migration that cannot run on old code needs a documented plan before it ships.
 - Data rollback: restore to a new database, verify, then switch the app to it. Never restore over the live database.
 
@@ -83,3 +83,21 @@ Run on the production host after a new API image is chosen and before it starts 
 2. `docker compose --profile migrate run --rm migrate` runs `npm run db:deploy`: `verify-migrations` compares the migration files with the lock file and with the database, then `prisma migrate deploy` applies what is pending.
 3. Success prints `OK: <n> migrations, <n> applied` and `All migrations have been successfully applied` (or `No pending migrations to apply` on a repeat run). Any `FAIL:` line stops before anything is applied; fix the cause and do not skip the check.
 4. Start or recreate the API only after step 3 succeeds.
+
+## 9. Backups and restore drill
+
+Files: `infrastructure/backup/` (image, `backup.sh`, `run-backup.sh`, `restore-drill.sh`, overlay `compose.backup.template.yaml`, test `backup.test.sh`).
+
+**Keys.** Generate each age key pair offline, on a trusted machine and never on the server: `age-keygen -o key.txt`. Keep the private keys offline with at least two holders. Put only the public key lines (`age1...`) in the file `AGE_RECIPIENTS_FILE` on the host. Whoever holds a private key can read every backup; if every private key is lost, every backup is unreadable. `backup.sh` refuses a recipients file that holds a private key.
+
+**Backup.**
+
+1. Build the image with `docker build -t <registry>/store-backup:<tag> infrastructure/backup`, scan it, pin it by digest and set `BACKUP_IMAGE`.
+2. Set `BACKUP_DIR` (a host directory writable by user 1000), `AGE_RECIPIENTS_FILE`, `POSTGRES_DB`, `SECRETS_DIR` and the other variables the template requires. Optional: `BACKUP_KEEP_LAST=<n>` keeps only the newest n archives (the default 0 deletes nothing) and `BACKUP_UPLOAD_COMMAND` is a shell command that receives the archive path in `$BACKUP_FILE`.
+3. `sh infrastructure/backup/run-backup.sh`. It writes `store-<database>-<UTC time>.tar.age` and a `.sha256` file into `BACKUP_DIR`, then runs the upload command. Exit 0 with a `WARNING` line means no upload command is set and the backup exists only on this host; exit 5 means the upload failed and the archive is still local.
+4. The archive holds the database dump, both volumes, a manifest with SHA-256 hashes and the row count of every table. It is written as `.partial` and renamed when complete. While it runs, a plaintext copy sits in a `.work-*` directory (mode 700) inside `BACKUP_DIR`; it is removed on exit, and a leftover `.work-*` after a crash must be deleted by hand.
+5. The upload command runs as the host user, who must be able to read the archive. Files are owned by the container user (1000) with mode 600, so run the job as that user or as root.
+
+**Restore drill** (into a disposable database only; the script drops the `app` schema of its target and refuses to run without `DRILL_TARGET_IS_DISPOSABLE=yes`). Start a throwaway PostgreSQL from the template, then run the backup image with the restore script as entrypoint, mounting the archive, the private key as `/run/age-identity` and the superuser password as `/run/secrets/postgres_password`, on the throwaway project's `db` network, with `PGHOST=postgres`, `PGUSER`, `PGDATABASE` and `DRILL_TARGET_IS_DISPOSABLE=yes` set. `infrastructure/backup/backup.test.sh` contains a working command. It decrypts, checks the manifest, restores with `pg_restore --exit-on-error`, compares the row counts, and checks the hashes of the restored photos and receipts and opens one of each. It ends with `DRILL OK`. Row counts are taken right after the dump, so on a live database a `WARN` about differing counts can be rows written in between; a manifest or hash failure is always a real failure. Run it on the real system before launch and after every schema change.
+
+**Test.** `bash infrastructure/backup/backup.test.sh` runs the whole chain on throwaway stacks (needs Docker and network access) and prints `ok` or `FAIL` per check.
