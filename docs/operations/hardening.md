@@ -41,3 +41,21 @@ In production the app refuses to start without a real `OTP_SENDER` (an unset val
 ## Edge settings left for the production host
 
 Security headers (CSP, frame, content type, permissions and cross-origin policies), TLS, HSTS and a WAF are set at the edge in front of the static sites; the local Vite preview server does not set them (ZAP baseline, Stage 13). `infrastructure/production/` holds templates with no real values.
+
+## Production compose template
+
+`infrastructure/production/compose.production.template.yaml` describes a single-host layout: PostgreSQL, Redis and the API. It is a template and is never started by this repository.
+
+- Every service is read-only, drops all capabilities, sets `no-new-privileges` and restarts `unless-stopped`. No service publishes a port.
+- The `db`, `cache` and `front` networks are internal. PostgreSQL and Redis are on their own internal network only; the API also joins `front` (for the future edge service) and `egress` (SMTP and the OTP vendor).
+- Product photos and payment evidence use two separate volumes, `image-store` and `evidence-store`, at `/data/images` and `/data/evidence`.
+- The image, the env file and the secrets directory come from required variables (`API_IMAGE`, `API_ENV_FILE`, `SECRETS_DIR`, `POSTGRES_USER`, `POSTGRES_DB`), so a missing value stops `docker compose config`. Run `node scripts/ops-preflight.ts --file <env file>` on the env file first.
+- With a managed PostgreSQL, remove the `postgres` service and set `PGHOST`.
+
+Open gaps recorded while writing it (none is solved by the template):
+
+1. The production image cannot apply migrations: `prisma` is a dev dependency and the runtime stage installs production dependencies only. A migrate stage and job are needed.
+2. The runtime image does not create `/data/images` or `/data/evidence`, so a new named volume would be owned by root and the API user (1000) could not write. The Dockerfile must create both directories owned by 1000.
+3. The API connects to PostgreSQL without TLS (`prisma.service.ts` sets no `ssl` option). On one host over an internal network this is acceptable; with a managed PostgreSQL TLS must be added to the code first.
+4. The static web and edge service (storefront, staff site, TLS, security headers) is not in the template; it depends on the hosting choice.
+5. `infrastructure/postgres/10-roles.sql` also creates an empty `store_shadow` database, which only local Prisma work uses. On a production host it is unused; drop it or give production its own roles script.
