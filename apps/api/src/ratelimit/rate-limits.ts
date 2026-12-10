@@ -56,6 +56,56 @@ export const RATE_LIMITS: Readonly<Record<Bucket, Limit>> = {
   global: { max: 300, windowSeconds: 60, failClosed: false },
 };
 
+const SCALED: readonly Bucket[] = [
+  'checkout',
+  'order_link',
+  'cart_write',
+  'finance_write',
+  'sales_write',
+  'supplier_write',
+  'global',
+];
+
+export function rateLimitScale(env: NodeJS.ProcessEnv = process.env): number {
+  const value = env.DEV_RATE_LIMIT_SCALE;
+  if (value === undefined || value === '') {
+    return 1;
+  }
+  if (env.NODE_ENV === 'production') {
+    throw new Error(
+      'DEV_RATE_LIMIT_SCALE is set while NODE_ENV=production; remove DEV_RATE_LIMIT_SCALE',
+    );
+  }
+  const scale = Number(value);
+  if (!/^[0-9]+$/.test(value) || scale < 2 || scale > 100) {
+    throw new Error(
+      'DEV_RATE_LIMIT_SCALE must be a whole number from 2 to 100',
+    );
+  }
+  return scale;
+}
+
+export function scaledRateLimits(
+  scale: number,
+  base: Readonly<Record<Bucket, Limit>> = RATE_LIMITS,
+): Readonly<Record<Bucket, Limit>> {
+  if (scale === 1) {
+    return base;
+  }
+  const result = { ...base };
+  for (const bucket of SCALED) {
+    const limit = base[bucket];
+    result[bucket] = {
+      ...limit,
+      max: limit.max * scale,
+      ...(limit.networkMax === undefined
+        ? {}
+        : { networkMax: limit.networkMax * scale }),
+    };
+  }
+  return result;
+}
+
 export const RATE_LIMIT_KEY = 'rate_limit';
 export const KEY_PREFIX = 'store:rl:';
 export const RATE_LIMIT_POLICIES = Symbol('RATE_LIMIT_POLICIES');

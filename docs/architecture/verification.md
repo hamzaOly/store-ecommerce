@@ -6915,3 +6915,18 @@ Third step on `dev/product-draft-status`.
 **Intermittent failure, not explained:** in two of four complete browser runs, the desktop test "a signed-in customer confirms an order and gets the ready WhatsApp message" timed out waiting for the Continue button on the cart page. It is a test this change does not touch. Run alone, and run for mobile and desktop together, it passed; the last two full runs passed. No cause was found, so it is open.
 
 **Side effect on the local stack:** the browser run built `apps/api/dist`, `apps/storefront/dist` and `dist-staff` in the shared working folder, so the running `store-local` staff screen now serves the new bundle while `store_dev` has no `DRAFT` value yet. The local database has not been changed and the migration has not been applied to `store_dev`. The local stack is rebuilt and the migration applied (after a backup) only when the owner approves.
+
+### Local rate limit multiplier for browser runs — 2026-12-10
+
+**Finding (the intermittent browser failure, now explained):** on a fresh disposable stack, three complete runs gave two different single failures and one clean run; two isolated runs of 15 repeats each failed the same repeats (11 to 13). Every failing trace holds a `429`: `POST /api/checkout` in the isolated runs (the `checkout` limit is 10 per minute per customer, and about 10 repeats fit in a minute), and `GET /api/cart`, `/api/auth/session` and catalog reads in the complete runs (the `global` limit is 300 per minute from one address, and the whole suite comes from one address). The earlier "Continue button never appears" failure is the same cause: the storefront swallows a failed cart or session load, and the cart page then shows "Loading" for ever (fix in a separate change). The product code and the draft change are not involved.
+
+**Change:** `DEV_RATE_LIMIT_SCALE` (whole number from 2 to 100; empty means 1) multiplies `max` and `networkMax` of the traffic buckets only: `checkout`, `order_link`, `cart_write`, `finance_write`, `sales_write`, `supplier_write` and `global`. Windows and fail-closed flags do not change. The sign-in, step-up, invite, social sign-in and code verification buckets are never multiplied. The app refuses to start with the variable set when `NODE_ENV=production`, and logs a warning when it is on. Compose passes it to the `app` service from `.env` (empty by default).
+
+- **Adopted by Claude, pending owner review:** the list of multiplied buckets (traffic only, never the guessing protections); the 2 to 100 range; the production refusal as for `DEV_SKIP_STEP_UP`. The limit values themselves are unchanged.
+
+| Check | Result |
+|---|---|
+| New spec `rate-limit-scale.spec.ts` | 7 tests passed |
+| Mutation checks | 4 of 4 caught (production refusal removed, a sign-in bucket added to the list, `max` not multiplied, `networkMax` not multiplied) |
+| `tsc`, oxlint, Prettier | clean |
+| Browser runs with `DEV_RATE_LIMIT_SCALE=10`, fresh disposable stack per run | three complete runs: 42 passed, 2 skipped each; two isolated runs of 15 repeats of the order test: 15 passed each; no `429` in any output (before the change: failures in 2 of 3 complete runs and 3 of 15 repeats in both isolated runs) |
