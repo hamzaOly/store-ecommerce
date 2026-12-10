@@ -6949,3 +6949,18 @@ Third step on `dev/product-draft-status`.
 | Mutation checks | 3 of 3 caught (errors swallowed again: 3 tests failed; failed session turned into anonymous: 1 failed; pages ignoring `loadFailed`: 2 failed) |
 | Browser test (new): the first `GET /api/cart` answers 429, the message shows, retry shows the cart (axe clean) | passed on mobile and desktop |
 | `tsc`, oxlint, Prettier (including `e2e`), bundle budget | clean; first-page JS 73.3 KiB gzip (limit 200) |
+
+### Atomic credential swap in `completeInvite`: closed as an accepted limit — 2026-12-10
+
+**Question:** the dev-staff entry of 2026-12-08 left open whether `completeInvite` should replace an existing credential atomically. It was read, not changed.
+
+**Findings:**
+
+- `completeInvite` is already atomic in the database: one transaction holds the invite row lock, marks the invite used, inserts the credential and its recovery codes. Any failure rolls all of it back.
+- The database allows one active credential per user (partial unique index `staff_credentials_active_key`), and `completeInvite` never revokes an existing one, so no account can hold two active credentials.
+- Owner reset (`reset`) revokes the open invites and the old credential and issues the new invite in one transaction. The account has no credential until the new enrollment is completed. This is the intended behaviour: a reset is used when a credential is lost or exposed, so it must stop working at once.
+- The only window is in `scripts/dev-staff.ts`, which revokes the old credential from outside the server just before it calls `invites/complete`. If that request fails, the dev account is left without a credential; the error names the account and the command to repeat (`--only <name>`). Production has no such script.
+
+**Decision (adopted by Claude, pending owner review, chosen by the owner among three options):** keep the server as it is. A server-side swap would need a new invite column, a migration, a rule for who may issue an invite that replaces a live credential, concurrency tests and a security review, all to serve a local script. The accepted limit is the one written in the dev-staff entry. If a "replace my own credential" feature is ever added, revisit with that rule and a review.
+
+No code, database or test change.
