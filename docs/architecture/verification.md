@@ -7183,3 +7183,21 @@ All checks ran on throwaway stacks with random secrets and throwaway age keys; n
 - The test API is a stub in `edge.test.sh`; the browser check used the real API in development mode.
 - HSTS is one day without `includeSubDomains` or `preload`; the final values are the owner's decision. No WAF or rate limit exists at the edge.
 - One browser engine (Chromium) and two viewports.
+
+### Unread error body in the storefront — 2026-12-12
+
+**Scope:** `getJson` in `apps/storefront/src/api.ts`, branch `fix/api-error-body` from `main` at `3ad03ec`. This closes the finding of the edge template entry above. Adopted by Claude, pending owner review.
+
+**Cause:** on a response that is not OK, `getJson` threw before reading the body. The only request this touched in normal use is `GET /api/auth/session`, which answers 401 for every visitor without a session. Chromium keeps such a request open until its body is read or cancelled, so a script that waits for `networkidle` never gets it. The other two request helpers (`send` in the same file and `call` in `staff/api.ts`) read the error body as JSON and were not affected. A visitor sees no difference.
+
+**Change:** one line, `await res.body?.cancel();`, before the throw. The thrown error and its status are unchanged.
+
+**Tests:**
+
+| Check | Result |
+|---|---|
+| New `src/api.test.ts` (a 401 read as signed out and its body ended; a 500 throws `ApiError` with status 500 and its body ended; a 200 body stays readable) | 3 passed |
+| Mutation: the line removed | the 401 and the 500 tests fail, the 200 test passes; the line restored |
+| Whole storefront suite, `npm run build` (includes `tsc` for both sites), Prettier check, oxlint `--type-aware` | 10 files and 201 tests passed; build exit 0; formatting clean; 0 warnings and 0 errors on 81 files |
+
+**Limit:** the browser check of the edge template was not rerun with `networkidle`, so that a page settles in Chromium is argued from the cause and the unit tests, not shown again in a browser. `csp-check.mjs` still waits for `load` plus 1.5 seconds.
