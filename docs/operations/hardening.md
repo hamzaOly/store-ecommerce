@@ -42,6 +42,16 @@ In production the app refuses to start without a real `OTP_SENDER` (an unset val
 
 Security headers (CSP, frame, content type, permissions and cross-origin policies), TLS, HSTS and a WAF are set at the edge in front of the static sites; the local Vite preview server does not set them (ZAP baseline, Stage 13). `infrastructure/production/` holds templates with no real values.
 
+### Edge template
+
+`infrastructure/production/edge/` holds an edge template (Caddy 2.11.9, pinned by digest): `Caddyfile.template`, `compose.edge.template.yaml` (an overlay for the production template) and two tests, `edge.test.sh` and `csp-check.mjs`. It serves the storefront and the staff site on two host names from read-only volumes, proxies `/api` to the API with the prefix removed, and redirects HTTP to HTTPS.
+
+- Page headers: a strict CSP (`default-src 'self'`, `script-src 'self'`, `style-src 'self'`, `frame-ancestors 'none'`, `base-uri 'none'`, `form-action 'self'`, `object-src 'none'`), `Referrer-Policy: no-referrer`, `nosniff`, `X-Frame-Options: DENY`, a `Permissions-Policy` that denies camera, microphone, geolocation, payment and USB, and `same-origin` opener and resource policies. They apply to the static pages only, so the API keeps its own stricter headers.
+- HSTS is `max-age=86400` on both hosts, without `includeSubDomains` or `preload`. Raising it is a decision for the owner; preload is hard to undo.
+- Caching: `/assets/*` is immutable for a year, everything else is `no-cache`. The `Server` header is removed.
+- The container is read-only, drops all capabilities except `NET_BIND_SERVICE`, and sits on `front` and a new `public` network. Required variables: `STORE_HOST`, `STAFF_HOST`, `EDGE_CONFIG_DIR` (the `Caddyfile` and a `global.caddy`) and `WEB_ROOT` (`storefront/` and `staff/`).
+- Open: domain, DNS and certificates (ACME or the provider's), how the built sites reach the host, the final HSTS values, a WAF and rate limits at the edge, and a CSP change when Google or Apple sign-in scripts are added.
+
 ## Production compose template
 
 `infrastructure/production/compose.production.template.yaml` describes a single-host layout: PostgreSQL, Redis, the API and a one-shot `migrate` job (profile `migrate`). It is a template and is never started by this repository.
@@ -55,7 +65,7 @@ Security headers (CSP, frame, content type, permissions and cross-origin policie
 Open gaps (none is solved by the template):
 
 1. The API connects to PostgreSQL without TLS (`prisma.service.ts` sets no `ssl` option). On one host over an internal network this is acceptable; with a managed PostgreSQL TLS must be added to the code first.
-2. The static web and edge service (storefront, staff site, TLS, security headers) is not in the template; it depends on the hosting choice.
+2. The static web and edge service has a tested template in `infrastructure/production/edge/` (see Edge template above); it is not part of the production compose file and waits for the hosting choice, the domain and the certificates.
 3. `infrastructure/postgres/10-roles.sql` also creates an empty `store_shadow` database, which only local Prisma work uses. On a production host it is unused; drop it or give production its own roles script.
 
 Closed in the migrate image change: the production runtime image has no `prisma`, so `apps/api/Dockerfile` now has a `migrate` stage (the build stage plus `scripts/verify-migrations.ts`, user 1000, the two steps of `npm run db:deploy` run with `node`; the image has no npm). Build it with `--target migrate`; it is large (about 1.3 GB on disk) because it carries the full dependencies, so keep it out of the serving path and scan and pin it by digest like the API image. `prisma.config.ts` and `verify-migrations.ts` read `PGHOST`, `PGPORT` and `PGDATABASE` (defaults `postgres`, 5432, `store_dev`, so the local stack is unchanged). A wrong `PGDATABASE` makes `verify-migrations` fail with code `3D000` before anything is applied.

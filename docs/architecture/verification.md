@@ -7154,3 +7154,32 @@ All checks ran on throwaway stacks with random secrets and throwaway age keys; n
 **Scan comparison for `migrate`:** before the first hardening 0, 100, 74, 15, 53; after it 0, 78, 58, 11, 53 (22 High from npm); now 0, 57, 52, 11, 53. The 22 npm findings are gone. Of the 57 High findings 56 are `wont-fix` and one is `not-fixed`: `CVE-2026-148636` in `perl-base 5.40.1-6+deb13u1`. It is a new entry in the vulnerability database since the earlier scans, not an effect of this change, and `runtime` was not rescanned today, so it probably has the same finding.
 
 **Limits:** the scan has one scanner and one database snapshot. The command exists in two places (`package.json` and the `Dockerfile`). The npm package files remain in earlier layers of the image history; the scanner and the running container see the final filesystem.
+
+### Edge template and its tests — 2026-12-12
+
+**Scope:** `infrastructure/production/edge/`, branch `ops/edge-template` from `main` at `97e6a27`: `Caddyfile.template`, `compose.edge.template.yaml`, `edge.test.sh` and `csp-check.mjs`. Caddy 2.11.9 (alpine) pinned by digest `sha256:003a9780…836f0`. The template and its settings are adopted by Claude, pending owner review; nothing here chooses a host, a domain or a certificate source.
+
+**Tests (a disposable compose project, an internal certificate authority, no host ports; `store_dev` and the stopped `store-local` stack were not touched):**
+
+| Check | Result |
+|---|---|
+| `edge.test.sh`: the overlay merges with the production template; the Caddyfile validates; the edge starts read-only; stub API healthy | all ok |
+| `edge.test.sh`: every header on the store page, a hashed asset (`immutable`), a client route falling back to the app, `/api` proxied without its prefix with the API's own CSP kept, HSTS on the API, the staff page, HTTP to HTTPS redirect (308) | 31 ok in the final run, 0 FAIL |
+| First run of `edge.test.sh` | 1 FAIL: the hashed asset was not `immutable`, because the unconditional `no-cache` header ran after the matcher one. Fixed with two opposite matchers (`@hashed`, `@page`); rerun clean |
+| Mutation: the Caddyfile without the CSP line | the checks fail (exit 1) and the failure names the CSP |
+| `csp-check.mjs` in Chromium (Playwright 1.65.1 image), mobile 360×740 and desktop 1280×800, against the real API on a disposable database seeded with 30 synthetic products, on the freshly built sites: store `/`, `/cart`, `/checkout`, `/sign-in`, `/verify-phone`, `/nowhere`, a product page, and the staff page `/` | 53 ok, 0 FAIL: no `securitypolicyviolation` event, no CSP console message, no script error, no failed or error resource, and a font file loaded under the policy |
+| Negative control for the browser check: `script-src 'none'` | exit 1, 52 FAIL, first violation `script-src-elem` on the main script |
+
+**Findings:**
+
+- The first browser run timed out on `networkidle` for the store pages (14 FAIL on "renders without script errors"); the CSP checks themselves passed. Cause: `GET /api/auth/session` answers 401 and `getJson` in `apps/storefront/src/api.ts` throws before reading the body, so Chromium never reports the request as finished. QUIC was ruled out (`--disable-quic` did not help; the same request completes with Node). The check now waits for `load` plus 1.5 seconds. Reading or cancelling the body on an error response would let the page settle; it is not a user-visible fault and the page code was not changed here.
+- `compose.edge.template.yaml` cannot use the YAML anchor of the production template for logging (anchors do not cross files), so it states the logging options itself.
+
+**Limits:**
+
+- Certificates are internal; ACME, a real domain and HSTS on a public name were not exercised.
+- The staff screens after sign-in were not checked under the CSP (no staff account is created by Claude); only the staff entry page was.
+- Google and Apple sign-in scripts are not built yet; adding them needs a CSP change.
+- The test API is a stub in `edge.test.sh`; the browser check used the real API in development mode.
+- HSTS is one day without `includeSubDomains` or `preload`; the final values are the owner's decision. No WAF or rate limit exists at the edge.
+- One browser engine (Chromium) and two viewports.

@@ -25,7 +25,7 @@ Nothing below was decided or activated by Claude. Each line is blocked until a p
 
 - [ ] Hosting choice, region and cost approval.
 - [ ] Secrets manager and rotation owners for the three keyrings and the database and Redis passwords.
-- [ ] Edge security headers, HSTS, WAF and rate limits at the edge (see `hardening.md`).
+- [ ] Edge security headers, HSTS, WAF and rate limits at the edge (see `hardening.md`). The template and its tests exist (`infrastructure/production/edge/`); this stays open until the real host, certificates, final HSTS values, WAF and rate limits are set.
 - [ ] Host settings: `vm.overcommit_memory=1`, firewall, private networks for PostgreSQL and Redis.
 - [ ] Product photos use a Docker volume on the production host (`IMAGE_STORE_DIR`), separate from the payment evidence volume; both are in the encrypted off-site backup and covered by the restore drill (owner decision 2026-12-09).
 - [ ] Mount a separate private volume for `EVIDENCE_STORE_DIR` in the production `app` service and confirm a receipt upload works (the local stack leaves it unset).
