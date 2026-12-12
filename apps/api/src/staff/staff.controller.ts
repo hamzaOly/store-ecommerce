@@ -38,12 +38,13 @@ import {
 import { PasswordBusyError } from './password-gate.js';
 import { StaffSessionGuard } from './staff-session.guard.js';
 import { RateLimit } from '../ratelimit/rate-limits.js';
+import { clientAddress } from '../net/client-address.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const STAFF = SESSION_POLICY.STAFF;
 
 function network(req: Request): string {
-  return req.socket.remoteAddress ?? 'unknown';
+  return clientAddress(req);
 }
 
 function failure(error: unknown): never {

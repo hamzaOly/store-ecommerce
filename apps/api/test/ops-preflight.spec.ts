@@ -4,7 +4,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseEnvFile, preflightProblems } from '../scripts/ops-preflight.ts';
 
-const CLEAN = { NODE_ENV: 'production', DATABASE_URL: 'x' };
+const CLEAN = {
+  NODE_ENV: 'production',
+  DATABASE_URL: 'x',
+  CLIENT_IP_HEADER: 'x-store-client-ip',
+};
 
 describe('production preflight', () => {
   it('accepts a clean production environment', () => {
@@ -26,6 +30,14 @@ describe('production preflight', () => {
     ]) {
       expect(preflightProblems({ ...CLEAN, [name]: '1' })).toEqual([
         `${name}: must not be set`,
+      ]);
+    }
+  });
+
+  it('rejects a missing or empty CLIENT_IP_HEADER in production', () => {
+    for (const value of ['', '  ', undefined]) {
+      expect(preflightProblems({ ...CLEAN, CLIENT_IP_HEADER: value })).toEqual([
+        'CLIENT_IP_HEADER: must be set',
       ]);
     }
   });
@@ -93,13 +105,23 @@ describe('production preflight command', () => {
   }
 
   it('exits 0 for a clean file', () => {
-    const result = run('NODE_ENV=production\nDEV_FIXED_OTP=\n');
+    const result = run(
+      'NODE_ENV=production\nCLIENT_IP_HEADER=x-store-client-ip\nDEV_FIXED_OTP=\n',
+    );
     expect(result.status).toBe(0);
     expect(result.stdout).toContain('OK');
   });
 
+  it('exits 1 when CLIENT_IP_HEADER is missing', () => {
+    const result = run('NODE_ENV=production\n');
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('CLIENT_IP_HEADER: must be set');
+  });
+
   it('exits 1 and hides the value for a bad file', () => {
-    const result = run('NODE_ENV=production\nDEV_FIXED_OTP=123456\n');
+    const result = run(
+      'NODE_ENV=production\nCLIENT_IP_HEADER=x-store-client-ip\nDEV_FIXED_OTP=123456\n',
+    );
     expect(result.status).toBe(1);
     expect(result.stderr).toContain('DEV_FIXED_OTP: must not be set');
     expect(result.stderr + result.stdout).not.toContain('123456');
@@ -123,7 +145,11 @@ describe('production preflight command', () => {
   it('reads the process environment without a file', () => {
     const result = spawnSync(process.execPath, ['scripts/ops-preflight.ts'], {
       encoding: 'utf8',
-      env: { PATH: process.env.PATH, NODE_ENV: 'production' },
+      env: {
+        PATH: process.env.PATH,
+        NODE_ENV: 'production',
+        CLIENT_IP_HEADER: 'x-store-client-ip',
+      },
     });
     expect(result.status).toBe(0);
   });

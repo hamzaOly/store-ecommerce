@@ -22,6 +22,7 @@ import {
   type Limit,
   type RateLimitStore,
 } from './rate-limits.js';
+import { clientAddress } from '../net/client-address.js';
 
 @Injectable()
 export class RateLimitGuard implements CanActivate {
@@ -45,7 +46,7 @@ export class RateLimitGuard implements CanActivate {
     const limit = this.limits[bucket];
     const http = context.switchToHttp();
     const req = http.getRequest<Request>();
-    const address = req.socket.remoteAddress ?? 'unknown';
+    const address = clientAddress(req);
     const network = this.fingerprint.of(address).toString('hex');
     let hit: Hit;
     try {

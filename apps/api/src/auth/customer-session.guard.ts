@@ -8,6 +8,7 @@ import type { Request } from 'express';
 import { readCookie } from './cookies.js';
 import { SESSION_POLICY } from './session-policy.js';
 import { SessionService, type Principal } from './session.service.js';
+import { clientAddress } from '../net/client-address.js';
 
 export type AuthedRequest = Request & { principal: Principal };
 
@@ -20,7 +21,7 @@ export class CustomerSessionGuard implements CanActivate {
     const principal = await this.sessions.authenticate(
       readCookie(req, SESSION_POLICY.CUSTOMER.cookie),
       'CUSTOMER',
-      req.socket.remoteAddress ?? 'unknown',
+      clientAddress(req),
     );
     if (principal === null) {
       throw new UnauthorizedException({ error: 'not_signed_in' });

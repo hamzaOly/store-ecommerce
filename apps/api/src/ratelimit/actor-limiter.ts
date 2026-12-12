@@ -18,6 +18,7 @@ import {
   type Limit,
   type RateLimitStore,
 } from './rate-limits.js';
+import { clientAddress } from '../net/client-address.js';
 
 export type Subject = { userId: string } | { token: string };
 
@@ -65,7 +66,7 @@ export class ActorLimiter {
       await this.events.record({
         type: 'rate_limit.exceeded',
         severity: 'WARNING',
-        network: req.socket.remoteAddress ?? 'unknown',
+        network: clientAddress(req),
         reason: `${bucket}:actor`,
         userId: 'userId' in subject ? subject.userId : null,
       });

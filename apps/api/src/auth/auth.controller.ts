@@ -38,12 +38,13 @@ import {
 } from './session-policy.js';
 import { SessionService, type Issued } from './session.service.js';
 import { RateLimit } from '../ratelimit/rate-limits.js';
+import { clientAddress } from '../net/client-address.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CUSTOMER = SESSION_POLICY.CUSTOMER;
 
 function network(req: Request): string {
-  return req.socket.remoteAddress ?? 'unknown';
+  return clientAddress(req);
 }
 
 function failure(error: unknown): never {
