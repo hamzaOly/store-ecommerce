@@ -7202,6 +7202,26 @@ All checks ran on throwaway stacks with random secrets and throwaway age keys; n
 
 **Limit:** the browser check of the edge template was not rerun with `networkidle`, so that a page settles in Chromium is argued from the cause and the unit tests, not shown again in a browser. `csp-check.mjs` still waits for `load` plus 1.5 seconds.
 
+### Real client address behind the edge
+
+**Scope:** `main` at `62dbe88`, branch `fix/real-client-ip`. Adopted by Claude on the owner's instruction (hosting fix H3), pending owner review.
+
+**Problem.** The API used `req.socket.remoteAddress` in seven places. Behind the edge every visitor has the edge's address, so all customers would share one rate-limit bucket and security and audit events would record the wrong address.
+
+**Change.** One helper, `apps/api/src/net/client-address.ts`, replaces the seven uses. With `CLIENT_IP_HEADER` set (production `x-store-client-ip`) it returns the header value only when the socket peer is private, loopback or link-local and the header is exactly one valid IPv4 or IPv6 address (IPv4-mapped IPv6 normalised); otherwise the socket address. Unset keeps the old behaviour. `trust proxy` stays false; limits, buckets and fail-closed behaviour are untouched. The variable is read once in `configureApp`. `ops-preflight.ts` now fails in production without `CLIENT_IP_HEADER`; `api.env.template` and the launch checklist name it.
+
+| Check (disposable project, fresh PostgreSQL and Redis) | Result |
+|---|---|
+| Prettier, `tsc --noEmit`, oxlint `--type-aware` | clean; exit 0; 0 warnings and 0 errors |
+| Unit tests | 40 files, 306 passed (28 for the helper, 13 in `ops-preflight.spec.ts`) |
+| DB suite | 75 files passed and 1 skipped, 899 tests passed and 1 skipped (includes the new `client-address.db-spec.ts`, 3 tests) |
+| e2e suite | 1 file, 4 tests passed |
+| `db:deploy`, `db:status`, `db:check` | clean |
+| New DB test over HTTP | after 20 sign-in attempts from header address A the 21st is 429; addresses B (IPv4), C (IPv6) and a request without the header still pass; `rate_limit.exceeded` is recorded once with A's fingerprint and `staff.sign_in_failed` rows with each address's own fingerprint; a bad header value is recorded under the socket address |
+| Mutation: the helper always returns the socket address | 12 of 28 helper tests and 3 of 3 DB tests fail; file restored |
+
+**Limit:** the private-peer rule relies on the network layout (only the edge reaches the API); the test peer is loopback, and a public peer is covered by unit tests only.
+
 ### Browser check with networkidle and the scans of 2026-12-12
 
 **Scope:** `main` at `0a141bf`, branch `test/csp-networkidle`. Adopted by Claude, pending owner review.

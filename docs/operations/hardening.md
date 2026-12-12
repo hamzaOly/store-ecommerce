@@ -38,6 +38,12 @@ Smoke test done: the image ran read-only and non-root on the disposable stack an
 
 In production the app refuses to start without a real `OTP_SENDER` (an unset value used to select the in-memory sender, so no code would ever reach a customer). No real sender exists yet.
 
+## Client address
+
+Behind the edge every connection comes from the edge container, so the API reads the client address through one helper, `apps/api/src/net/client-address.ts`, in the seven places that used the socket address (rate-limit guard, actor limiter, permission guard, customer and staff session guards, and the two controllers). `CLIENT_IP_HEADER` (production value `x-store-client-ip`, set by the edge from `{client_ip}`) names the header. The header is used only when the socket peer is a private, loopback or link-local address (the edge container) and the header holds exactly one valid IPv4 or IPv6 address; IPv4-mapped IPv6 is normalised. A public peer, a list, a port, an empty or an invalid value falls back to the socket address. With the variable unset (local development) behaviour is unchanged. `trust proxy` stays off. `scripts/ops-preflight.ts` fails when `NODE_ENV=production` and `CLIENT_IP_HEADER` is missing or empty. The variable is read once, in `configureApp`.
+
+Limit: the check that the peer is private trusts the production network layout (only the edge can reach the API on the private network). If the API is ever published on a private address that other machines can reach, they could set the header themselves.
+
 ## Edge settings left for the production host
 
 Security headers (CSP, frame, content type, permissions and cross-origin policies), TLS, HSTS and a WAF are set at the edge in front of the static sites; the local Vite preview server does not set them (ZAP baseline, Stage 13). `infrastructure/production/` holds templates with no real values.
