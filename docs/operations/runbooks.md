@@ -84,6 +84,10 @@ Run on the production host after a new API image is chosen and before it starts 
 3. Success prints `OK: <n> migrations, <n> applied` and `All migrations have been successfully applied` (or `No pending migrations to apply` on a repeat run). Any `FAIL:` line stops before anything is applied; fix the cause and do not skip the check.
 4. Start or recreate the API only after step 3 succeeds.
 
+## 8a. Edge (template)
+
+Not used until the hosting is chosen. Files: `infrastructure/production/edge/`. Put `Caddyfile.template` on the host as `Caddyfile` next to a `global.caddy` (for example the ACME email), build the storefront and the staff site and place them in `storefront/` and `staff/` under one directory, set `STORE_HOST`, `STAFF_HOST`, `EDGE_CONFIG_DIR` and `WEB_ROOT`, and start it with both compose files (`docker compose -f <production template> -f <edge overlay> up -d edge`). Run `edge.test.sh` after changing the template.
+
 ## 9. Backups and restore drill
 
 Files: `infrastructure/backup/` (image, `backup.sh`, `run-backup.sh`, `restore-drill.sh`, overlay `compose.backup.template.yaml`, test `backup.test.sh`).
