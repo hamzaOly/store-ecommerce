@@ -80,7 +80,7 @@ Run before every production deploy, from `apps/api`, against the exact environme
 Run on the production host after a new API image is chosen and before it starts serving. Needs `MIGRATE_IMAGE` (the `--target migrate` image, pinned by digest like the API image), `POSTGRES_DB` and the secrets directory.
 
 1. Back up first (section 5). Migrations are forward only.
-2. `docker compose --profile migrate run --rm migrate` runs `npm run db:deploy`: `verify-migrations` compares the migration files with the lock file and with the database, then `prisma migrate deploy` applies what is pending.
+2. `docker compose --profile migrate run --rm migrate` runs the same two steps as `npm run db:deploy` without npm (the image has none; keep the `CMD` of the `migrate` stage in step with that script): `verify-migrations` compares the migration files with the lock file and with the database, then `prisma migrate deploy` applies what is pending.
 3. Success prints `OK: <n> migrations, <n> applied` and `All migrations have been successfully applied` (or `No pending migrations to apply` on a repeat run). Any `FAIL:` line stops before anything is applied; fix the cause and do not skip the check.
 4. Start or recreate the API only after step 3 succeeds.
 

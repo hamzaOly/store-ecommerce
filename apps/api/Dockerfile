@@ -17,8 +17,9 @@ RUN npx prisma generate && npm run build
 FROM build AS migrate
 ENV HOME=/tmp
 COPY scripts/verify-migrations.ts ./scripts/verify-migrations.ts
+RUN rm -r /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 USER 1000:1000
-CMD ["npm", "run", "db:deploy"]
+CMD ["sh", "-c", "node scripts/verify-migrations.ts && exec node_modules/.bin/prisma migrate deploy"]
 
 FROM base AS deps
 COPY package.json package-lock.json .npmrc ./
