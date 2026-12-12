@@ -32,6 +32,8 @@ export function preflightProblems(env: Env): string[] {
   const problems: string[] = [];
   if (env.NODE_ENV !== 'production') {
     problems.push('NODE_ENV: must be production');
+  } else if ((env.CLIENT_IP_HEADER ?? '').trim() === '') {
+    problems.push('CLIENT_IP_HEADER: must be set');
   }
   for (const [name, value] of Object.entries(env).sort(([a], [b]) =>
     a.localeCompare(b),

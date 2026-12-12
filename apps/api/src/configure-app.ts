@@ -1,6 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { json } from 'express';
 import type { NextFunction, Request, Response } from 'express';
+import { setClientIpHeader } from './net/client-address.js';
 
 export const JSON_LIMIT = '16kb';
 export const UPLOAD_JSON_LIMIT = '7mb';
@@ -25,6 +26,7 @@ export const SECURITY_HEADERS: Readonly<Record<string, string>> = {
 export function configureApp(app: NestExpressApplication): void {
   app.disable('x-powered-by');
   app.set('trust proxy', false);
+  setClientIpHeader(process.env.CLIENT_IP_HEADER);
   app.use((_req: Request, res: Response, next: NextFunction) => {
     for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
       res.setHeader(name, value);

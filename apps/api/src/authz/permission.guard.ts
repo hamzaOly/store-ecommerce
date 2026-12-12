@@ -15,6 +15,7 @@ import {
   type Permission,
 } from './permissions.js';
 import { stepUpSkipEnabled } from './step-up-skip.js';
+import { clientAddress } from '../net/client-address.js';
 
 export type AuthorizedRequest = AuthedRequest & {
   permissions: Set<Permission>;
@@ -69,7 +70,7 @@ export class PermissionGuard implements CanActivate {
       type: 'authz.denied',
       severity: 'WARNING',
       userId: req.principal?.userId ?? null,
-      network: req.socket.remoteAddress ?? 'unknown',
+      network: clientAddress(req),
       reason,
     });
   }
