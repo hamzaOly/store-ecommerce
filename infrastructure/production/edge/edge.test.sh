@@ -47,7 +47,7 @@ cat > "$T/stub.yaml" <<EOF
 services:
   api:
     image: $TOOLS_IMG
-    entrypoint: ["node", "-e", "require('http').createServer((q,r)=>{r.setHeader('Content-Security-Policy',\"default-src 'none'\");r.setHeader('Content-Type','application/json');r.end(JSON.stringify({url:q.url}))}).listen(3000)"]
+    entrypoint: ["node", "-e", "require('http').createServer((q,r)=>{r.setHeader('Content-Security-Policy',\"default-src 'none'\");r.setHeader('Content-Type','application/json');r.end(JSON.stringify({url:q.url,ip:q.headers['x-store-client-ip']??null}))}).listen(3000)"]
     user: "1000:1000"
     read_only: true
     cap_drop: [ALL]
@@ -68,7 +68,17 @@ networks:
 EOF
 cat > "$T/client.mjs" <<'EOF'
 const CSP = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'";
+import https from 'node:https';
 let bad = 0;
+const raw = (host, path, headers = {}) => new Promise((resolve, reject) => {
+  const req = https.request({ host, path, method: 'GET', headers, servername: host }, (res) => {
+    let body = '';
+    res.on('data', (c) => { body += c; });
+    res.on('end', () => resolve({ status: res.statusCode, body }));
+  });
+  req.on('error', reject);
+  req.end();
+});
 const eq = (name, want, got) => { if (want === got) console.log(`ok: ${name}`); else { bad = 1; console.log(`FAIL: ${name} (expected ${want}, got ${got})`); } };
 const has = (name, cond) => eq(name, true, Boolean(cond));
 async function get(url, init) {
@@ -94,10 +104,36 @@ eq('a hashed asset answers 200', 200, asset.status);
 has('a hashed asset is immutable', (asset.headers.get('cache-control') ?? '').includes('immutable'));
 const route = await get('https://shop.test/some/client/route');
 has('an unknown path falls back to the app', (await route.text()).includes('<title>store</title>'));
-const api = await get('https://shop.test/api/health');
-eq('the API path is proxied without its prefix', '/health', (await api.json()).url);
+const api = await get('https://shop.test/api/catalog/products');
+eq('the API path is proxied without its prefix', '/catalog/products', (await api.json()).url);
 eq('the API keeps its own CSP', "default-src 'none'", api.headers.get('content-security-policy'));
 eq('HSTS also covers the API', 'max-age=86400', api.headers.get('strict-transport-security'));
+for (const path of ['/api/staff/me', '/api/STAFF/me', '/api/Staff/me', '/api//staff/me', '/api/catalog/../staff/me', '/api/catalog/%2e%2e/staff/me', '/api/%73taff/me', '/api/staffx', '/api/staff', '/api', '/api/', '/API/staff/me', '/API/auth/session', '/api/health']) {
+  const r = await raw('shop.test', path);
+  eq(`store host blocks ${path}`, '404:', `${r.status}:${r.body}`);
+}
+for (const prefix of ['auth/session', 'catalog/products', 'cart', 'checkout', 'orders/KW-1', 'payment-methods']) {
+  const r = await raw('shop.test', `/api/${prefix}?a=1`);
+  eq(`store host passes /api/${prefix}`, `200:/${prefix}?a=1`, `${r.status}:${r.status === 200 ? JSON.parse(r.body).url : r.body}`);
+}
+const mixed = await raw('shop.test', '/api/Catalog/products');
+eq('store host passes a mixed-case allowed prefix', 200, mixed.status);
+const seen = await raw('shop.test', '/api/catalog/products');
+eq('the stub receives a client IP', true, /^[0-9a-f.:]+$/i.test(JSON.parse(seen.body).ip ?? ''));
+const spoof = await raw('shop.test', '/api/catalog/products', { 'X-Store-Client-IP': '1.2.3.4' });
+const spoofIp = JSON.parse(spoof.body).ip;
+eq('a client-sent client IP header is overwritten', true, spoofIp !== '1.2.3.4' && /^[0-9a-f.:]+$/i.test(spoofIp ?? ''));
+const spoofList = await raw('shop.test', '/api/catalog/products', { 'X-Store-Client-IP': '1.2.3.4, 5.6.7.8' });
+eq('a client-sent list is overwritten', true, !String(JSON.parse(spoofList.body).ip).includes('1.2.3.4'));
+for (const path of ['/api/catalog/products', '/api/auth/session', '/api/checkout', '/api/health', '/api/STAFFx']) {
+  const r = await raw('staff.test', path);
+  eq(`staff host blocks ${path}`, '404:', `${r.status}:${r.body}`);
+}
+for (const path of ['/api/staff/me', '/api/STAFF/me', '/api/staff']) {
+  const r = await raw('staff.test', path);
+  eq(`staff host passes ${path}`, 200, r.status);
+}
+eq('staff host strips the prefix', '/staff/me', JSON.parse((await raw('staff.test', '/api/staff/me')).body).url);
 const staff = await get('https://staff.test/');
 eq('staff page answers 200', 200, staff.status);
 has('staff page is the staff app', (await staff.text()).includes('staff-marker'));

@@ -4,8 +4,16 @@
 import /etc/caddy/global.caddy
 
 (static_site) {
-	handle_path /api/* {
-		reverse_proxy api:3000
+	@api path_regexp {args[2]}
+	handle @api {
+		uri strip_prefix /api
+		reverse_proxy api:3000 {
+			header_up X-Store-Client-IP {client_ip}
+		}
+	}
+	@api_other path_regexp (?i)^/api(/|$)
+	handle @api_other {
+		respond 404
 	}
 	handle {
 		root * {args[0]}
@@ -34,7 +42,7 @@ import /etc/caddy/global.caddy
 		Strict-Transport-Security "max-age=86400"
 		-Server
 	}
-	import static_site /srv/storefront index.html
+	import static_site /srv/storefront index.html "^/api/(?i:auth|catalog|cart|checkout|orders|payment-methods)(/|$)"
 }
 
 {$STAFF_HOST} {
@@ -42,5 +50,5 @@ import /etc/caddy/global.caddy
 		Strict-Transport-Security "max-age=86400"
 		-Server
 	}
-	import static_site /srv/staff staff.html
+	import static_site /srv/staff staff.html "^/api/(?i:staff)(/|$)"
 }
