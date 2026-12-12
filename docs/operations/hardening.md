@@ -50,7 +50,7 @@ Security headers (CSP, frame, content type, permissions and cross-origin policie
 - HSTS is `max-age=86400` on both hosts, without `includeSubDomains` or `preload`. Raising it is a decision for the owner; preload is hard to undo.
 - Caching: `/assets/*` is immutable for a year, everything else is `no-cache`. The `Server` header is removed.
 - The container is read-only, drops all capabilities except `NET_BIND_SERVICE`, and sits on `front` and a new `public` network. Required variables: `STORE_HOST`, `STAFF_HOST`, `EDGE_CONFIG_DIR` (the `Caddyfile` and a `global.caddy`) and `WEB_ROOT` (`storefront/` and `staff/`).
-- Open: domain, DNS and certificates (ACME or the provider's), how the built sites reach the host, the final HSTS values, a WAF and rate limits at the edge, and a CSP change when Google or Apple sign-in scripts are added.
+- Open: domain, DNS and certificates (ACME or the provider's), how the built sites reach the host, the final HSTS values, a WAF and rate limits at the edge, and a CSP change when Google or Apple sign-in scripts are added. The storefront now ends the body of an error response, so a page no longer holds the `/api/auth/session` request open; the browser check still waits for `load`.
 
 ## Production compose template
 
