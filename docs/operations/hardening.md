@@ -50,7 +50,7 @@ Security headers (CSP, frame, content type, permissions and cross-origin policie
 - HSTS is `max-age=86400` on both hosts, without `includeSubDomains` or `preload`. Raising it is a decision for the owner; preload is hard to undo.
 - Caching: `/assets/*` is immutable for a year, everything else is `no-cache`. The `Server` header is removed.
 - The container is read-only, drops all capabilities except `NET_BIND_SERVICE`, and sits on `front` and a new `public` network. Required variables: `STORE_HOST`, `STAFF_HOST`, `EDGE_CONFIG_DIR` (the `Caddyfile` and a `global.caddy`) and `WEB_ROOT` (`storefront/` and `staff/`).
-- Open: domain, DNS and certificates (ACME or the provider's), how the built sites reach the host, the final HSTS values, a WAF and rate limits at the edge, and a CSP change when Google or Apple sign-in scripts are added. The storefront now ends the body of an error response, so a page no longer holds the `/api/auth/session` request open; the browser check still waits for `load`.
+- Open: domain, DNS and certificates (ACME or the provider's), how the built sites reach the host, the final HSTS values, a WAF and rate limits at the edge, and a CSP change when Google or Apple sign-in scripts are added. The storefront reads the body of an error response, so a page no longer holds the `/api/auth/session` request open, and the browser check waits for `networkidle`.
 
 ## Production compose template
 
@@ -72,7 +72,7 @@ Closed in the migrate image change: the production runtime image has no `prisma`
 
 ## Image hardening
 
-The `runtime` and `migrate` images have no npm, runs on the pinned Node 24.24.0 base with glibc upgraded in place, and the backup image builds `age` from source with a current Go. The rescan and its limits are in `verification.md` ("Image hardening and rescan — 2026-12-10"). Open points: 56 `wont-fix` Debian findings in each API image, the `--only-upgrade` layers are not pinned to a package version, and the production template pins an older PostgreSQL digest than the backup image.
+The `runtime` and `migrate` images have no npm, runs on the pinned Node 24.24.0 base with glibc upgraded in place, and the backup image builds `age` from source with a current Go. The rescan and its limits are in `verification.md` ("Image hardening and rescan — 2026-12-10"). Rescan of 2026-12-12 (Critical and High): `runtime` 0 and 57, `migrate` 0 and 57, backup 1 and 90. Open points: Debian findings with no fix (56 `wont-fix` and one `not-fixed`, `CVE-2026-148636` in perl, in each API image; 87 `wont-fix` and four `not-fixed` in the backup image), the `--only-upgrade` layers are not pinned to a package version, and the production template pins an older PostgreSQL digest than the backup image.
 
 ## Backups
 

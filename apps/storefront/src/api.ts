@@ -68,7 +68,7 @@ async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
     signal,
   });
   if (!res.ok) {
-    await res.body?.cancel();
+    await res.text().catch(() => undefined);
     throw new ApiError(res.status);
   }
   return (await res.json()) as T;
