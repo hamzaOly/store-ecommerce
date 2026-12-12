@@ -57,8 +57,8 @@ for (const vp of VIEWPORTS) {
       const u = new URL(r.url());
       if (r.status() >= 400 && !u.pathname.startsWith('/api/')) failed.push(`${r.status()} ${u.pathname}`);
     });
-    await page.goto(base + path, { waitUntil: 'load', timeout: 30000 }).catch((e) => errors.push(String(e).slice(0, 140)));
-    await page.waitForTimeout(1500);
+    await page.goto(base + path, { waitUntil: 'networkidle', timeout: 30000 }).catch((e) => errors.push(String(e).slice(0, 140)));
+    await page.waitForTimeout(500);
     const state = await page.evaluate(() => ({
       csp: window.__csp,
       rendered: (document.getElementById('root')?.children.length ?? document.body.children.length) > 0,
