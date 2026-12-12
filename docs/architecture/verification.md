@@ -7201,3 +7201,29 @@ All checks ran on throwaway stacks with random secrets and throwaway age keys; n
 | Whole storefront suite, `npm run build` (includes `tsc` for both sites), Prettier check, oxlint `--type-aware` | 10 files and 201 tests passed; build exit 0; formatting clean; 0 warnings and 0 errors on 81 files |
 
 **Limit:** the browser check of the edge template was not rerun with `networkidle`, so that a page settles in Chromium is argued from the cause and the unit tests, not shown again in a browser. `csp-check.mjs` still waits for `load` plus 1.5 seconds.
+
+### Browser check with networkidle and the scans of 2026-12-12
+
+**Scope:** `main` at `0a141bf`, branch `test/csp-networkidle`. Adopted by Claude, pending owner review.
+
+**Browser check.** `csp-check.mjs` now waits for `networkidle` (and 500 ms) instead of `load` plus 1.5 seconds. Run on the freshly built sites behind the edge template, against the real API on a disposable database with 30 synthetic products, in Chromium, mobile and desktop:
+
+| Run | Result |
+|---|---|
+| The fix of #63 as merged (`await res.body?.cancel()`) | 39 ok, 14 FAIL: the pages settle, but Chromium reports the cancelled `GET /api/auth/session` as `net::ERR_ABORTED` and the check counts it as a failed resource |
+| The error body is read instead (`await res.text().catch(() => undefined)`) | 53 ok, 0 FAIL in 20 seconds: no CSP violation, no script error, no failed resource, a font loaded |
+| Negative control, `script-src 'none'` | exit 1, 52 FAIL |
+
+**Change:** `getJson` in `apps/storefront/src/api.ts` reads the error body instead of cancelling it, so the request completes without an aborted entry in the network log or in monitoring. The `.catch` keeps a failing read from replacing the `ApiError`. Tests in `src/api.test.ts` (a 401 is read as signed out and its body is read; a 500 throws `ApiError` with status 500 and its body is read; a 200 body stays readable): 3 passed; with the line removed the 401 and the 500 tests fail. Whole storefront suite: 10 files and 201 tests passed; build (with `tsc` for both sites) exit 0; Prettier clean; oxlint 0 warnings and 0 errors on 81 files. This replaces the cancel of #63.
+
+**Grype rescan of 2026-12-12** (`v0.122.1`, same method; Critical, High, Medium, Low, Negligible; the backup row counts `age` and `age-keygen` once):
+
+| Image | 2026-12-10 | 2026-12-12 |
+|---|---|---|
+| `runtime` | 0, 56, 52, 10, 53 | 0, 57, 52, 10, 53 |
+| `migrate` | 0, 78, 58, 11, 53 (before the npm change) | 0, 57, 52, 11, 53 |
+| backup | 1, 86, 90, 31, 116 | 1, 90, 90, 31, 116 |
+
+Each image gained one finding: `CVE-2026-148636` in perl (`perl-base` in the API images; `perl`, `perl-base`, `libperl5.40` and `perl-modules-5.40` in the backup image), `not-fixed` at Debian. It comes from a vulnerability database update, not from a change. No Critical or High finding with a fix remains; the one Critical is `CVE-2026-6653` in `libxml2` (`wont-fix`, assessed on 2026-11-26). In the backup image `age` reports `v1.4.0`, `libc6` is `2.41-12+deb13u6` and openssl `3.5.10-1~deb13u1`.
+
+**Limits:** one browser engine and two viewports; certificates are internal; the staff screens after sign-in were not checked under the CSP; one scanner and one database snapshot.
