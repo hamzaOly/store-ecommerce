@@ -7134,3 +7134,23 @@ All checks ran on throwaway stacks with random secrets and throwaway age keys; n
 - Archives written by `age` 1.2.1 were not decrypted with 1.4.0 here; `backup.test.sh` creates and reads archives with the new binary only. The age file format is stable, but this was not tested.
 - The production template still pins the older PostgreSQL digest `c6993038…`; the backup image uses the newer one of the same 18.7 release. Refresh the template digest at deploy time and rescan.
 - One scanner and one database snapshot; false positives and false negatives are possible.
+
+### The migrate image without npm — 2026-12-12
+
+**Scope:** the `migrate` stage of `apps/api/Dockerfile`, branch `ops/migrate-no-npm` from `main` at `f077272`. The change is adopted by Claude, pending owner review.
+
+**Change:** the stage removes `npm`, `npx` and the global npm package (`rm -r`, no `-f`) before `USER 1000:1000`, and its command is now `sh -c "node scripts/verify-migrations.ts && exec node_modules/.bin/prisma migrate deploy"`, the two steps of `npm run db:deploy`. `package.json` keeps the script for local work, so the two places must stay in step; runbook section 8 says so.
+
+**Tests (a disposable project with a fresh PostgreSQL, user 1000, read-only root; `store_dev` was not touched):**
+
+| # | Check | Result |
+|---|---|---|
+| 1 | Build `--target migrate`; look inside | exit 0; `npm` and `npx` absent, `node v24.24.0`, `node_modules/.bin/prisma` present, user 1000 |
+| 2 | Apply on a fresh database, then run again | `51 migrations found`, `All migrations have been successfully applied.` (exit 0); second run `No pending migrations to apply.` (exit 0) |
+| 3 | Negative control: `PGDATABASE=nonexistent` | exit 1, `FAIL: database: 3D000`; `prisma` did not start |
+| 4 | Mutation: one hex character changed in a read-only copy of `migration-checksums.txt` mounted into the container | exit 1, `FAIL: 20261126000000_init_privileges: file differs from lock`; nothing was applied, so a failed check stops `prisma` |
+| 5 | Grype `v0.122.1`, same settings | Critical, High, Medium, Low, Negligible: 0, 57, 52, 11, 53 |
+
+**Scan comparison for `migrate`:** before the first hardening 0, 100, 74, 15, 53; after it 0, 78, 58, 11, 53 (22 High from npm); now 0, 57, 52, 11, 53. The 22 npm findings are gone. Of the 57 High findings 56 are `wont-fix` and one is `not-fixed`: `CVE-2026-148636` in `perl-base 5.40.1-6+deb13u1`. It is a new entry in the vulnerability database since the earlier scans, not an effect of this change, and `runtime` was not rescanned today, so it probably has the same finding.
+
+**Limits:** the scan has one scanner and one database snapshot. The command exists in two places (`package.json` and the `Dockerfile`). The npm package files remain in earlier layers of the image history; the scanner and the running container see the final filesystem.
