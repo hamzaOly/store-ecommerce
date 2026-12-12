@@ -7227,3 +7227,22 @@ All checks ran on throwaway stacks with random secrets and throwaway age keys; n
 Each image gained one finding: `CVE-2026-148636` in perl (`perl-base` in the API images; `perl`, `perl-base`, `libperl5.40` and `perl-modules-5.40` in the backup image), `not-fixed` at Debian. It comes from a vulnerability database update, not from a change. No Critical or High finding with a fix remains; the one Critical is `CVE-2026-6653` in `libxml2` (`wont-fix`, assessed on 2026-11-26). In the backup image `age` reports `v1.4.0`, `libc6` is `2.41-12+deb13u6` and openssl `3.5.10-1~deb13u1`.
 
 **Limits:** one browser engine and two viewports; certificates are internal; the staff screens after sign-in were not checked under the CSP; one scanner and one database snapshot.
+
+### Edge API allowlist per host
+
+**Scope:** `main` at `62dbe88`, branch `fix/edge-api-allowlist`: `Caddyfile.template` and `edge.test.sh`. Adopted by Claude on the owner's instruction (hosting fix H2), pending owner review.
+
+**Problem.** The template proxied every `/api/*` path on both hosts, so `https://<store host>/api/staff/...` reached the staff routes and would bypass an access layer placed only in front of the staff host.
+
+**Change.** The storefront host forwards only `/api/auth`, `/api/catalog`, `/api/cart`, `/api/checkout`, `/api/orders` and `/api/payment-methods`; the staff host forwards only `/api/staff`; each is followed by `/` or the end of the path. Any other `/api` path returns 404 at the edge. The prefix is stripped as before. The edge also sets `X-Store-Client-IP` from `{client_ip}`, overwriting a client-sent value. Prefixes were checked against every `@Controller(` in `apps/api/src` and every `/api/` use in `apps/storefront/src`: the storefront uses exactly the six listed (plus `/api/catalog/products/<slug>/images/<id>` under `catalog`), the staff site uses only `/api/staff`, and no extra prefix was found. `health` is not exposed.
+
+| Check | Result |
+|---|---|
+| `edge.test.sh` | 64 ok, 0 FAIL |
+| Store host, raw paths `/api/staff/me`, `/api/STAFF/me`, `/api/Staff/me`, `/api//staff/me`, `/api/catalog/../staff/me`, `/api/catalog/%2e%2e/staff/me`, `/api/%73taff/me`, `/api/staffx`, `/api/staff`, `/api`, `/api/`, `/API/staff/me`, `/API/auth/session`, `/api/health` | 404 with an empty body, never reaching the stub |
+| Store host, the six prefixes (query kept) and a mixed-case `/api/Catalog/products` | reach the stub as `/<prefix>?a=1` |
+| Staff host: `/api/catalog/products`, `/api/auth/session`, `/api/checkout`, `/api/health`, `/api/STAFFx` | 404; `/api/staff/me`, `/api/STAFF/me`, `/api/staff` reach the stub, `/api/staff/me` as `/staff/me` |
+| `X-Store-Client-IP` | the stub receives the peer address; a client-sent `1.2.3.4` and a client-sent list are overwritten |
+| Mutation: `staff` added to the storefront allowlist | 9 FAIL; the file restored |
+
+**Limit:** `csp-check.mjs` was not rerun in a browser for this change; every `/api/` path the two sites call falls inside the allowlists above, and `edge.test.sh` covers those prefixes. Certificates are internal and the test uses a stub API.

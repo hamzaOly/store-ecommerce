@@ -86,7 +86,7 @@ Run on the production host after a new API image is chosen and before it starts 
 
 ## 8a. Edge (template)
 
-Not used until the hosting is chosen. Files: `infrastructure/production/edge/`. Put `Caddyfile.template` on the host as `Caddyfile` next to a `global.caddy` (for example the ACME email), build the storefront and the staff site and place them in `storefront/` and `staff/` under one directory, set `STORE_HOST`, `STAFF_HOST`, `EDGE_CONFIG_DIR` and `WEB_ROOT`, and start it with both compose files (`docker compose -f <production template> -f <edge overlay> up -d edge`). Run `edge.test.sh` after changing the template.
+Not used until the hosting is chosen. Files: `infrastructure/production/edge/`. Put `Caddyfile.template` on the host as `Caddyfile` next to a `global.caddy` (for example the ACME email), build the storefront and the staff site and place them in `storefront/` and `staff/` under one directory, set `STORE_HOST`, `STAFF_HOST`, `EDGE_CONFIG_DIR` and `WEB_ROOT`, and start it with both compose files (`docker compose -f <production template> -f <edge overlay> up -d edge`). Run `edge.test.sh` after changing the template. The template forwards only an allowlist of `/api` paths per host (see `docs/operations/hardening.md`); any other `/api` path answers 404 at the edge, so a new API prefix needs a change to the template and its test before a site can use it.
 
 ## 9. Backups and restore drill
 
