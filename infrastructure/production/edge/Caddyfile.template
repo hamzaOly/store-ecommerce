@@ -1,0 +1,46 @@
+# TEMPLATE ONLY. Never started by this repository.
+# Copy to the host as Caddyfile next to a global.caddy that holds the global options
+# (for example the ACME email); STORE_HOST and STAFF_HOST come from the environment.
+import /etc/caddy/global.caddy
+
+(static_site) {
+	handle_path /api/* {
+		reverse_proxy api:3000
+	}
+	handle {
+		root * {args[0]}
+		header {
+			Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'"
+			Referrer-Policy "no-referrer"
+			X-Content-Type-Options "nosniff"
+			X-Frame-Options "DENY"
+			Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+			Cross-Origin-Opener-Policy "same-origin"
+			Cross-Origin-Resource-Policy "same-origin"
+		}
+		@hashed path /assets/*
+		header @hashed Cache-Control "public, max-age=31536000, immutable"
+		@page not path /assets/*
+		header @page Cache-Control "no-cache"
+		try_files {path} /{args[1]}
+		file_server {
+			index {args[1]}
+		}
+	}
+}
+
+{$STORE_HOST} {
+	header {
+		Strict-Transport-Security "max-age=86400"
+		-Server
+	}
+	import static_site /srv/storefront index.html
+}
+
+{$STAFF_HOST} {
+	header {
+		Strict-Transport-Security "max-age=86400"
+		-Server
+	}
+	import static_site /srv/staff staff.html
+}
