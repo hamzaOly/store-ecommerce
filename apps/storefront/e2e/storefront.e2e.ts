@@ -59,12 +59,16 @@ test('catalog in Arabic and English with search and pages', async ({
     page.getByRole('heading', { level: 1, name: 'كل المنتجات' }),
   ).toBeVisible();
   await expect(page.getByText('30 منتج')).toBeVisible();
-  await expect(page.locator('main ul > li')).toHaveCount(24);
+  await expect(page.locator('main [data-testid="products"] > li')).toHaveCount(
+    24,
+  );
   await noViolations(page);
   await noSideScroll(page);
   await page.getByRole('link', { name: 'التالي' }).click();
   await expect(page.getByText('صفحة 2 من 2')).toBeVisible();
-  await expect(page.locator('main ul > li')).toHaveCount(6);
+  await expect(page.locator('main [data-testid="products"] > li')).toHaveCount(
+    6,
+  );
   await page.getByRole('searchbox', { name: 'ابحث عن منتج' }).fill('قهوه');
   await page.getByRole('button', { name: 'بحث', exact: true }).click();
   await expect(page.getByRole('link', { name: /قهوة عربية/ })).toBeVisible();

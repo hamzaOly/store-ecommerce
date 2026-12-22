@@ -3,6 +3,8 @@ export type Category = {
   parentSlug: string | null;
   nameAr: string;
   nameEn: string;
+  coverSlug: string | null;
+  coverImageId: string | null;
 };
 
 export type ProductCard = {

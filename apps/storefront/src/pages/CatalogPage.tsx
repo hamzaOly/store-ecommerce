@@ -8,6 +8,7 @@ import {
   type ProductCard,
   type Sort,
 } from '../api';
+import { CategoryTiles } from '../CategoryTiles';
 import { PageHeading } from '../Heading';
 import { useLocale } from '../i18n/locale';
 import type { MessageKey } from '../i18n/messages';
@@ -92,6 +93,9 @@ export function CatalogPage({ query }: { query: ListQuery }) {
             </span>
           </div>
         </div>
+        {query.q === undefined &&
+          query.category === undefined &&
+          query.page === 1 && <CategoryTiles />}
         {state.status === 'error' && (
           <div role="alert" className={`mt-6 ${ALERT}`}>
             <p>{t('catalog.error')}</p>
@@ -134,7 +138,7 @@ export function CatalogPage({ query }: { query: ListQuery }) {
         )}
         {state.status === 'ready' && state.data.items.length > 0 && (
           <>
-            <ul className={`mt-6 ${GRID}`}>
+            <ul data-testid="products" className={`mt-6 ${GRID}`}>
               {state.data.items.map((item) => (
                 <li key={item.slug} className="flex flex-col">
                   <Link
