@@ -114,6 +114,9 @@
   --color-primary: var(--color-reef);
   --color-accent: var(--color-lagoon);
   --color-danger: var(--color-coral);
+  --color-gold: #a8843f;
+  --color-gold-700: #7d5f28;
+  --color-gold-50: #f7f1e3;
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 16px;

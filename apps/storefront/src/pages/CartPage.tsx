@@ -41,7 +41,7 @@ function Stepper({
 }) {
   const { t } = useLocale();
   const button =
-    'flex size-11 items-center justify-center text-ink enabled:hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-reef disabled:cursor-not-allowed disabled:opacity-40';
+    'flex size-11 items-center justify-center text-ink enabled:hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-40';
   const icon = {
     'aria-hidden': true,
     viewBox: '0 0 24 24',
@@ -214,7 +214,7 @@ export function CartPage() {
                           onClick={() =>
                             void change(() => cartApi.remove(line.variantId))
                           }
-                          className="inline-flex min-h-11 items-center gap-1 rounded-full px-3 text-sm font-semibold text-coral hover:bg-muted focus-visible:outline-2 focus-visible:outline-reef disabled:cursor-not-allowed disabled:opacity-40"
+                          className="inline-flex min-h-11 items-center gap-1 rounded-full px-3 text-sm font-semibold text-coral hover:bg-muted focus-visible:outline-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-40"
                         >
                           <svg
                             aria-hidden="true"

@@ -12,7 +12,7 @@ import { Link, useRouter } from './router';
 import { useStore } from './store';
 
 const ghost =
-  'flex min-h-11 items-center rounded-full px-3 font-semibold transition-colors duration-150 hover:bg-muted focus-visible:outline-2 focus-visible:outline-reef';
+  'flex min-h-11 items-center rounded-full px-3 font-semibold transition-colors duration-150 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ink';
 
 function Wordmark({ name }: { name: string }) {
   const [brand, ...rest] = name.split(' ');
@@ -22,7 +22,7 @@ function Wordmark({ name }: { name: string }) {
       {rest.length > 0 && (
         <>
           {' '}
-          <span className="text-title-sm font-semibold text-reef">
+          <span className="text-title-sm font-semibold text-gold-700">
             {rest.join(' ')}
           </span>
         </>
@@ -48,7 +48,7 @@ export function App() {
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-2 gap-y-2 px-4 py-3 sm:px-6 lg:px-8 lg:flex-nowrap lg:gap-x-8">
           <Link
             to="/"
-            className="flex min-h-11 items-center rounded-md focus-visible:outline-2 focus-visible:outline-reef"
+            className="flex min-h-11 items-center rounded-md focus-visible:outline-2 focus-visible:outline-ink"
           >
             <Wordmark name={t('app.name')} />
           </Link>

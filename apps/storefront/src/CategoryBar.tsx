@@ -6,9 +6,9 @@ import { useLoad } from './useLoad';
 const FRESH: ListQuery = { sort: 'newest', page: 1 };
 
 function linkClass(selected: boolean, size: string) {
-  return `flex min-h-11 items-center whitespace-nowrap border-b-[3px] px-3 ${size} focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-reef ${
+  return `flex min-h-11 items-center whitespace-nowrap border-b-[3px] px-3 ${size} focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink ${
     selected
-      ? 'border-lagoon font-bold text-ink'
+      ? 'border-gold font-bold text-ink'
       : 'border-transparent font-semibold text-subtle hover:text-ink'
   }`;
 }

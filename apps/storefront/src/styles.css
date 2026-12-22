@@ -26,4 +26,16 @@ html {
   textarea {
     font-size: 1rem;
   }
+
+  :where(
+    a,
+    button,
+    input,
+    select,
+    textarea,
+    summary,
+    [tabindex]
+  ):focus-visible {
+    outline-color: var(--color-ink);
+  }
 }

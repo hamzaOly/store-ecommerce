@@ -128,12 +128,12 @@ export function CatalogPage({ query }: { query: ListQuery }) {
                 <li key={item.slug}>
                   <Link
                     to={`/p/${item.slug}`}
-                    className="group block h-full rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-reef"
+                    className="group block h-full rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink"
                   >
                     <div
                       aria-hidden="true"
                       data-testid="image"
-                      className={`relative mb-3 aspect-square overflow-hidden rounded-lg border border-line transition-colors duration-150 group-hover:border-reef ${item.imageId === null ? 'bg-muted' : 'bg-surface'} ${item.available ? '' : 'opacity-50'}`}
+                      className={`relative mb-3 aspect-square overflow-hidden rounded-lg border border-line transition-colors duration-150 group-hover:border-gold ${item.imageId === null ? 'bg-muted' : 'bg-surface'} ${item.available ? '' : 'opacity-50'}`}
                     >
                       {item.imageId !== null && (
                         <img

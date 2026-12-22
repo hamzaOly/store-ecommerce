@@ -84,7 +84,7 @@ export function ProductPage({ slug }: { slug: string }) {
                   })}
                   aria-pressed={main?.id === image.id}
                   onClick={() => setPicture(index)}
-                  className="relative size-20 overflow-hidden rounded-md border border-field bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-reef aria-pressed:border-reef aria-pressed:ring-2 aria-pressed:ring-reef"
+                  className="relative size-20 overflow-hidden rounded-md border border-field bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink aria-pressed:border-gold-700 aria-pressed:ring-2 aria-pressed:ring-gold-700"
                 >
                   <img
                     src={imageUrl(product.slug, image.id)}
@@ -107,7 +107,7 @@ export function ProductPage({ slug }: { slug: string }) {
               sort: 'newest',
               page: 1,
             })}
-            className="inline-flex min-h-11 items-center gap-1 rounded-md font-semibold text-reef hover:underline"
+            className="inline-flex min-h-11 items-center gap-1 rounded-md font-semibold text-gold-700 hover:underline"
           >
             <svg
               aria-hidden="true"
@@ -250,7 +250,7 @@ export function ProductPage({ slug }: { slug: string }) {
         <p className="mt-4 border-t border-line pt-2">
           <Link
             to="/"
-            className="inline-flex min-h-11 items-center gap-1 rounded-md text-sm font-semibold text-reef hover:underline"
+            className="inline-flex min-h-11 items-center gap-1 rounded-md text-sm font-semibold text-gold-700 hover:underline"
           >
             <svg
               aria-hidden="true"
