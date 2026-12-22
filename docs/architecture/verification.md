@@ -7276,3 +7276,11 @@ Each image gained one finding: `CVE-2026-148636` in perl (`perl-base` in the API
 **Decisions adopted by Claude, pending owner review:** see `DESIGN.md` section 14. The name is shown in Latin letters in both languages with `lang="en"`; whether the Arabic interface needs an Arabic form is open.
 
 **Baseline before any change (tools container, offline):** 10 test files and 201 tests passed; oxlint 0 warnings and 0 errors on 81 files; Prettier clean; build exit 0; first-page JS 73.3 KiB gzip (limit 200 KiB).
+
+**Commits:** design direction (`c2bf0a6`), header, wordmark and search (`8bfb4fc`), buttons, alert panel and control borders (`0ca8a4b`), product cards and titles (`968a373`), product page (`cb5e882`), cart panels (`1a87f35`).
+
+**Checks after each commit (tools container, offline):** 10 test files and 201 tests passed; oxlint 0 warnings and 0 errors on 81 files; Prettier clean; build exit 0; first-page JS 73.5 KiB gzip at the end (limit 200 KiB). `build:staff` exit 0. `git diff origin/main...HEAD` touches no file in `apps/api`, `src/staff`, `api.ts`, `store.tsx`, `router.tsx` or `messages.ts`; outside classNames the code diff is the wordmark split, one chevron icon, imports and a wrapper `div` around the options fieldset (its handlers unchanged).
+
+**Store name not applied yet.** Setting `app.name` to "Orcase shop" in both locales failed `i18n.test.tsx` ("keeps each locale in its own script, except the language switch": 1 failed, 200 passed), because every Arabic message must contain Arabic script. Neither the test nor the Arabic copy was changed; the change is held back pending an owner decision (an Arabic form of the name, or a brand-name exception in that test).
+
+**Not run:** Playwright e2e with axe (needs the local stack); no browser screenshot review at 360 px yet.
