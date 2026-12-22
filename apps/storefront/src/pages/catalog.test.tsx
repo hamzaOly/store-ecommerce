@@ -11,9 +11,22 @@ import { formatKwd } from '../i18n/money';
 import { parseList, parseRoute } from '../router';
 import { mockApi, renderAt } from '../test/render';
 
+const NO_COVER = { coverSlug: null, coverImageId: null };
 const CATEGORIES = [
-  { slug: 'drinks', parentSlug: null, nameAr: 'مشروبات', nameEn: 'Drinks' },
-  { slug: 'coffee', parentSlug: 'drinks', nameAr: 'قهوة', nameEn: 'Coffee' },
+  {
+    slug: 'drinks',
+    parentSlug: null,
+    nameAr: 'مشروبات',
+    nameEn: 'Drinks',
+    ...NO_COVER,
+  },
+  {
+    slug: 'coffee',
+    parentSlug: 'drinks',
+    nameAr: 'قهوة',
+    nameEn: 'Coffee',
+    ...NO_COVER,
+  },
 ];
 
 function page(total: number, pageNo = 1): ProductPage {
@@ -638,5 +651,61 @@ describe('card add to cart', () => {
       await screen.findByText('وصلت السلة إلى الحد الأقصى من المنتجات.'),
     ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'السلة (2)' })).toBeInTheDocument();
+  });
+});
+
+describe('category tiles', () => {
+  const SWEETS = {
+    slug: 'sweets',
+    parentSlug: null,
+    nameAr: 'حلويات',
+    nameEn: 'Sweets',
+    coverSlug: 'dates-box',
+    coverImageId: 'img-9',
+  };
+  const shop = () =>
+    mockApi((url) => {
+      if (url.pathname === '/api/catalog/categories') {
+        return { body: [...CATEGORIES, SWEETS] };
+      }
+      if (url.pathname === '/api/catalog/products') {
+        return { body: page(2) };
+      }
+      return undefined;
+    });
+
+  it('shows top categories on the first page with a picture or a letter', async () => {
+    shop();
+    renderAt('/');
+    const tiles = await screen.findByRole('list', { name: 'الأصناف' });
+    const links = await within(tiles).findAllByRole('link');
+    expect(links.map((l) => l.textContent)).toEqual(['ممشروبات', 'حلويات']);
+    expect(within(links[0]!).getByTestId('tile-letter')).toHaveTextContent('م');
+    expect(within(links[0]!).queryByRole('img')).toBeNull();
+    const picture = links[1]!.querySelector('img');
+    expect(picture).toHaveAttribute('src', imageUrl('dates-box', 'img-9'));
+    expect(picture).toHaveAttribute('alt', '');
+    expect(within(links[1]!).queryByTestId('tile-letter')).toBeNull();
+    fireEvent.click(links[0]!);
+    await waitFor(() =>
+      expect(window.location.search).toBe('?category=drinks'),
+    );
+    expect(screen.queryByTestId('category-tiles')).toBeNull();
+  });
+
+  it('labels the tiles in English and hides them when searching or paging', async () => {
+    shop();
+    const view = renderAt('/', 'en');
+    const tiles = await screen.findByRole('list', { name: 'Categories' });
+    expect(
+      (await within(tiles).findAllByRole('link')).map((l) => l.textContent),
+    ).toEqual(['DDrinks', 'Sweets']);
+    view.unmount();
+    for (const path of ['/?q=tea', '/?page=2']) {
+      renderAt(path);
+      await screen.findByRole('link', { name: /قهوة عربية/ });
+      expect(screen.queryByTestId('category-tiles')).toBeNull();
+      cleanup();
+    }
   });
 });
