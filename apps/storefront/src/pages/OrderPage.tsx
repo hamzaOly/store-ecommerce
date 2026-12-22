@@ -6,7 +6,7 @@ import { useLocale } from '../i18n/locale';
 import { Link } from '../router';
 import { Price } from '../Price';
 import { useStore } from '../store';
-import { ALERT, PRIMARY, SECONDARY } from '../ui';
+import { ALERT, PANEL, PRIMARY, SECONDARY } from '../ui';
 import { useLoad } from '../useLoad';
 import { NotFoundPage } from './NotFoundPage';
 
@@ -38,9 +38,9 @@ export function OrderPage({ reference }: { reference: string }) {
   }
   if (session.status !== 'signedIn') {
     return (
-      <div>
+      <div className="mx-auto max-w-md rounded-lg border border-line p-6 sm:mt-4 sm:p-8">
         <PageHeading>{t('order.title')}</PageHeading>
-        <p className="mt-3">{t('order.needSignIn')}</p>
+        <p className="mt-3 text-subtle">{t('order.needSignIn')}</p>
         <p className="mt-6">
           <Link
             to={`/sign-in?next=${encodeURIComponent(`/orders/${reference}`)}`}
@@ -94,30 +94,65 @@ export function OrderPage({ reference }: { reference: string }) {
 
   return (
     <div className="mx-auto max-w-2xl">
-      <PageHeading>{t('order.title')}</PageHeading>
-      <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
-        <dt className="text-subtle">{t('order.reference')}</dt>
-        <dd>
-          <strong dir="ltr" data-testid="reference" className="tabular-nums">
-            {order.reference}
-          </strong>
-        </dd>
-        <dt className="text-subtle">{t('order.total')}</dt>
-        <dd>
-          <Price fils={order.productsTotalFils} className="font-bold" />
-        </dd>
-      </dl>
-      <p className="mt-4">{t('order.saved')}</p>
+      <div className="flex items-center gap-3">
+        <span
+          aria-hidden="true"
+          className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gold-50 text-gold-700"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            className="size-5"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="m5 12.5 4.5 4.5L19 7.5" />
+          </svg>
+        </span>
+        <PageHeading>{t('order.title')}</PageHeading>
+      </div>
+      <div className="mt-6 rounded-lg border border-gold bg-gold-50 p-4 sm:p-6">
+        <dl className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <dt className="text-caption font-semibold text-subtle">
+              {t('order.reference')}
+            </dt>
+            <dd className="mt-1">
+              <strong
+                dir="ltr"
+                data-testid="reference"
+                className="text-h2 font-bold tracking-wide tabular-nums"
+              >
+                {order.reference}
+              </strong>
+            </dd>
+          </div>
+          <div>
+            <dt className="text-caption font-semibold text-subtle">
+              {t('order.total')}
+            </dt>
+            <dd className="mt-1">
+              <Price
+                fils={order.productsTotalFils}
+                className="text-price-lg font-bold"
+              />
+            </dd>
+          </div>
+        </dl>
+        <p className="mt-4 border-t border-gold pt-4">{t('order.saved')}</p>
+      </div>
       {received ? (
-        <p className="mt-2" data-testid="order-state">
+        <p className="mt-4" data-testid="order-state">
           {t('order.received')}
         </p>
       ) : order.holds === 'ACTIVE' ? (
-        <p className="mt-2" data-testid="order-state">
+        <p className="mt-4" data-testid="order-state">
           {t('order.holdActive', { time })}
         </p>
       ) : order.holds === 'RELEASED' ? (
-        <p role="alert" className="mt-2 text-coral" data-testid="order-state">
+        <p role="alert" className="mt-4 text-coral" data-testid="order-state">
           {t('order.holdReleased')}
         </p>
       ) : null}
@@ -126,15 +161,15 @@ export function OrderPage({ reference }: { reference: string }) {
           {t('checkout.deliveryNote')}
         </p>
       )}
-      <section aria-labelledby="send-title" className="mt-8">
-        <h2 id="send-title" className="text-lg font-semibold">
+      <section aria-labelledby="send-title" className={`mt-6 ${PANEL}`}>
+        <h2 id="send-title" className="font-serif text-h2 font-bold">
           {t('order.sendTitle')}
         </h2>
         <h3 className="mt-3 font-semibold">{t('order.messageTitle')}</h3>
         <pre
           dir="auto"
           data-testid="message-text"
-          className="mt-2 whitespace-pre-wrap rounded-md bg-muted p-3 font-sans text-sm"
+          className="mt-2 whitespace-pre-wrap rounded-lg border border-line bg-muted p-4 font-sans text-sm"
         >
           {text}
         </pre>
@@ -152,7 +187,7 @@ export function OrderPage({ reference }: { reference: string }) {
               target="_blank"
               rel="noopener noreferrer"
               onClick={record}
-              className={`${PRIMARY} w-full sm:w-auto`}
+              className={`${PRIMARY} w-full sm:w-auto sm:min-w-60`}
             >
               {t('order.send')}
             </a>
@@ -171,7 +206,7 @@ export function OrderPage({ reference }: { reference: string }) {
           </div>
         )}
       </section>
-      <p className="mt-8">
+      <p className="mt-6">
         <Link to="/" className={SECONDARY}>
           {t('order.continue')}
         </Link>

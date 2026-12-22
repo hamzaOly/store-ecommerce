@@ -230,6 +230,14 @@ States: hover (`gold-700` in the storefront, `reef-700` in staff), pressed scale
 - `muted` band: store name, links (About, Contact, Policies), "Kuwait only, prices in KWD". No payment-method logos.
 - Not built yet: its text needs owner-approved copy.
 
+### 7.15 Order confirmation (2026-12-22)
+
+- Title with a check mark in a `gold-50` circle (`gold-700` icon, decorative).
+- Order card: `gold-50` panel with a `gold` border, radius `lg`; the reference in `h2` 700, left to right, and the products total in `price-lg`, side by side from `sm`; under a `gold` rule, the "order saved" sentence.
+- Status lines (received, hold active, hold released) and the delivery note sit on white under the card, never on `gold-50`: `coral` on `gold-50` is 4.4 : 1, below the minimum.
+- "Send on WhatsApp" in a bordered panel with an `h2` serif title, the message in a bordered `muted` box and a Primary button at least 240 px wide from `sm`.
+- Signed out: one bordered card like sign in.
+
 ### 7.14 Sign in and phone verification (2026-12-22)
 
 - One bordered card (radius `lg`, 24 px padding, 32 px from `sm`) inside `max-w-md`, title as section 4.
