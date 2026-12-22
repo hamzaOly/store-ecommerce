@@ -230,6 +230,12 @@ States: hover (`gold-700` in the storefront, `reef-700` in staff), pressed scale
 - `muted` band: store name, links (About, Contact, Policies), "Kuwait only, prices in KWD". No payment-method logos.
 - Not built yet: its text needs owner-approved copy.
 
+### 7.14 Sign in and phone verification (2026-12-22)
+
+- One bordered card (radius `lg`, 24 px padding, 32 px from `sm`) inside `max-w-md`, title as section 4.
+- The verification code field shows its digits centred at `h2` size, 600, with wide letter spacing, left to right in both languages.
+- Google and Apple stay disabled Secondary buttons under a `line` rule until social sign-in exists; no third-party logos.
+
 ### 7.13 Checkout (2026-12-22)
 
 - `max-w-2xl`. Each step is a bordered panel (radius `lg`, 16 px padding, 24 px from `sm`) with its title in `h2` 700: delivery method, then the address for delivery.

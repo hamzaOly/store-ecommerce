@@ -114,7 +114,7 @@ export function SignInPage({
   const secondaryClass = `${SECONDARY} w-full`;
 
   return (
-    <div className="mx-auto max-w-md">
+    <div className="mx-auto max-w-md rounded-lg border border-line p-6 sm:mt-4 sm:p-8">
       <PageHeading>
         {mode === 'signIn' ? t('signIn.title') : t('verify.title')}
       </PageHeading>
@@ -195,7 +195,7 @@ export function SignInPage({
             dir="ltr"
             value={code}
             onChange={(e) => setCode(e.target.value.trim())}
-            className={`${FIELD} mt-1 tracking-[0.3em] tabular-nums`}
+            className={`${FIELD} mt-1 text-center text-h2 font-semibold tracking-[0.5em] tabular-nums`}
           />
           {codeWrong && (
             <FieldError id="signin-error" role="alert">
@@ -222,7 +222,7 @@ export function SignInPage({
         </form>
       )}
       {mode === 'signIn' && (
-        <div className="mt-8 border-t border-line pt-6">
+        <div className="mt-8 space-y-3 border-t border-line pt-6">
           <button
             type="button"
             disabled
@@ -235,11 +235,11 @@ export function SignInPage({
             type="button"
             disabled
             aria-describedby="social-soon"
-            className={`${secondaryClass} mt-2`}
+            className={secondaryClass}
           >
             {t('signIn.apple')}
           </button>
-          <p id="social-soon" className="mt-2 text-caption text-subtle">
+          <p id="social-soon" className="text-caption text-subtle">
             {t('signIn.socialSoon')}
           </p>
         </div>
