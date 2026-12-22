@@ -265,7 +265,7 @@ States: hover (`gold-700` in the storefront, `reef-700` in staff), pressed scale
 - Above the title: a back link to the category, `gold-700` 600 text with a direction chevron that flips in RTL.
 - Title as section 4, then description in `subtle` (no gap when it is empty), then options, then one purchase block (price, stock line, quantity and Add to cart), each block separated by a 1 px `line` rule with 24 px space.
 - Stock line: `caption` 600 with an 8 px dot in the same colour; the word always stays.
-- Quantity: pill select 96 px wide, 48 px high, `field` border, its own chevron at the inline end; label in `caption` 600 `subtle`.
+- Quantity (2026-12-22): the cart stepper of 7.7 (`Stepper.tsx`, shared), starting at 1, from 1 to 10; visible label in `caption` 600 `subtle`, hidden from assistive technology because the group already reads "Quantity of <name>".
 - The Add to cart button grows to fill the row next to the quantity control.
 - "Back to products" is a quiet `reef` text link with a chevron under a `line` rule, not a button.
 
@@ -354,8 +354,9 @@ Decisions:
 10. Cormorant Garamond for the wordmark and headings in Latin script (section 4), chosen by the owner from three options after a short look at luxury store typography (serif headings with a sans body).
 11. Simple footer (section 7.11), owner choice of 2026-12-22; the market sentence moved from the catalogue head into it.
 12. Add to cart on catalogue cards (section 7.6), owner choice of 2026-12-22: added directly when the product has one variant for sale, otherwise an "Options" link to its page. The API card carries `singleVariantId` for this.
+13. Product page quantity uses the cart stepper instead of a select (section 7.12), owner request of 2026-12-22.
 
-Not done, because each needs logic or new copy: a stepper on the product page, category tiles (7.5), footer links (7.11), banners and any announcement strip.
+Not done, because each needs logic or new copy: category tiles (7.5), footer links (7.11), banners and any announcement strip.
 
 ## Not used
 
