@@ -149,7 +149,7 @@ Rules:
 
 - White band under the header, 1px `line` bottom border, horizontal scroll on mobile (no wrap), 14px 600 links.
 - Active category: 3px `lagoon` bar under the text (inline, not a pill).
-- Scroll follows reading direction automatically in RTL; no arrow buttons on mobile, arrows on desktop only if it overflows.
+- Scroll follows reading direction automatically in RTL; no arrow buttons and no visible scrollbar on mobile. From `lg` the links wrap onto a second line instead of scrolling (2026-12-22).
 
 ### 7.4 Promo banners
 
@@ -218,8 +218,11 @@ States: hover darker (`reef-700`), pressed scale 0.98, focus 2px `reef` outline 
 - Two columns from `md`: gallery on the start side, details on the end side, 32 px apart (48 px from `lg`).
 - Main photo: square, radius `lg`, 1 px `line` border. Thumbnails 80 px, radius `md`, 1 px `field` border, 2 px `reef` ring when selected.
 - Above the title: a back link to the category, `reef` 600 text with a direction chevron that flips in RTL.
-- Title as section 4, then description in `subtle`, then options, price and the add form, each block separated by a 1 px `line` rule with 24 px space.
+- Title as section 4, then description in `subtle` (no gap when it is empty), then options, then one purchase block (price, stock line, quantity and Add to cart), each block separated by a 1 px `line` rule with 24 px space.
+- Stock line: `caption` 600 with an 8 px dot in the same colour; the word always stays.
+- Quantity: pill select 96 px wide, 48 px high, `field` border, its own chevron at the inline end; label in `caption` 600 `subtle`.
 - The Add to cart button grows to fill the row next to the quantity control.
+- "Back to products" is a quiet `reef` text link with a chevron under a `line` rule, not a button.
 
 ## 8. RTL and bilingual rules
 

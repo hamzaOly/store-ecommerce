@@ -125,7 +125,7 @@ export function ProductPage({ slug }: { slug: string }) {
           </Link>
         </nav>
         <PageHeading key={slug}>{name}</PageHeading>
-        <p className="mt-4 max-w-prose text-subtle">
+        <p className="mt-4 max-w-prose text-subtle empty:hidden">
           {locale === 'ar' ? product.descriptionAr : product.descriptionEn}
         </p>
         {product.variants.length > 1 && (
@@ -153,7 +153,7 @@ export function ProductPage({ slug }: { slug: string }) {
         )}
         {selected !== undefined && (
           <dl className="mt-6 border-t border-line pt-6">
-            <dt className="text-sm text-subtle">{t('product.price')}</dt>
+            <dt className="text-caption text-subtle">{t('product.price')}</dt>
             <dd aria-live="polite">
               <Price
                 fils={selected.priceFils}
@@ -162,8 +162,12 @@ export function ProductPage({ slug }: { slug: string }) {
             </dd>
             <dd
               data-testid="stock"
-              className={`mt-1 text-caption ${selected.available ? 'text-success' : 'text-subtle'}`}
+              className={`mt-1 inline-flex items-center gap-2 text-caption font-semibold ${selected.available ? 'text-success' : 'text-subtle'}`}
             >
+              <span
+                aria-hidden="true"
+                className="size-2 rounded-full bg-current"
+              />
               {selected.available
                 ? t('catalog.available')
                 : t('catalog.unavailable')}
@@ -172,7 +176,7 @@ export function ProductPage({ slug }: { slug: string }) {
         )}
         {selected?.available === true && (
           <form
-            className="mt-6 flex flex-wrap items-end gap-3 border-t border-line pt-6"
+            className="mt-6 flex flex-wrap items-end gap-3"
             onSubmit={(event) => {
               event.preventDefault();
               const inCart =
@@ -191,19 +195,33 @@ export function ProductPage({ slug }: { slug: string }) {
                 .finally(() => setBusy(false));
             }}
           >
-            <label className="text-sm">
-              <span className="block">{t('cart.quantity')}</span>
-              <select
-                value={quantity}
-                onChange={(e) => setQuantity(Number(e.target.value))}
-                className="h-12 rounded-full border border-field bg-surface px-4 text-base"
-              >
-                {Array.from({ length: 10 }, (_, i) => i + 1).map((q) => (
-                  <option key={q} value={q}>
-                    {q}
-                  </option>
-                ))}
-              </select>
+            <label className="text-caption font-semibold text-subtle">
+              <span className="mb-1 block">{t('cart.quantity')}</span>
+              <span className="relative block">
+                <select
+                  value={quantity}
+                  onChange={(e) => setQuantity(Number(e.target.value))}
+                  className="h-12 w-24 cursor-pointer appearance-none rounded-full border border-field bg-surface ps-5 pe-10 text-base font-semibold text-ink tabular-nums"
+                >
+                  {Array.from({ length: 10 }, (_, i) => i + 1).map((q) => (
+                    <option key={q} value={q}>
+                      {q}
+                    </option>
+                  ))}
+                </select>
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  className="pointer-events-none absolute end-4 top-1/2 size-4 -translate-y-1/2 text-ink"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </span>
             </label>
             <button
               type="submit"
@@ -229,8 +247,23 @@ export function ProductPage({ slug }: { slug: string }) {
           </form>
         )}
         <Notice message={notice} />
-        <p className="mt-6">
-          <Link to="/" className={SECONDARY}>
+        <p className="mt-4 border-t border-line pt-2">
+          <Link
+            to="/"
+            className="inline-flex min-h-11 items-center gap-1 rounded-md text-sm font-semibold text-reef hover:underline"
+          >
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              className="size-4 rtl:-scale-x-100"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="m15 6-6 6 6 6" />
+            </svg>
             {t('product.back')}
           </Link>
         </p>
