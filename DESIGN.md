@@ -183,12 +183,13 @@ Rules:
 - "From" in `caption` `subtle` and the price on one line, wrapping when narrow, directly under the name (4 px). The card is a column: the name takes its real height (no reserved second line), and the price row is pushed to the bottom with `mt-auto`, so prices still line up across a row when names differ in length (2026-12-22).
 - Hover: the photo border turns `reef` and the photo scales to 103% over 150 ms; no scaling with `prefers-reduced-motion`.
 - Unavailable: the `muted` / `subtle` pill of 7.8 under the price, with the photo at 50% opacity.
+- Action under the price, outside the card link (2026-12-22): a full-width Secondary pill, 12 px above, `text-sm`. A product with one variant for sale gets "Add to cart" (`product.add`), which adds one and shows the cart notice under the button; a product with several variants gets "Options" (`product.options`), a link to its page. Both carry the product name as their accessible description. An unavailable product has no action. The notice line is reserved, so the grid does not move.
 - Top-start corner: optional pill (`sand` "New", or `coral` "-20%").
 - Name: `title-sm`, 2-line clamp.
 - Price row (section 5).
 - Status line in `caption`: "Unavailable" in `subtle` with the card image at 50% opacity; "Few left" in `warning` only from stock data.
-- Add button: icon button 36px visual / 44px target, `reef` circle with white "+", at the bottom inline-end. Becomes a quantity stepper after adding (if cart rules allow).
-- Catalogue head (2026-12-22): market line in `caption`, the page title with the product count under it, the sort control at the inline end (pill select with its own chevron, label in `caption` 600 `subtle`), then a `line` rule.
+- Add button: see the action line above; a quantity stepper on the card is not built.
+- Catalogue head (2026-12-22): the page title with the product count under it, the sort control at the inline end (pill select with its own chevron, label in `caption` 600 `subtle`), then a `line` rule.
 - Loading: eight `muted` placeholder cards (pulse only without reduced motion), hidden from assistive technology; the live "Loading" text stays.
 - No results: one bordered panel (radius `lg`) with a search icon and the message.
 - Pagination: Secondary buttons with direction chevrons that flip in RTL, the "Page n of m" text in `subtle`, above it a `line` rule.
@@ -352,8 +353,9 @@ Decisions:
 9. Checkout in panels with a more visible fee notice (section 7.13); the legal wording is unchanged.
 10. Cormorant Garamond for the wordmark and headings in Latin script (section 4), chosen by the owner from three options after a short look at luxury store typography (serif headings with a sans body).
 11. Simple footer (section 7.11), owner choice of 2026-12-22; the market sentence moved from the catalogue head into it.
+12. Add to cart on catalogue cards (section 7.6), owner choice of 2026-12-22: added directly when the product has one variant for sale, otherwise an "Options" link to its page. The API card carries `singleVariantId` for this.
 
-Not done, because each needs logic or new copy: the card add button (7.6), a stepper on the product page, category tiles (7.5), footer links (7.11), banners and any announcement strip.
+Not done, because each needs logic or new copy: a stepper on the product page, category tiles (7.5), footer links (7.11), banners and any announcement strip.
 
 ## Not used
 

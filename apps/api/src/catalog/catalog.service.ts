@@ -21,6 +21,7 @@ export type ProductCard = {
   priceFils: number;
   available: boolean;
   imageId: string | null;
+  singleVariantId: string | null;
 };
 
 export type ProductPage = {
@@ -163,6 +164,7 @@ export class CatalogService {
             price: bigint;
             available: boolean;
             image_id: string | null;
+            single_variant_id: string | null;
             total: bigint;
           }[]
         >`
@@ -172,6 +174,7 @@ export class CatalogService {
                (SELECT i.id FROM app.product_images i
                  WHERE i.product_id = p.id AND i.scan_status = 'CLEAN'
                  ORDER BY i.position, i.created_at, i.id LIMIT 1) AS image_id,
+               CASE WHEN count(*) = 1 THEN min(vv.id::text) END AS single_variant_id,
                count(*) OVER () AS total
           FROM app.products p
           JOIN variant_view vv ON vv.product_id = p.id
@@ -188,6 +191,7 @@ export class CatalogService {
         priceFils: fils(r.price),
         available: r.available,
         imageId: r.image_id,
+        singleVariantId: r.single_variant_id,
       })),
       page: query.page,
       pageSize: PAGE_SIZE,

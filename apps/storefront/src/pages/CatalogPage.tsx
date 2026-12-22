@@ -1,14 +1,26 @@
-import { api, imageUrl, SORTS, type ListQuery, type Sort } from '../api';
+import { useState } from 'react';
+import {
+  api,
+  cartApi,
+  imageUrl,
+  SORTS,
+  type ListQuery,
+  type ProductCard,
+  type Sort,
+} from '../api';
 import { PageHeading } from '../Heading';
 import { useLocale } from '../i18n/locale';
 import type { MessageKey } from '../i18n/messages';
 import { Price } from '../Price';
+import { Notice } from '../Notice';
 import { Link, listHref, useRouter } from '../router';
+import { useStore } from '../store';
 import { ALERT, SECONDARY } from '../ui';
 import { useLoad } from '../useLoad';
+import { cartError } from './CartPage';
 
 const GRID =
-  'grid grid-cols-2 gap-x-2 gap-y-6 sm:grid-cols-3 sm:gap-x-3 lg:grid-cols-4 lg:gap-x-4 lg:gap-y-8';
+  'grid grid-cols-2 gap-x-2 gap-y-4 sm:grid-cols-3 sm:gap-x-3 lg:grid-cols-4 lg:gap-x-4 lg:gap-y-6';
 
 export function CatalogPage({ query }: { query: ListQuery }) {
   const { locale, t } = useLocale();
@@ -124,10 +136,10 @@ export function CatalogPage({ query }: { query: ListQuery }) {
           <>
             <ul className={`mt-6 ${GRID}`}>
               {state.data.items.map((item) => (
-                <li key={item.slug}>
+                <li key={item.slug} className="flex flex-col">
                   <Link
                     to={`/p/${item.slug}`}
-                    className="group flex h-full flex-col rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink"
+                    className="group flex flex-1 flex-col rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink"
                   >
                     <div
                       aria-hidden="true"
@@ -144,7 +156,10 @@ export function CatalogPage({ query }: { query: ListQuery }) {
                         />
                       )}
                     </div>
-                    <span className="line-clamp-2 text-title-sm font-semibold sm:text-body">
+                    <span
+                      id={`name-${item.slug}`}
+                      className="line-clamp-2 text-title-sm font-semibold sm:text-body"
+                    >
                       {locale === 'ar' ? item.nameAr : item.nameEn}
                     </span>
                     <span className="mt-auto flex flex-wrap items-baseline gap-x-1 pt-1">
@@ -162,6 +177,7 @@ export function CatalogPage({ query }: { query: ListQuery }) {
                       </span>
                     )}
                   </Link>
+                  <CardAction item={item} />
                 </li>
               ))}
             </ul>
@@ -174,6 +190,76 @@ export function CatalogPage({ query }: { query: ListQuery }) {
         )}
       </section>
     </div>
+  );
+}
+
+const ACTION = `${SECONDARY} mt-3 w-full gap-2 px-3 text-sm`;
+
+function CardAction({ item }: { item: ProductCard }) {
+  const { t } = useLocale();
+  const { cart, setCart } = useStore();
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<MessageKey | null>(null);
+  const variantId = item.singleVariantId;
+  if (!item.available) {
+    return null;
+  }
+  if (!variantId) {
+    return (
+      <>
+        <Link
+          to={`/p/${item.slug}`}
+          aria-describedby={`name-${item.slug}`}
+          className={ACTION}
+        >
+          {t('product.options')}
+        </Link>
+        <Notice message={null} />
+      </>
+    );
+  }
+  return (
+    <>
+      <button
+        type="button"
+        disabled={busy}
+        aria-busy={busy}
+        aria-describedby={`name-${item.slug}`}
+        className={ACTION}
+        onClick={() => {
+          const inCart =
+            cart?.lines.find((l) => l.variantId === variantId)?.quantity ?? 0;
+          setBusy(true);
+          setNotice(null);
+          cartApi
+            .set(variantId, Math.min(10, inCart + 1))
+            .then(
+              (next) => {
+                setCart(next);
+                setNotice('cart.added');
+              },
+              (error: unknown) => setNotice(cartError(error)),
+            )
+            .finally(() => setBusy(false));
+        }}
+      >
+        {busy && (
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            className="size-4 animate-spin motion-reduce:animate-none"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="3"
+            strokeLinecap="round"
+          >
+            <path d="M12 3a9 9 0 1 0 9 9" />
+          </svg>
+        )}
+        {t('product.add')}
+      </button>
+      <Notice message={notice} />
+    </>
   );
 }
 

@@ -11,7 +11,12 @@ import { configureApp } from '../../src/configure-app.js';
 import { RATE_LIMIT_STORE } from '../../src/ratelimit/rate-limits.js';
 import { MemoryRateLimitStore } from '../support/memory-rate-limit.js';
 
-type Card = { slug: string; priceFils: number; available: boolean };
+type Card = {
+  slug: string;
+  priceFils: number;
+  available: boolean;
+  singleVariantId: string | null;
+};
 
 describe('public catalog API (db)', () => {
   const db = new pg.Client({
@@ -506,6 +511,53 @@ describe('public catalog API (db)', () => {
       `category=c-${t}&q=${encodeURIComponent(`PRODUCT P-${t}-HYBRID`)}`,
     );
     expect(english.items.map((i) => i.slug)).toEqual([slug('hybrid')]);
+  });
+
+  it('names the variant only for a product with exactly one variant for sale', async () => {
+    const page = await listed(`category=c-${t}`);
+    const card = (name: string) =>
+      page.items.find((i) => i.slug === slug(name));
+    const variantOf = async (name: string, label: string) =>
+      one<string>(
+        `SELECT v.id FROM app.product_variants v JOIN app.products p ON p.id = v.product_id
+          WHERE p.slug = $1 AND v.sku = $2`,
+        [slug(name), `SKU-${t}-${label}`.toUpperCase()],
+      );
+    expect(card('stock')?.singleVariantId).toBe(
+      await variantOf('stock', 'stock'),
+    );
+    expect(card('multi')?.singleVariantId).toBe(
+      await variantOf('multi', 'big'),
+    );
+    expect(card('empty')?.singleVariantId).toBe(
+      await variantOf('empty', 'empty'),
+    );
+    expect(Object.keys(card('stock') as object).sort()).toEqual([
+      'available',
+      'imageId',
+      'nameAr',
+      'nameEn',
+      'priceFils',
+      'singleVariantId',
+      'slug',
+    ]);
+
+    const pairCategory = await category(`c-${t}-pair`, null);
+    const pair = await product(slug('pair'), pairCategory, 'بن');
+    const small = await variant(pair, 'WAREHOUSE', 'pair-small');
+    await price(small, 600, '-1 day');
+    const large = await variant(pair, 'WAREHOUSE', 'pair-large');
+    await price(large, 900, '-1 day');
+    const both = await listed(`category=c-${t}-pair`);
+    expect(both.items.map((i) => [i.slug, i.singleVariantId])).toEqual([
+      [slug('pair'), null],
+    ]);
+    await db.query(
+      `UPDATE app.product_variants SET status = 'ARCHIVED' WHERE id = $1`,
+      [large],
+    );
+    const left = await listed(`category=c-${t}-pair`);
+    expect(left.items.map((i) => i.singleVariantId)).toEqual([small]);
   });
 
   it('refuses malformed listing queries', async () => {

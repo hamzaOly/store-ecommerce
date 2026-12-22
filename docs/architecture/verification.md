@@ -7299,3 +7299,24 @@ The disposable project was removed with `down -v`; no container, volume or netwo
 **Visual review, 2026-12-22:** screenshots of eight storefront pages (catalogue, product, cart, checkout with delivery, checkout review, order confirmation, sign in, not found) in Arabic and English at 360 × 740 and 1280 × 800, taken on a disposable stack with synthetic data by a Playwright script outside the repository. Found and fixed: the mobile header wrapped into three rows after the serif wordmark (now one row at 360 px), radio dots in the browser blue (now `gold-700`), a large gap under the cart title, a narrow sign-in card on mobile (edge only from `sm`), and an unstyled not-found page. After the fixes: unit 201 passed; oxlint, Prettier, build clean; first-page JS 74.6 KiB gzip; Playwright with axe on a fresh disposable stack: 44 passed, 2 skipped; the screenshots were taken again and checked. The disposable stacks were removed; `store-local` was restarted.
 
 **Footer, 2026-12-22 (branch `style/footer` from `main` at `81808c0`):** the simple footer of `DESIGN.md` section 7.11, chosen by the owner; `App.tsx` and `CatalogPage.tsx` markup only, no text added. The footer wordmark is not a link, because a second link named "Orcase shop" would make the e2e keyboard test's `getByRole('link', { name: 'Orcase shop' })` ambiguous. Checks: unit 201 passed; oxlint, Prettier and build clean; first-page JS 74.7 KiB gzip. Disposable stack `orcase-e2e` (fresh database, synthetic seeds, evidence override outside the repository): exit 0, 44 passed, 2 skipped; removed with `down -v`. Screenshots of the eight pages in both languages at 360 and 1280 px reviewed: the footer sits at the bottom of short pages and below the mobile cart bar.
+
+### Add to cart from catalogue cards — 2026-12-22
+
+**Scope:** branch `feat/card-add-to-cart` from `main` at `b1eea57`. Owner chose the real add (option 1) over a button that only opens the product page. Adopted by Claude, pending owner review: the label "Options" (`product.options`, existing text) for products with several variants, one unit per click, capped at 10 like the product page, and no action on unavailable products. No new text, no migration.
+
+**API:** each catalogue card carries `singleVariantId`, the id of the product's only active priced variant, or `null` when it has several. Variant ids were already public on the product detail. The card is still built from the same `variant_view`, so archived, unpriced and future-priced variants never count.
+
+**Storefront:** a Secondary pill under the price, outside the card link. One variant: `PUT /cart/items/:variantId` with the line's quantity plus one, the header count updates and the cart notice shows under the button. Several: a link to the product page. Both carry the product name as their accessible description. `Link` now passes `aria-describedby`. The e2e card count now counts list items, not product links.
+
+| Check | Result |
+|---|---|
+| API `tsc`, lint, unit (tools container) | exit 0; 0 warnings and 0 errors on 284 files; 40 files and 306 tests passed |
+| `catalog-public.db-spec.ts` on a fresh PostgreSQL (`orcase-db`) | 8 passed, including the new test (one variant, several variants, one archived) |
+| Mutation: `count(*) = 1` changed to `>= 1` | the new test fails (`pair` got an id); restored |
+| Full `test:db` on the same fresh database | 75 files passed, 1 skipped; 900 tests passed, 1 skipped; stack removed with `down -v` |
+| Storefront unit, lint, Prettier, build, budget | 204 passed; clean; first-page JS 74.9 KiB gzip |
+| Mutations: quantity not increased; unavailable guard removed | 1 and 3 tests fail; restored |
+| Playwright with axe, first run | 44 passed, 2 failed (the new test in both projects): the `app` service runs the compiled `dist`, which was older than the source, so the card sent an undefined id. Fixed by building the API before the run, and the card now treats a missing id like `null` |
+| Playwright with axe, fresh stack, API rebuilt | exit 0; 46 passed, 2 skipped (mobile-only tests in the desktop project) |
+| Screenshots, catalogue in both languages at 360 and 1280 px | buttons aligned across each row; no horizontal scroll |
+
