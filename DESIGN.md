@@ -2,19 +2,23 @@
 
 **Status: approved by the owner.** The storefront rules were approved on 2026-12-01 (PR #7). The shared tokens, the staff screens and the owner decisions of 2026-12-07 (PR #31) were added on 2026-12-07. This file is the single source of truth for the look of both bundles in `apps/storefront`: the customer storefront and the staff screens. `apps/storefront/DESIGN.md` now only points here.
 
+**Storefront restyle of 2026-12-22 ("Orcase shop"): adopted by Claude, pending owner review.** On 2026-12-22 the owner allowed this file to change so the storefront could move to a cleaner look, and named the store "Orcase shop". Sections 1, 3, 4, 6, 7 and 11 were updated for it; section 14 lists the decisions and the code changes. The release-one rules of section 2, the palette, the font, Western digits, RTL and light mode only did not change, and the staff screens did not change.
+
 Tokens live in `apps/storefront/src/tokens.css` and are shared by both bundles. Section 13 lists the code changes made for the 2026-12-07 decisions.
 
 Section numbers 1 to 11 keep the numbering of the approved storefront file, so earlier records that cite them (for example "section 8" or "7.10") still point to the right place.
 
 ## 1. Direction
 
-A bright, busy Gulf marketplace: a coloured header with a large search box, a row of category links, a grid of promo banners, round category tiles with small offer pills, then dense product grids. Shoppers should feel "lots to browse, easy to find, prices clear".
+A clean, airy storefront (2026-12-22): a white header with the **Orcase shop** wordmark and a rounded search field, a thin category row, large rounded product photos with plenty of white space, bold page titles and pill-shaped buttons. Shoppers should feel "calm, modern, easy to find, prices clear".
 
-The layout pattern comes from large regional marketplaces. The look is our own:
+The layout pattern follows common modern fashion and lifestyle storefronts. The look is our own:
 
-- Header colour is **Lagoon** (bright aqua), not yellow (owner choice, 2026-12-01).
+- White header with a 1 px `line` edge (2026-12-22; it replaces the Lagoon header band chosen on 2026-12-01). Lagoon stays as an accent.
 - Our own wordmark, our own copy, our own (later) photography.
 - No other store's name, logo, colours, fonts, icons or images.
+
+Earlier direction (2026-12-01 to 2026-12-21, kept for the record): a bright, busy Gulf marketplace with a Lagoon header band, promo banner grid, round category tiles and dense product grids.
 
 The palette is named after the Kuwait coast (lagoon, reef, sand, coral). It needs no imagery to work. The teal direction was confirmed by the owner on 2026-12-07.
 
@@ -40,7 +44,7 @@ These come from `docs/architecture/release-v1.5.md` and owner decisions, and win
 
 | Token | Hex | Role |
 |---|---|---|
-| `lagoon` | `#3FE0C5` | Header band, staff top bar, active category underline, focus halo fill |
+| `lagoon` | `#3FE0C5` | Staff top bar, active category underline, focus halo fill (storefront header band until 2026-12-21) |
 | `lagoon-50` | `#E3FAF5` | Category tile disc, selected chip, status pills, soft panels |
 | `reef` | `#0A6E66` | Primary action (Add to cart, Checkout), links, focus outline, selected staff tab |
 | `reef-700` | `#085751` | Primary hover / pressed |
@@ -51,7 +55,7 @@ These come from `docs/architecture/release-v1.5.md` and owner decisions, and win
 | `subtle` | `#4E5D63` | Secondary text, was-price, captions |
 | `line` | `#DCE3E4` | Dividers, card edges, table borders (decorative only) |
 | `field` | `#7A8A90` | Input and control borders (needs 3:1), never text |
-| `muted` | `#F4F7F7` | Page sections, skeletons, footer, table headers |
+| `muted` | `#F4F7F7` | Search field fill, page sections, skeletons, footer, table headers |
 | `surface` | `#FFFFFF` | Page, card and product photo background |
 | `success` | `#157F3B` | "In stock", success messages |
 | `warning` | `#A85A00` | "Few left" (only when stock data says so), timers near expiry |
@@ -90,7 +94,7 @@ Rules:
 | Token | Size / line height | Weight | Use |
 |---|---|---|---|
 | `display` | 28 / 36 (mobile 22 / 30) | 700 | Banner headline, order confirmation heading |
-| `h1` | 22 / 32 (mobile 20 / 28) | 700 | Page title |
+| `h1` | 22 / 32 (mobile 20 / 28) | 700 | Page title on staff screens. Storefront page titles use 20 / 28 on mobile and `display` (28 / 36) from `md` (2026-12-22) |
 | `h2` | 18 / 28 | 700 | Section title ("Best sellers"), staff top bar title |
 | `body` | **16 / 24** | 400 | Default text (owner, 2026-12-07; was 15 / 24) |
 | `title-sm` | 14 / 21 | 600 | Product name on card (2 lines max), labels |
@@ -118,7 +122,7 @@ Rules:
 - Base unit 4px. Scale: 4, 8, 12, 16, 24, 32, 48. Do not add other steps.
 - Page max width 1280px; side gutter 16px mobile, 24px tablet, 32px desktop. Checkout and order pages use `max-w-2xl`, sign-in `max-w-md`.
 - Grid gap: 8px mobile, 12px tablet, 16px desktop.
-- Radius: `sm` 6px (inputs, pills), `md` 10px (cards, buttons, tables), `lg` 16px (banners, panels, dialogs), `full` (category discs, icon buttons, quantity stepper).
+- Radius: `sm` 6px (inputs, pills), `md` 10px (staff buttons, tables, thumbnails), `lg` 16px (product photos, panels, banners, dialogs), `full` (storefront buttons, search field, category discs, icon buttons, quantity stepper). Storefront buttons became `full` on 2026-12-22; staff buttons stay `md`.
 - Shadows: almost none. Cards use a 1px `line` border. Only floating things (sticky cart bar, menus, toasts, dialogs) get `0 4px 16px rgb(10 36 48 / 0.12)`.
 - Breakpoints (Tailwind default): base < 640, `sm` 640, `md` 768, `lg` 1024, `xl` 1280.
 - Touch targets 44×44 minimum, in both bundles.
@@ -127,17 +131,17 @@ Rules:
 
 ### 7.1 Header (sticky)
 
-- Full-width `lagoon` band, `ink` text and icons.
+- Full-width `surface` (white) band with a 1 px `line` bottom edge, `ink` text and icons (2026-12-22).
 - Row 1 (mobile): menu button, wordmark, cart icon with count bubble. Row 2 (mobile): full-width search.
 - Desktop (≥ 1024): one row: wordmark, search (grows to fill), language switch, sign in, cart.
-- Wordmark: the text placeholder `app.name` in 700 weight, `ink`. The store name and logo are deferred until the client provides them (owner, 2026-12-07); until then no mark is drawn.
+- Wordmark: **Orcase shop** (owner, 2026-12-22), from `app.name`, in Latin letters in both languages with `lang="en"` and `dir="ltr"`. "Orcase" is 22 px 700 `ink`; "shop" is lowercase, 14 px 600 `reef`, on the same baseline. No drawn logo yet.
 - Cart count bubble: `ink` circle, white 12px number, sits on the cart icon's top-end corner.
 - Language switch: text button showing the other language in its own script (the existing `nav.language` text), with `lang` set on it.
 - The dev notice (`home.notice`) stays as a thin `muted` strip under the header.
 
 ### 7.2 Search
 
-- White field, height 44px (mobile) / 48px (desktop), radius `md`, no border on the lagoon band (the band gives the contrast), 2px `reef` outline on focus.
+- `muted` field, height 44px (mobile) / 48px (desktop), radius `full`, 1 px `field` border (3.6 : 1, so the field stays visible on the white header), 2px `reef` outline on focus (2026-12-22).
 - Search icon at the inline start; clear (×) at the inline end when there is text.
 - Placeholder in `subtle`: "Search products" and its Arabic translation in `messages.ts`. No brand examples in the placeholder.
 
@@ -164,21 +168,22 @@ Rules:
 
 ### 7.6 Product card
 
-- White, 1px `line` border, radius `md`, padding 8px; whole card is one link to the product page (one focusable element plus the add button).
-- Image area: square, `surface` background, no shadow, image `object-fit: contain` (section 9.1). Placeholder when no image: `muted` box with the category icon.
+- No card border and no card padding (2026-12-22); the photo carries the shape. Whole card is one link to the product page (one focusable element plus the add button).
+- Image area: square, radius `lg`, 1 px `line` border that turns `reef` on hover, `surface` background, no shadow, image `object-fit: contain` (section 9.1). Placeholder when no image: `muted` box with the category icon.
+- Name 8 px under the photo.
 - Top-start corner: optional pill (`sand` "New", or `coral` "-20%").
 - Name: `title-sm`, 2-line clamp.
 - Price row (section 5).
 - Status line in `caption`: "Unavailable" in `subtle` with the card image at 50% opacity; "Few left" in `warning` only from stock data.
 - Add button: icon button 36px visual / 44px target, `reef` circle with white "+", at the bottom inline-end. Becomes a quantity stepper after adding (if cart rules allow).
-- Grid: 2 columns mobile, 3 at `sm`, 4 at `md`, 5 at `lg`, 6 at `xl`.
+- Grid: 2 columns mobile, 3 at `sm`, 4 at `lg` (2026-12-22; was up to 6 at `xl`). Larger photos suit a catalogue of 10 to 30 products. Row gap 24 px (32 px from `lg`), column gap as section 6.
 
 ### 7.7 Buttons
 
 | Variant | Look | Use |
 |---|---|---|
-| Primary | `reef` fill, white 600 text, radius `md`, height 48 (44 min) | Add to cart (product page), Checkout, Send order, the main staff action |
-| Secondary | white, 1px `reef` border, `reef` text | Continue shopping, Edit |
+| Primary | `reef` fill, white 600 text, height 48 (44 min); radius `full` in the storefront, `md` in staff | Add to cart (product page), Checkout, Send order, the main staff action |
+| Secondary | white, 1px `reef` border, `reef` text; radius `full` in the storefront | Continue shopping, Retry, Edit |
 | Ghost | no border, `ink` text, `muted` on hover | Header actions, sign out |
 | Danger text | `coral` text, no fill; on staff screens a 1 px `coral` border too (class `danger`), `muted` on hover (coral on `coral-50` measures 4.49 : 1 and fails axe) | Remove from cart, destructive staff actions such as Delete in the product list |
 
@@ -191,8 +196,8 @@ States: hover darker (`reef-700`), pressed scale 0.98, focus 2px `reef` outline 
 
 ### 7.9 Cart
 
-- Mobile: list of rows (image 64px, name, unit price, stepper, line total, remove), then a sticky bottom bar with the total and the Checkout button (white bar, top shadow, safe-area padding).
-- Desktop: list on the start side, summary panel on the end side (`muted` panel, radius `lg`), sticky.
+- Mobile: list of rows (image 64px, name, unit price, stepper, line total, remove) inside one white panel with a 1 px `line` border and radius `lg`, then a sticky bottom bar with the total and the Checkout button (white bar, top shadow, safe-area padding).
+- Desktop: list panel on the start side, summary panel on the end side (white, 1 px `line` border, radius `lg`, 24 px padding), sticky (2026-12-22; was a `muted` panel).
 - Quantity stepper: pill shape, `field` border, − / number / +, each 44px target.
 - Summary shows subtotal and total only. The delivery fee line is not shown (release-one rule).
 - Empty cart: simple illustration-free message plus a Secondary button "Continue shopping".
@@ -206,6 +211,15 @@ States: hover darker (`reef-700`), pressed scale 0.98, focus 2px `reef` outline 
 ### 7.11 Footer
 
 - `muted` band: store name, links (About, Contact, Policies), "Kuwait only, prices in KWD". No payment-method logos.
+- Not built yet: its text needs owner-approved copy.
+
+### 7.12 Product page (2026-12-22)
+
+- Two columns from `md`: gallery on the start side, details on the end side, 32 px apart (48 px from `lg`).
+- Main photo: square, radius `lg`, 1 px `line` border. Thumbnails 80 px, radius `md`, 1 px `field` border, 2 px `reef` ring when selected.
+- Above the title: a back link to the category, `reef` 600 text with a direction chevron that flips in RTL.
+- Title as section 4, then description in `subtle`, then options, price and the add form, each block separated by a 1 px `line` rule with 24 px space.
+- The Add to cart button grows to fill the row next to the quantity control.
 
 ## 8. RTL and bilingual rules
 
@@ -246,12 +260,12 @@ Owner decision, 2026-12-07:
 
 ## 11. Owner decisions
 
-1. Header colour: **Lagoon `#3FE0C5`, chosen 2026-12-01.** Closed.
-2. Store name and logo: **deferred until the client provides them** (2026-12-07). The text placeholder stays.
+1. Header colour: **Lagoon `#3FE0C5`, chosen 2026-12-01.** Replaced on 2026-12-22 by a white header (section 7.1); Lagoon stays an accent and the staff top bar colour.
+2. Store name: **Orcase shop** (owner, 2026-12-22), shown as a text wordmark with "shop" smaller and lowercase. A drawn logo is still deferred.
 3. Banner content: **the client supplies it; banners stay hidden until then** (2026-12-07). Product photos are closed (section 9.1).
 4. Discounts: **none in release one** (2026-12-07). Pills, was-prices and sale styling ship hidden.
 
-No design decision is open. The store name and logo wait for the client (item 2).
+Open: the owner's review of the 2026-12-22 restyle (section 14), and whether the Arabic interface should also show an Arabic form of the store name.
 
 ## 12. Staff screens
 
@@ -272,6 +286,22 @@ Applied on branch `design/apply-tokens`, one commit each, with checks at 360 px 
 2. Product image areas (`CatalogPage`, `ProductPage`) from `bg-muted` to `bg-surface` when a photo exists; `muted` stays only for the no-image placeholder and the cart row placeholder.
 3. Role aliases of the existing tokens: `--color-primary` = `reef`, `--color-accent` = `lagoon`, `--color-danger` = `coral`. New code uses the role names; the old names keep working.
 4. The focus ring (2 px `primary` outline, 2 px offset) and the disabled button state (40% opacity, not-allowed cursor) are defined once in the base layer of `tokens.css`, shared by both bundles. Component utilities may still adjust the offset where an outline would be clipped.
+
+## 14. Storefront restyle "Orcase shop" — 2026-12-22
+
+Adopted by Claude, pending owner review, on branch `style/orcase-storefront`. Storefront only: no token value changed, so the staff screens look the same. No data, API, routing, state or validation change; the only text change is the store name.
+
+Decisions:
+
+1. Store name `app.name` = "Orcase shop" in both languages (owner), in Latin letters with `lang="en"` (Claude; an Arabic form can be added later).
+2. White header with a `line` edge instead of the Lagoon band; `muted` search field with a `field` border, radius `full`.
+3. Storefront buttons radius `full`; staff buttons unchanged.
+4. Product cards without border or padding; rounded photo with a `line` border that turns `reef` on hover; grid up to 4 columns.
+5. Storefront page titles 28 / 36 from `md` using the existing `display` token.
+6. Product page layout of section 7.12; cart list and summary in white bordered panels.
+7. Error panels and retry buttons use the shared Secondary button; the sort control gets a `field` border (it had a decorative `line` border under 3 : 1).
+
+Not done, because each needs logic or new copy: the card add button (7.6), a stepper on the product page, category tiles (7.5), the footer (7.11), banners and any announcement strip.
 
 ## Not used
 

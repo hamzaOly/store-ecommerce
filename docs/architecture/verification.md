@@ -7266,3 +7266,13 @@ Each image gained one finding: `CVE-2026-148636` in perl (`perl-base` in the API
 | Mutation: `staff` added to the storefront allowlist | 9 FAIL; the file restored |
 
 **Limit:** `csp-check.mjs` was not rerun in a browser for this change; every `/api/` path the two sites call falls inside the allowlists above, and `edge.test.sh` covers those prefixes. Certificates are internal and the test uses a stub API.
+
+### Storefront restyle "Orcase shop" — 2026-12-22
+
+**Scope:** `main` at `16c9e3e`, branch `style/orcase-storefront`: `DESIGN.md` and the storefront presentation in `apps/storefront/src` (no API, data, routing, state, validation or staff change). Adopted by Claude on the owner's instruction, pending owner review.
+
+**Owner instruction:** restyle the storefront, presentation layer only, following `DESIGN.md`; `DESIGN.md` may change so the style works; the store name is "Orcase shop" with "shop" small.
+
+**Decisions adopted by Claude, pending owner review:** see `DESIGN.md` section 14. The name is shown in Latin letters in both languages with `lang="en"`; whether the Arabic interface needs an Arabic form is open.
+
+**Baseline before any change (tools container, offline):** 10 test files and 201 tests passed; oxlint 0 warnings and 0 errors on 81 files; Prettier clean; build exit 0; first-page JS 73.3 KiB gzip (limit 200 KiB).
