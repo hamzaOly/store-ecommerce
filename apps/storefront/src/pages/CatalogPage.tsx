@@ -26,8 +26,7 @@ export function CatalogPage({ query }: { query: ListQuery }) {
   return (
     <div>
       <section aria-labelledby="results-title" className="min-w-0">
-        <p className="text-caption text-subtle">{t('home.market')}</p>
-        <div className="mt-1 flex flex-wrap items-end justify-between gap-4 border-b border-line pb-4">
+        <div className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-4">
           <div>
             <div id="results-title">
               <PageHeading>{title}</PageHeading>

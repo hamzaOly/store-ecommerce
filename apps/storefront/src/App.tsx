@@ -37,7 +37,7 @@ export function App() {
   const { cart, session, signOut } = useStore();
   const count = cart?.itemCount ?? 0;
   return (
-    <div className="min-h-dvh bg-surface text-ink">
+    <div className="flex min-h-dvh flex-col bg-surface text-ink">
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:absolute focus:start-4 focus:top-4 focus:z-20 focus:rounded focus:bg-ink focus:px-3 focus:py-2 focus:text-surface"
@@ -114,7 +114,10 @@ export function App() {
       <p role="note" className="bg-muted px-4 py-1.5 text-center text-sm">
         {t('home.notice')}
       </p>
-      <main id="main" className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+      <main
+        id="main"
+        className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8"
+      >
         {route.name === 'list' && <CatalogPage query={route.query} />}
         {route.name === 'product' && (
           <ProductPage key={route.slug} slug={route.slug} />
@@ -132,6 +135,16 @@ export function App() {
         )}
         {route.name === 'notFound' && <NotFoundPage />}
       </main>
+      <footer className="mt-12 border-t border-gold bg-gold-50">
+        <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+          <p>
+            <Wordmark name={t('app.name')} />
+          </p>
+          <p className="mt-2 max-w-2xl text-sm text-subtle">
+            {t('home.market')}
+          </p>
+        </div>
+      </footer>
     </div>
   );
 }

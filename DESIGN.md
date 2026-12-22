@@ -227,8 +227,9 @@ States: hover (`gold-700` in the storefront, `reef-700` in staff), pressed scale
 
 ### 7.11 Footer
 
-- `muted` band: store name, links (About, Contact, Policies), "Kuwait only, prices in KWD". No payment-method logos.
-- Not built yet: its text needs owner-approved copy.
+- Built 2026-12-22 (owner chose the simple footer): `gold-50` band with a `gold` top line, the serif wordmark (not a link, so the header link stays the only one with the store name) and the existing `home.market` sentence in `subtle`, moved here from the catalogue head. No new text.
+- The page is a column at least the screen tall, so the footer stays at the bottom of short pages.
+- Not built yet: links (About, Contact, Policies), because their pages and copy need owner and legal review. No payment-method logos.
 
 ### 7.16 Page not found (2026-12-22)
 
@@ -350,8 +351,9 @@ Decisions:
 8. Navy and antique gold replace teal in the storefront (owner asked for a refined gold, 2026-12-22): new tokens `gold`, `gold-700`, `gold-50`; Primary in `ink` with a `gold-700` hover; storefront focus ring in `ink`. No existing token value changed, so the staff screens keep teal.
 9. Checkout in panels with a more visible fee notice (section 7.13); the legal wording is unchanged.
 10. Cormorant Garamond for the wordmark and headings in Latin script (section 4), chosen by the owner from three options after a short look at luxury store typography (serif headings with a sans body).
+11. Simple footer (section 7.11), owner choice of 2026-12-22; the market sentence moved from the catalogue head into it.
 
-Not done, because each needs logic or new copy: the card add button (7.6), a stepper on the product page, category tiles (7.5), the footer (7.11), banners and any announcement strip.
+Not done, because each needs logic or new copy: the card add button (7.6), a stepper on the product page, category tiles (7.5), footer links (7.11), banners and any announcement strip.
 
 ## Not used
 
