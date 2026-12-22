@@ -23,8 +23,8 @@ export function CatalogPage({ query }: { query: ListQuery }) {
   return (
     <div>
       <section aria-labelledby="results-title" className="min-w-0">
-        <p className="mb-4 text-sm text-subtle">{t('home.market')}</p>
-        <div className="mt-6 flex flex-wrap items-end justify-between gap-3">
+        <p className="text-sm text-subtle">{t('home.market')}</p>
+        <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
           <div id="results-title">
             <PageHeading>{title}</PageHeading>
           </div>
@@ -70,17 +70,17 @@ export function CatalogPage({ query }: { query: ListQuery }) {
         )}
         {state.status === 'ready' && state.data.items.length > 0 && (
           <>
-            <ul className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 md:grid-cols-4 lg:grid-cols-5 lg:gap-4 xl:grid-cols-6">
+            <ul className="mt-6 grid grid-cols-2 gap-x-2 gap-y-6 sm:grid-cols-3 sm:gap-x-3 lg:grid-cols-4 lg:gap-x-4 lg:gap-y-8">
               {state.data.items.map((item) => (
                 <li key={item.slug}>
                   <Link
                     to={`/p/${item.slug}`}
-                    className="block h-full rounded-md border border-line bg-surface p-2 hover:border-reef focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-reef"
+                    className="group block h-full rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-reef"
                   >
                     <div
                       aria-hidden="true"
                       data-testid="image"
-                      className={`relative mb-2 aspect-square overflow-hidden rounded-sm ${item.imageId === null ? 'bg-muted' : 'bg-surface'} ${item.available ? '' : 'opacity-50'}`}
+                      className={`relative mb-2 aspect-square overflow-hidden rounded-lg border border-line transition-colors duration-150 group-hover:border-reef ${item.imageId === null ? 'bg-muted' : 'bg-surface'} ${item.available ? '' : 'opacity-50'}`}
                     >
                       {item.imageId !== null && (
                         <img
