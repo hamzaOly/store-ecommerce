@@ -17,12 +17,12 @@ const ghost =
 function Wordmark({ name }: { name: string }) {
   const [brand, ...rest] = name.split(' ');
   return (
-    <span lang="en" dir="ltr">
-      <span className="text-h1 font-bold">{brand}</span>
+    <span lang="en" dir="ltr" className="font-serif">
+      <span className="text-wordmark font-bold">{brand}</span>
       {rest.length > 0 && (
         <>
           {' '}
-          <span className="text-title-sm font-semibold text-gold-700">
+          <span className="text-h2 font-semibold text-gold-700">
             {rest.join(' ')}
           </span>
         </>

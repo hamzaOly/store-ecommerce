@@ -96,7 +96,7 @@ Rules:
 
 ## 4. Typography
 
-- Family: **IBM Plex Sans Arabic only**, for both scripts and for headings. No separate display face (owner, 2026-12-07). Bundled via `@fontsource/ibm-plex-sans-arabic`, self-hosted with `font-display: optional` and split by `unicode-range`. Fallback `system-ui, sans-serif`.
+- Family: **IBM Plex Sans Arabic** for all text in both scripts, with one exception since 2026-12-22 (owner): **Cormorant Garamond** 600 and 700 (Latin only, `@fontsource/cormorant-garamond` 5.3.1, OFL-1.1, `font-display: optional`) for the storefront wordmark, page titles and checkout section titles, as `font-serif` = `'Cormorant Garamond', 'IBM Plex Sans Arabic', serif`. Arabic letters have no Cormorant glyphs and fall back to IBM Plex Sans Arabic, so Arabic headings look as before. Body text, product names, prices, forms and the staff screens stay in IBM Plex Sans Arabic. Until 2026-12-21 there was no separate display face (owner, 2026-12-07). Bundled via `@fontsource/ibm-plex-sans-arabic`, self-hosted with `font-display: optional` and split by `unicode-range`. Fallback `system-ui, sans-serif`.
 - Weights: 400 (text), 600 (labels, product titles, buttons), 700 (prices, headings). Page weight is checked with each change; fonts do not count toward the 200 KiB JS budget.
 - Arabic needs more line height than Latin: use the values below for both, they suit Arabic.
 
@@ -143,7 +143,7 @@ Rules:
 - Full-width `surface` (white) band with a 1 px `line` bottom edge, `ink` text and icons (2026-12-22).
 - Row 1 (mobile): menu button, wordmark, cart icon with count bubble. Row 2 (mobile): full-width search.
 - Desktop (≥ 1024): one row: wordmark, search (grows to fill), language switch, sign in, cart.
-- Wordmark: **Orcase shop** (owner, 2026-12-22), from `app.name`, in Latin letters in both languages with `lang="en"` and `dir="ltr"`. "Orcase" is 22 px 700 `ink`; "shop" is lowercase, 14 px 600 `gold-700`, on the same baseline. No drawn logo yet.
+- Wordmark: **Orcase shop** (owner, 2026-12-22), from `app.name`, in Latin letters in both languages with `lang="en"` and `dir="ltr"`. Set in `font-serif`: "Orcase" 28 / 32 (`wordmark` token) 700 `ink`; "shop" lowercase, 18 px 600 `gold-700`, on the same baseline. No drawn logo yet.
 - Cart count bubble: `ink` circle, white 12px number, sits on the cart icon's top-end corner.
 - Language switch: text button showing the other language in its own script (the existing `nav.language` text), with `lang` set on it.
 - The dev notice (`home.notice`) stays as a thin `muted` strip under the header.
@@ -331,6 +331,7 @@ Decisions:
 
 8. Navy and antique gold replace teal in the storefront (owner asked for a refined gold, 2026-12-22): new tokens `gold`, `gold-700`, `gold-50`; Primary in `ink` with a `gold-700` hover; storefront focus ring in `ink`. No existing token value changed, so the staff screens keep teal.
 9. Checkout in panels with a more visible fee notice (section 7.13); the legal wording is unchanged.
+10. Cormorant Garamond for the wordmark and headings in Latin script (section 4), chosen by the owner from three options after a short look at luxury store typography (serif headings with a sans body).
 
 Not done, because each needs logic or new copy: the card add button (7.6), a stepper on the product page, category tiles (7.5), the footer (7.11), banners and any announcement strip.
 

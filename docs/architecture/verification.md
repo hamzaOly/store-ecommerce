@@ -7293,3 +7293,5 @@ Each image gained one finding: `CVE-2026-148636` in perl (`perl-base` in the API
 The disposable project was removed with `down -v`; no container, volume or network of it remains.
 
 **Not done:** no screenshot review by the owner yet.
+
+**Later on 2026-12-22 (same branch):** product page, cart, catalogue and checkout polish; navy and antique gold replace teal in the storefront (new tokens only, staff unchanged); checkout fee notice made more visible with its wording unchanged. New dependency approved by the owner: `@fontsource/cormorant-garamond` 5.3.1 (OFL-1.1), installed with `--save-exact --ignore-scripts` through `compose.tooling.yaml`; `npm audit` 0 vulnerabilities. Latin 600 and 700 only (23 and 22 KB woff2), not in the staff build. After the last change: unit 201 passed; oxlint, Prettier, build, `build:staff` clean; first-page JS 74.4 KiB gzip; Playwright with axe on a fresh disposable stack: 44 passed, 2 skipped, including the throttled-phone performance budget and the first-visit font test (mobile).

@@ -190,7 +190,7 @@ export function CheckoutPage() {
       <form onSubmit={review} noValidate className="mt-6 space-y-6">
         <div className={PANEL}>
           <fieldset>
-            <legend className="mb-3 text-h2 font-bold">
+            <legend className="mb-3 font-serif text-h2 font-bold">
               {t('checkout.method')}
             </legend>
             <div className="flex flex-wrap gap-3">
@@ -226,7 +226,7 @@ export function CheckoutPage() {
           <>
             <div className={PANEL}>
               <fieldset className="grid gap-4 sm:grid-cols-2">
-                <legend className="mb-3 text-h2 font-bold">
+                <legend className="mb-3 font-serif text-h2 font-bold">
                   {t('checkout.address')}
                 </legend>
                 {FIELDS.map((field) => {
@@ -289,7 +289,7 @@ export function CheckoutPage() {
       </form>
       {reviewing && (
         <section aria-labelledby="summary-title" className={`mt-8 ${PANEL}`}>
-          <h2 id="summary-title" className="text-h2 font-bold">
+          <h2 id="summary-title" className="font-serif text-h2 font-bold">
             {t('checkout.summary')}
           </h2>
           <ul className="mt-4 divide-y divide-line">
