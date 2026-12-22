@@ -17,7 +17,7 @@ const ghost =
 function Wordmark({ name }: { name: string }) {
   const [brand, ...rest] = name.split(' ');
   return (
-    <span>
+    <span lang="en" dir="ltr">
       <span className="text-h1 font-bold">{brand}</span>
       {rest.length > 0 && (
         <>
