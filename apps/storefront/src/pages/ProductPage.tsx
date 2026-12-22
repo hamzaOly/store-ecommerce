@@ -7,6 +7,7 @@ import { Price } from '../Price';
 import { ALERT, CHOICE, PRIMARY, SECONDARY } from '../ui';
 import { Link, listHref } from '../router';
 import type { MessageKey } from '../i18n/messages';
+import { MAX_QUANTITY, Stepper } from '../Stepper';
 import { useStore } from '../store';
 import { useLoad } from '../useLoad';
 import { cartError } from './CartPage';
@@ -184,7 +185,7 @@ export function ProductPage({ slug }: { slug: string }) {
                   ?.quantity ?? 0;
               setBusy(true);
               cartApi
-                .set(selected.id, Math.min(10, inCart + quantity))
+                .set(selected.id, Math.min(MAX_QUANTITY, inCart + quantity))
                 .then(
                   (next) => {
                     setCart(next);
@@ -195,34 +196,20 @@ export function ProductPage({ slug }: { slug: string }) {
                 .finally(() => setBusy(false));
             }}
           >
-            <label className="text-caption font-semibold text-subtle">
-              <span className="mb-1 block">{t('cart.quantity')}</span>
-              <span className="relative block">
-                <select
-                  value={quantity}
-                  onChange={(e) => setQuantity(Number(e.target.value))}
-                  className="h-12 w-24 cursor-pointer appearance-none rounded-full border border-field bg-surface ps-5 pe-10 text-base font-semibold text-ink tabular-nums"
-                >
-                  {Array.from({ length: 10 }, (_, i) => i + 1).map((q) => (
-                    <option key={q} value={q}>
-                      {q}
-                    </option>
-                  ))}
-                </select>
-                <svg
-                  aria-hidden="true"
-                  viewBox="0 0 24 24"
-                  className="pointer-events-none absolute end-4 top-1/2 size-4 -translate-y-1/2 text-ink"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d="m6 9 6 6 6-6" />
-                </svg>
+            <div>
+              <span
+                aria-hidden="true"
+                className="mb-1 block text-caption font-semibold text-subtle"
+              >
+                {t('cart.quantity')}
               </span>
-            </label>
+              <Stepper
+                name={name}
+                quantity={quantity}
+                busy={busy}
+                onChange={setQuantity}
+              />
+            </div>
             <button
               type="submit"
               disabled={busy}
