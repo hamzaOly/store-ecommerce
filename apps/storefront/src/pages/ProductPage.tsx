@@ -4,7 +4,7 @@ import { PageHeading } from '../Heading';
 import { useLocale } from '../i18n/locale';
 import { Notice } from '../Notice';
 import { Price } from '../Price';
-import { CHOICE, PRIMARY, SECONDARY } from '../ui';
+import { ALERT, CHOICE, PRIMARY, SECONDARY } from '../ui';
 import { Link, listHref } from '../router';
 import type { MessageKey } from '../i18n/messages';
 import { useStore } from '../store';
@@ -34,13 +34,9 @@ export function ProductPage({ slug }: { slug: string }) {
   }
   if (state.status === 'error') {
     return (
-      <div role="alert" className="rounded border border-line bg-muted p-4">
+      <div role="alert" className={ALERT}>
         <p>{t('product.loadError')}</p>
-        <button
-          type="button"
-          onClick={retry}
-          className="mt-2 min-h-11 rounded border border-line px-3"
-        >
+        <button type="button" onClick={retry} className={`mt-2 ${SECONDARY}`}>
           {t('catalog.retry')}
         </button>
       </div>
@@ -186,7 +182,7 @@ export function ProductPage({ slug }: { slug: string }) {
               <select
                 value={quantity}
                 onChange={(e) => setQuantity(Number(e.target.value))}
-                className="h-12 rounded-sm border border-field bg-surface px-2 text-base"
+                className="h-12 rounded-full border border-field bg-surface px-4 text-base"
               >
                 {Array.from({ length: 10 }, (_, i) => i + 1).map((q) => (
                   <option key={q} value={q}>

@@ -6,7 +6,7 @@ import { useLocale } from '../i18n/locale';
 import { Link } from '../router';
 import { Price } from '../Price';
 import { useStore } from '../store';
-import { PRIMARY, SECONDARY } from '../ui';
+import { ALERT, PRIMARY, SECONDARY } from '../ui';
 import { useLoad } from '../useLoad';
 import { NotFoundPage } from './NotFoundPage';
 
@@ -60,13 +60,9 @@ export function OrderPage({ reference }: { reference: string }) {
   }
   if (state.status === 'error') {
     return (
-      <div role="alert" className="rounded border border-line bg-muted p-4">
+      <div role="alert" className={ALERT}>
         <p>{t('order.loadError')}</p>
-        <button
-          type="button"
-          onClick={retry}
-          className="mt-2 min-h-11 rounded border border-line px-3"
-        >
+        <button type="button" onClick={retry} className={`mt-2 ${SECONDARY}`}>
           {t('catalog.retry')}
         </button>
       </div>

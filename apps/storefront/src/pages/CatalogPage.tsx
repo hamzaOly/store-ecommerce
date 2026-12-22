@@ -4,6 +4,7 @@ import { useLocale } from '../i18n/locale';
 import type { MessageKey } from '../i18n/messages';
 import { Price } from '../Price';
 import { Link, listHref, useRouter } from '../router';
+import { ALERT, SECONDARY } from '../ui';
 import { useLoad } from '../useLoad';
 
 export function CatalogPage({ query }: { query: ListQuery }) {
@@ -37,7 +38,7 @@ export function CatalogPage({ query }: { query: ListQuery }) {
                   listHref({ ...query, sort: e.target.value as Sort, page: 1 }),
                 )
               }
-              className="min-h-11 rounded border border-line bg-surface px-2"
+              className="min-h-11 rounded-full border border-field bg-surface px-3"
             >
               {SORTS.map((s) => (
                 <option key={s} value={s}>
@@ -53,15 +54,12 @@ export function CatalogPage({ query }: { query: ListQuery }) {
           {state.status === 'loading' && t('catalog.loading')}
         </div>
         {state.status === 'error' && (
-          <div
-            role="alert"
-            className="mt-6 rounded border border-line bg-muted p-4"
-          >
+          <div role="alert" className={`mt-6 ${ALERT}`}>
             <p>{t('catalog.error')}</p>
             <button
               type="button"
               onClick={retry}
-              className="mt-2 min-h-11 rounded border border-line px-3"
+              className={`mt-2 ${SECONDARY}`}
             >
               {t('catalog.retry')}
             </button>
@@ -139,8 +137,7 @@ function Pagination({
   if (pages <= 1) {
     return null;
   }
-  const linkClass =
-    'min-h-11 rounded border border-line px-3 py-2 focus-visible:outline-2 focus-visible:outline-reef';
+  const linkClass = SECONDARY;
   return (
     <nav
       aria-label={t('catalog.pages')}

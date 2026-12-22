@@ -197,7 +197,7 @@ export function CartPage() {
                         onClick={() =>
                           void change(() => cartApi.remove(line.variantId))
                         }
-                        className="min-h-11 rounded-md px-2 text-sm text-coral hover:underline focus-visible:outline-2 focus-visible:outline-reef disabled:cursor-not-allowed disabled:opacity-40"
+                        className="min-h-11 rounded-full px-3 text-sm font-semibold text-coral hover:underline focus-visible:outline-2 focus-visible:outline-reef disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         {t('cart.remove')}
                       </button>
