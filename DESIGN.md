@@ -170,10 +170,11 @@ Rules:
 
 ### 7.5 Category tiles
 
-- Round disc 72px (mobile) / 96px (desktop), `lagoon-50` fill, product image or simple icon centred.
-- Label under the disc, 13px 600, max 2 lines, centred.
-- Optional pill overlapping the disc bottom ("Up to 20% off", translated) only with a real offer in that category.
-- Mobile: horizontal scroll row; desktop: one row of up to 8, or wrap.
+- Built 2026-12-22 (owner choice): on the first page of all products only (no search, no category), between the catalogue head and the grid. Top-level categories, in the API order.
+- Round disc 72 px (mobile) / 80 px (from `lg`), `gold-50` fill, 1 px `line` border that turns `gold` on hover. It shows the first clean picture of the newest listed product in the category or its children (`object-fit: cover`); without one, the first letter of the name in the serif face, `gold-700`, hidden from assistive technology.
+- Label under the disc, `caption` 600 `ink`, max 2 lines, centred, 72 / 96 px wide.
+- One row: horizontal scroll with a hidden scrollbar, spread across the width from `lg` when it fits. Loading: six `muted` placeholder discs.
+- Offer pills on the disc are not built: there are no offers.
 
 ### 7.6 Product card
 
@@ -355,8 +356,9 @@ Decisions:
 11. Simple footer (section 7.11), owner choice of 2026-12-22; the market sentence moved from the catalogue head into it.
 12. Add to cart on catalogue cards (section 7.6), owner choice of 2026-12-22: added directly when the product has one variant for sale, otherwise an "Options" link to its page. The API card carries `singleVariantId` for this.
 13. Product page quantity uses the cart stepper instead of a select (section 7.12), owner request of 2026-12-22.
+14. Category tiles on the first catalogue page (section 7.5), owner choice of 2026-12-22: a picture from the category's newest listed product, else the first letter. The API category carries `coverSlug` and `coverImageId` for this.
 
-Not done, because each needs logic or new copy: category tiles (7.5), footer links (7.11), banners and any announcement strip.
+Not done, because each needs logic or new copy: footer links (7.11), banners and any announcement strip.
 
 ## Not used
 

@@ -7331,3 +7331,24 @@ The disposable project was removed with `down -v`; no container, volume or netwo
 | Playwright with axe on a disposable stack (`browse to cart` now presses plus once) | exit 0; 46 passed, 2 skipped (mobile-only tests in the desktop project) |
 | Screenshots of the product page in both languages at 360 and 1280 px | stepper and Add to cart on one row |
 
+### Category tiles — 2026-12-22
+
+**Scope:** branch `feat/category-tiles` from `main` at `ea952be`. The owner chose a picture from each category with a letter fallback, shown on the first page of all products only. Adopted by Claude, pending owner review: top-level categories only, the newest listed product (newest first, then id) supplies the picture, and the tiles sit between the catalogue head and the grid. No new text: the list is labelled with the existing `catalog.categories`.
+
+**API:** `GET /catalog/categories` now gives each category `coverSlug` and `coverImageId`: the first `CLEAN` picture (by position, creation time, id) of the newest `ACTIVE` product in the category or its live children that has at least one active priced variant, or `null` for both. Pictures are served by the existing public image route, which applies the same product and category rules. No storage key is returned.
+
+| Check | Result |
+|---|---|
+| API `tsc`, lint, unit | exit 0; 0 warnings and 0 errors; 306 passed |
+| `catalog-public.db-spec.ts` on a fresh PostgreSQL | 9 passed, including the new test (pending, archived-product and unpriced-product pictures ignored; position order; a child category's picture reaches the parent; no storage key) |
+| Mutation: the priced-variant condition removed | the new test fails (the unpriced product's picture won); restored |
+| Full `test:db`, four fresh databases | three runs 901 passed, 1 skipped; one run 1 failed: `client-address.db-spec.ts` "records the header address in the security events" counted 7 `rate_limit.exceeded` events for `127.0.0.1` where it expects 0 |
+| Storefront unit, lint, Prettier, build, budget | 206 passed; clean; first-page JS 75.3 KiB gzip |
+| Mutation: tiles shown on every page | 1 test fails; restored |
+| Playwright with axe, fresh stack, API rebuilt | first run 2 failed: the e2e card count matched the tile items too (35 for 24), fixed by counting the `products` grid; second run exit 0, 46 passed, 2 skipped |
+| Screenshots, catalogue in both languages at 360 and 1280 px | first run: eleven tiles wrapped and left one alone on a second desktop row; now one row, spread from `lg` |
+
+**Known flaky test, not changed here:** `client-address.db-spec.ts` counts `rate_limit.exceeded` and `staff.sign_in_failed` events for `127.0.0.1` across the whole table, while other test files run at the same time against the same database and also send requests from loopback. The count is then sometimes higher than expected. Security events carry no request id, so this file's events cannot be told apart from the others. Possible fixes: run that file alone, or drop the loopback counts (the missing 429 is already checked). Left for the owner because it changes a security test.
+
+**Limits:** the demo catalogue has no pictures, so the screenshots show only the letter fallback; the picture path is covered by the unit and db tests. In Arabic several categories start with the same letter (three with the letter meem), so the fallback says less in Arabic than in English.
+
