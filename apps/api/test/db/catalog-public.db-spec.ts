@@ -350,6 +350,62 @@ describe('public catalog API (db)', () => {
     expect(mine).toHaveLength(2);
   });
 
+  it('gives each category the first clean picture of its newest listed product', async () => {
+    type Tile = {
+      slug: string;
+      coverSlug: string | null;
+      coverImageId: string | null;
+    };
+    const tiles = async () =>
+      new Map(
+        ((await get('/catalog/categories').expect(200)).body as Tile[]).map(
+          (c) => [c.slug, [c.coverSlug, c.coverImageId]],
+        ),
+      );
+    const productId = (name: string) =>
+      one<string>('SELECT id FROM app.products WHERE slug = $1', [slug(name)]);
+    const picture = async (name: string, status = 'CLEAN', position = 0) =>
+      one<string>(
+        `INSERT INTO app.product_images (product_id, object_key, position, scan_status)
+         VALUES ($1, $2, $3, $4::app.image_scan_status) RETURNING id`,
+        [
+          await productId(name),
+          `products/${await productId(name)}/${t}-${name}-${status}-${position}.png`,
+          position,
+          status,
+        ],
+      );
+    const owners = await Promise.all(
+      ['stock', 'empty', 'archived', 'noprice'].map(productId),
+    );
+    expect((await tiles()).get(`c-${t}`)).toEqual([null, null]);
+    try {
+      await picture('stock', 'PENDING');
+      await picture('archived');
+      await picture('noprice');
+      expect((await tiles()).get(`c-${t}`)).toEqual([null, null]);
+      const stockSecond = await picture('stock', 'CLEAN', 2);
+      const stockFirst = await picture('stock', 'CLEAN', 1);
+      expect((await tiles()).get(`c-${t}`)).toEqual([
+        slug('stock'),
+        stockFirst,
+      ]);
+      expect(stockSecond).not.toBe(stockFirst);
+      expect((await tiles()).get(`c-${t}-kids`)).toEqual([null, null]);
+      const tea = await picture('empty');
+      expect((await tiles()).get(`c-${t}-kids`)).toEqual([slug('empty'), tea]);
+      expect((await tiles()).get(`c-${t}`)).toEqual([slug('empty'), tea]);
+      const text = JSON.stringify((await get('/catalog/categories')).body);
+      expect(text).not.toContain('products/');
+      expect(text).not.toContain('.png');
+    } finally {
+      await db.query(
+        'DELETE FROM app.product_images WHERE product_id = ANY($1)',
+        [owners],
+      );
+    }
+  });
+
   it('lists live products of a category and its children with server availability', async () => {
     const page = await listed(`category=c-${t}&sort=price_asc`);
     expect(page.items.map((i) => [i.slug, i.priceFils, i.available])).toEqual([

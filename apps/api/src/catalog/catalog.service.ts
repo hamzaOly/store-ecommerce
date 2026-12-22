@@ -12,6 +12,8 @@ export type CategoryView = {
   parentSlug: string | null;
   nameAr: string;
   nameEn: string;
+  coverSlug: string | null;
+  coverImageId: string | null;
 };
 
 export type ProductCard = {
@@ -127,11 +129,31 @@ export class CatalogService {
       null,
       (tx) =>
         tx.$queryRaw<CategoryView[]>`
-        WITH RECURSIVE ${LIVE_CATEGORIES}
-        SELECT c.slug, parent.slug AS "parentSlug", c.name_ar AS "nameAr", c.name_en AS "nameEn"
+        WITH RECURSIVE ${LIVE_CATEGORIES},
+        subtree AS (
+          SELECT id AS root, id FROM live_categories
+          UNION ALL
+          SELECT s.root, l.id FROM live_categories l JOIN subtree s ON l.parent_id = s.id
+        ),
+        ${VARIANT_VIEW}
+        SELECT c.slug, parent.slug AS "parentSlug", c.name_ar AS "nameAr", c.name_en AS "nameEn",
+               cover.slug AS "coverSlug", cover.image_id AS "coverImageId"
           FROM live_categories l
           JOIN app.categories c ON c.id = l.id
           LEFT JOIN app.categories parent ON parent.id = c.parent_id
+          LEFT JOIN LATERAL (
+            SELECT p.slug, img.id::text AS image_id
+              FROM subtree s
+              JOIN app.products p ON p.category_id = s.id
+              JOIN LATERAL (
+                SELECT i.id FROM app.product_images i
+                 WHERE i.product_id = p.id AND i.scan_status = 'CLEAN'
+                 ORDER BY i.position, i.created_at, i.id LIMIT 1
+              ) img ON true
+             WHERE s.root = l.id AND p.status = 'ACTIVE'
+               AND EXISTS (SELECT 1 FROM variant_view vv WHERE vv.product_id = p.id)
+             ORDER BY p.created_at DESC, p.id DESC LIMIT 1
+          ) cover ON true
          ORDER BY c.name_en, c.slug`,
     );
   }
