@@ -6,9 +6,9 @@ import { useLoad } from './useLoad';
 const FRESH: ListQuery = { sort: 'newest', page: 1 };
 
 function linkClass(selected: boolean, size: string) {
-  return `flex min-h-11 items-center whitespace-nowrap border-b-[3px] px-3 ${size} focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-reef ${
+  return `flex min-h-11 items-center whitespace-nowrap border-b-[3px] px-3 ${size} focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink ${
     selected
-      ? 'border-lagoon font-bold text-ink'
+      ? 'border-gold font-bold text-ink'
       : 'border-transparent font-semibold text-subtle hover:text-ink'
   }`;
 }
@@ -47,7 +47,7 @@ export function CategoryBar() {
       aria-label={t('catalog.categories')}
       className="border-b border-line bg-surface"
     >
-      <ul className="mx-auto flex max-w-7xl overflow-x-auto px-4 sm:px-6 lg:px-8">
+      <ul className="mx-auto flex max-w-7xl overflow-x-auto [scrollbar-width:none] px-4 sm:px-6 lg:flex-wrap lg:overflow-visible lg:px-8 [&::-webkit-scrollbar]:hidden">
         <li>
           <Link
             to={href(undefined)}
@@ -77,7 +77,7 @@ export function CategoryBar() {
       </ul>
       {top !== undefined && children.length > 0 && (
         <div data-testid="subcategories" className="border-t border-line">
-          <ul className="mx-auto flex max-w-7xl overflow-x-auto px-4 sm:px-6 lg:px-8">
+          <ul className="mx-auto flex max-w-7xl overflow-x-auto [scrollbar-width:none] px-4 sm:px-6 lg:flex-wrap lg:overflow-visible lg:px-8 [&::-webkit-scrollbar]:hidden">
             <li>
               <Link
                 to={href(top.slug)}

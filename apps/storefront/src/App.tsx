@@ -12,17 +12,17 @@ import { Link, useRouter } from './router';
 import { useStore } from './store';
 
 const ghost =
-  'flex min-h-11 items-center rounded-full px-3 font-semibold transition-colors duration-150 hover:bg-muted focus-visible:outline-2 focus-visible:outline-reef';
+  'flex min-h-11 items-center rounded-full px-2 font-semibold sm:px-3 transition-colors duration-150 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ink';
 
 function Wordmark({ name }: { name: string }) {
   const [brand, ...rest] = name.split(' ');
   return (
-    <span lang="en" dir="ltr">
-      <span className="text-h1 font-bold">{brand}</span>
+    <span lang="en" dir="ltr" className="font-serif">
+      <span className="text-h1 font-bold sm:text-wordmark">{brand}</span>
       {rest.length > 0 && (
         <>
           {' '}
-          <span className="text-title-sm font-semibold text-reef">
+          <span className="text-body font-semibold text-gold-700 sm:text-h2">
             {rest.join(' ')}
           </span>
         </>
@@ -48,14 +48,14 @@ export function App() {
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-2 gap-y-2 px-4 py-3 sm:px-6 lg:px-8 lg:flex-nowrap lg:gap-x-8">
           <Link
             to="/"
-            className="flex min-h-11 items-center rounded-md focus-visible:outline-2 focus-visible:outline-reef"
+            className="flex min-h-11 items-center rounded-md focus-visible:outline-2 focus-visible:outline-ink"
           >
             <Wordmark name={t('app.name')} />
           </Link>
           <SearchBox className="order-last w-full lg:order-none lg:flex-1" />
           <nav
             aria-label={t('app.name')}
-            className="ms-auto flex items-center gap-1 text-sm"
+            className="ms-auto flex items-center gap-0.5 text-sm sm:gap-1"
           >
             <button
               type="button"

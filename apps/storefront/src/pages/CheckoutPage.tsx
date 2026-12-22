@@ -14,7 +14,7 @@ import { Link, useRouter } from '../router';
 import { Price } from '../Price';
 import { LoadFailed } from '../LoadFailed';
 import { useStore } from '../store';
-import { CHOICE, FIELD, LABEL, PRIMARY, SECONDARY } from '../ui';
+import { CHOICE, FIELD, LABEL, PANEL, PRIMARY, SECONDARY } from '../ui';
 
 const FIELDS = [
   { name: 'area', max: 60, required: true },
@@ -187,77 +187,89 @@ export function CheckoutPage() {
   return (
     <div className="mx-auto max-w-2xl">
       <PageHeading>{t('checkout.title')}</PageHeading>
-      <form onSubmit={review} noValidate className="mt-6">
-        <fieldset>
-          <legend className="mb-2 font-semibold">{t('checkout.method')}</legend>
-          <div className="flex flex-wrap gap-2">
-            {(['PICKUP', 'DELIVERY'] as const).map((m) => (
-              <label key={m} className={CHOICE}>
-                <input
-                  type="radio"
-                  name="method"
-                  value={m}
-                  checked={method === m}
-                  onChange={() => {
-                    setMethod(m);
-                    setReviewing(false);
-                  }}
-                />
-                {m === 'PICKUP' ? t('checkout.pickup') : t('checkout.delivery')}
-              </label>
-            ))}
-          </div>
-        </fieldset>
-        {method === 'PICKUP' ? (
-          <p className="mt-4 text-caption text-subtle">
-            {t('checkout.pickupNote')}
-          </p>
-        ) : (
+      <form onSubmit={review} noValidate className="mt-6 space-y-6">
+        <div className={PANEL}>
+          <fieldset>
+            <legend className="mb-3 font-serif text-h2 font-bold">
+              {t('checkout.method')}
+            </legend>
+            <div className="flex flex-wrap gap-3">
+              {(['PICKUP', 'DELIVERY'] as const).map((m) => (
+                <label
+                  key={m}
+                  className={`${CHOICE} min-h-12 flex-1 justify-center`}
+                >
+                  <input
+                    type="radio"
+                    name="method"
+                    value={m}
+                    checked={method === m}
+                    onChange={() => {
+                      setMethod(m);
+                      setReviewing(false);
+                    }}
+                  />
+                  {m === 'PICKUP'
+                    ? t('checkout.pickup')
+                    : t('checkout.delivery')}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          {method === 'PICKUP' && (
+            <p className="mt-4 text-caption text-subtle">
+              {t('checkout.pickupNote')}
+            </p>
+          )}
+        </div>
+        {method === 'DELIVERY' && (
           <>
-            <fieldset className="mt-6 grid gap-4 sm:grid-cols-2">
-              <legend className="mb-2 font-semibold">
-                {t('checkout.address')}
-              </legend>
-              {FIELDS.map((field) => {
-                const id = `address-${field.name}`;
-                const problem = problems[field.name];
-                return (
-                  <div
-                    key={field.name}
-                    className={field.name === 'notes' ? 'sm:col-span-2' : ''}
-                  >
-                    <label htmlFor={id} className={LABEL}>
-                      {t(`checkout.field.${field.name}` as MessageKey)}
-                    </label>
-                    <input
-                      id={id}
-                      type="text"
-                      maxLength={field.max}
-                      required={field.required}
-                      aria-invalid={problem !== undefined}
-                      aria-describedby={
-                        problem !== undefined ? `${id}-error` : undefined
-                      }
-                      value={address[field.name]}
-                      onChange={(e) => {
-                        setAddress({
-                          ...address,
-                          [field.name]: e.target.value,
-                        });
-                        setReviewing(false);
-                      }}
-                      className={`${FIELD} mt-1`}
-                    />
-                    {problem !== undefined && (
-                      <FieldError id={`${id}-error`}>{t(problem)}</FieldError>
-                    )}
-                  </div>
-                );
-              })}
-            </fieldset>
+            <div className={PANEL}>
+              <fieldset className="grid gap-4 sm:grid-cols-2">
+                <legend className="mb-3 font-serif text-h2 font-bold">
+                  {t('checkout.address')}
+                </legend>
+                {FIELDS.map((field) => {
+                  const id = `address-${field.name}`;
+                  const problem = problems[field.name];
+                  return (
+                    <div
+                      key={field.name}
+                      className={field.name === 'notes' ? 'sm:col-span-2' : ''}
+                    >
+                      <label htmlFor={id} className={LABEL}>
+                        {t(`checkout.field.${field.name}` as MessageKey)}
+                      </label>
+                      <input
+                        id={id}
+                        type="text"
+                        maxLength={field.max}
+                        required={field.required}
+                        aria-invalid={problem !== undefined}
+                        aria-describedby={
+                          problem !== undefined ? `${id}-error` : undefined
+                        }
+                        value={address[field.name]}
+                        onChange={(e) => {
+                          setAddress({
+                            ...address,
+                            [field.name]: e.target.value,
+                          });
+                          setReviewing(false);
+                        }}
+                        className={`${FIELD} mt-1`}
+                      />
+                      {problem !== undefined && (
+                        <FieldError id={`${id}-error`}>{t(problem)}</FieldError>
+                      )}
+                    </div>
+                  );
+                })}
+              </fieldset>
+            </div>
             <section
               aria-labelledby="fee-title"
-              className="mt-6 rounded-lg bg-muted p-4 text-sm"
+              className="rounded-lg border border-gold border-s-4 bg-gold-50 p-4 text-sm sm:p-6"
             >
               <h2 id="fee-title" className="font-semibold">
                 {t('checkout.feeTitle')}
@@ -268,46 +280,49 @@ export function CheckoutPage() {
             </section>
           </>
         )}
-        <button type="submit" className={`${PRIMARY} mt-6 w-full sm:w-auto`}>
+        <button
+          type="submit"
+          className={`${PRIMARY} w-full sm:w-auto sm:min-w-60`}
+        >
           {t('checkout.review')}
         </button>
       </form>
       {reviewing && (
-        <section
-          aria-labelledby="summary-title"
-          className="mt-8 border-t border-line pt-6"
-        >
-          <h2 id="summary-title" className="text-lg font-semibold">
+        <section aria-labelledby="summary-title" className={`mt-8 ${PANEL}`}>
+          <h2 id="summary-title" className="font-serif text-h2 font-bold">
             {t('checkout.summary')}
           </h2>
-          <ul className="mt-3">
+          <ul className="mt-4 divide-y divide-line">
             {lines.map((line) => (
               <li
                 key={line.variantId}
-                className="flex justify-between gap-4 py-1"
+                className="flex justify-between gap-4 py-3"
               >
                 <span>
                   {locale === 'ar' ? line.nameAr : line.nameEn} ×{' '}
                   {line.quantity}
                 </span>
-                <Price fils={line.lineTotalFils ?? 0} className="" />
+                <Price
+                  fils={line.lineTotalFils ?? 0}
+                  className="font-semibold"
+                />
               </li>
             ))}
           </ul>
-          <dl className="mt-3 flex items-baseline justify-between border-t border-line pt-3 font-semibold">
+          <dl className="mt-1 flex items-baseline justify-between border-t border-ink pt-4 font-semibold">
             <dt>{t('cart.subtotal')}</dt>
             <dd>
               <Price
                 fils={cart.subtotalFils}
-                className="text-price font-bold"
+                className="text-price-lg font-bold"
               />
             </dd>
           </dl>
-          <h3 className="mt-6 font-semibold">{t('checkout.messagePreview')}</h3>
+          <h3 className="mt-8 font-semibold">{t('checkout.messagePreview')}</h3>
           <pre
             dir="auto"
             data-testid="message-preview"
-            className="mt-2 whitespace-pre-wrap rounded-md bg-muted p-3 font-sans text-sm"
+            className="mt-2 whitespace-pre-wrap rounded-lg border border-line bg-muted p-4 font-sans text-sm"
           >
             {message}
           </pre>
@@ -319,7 +334,7 @@ export function CheckoutPage() {
             onClick={confirm}
             disabled={busy}
             aria-busy={busy}
-            className={`${PRIMARY} mt-6 w-full sm:w-auto`}
+            className={`${PRIMARY} mt-6 w-full sm:w-auto sm:min-w-60`}
           >
             {t('checkout.confirm')}
           </button>

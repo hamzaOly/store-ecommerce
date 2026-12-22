@@ -48,6 +48,9 @@ These come from `docs/architecture/release-v1.5.md` and owner decisions, and win
 | `lagoon-50` | `#E3FAF5` | Category tile disc, selected chip, status pills, soft panels |
 | `reef` | `#0A6E66` | Primary action (Add to cart, Checkout), links, focus outline, selected staff tab |
 | `reef-700` | `#085751` | Primary hover / pressed |
+| `gold` | `#A8843F` | Storefront accent lines: active category bar, card hover border, fee notice edge (2026-12-22) |
+| `gold-700` | `#7D5F28` | Storefront accent text (wordmark "shop", back links), primary hover fill, selected option border |
+| `gold-50` | `#F7F1E3` | Storefront selected option fill, fee notice panel |
 | `coral` | `#D7263D` | Discount pill, sale price, error text, invalid borders |
 | `coral-50` | `#FFF1EC` | Error and sale panels |
 | `sand` | `#FFB547` | "New" / highlight pill (dark text only) |
@@ -72,6 +75,11 @@ Checked contrast (WCAG AA):
 | coral on white (error text) | 5.0 : 1 |
 | coral on coral-50 (error panel) | 4.5 : 1 |
 | ink on sand (highlight pill) | 9.1 : 1 |
+| white on ink (storefront primary button) | 16.1 : 1 |
+| white on gold-700 (storefront primary hover) | 5.9 : 1 |
+| gold-700 on white (accent text) | 5.9 : 1 |
+| gold on white (accent lines, non-text) | 3.5 : 1 |
+| ink on gold-50 (selected option, fee notice) | 14.3 : 1 |
 | subtle on white | 6.8 : 1 |
 | reef on lagoon-50 | 5.6 : 1 |
 | field on white (control border) | 3.6 : 1 |
@@ -81,13 +89,14 @@ Rules:
 
 - Text on `lagoon` is always `ink`, never white. `lagoon` is 1.7 : 1 on white, so it is never text or a lone boundary on white.
 - `coral` means "price is lower" or "something is wrong". Not for decoration. Coral text on `coral-50` sits at the 4.5 minimum, so it is never smaller than body size.
-- One `reef` filled button per view area. Everything else is outline or text.
+- One filled primary button per view area (`ink` in the storefront since 2026-12-22, `reef` in staff). Everything else is outline or text.
+- Storefront (2026-12-22): navy `ink` and antique gold replace teal. `gold` is never text; gold text uses `gold-700`. `reef` and `lagoon` stay for the staff screens only.
 - Colour is never the only signal: sale = pill text, error = icon + text, stock = words, staff state = pill text or the timer label.
 - No new colours, gradients or transparency effects without a change to this file.
 
 ## 4. Typography
 
-- Family: **IBM Plex Sans Arabic only**, for both scripts and for headings. No separate display face (owner, 2026-12-07). Bundled via `@fontsource/ibm-plex-sans-arabic`, self-hosted with `font-display: optional` and split by `unicode-range`. Fallback `system-ui, sans-serif`.
+- Family: **IBM Plex Sans Arabic** for all text in both scripts, with one exception since 2026-12-22 (owner): **Cormorant Garamond** 600 and 700 (Latin only, `@fontsource/cormorant-garamond` 5.3.1, OFL-1.1, `font-display: optional`) for the storefront wordmark, page titles and checkout section titles, as `font-serif` = `'Cormorant Garamond', 'IBM Plex Sans Arabic', serif`. Arabic letters have no Cormorant glyphs and fall back to IBM Plex Sans Arabic, so Arabic headings look as before. Body text, product names, prices, forms and the staff screens stay in IBM Plex Sans Arabic. Until 2026-12-21 there was no separate display face (owner, 2026-12-07). Bundled via `@fontsource/ibm-plex-sans-arabic`, self-hosted with `font-display: optional` and split by `unicode-range`. Fallback `system-ui, sans-serif`.
 - Weights: 400 (text), 600 (labels, product titles, buttons), 700 (prices, headings). Page weight is checked with each change; fonts do not count toward the 200 KiB JS budget.
 - Arabic needs more line height than Latin: use the values below for both, they suit Arabic.
 
@@ -134,7 +143,7 @@ Rules:
 - Full-width `surface` (white) band with a 1 px `line` bottom edge, `ink` text and icons (2026-12-22).
 - Row 1 (mobile): menu button, wordmark, cart icon with count bubble. Row 2 (mobile): full-width search.
 - Desktop (≥ 1024): one row: wordmark, search (grows to fill), language switch, sign in, cart.
-- Wordmark: **Orcase shop** (owner, 2026-12-22), from `app.name`, in Latin letters in both languages with `lang="en"` and `dir="ltr"`. "Orcase" is 22 px 700 `ink`; "shop" is lowercase, 14 px 600 `reef`, on the same baseline. No drawn logo yet.
+- Wordmark: **Orcase shop** (owner, 2026-12-22), from `app.name`, in Latin letters in both languages with `lang="en"` and `dir="ltr"`. Set in `font-serif`: "Orcase" 28 / 32 (`wordmark` token) 700 `ink`; "shop" lowercase, 18 px 600 `gold-700`, on the same baseline. Below `sm` the wordmark is 22 px and "shop" 16 px, and the header actions use 8 px side padding, so wordmark, language, account and cart share one row at 360 px. No drawn logo yet.
 - Cart count bubble: `ink` circle, white 12px number, sits on the cart icon's top-end corner.
 - Language switch: text button showing the other language in its own script (the existing `nav.language` text), with `lang` set on it.
 - The dev notice (`home.notice`) stays as a thin `muted` strip under the header.
@@ -148,8 +157,8 @@ Rules:
 ### 7.3 Category nav row
 
 - White band under the header, 1px `line` bottom border, horizontal scroll on mobile (no wrap), 14px 600 links.
-- Active category: 3px `lagoon` bar under the text (inline, not a pill).
-- Scroll follows reading direction automatically in RTL; no arrow buttons on mobile, arrows on desktop only if it overflows.
+- Active category: 3px `gold` bar under the text (inline, not a pill); `lagoon` until 2026-12-21.
+- Scroll follows reading direction automatically in RTL; no arrow buttons and no visible scrollbar on mobile. From `lg` the links wrap onto a second line instead of scrolling (2026-12-22).
 
 ### 7.4 Promo banners
 
@@ -170,24 +179,31 @@ Rules:
 
 - No card border and no card padding (2026-12-22); the photo carries the shape. Whole card is one link to the product page (one focusable element plus the add button).
 - Image area: square, radius `lg`, 1 px `line` border that turns `reef` on hover, `surface` background, no shadow, image `object-fit: contain` (section 9.1). Placeholder when no image: `muted` box with the category icon.
-- Name 8 px under the photo.
+- Name 12 px under the photo, `title-sm` 600 on mobile and `body` 600 from `sm` (2026-12-22).
+- "From" in `caption` `subtle` and the price on one line, wrapping when narrow.
+- Hover: the photo border turns `reef` and the photo scales to 103% over 150 ms; no scaling with `prefers-reduced-motion`.
+- Unavailable: the `muted` / `subtle` pill of 7.8 under the price, with the photo at 50% opacity.
 - Top-start corner: optional pill (`sand` "New", or `coral` "-20%").
 - Name: `title-sm`, 2-line clamp.
 - Price row (section 5).
 - Status line in `caption`: "Unavailable" in `subtle` with the card image at 50% opacity; "Few left" in `warning` only from stock data.
 - Add button: icon button 36px visual / 44px target, `reef` circle with white "+", at the bottom inline-end. Becomes a quantity stepper after adding (if cart rules allow).
+- Catalogue head (2026-12-22): market line in `caption`, the page title with the product count under it, the sort control at the inline end (pill select with its own chevron, label in `caption` 600 `subtle`), then a `line` rule.
+- Loading: eight `muted` placeholder cards (pulse only without reduced motion), hidden from assistive technology; the live "Loading" text stays.
+- No results: one bordered panel (radius `lg`) with a search icon and the message.
+- Pagination: Secondary buttons with direction chevrons that flip in RTL, the "Page n of m" text in `subtle`, above it a `line` rule.
 - Grid: 2 columns mobile, 3 at `sm`, 4 at `lg` (2026-12-22; was up to 6 at `xl`). Larger photos suit a catalogue of 10 to 30 products. Row gap 24 px (32 px from `lg`), column gap as section 6.
 
 ### 7.7 Buttons
 
 | Variant | Look | Use |
 |---|---|---|
-| Primary | `reef` fill, white 600 text, height 48 (44 min); radius `full` in the storefront, `md` in staff | Add to cart (product page), Checkout, Send order, the main staff action |
-| Secondary | white, 1px `reef` border, `reef` text; radius `full` in the storefront | Continue shopping, Retry, Edit |
+| Primary | white 600 text, height 48 (44 min). Storefront: `ink` fill, `gold-700` on hover, radius `full`. Staff: `reef` fill, `reef-700` on hover, radius `md` | Add to cart (product page), Checkout, Send order, the main staff action |
+| Secondary | white, 1px border and text in `ink` (storefront, radius `full`) or `reef` (staff) | Continue shopping, Retry, Edit |
 | Ghost | no border, `ink` text, `muted` on hover | Header actions, sign out |
 | Danger text | `coral` text, no fill; on staff screens a 1 px `coral` border too (class `danger`), `muted` on hover (coral on `coral-50` measures 4.49 : 1 and fails axe) | Remove from cart, destructive staff actions such as Delete in the product list |
 
-States: hover darker (`reef-700`), pressed scale 0.98, focus 2px `reef` outline with 2px offset, disabled 40% opacity with no hover and `cursor: not-allowed`, busy shows a spinner and keeps width. These states are the same in both bundles.
+States: hover (`gold-700` in the storefront, `reef-700` in staff), pressed scale 0.98, focus 2px outline with 2px offset (`ink` in the storefront, `reef` in staff), disabled 40% opacity with no hover and `cursor: not-allowed`, busy shows a spinner and keeps width. These states are the same in both bundles.
 
 ### 7.8 Badges and pills
 
@@ -199,8 +215,9 @@ States: hover darker (`reef-700`), pressed scale 0.98, focus 2px `reef` outline 
 - Mobile: list of rows (image 64px, name, unit price, stepper, line total, remove) inside one white panel with a 1 px `line` border and radius `lg`, then a sticky bottom bar with the total and the Checkout button (white bar, top shadow, safe-area padding).
 - Desktop: list panel on the start side, summary panel on the end side (white, 1 px `line` border, radius `lg`, 24 px padding), sticky (2026-12-22; was a `muted` panel).
 - Quantity stepper: pill shape, `field` border, − / number / +, each 44px target.
-- Summary shows subtotal and total only. The delivery fee line is not shown (release-one rule).
-- Empty cart: simple illustration-free message plus a Secondary button "Continue shopping".
+- Row (2026-12-22): photo box 64 px (80 px from `sm`, radius `lg`, `line` border) on the start side; name in `body` 600 with a `field` underline, options and unit price in `caption` `subtle`; under them the stepper, the line total at the inline end and Remove (`coral` text with a bin icon, `muted` on hover). The cart line carries no image yet, so the box stays the `muted` placeholder.
+- Summary shows subtotal and total only. The delivery fee line is not shown (release-one rule). On desktop the subtotal sits above a `line` rule in `price-lg`, then the Continue button.
+- Empty cart: one bordered panel (radius `lg`) with a small cart icon, the message and a Secondary button "Continue shopping". No illustration.
 
 ### 7.10 Forms (sign in, OTP, checkout, staff forms)
 
@@ -213,13 +230,42 @@ States: hover darker (`reef-700`), pressed scale 0.98, focus 2px `reef` outline 
 - `muted` band: store name, links (About, Contact, Policies), "Kuwait only, prices in KWD". No payment-method logos.
 - Not built yet: its text needs owner-approved copy.
 
+### 7.16 Page not found (2026-12-22)
+
+- `max-w-md`, title as section 4, message in `subtle`, and the home link as a Secondary button.
+
+### 7.15 Order confirmation (2026-12-22)
+
+- Title with a check mark in a `gold-50` circle (`gold-700` icon, decorative).
+- Order card: `gold-50` panel with a `gold` border, radius `lg`; the reference in `h2` 700, left to right, and the products total in `price-lg`, side by side from `sm`; under a `gold` rule, the "order saved" sentence.
+- Status lines (received, hold active, hold released) and the delivery note sit on white under the card, never on `gold-50`: `coral` on `gold-50` is 4.4 : 1, below the minimum.
+- "Send on WhatsApp" in a bordered panel with an `h2` serif title, the message in a bordered `muted` box and a Primary button at least 240 px wide from `sm`.
+- Signed out: one bordered card like sign in.
+
+### 7.14 Sign in and phone verification (2026-12-22)
+
+- From `sm`, one bordered card (radius `lg`, 32 px padding) inside `max-w-md`; below `sm` no card edge, so the form uses the full width. Title as section 4.
+- The verification code field shows its digits centred at `h2` size, 600, with wide letter spacing, left to right in both languages.
+- Google and Apple stay disabled Secondary buttons under a `line` rule until social sign-in exists; no third-party logos.
+
+### 7.13 Checkout (2026-12-22)
+
+- `max-w-2xl`. Each step is a bordered panel (radius `lg`, 16 px padding, 24 px from `sm`) with its title in `h2` 700: delivery method, then the address for delivery.
+- Pickup and Delivery are two equal pill choices filling the row; selected: `gold-700` border, `gold-50` fill, `ink` 600 text. Radio dots in every choice use `accent-color: gold-700`, never the browser blue.
+- Delivery fee notice: its own region, `gold-50` panel with a `gold` border and a 4 px `gold` edge at the inline start, `ink` text. Its wording is legal copy and does not change with the design; it must stay at least this visible.
+- Review and Confirm are Primary buttons, full width on mobile, at least 240 px from `sm`.
+- Order summary in a panel: lines divided by `line`, then the subtotal in `price-lg` under a 1 px `ink` rule, then the message preview in a bordered `muted` box.
+
 ### 7.12 Product page (2026-12-22)
 
 - Two columns from `md`: gallery on the start side, details on the end side, 32 px apart (48 px from `lg`).
-- Main photo: square, radius `lg`, 1 px `line` border. Thumbnails 80 px, radius `md`, 1 px `field` border, 2 px `reef` ring when selected.
-- Above the title: a back link to the category, `reef` 600 text with a direction chevron that flips in RTL.
-- Title as section 4, then description in `subtle`, then options, price and the add form, each block separated by a 1 px `line` rule with 24 px space.
+- Main photo: square, radius `lg`, 1 px `line` border. Thumbnails 80 px, radius `md`, 1 px `field` border, 2 px `gold-700` ring when selected.
+- Above the title: a back link to the category, `gold-700` 600 text with a direction chevron that flips in RTL.
+- Title as section 4, then description in `subtle` (no gap when it is empty), then options, then one purchase block (price, stock line, quantity and Add to cart), each block separated by a 1 px `line` rule with 24 px space.
+- Stock line: `caption` 600 with an 8 px dot in the same colour; the word always stays.
+- Quantity: pill select 96 px wide, 48 px high, `field` border, its own chevron at the inline end; label in `caption` 600 `subtle`.
 - The Add to cart button grows to fill the row next to the quantity control.
+- "Back to products" is a quiet `reef` text link with a chevron under a `line` rule, not a button.
 
 ## 8. RTL and bilingual rules
 
@@ -300,6 +346,10 @@ Decisions:
 5. Storefront page titles 28 / 36 from `md` using the existing `display` token.
 6. Product page layout of section 7.12; cart list and summary in white bordered panels.
 7. Error panels and retry buttons use the shared Secondary button; the sort control gets a `field` border (it had a decorative `line` border under 3 : 1).
+
+8. Navy and antique gold replace teal in the storefront (owner asked for a refined gold, 2026-12-22): new tokens `gold`, `gold-700`, `gold-50`; Primary in `ink` with a `gold-700` hover; storefront focus ring in `ink`. No existing token value changed, so the staff screens keep teal.
+9. Checkout in panels with a more visible fee notice (section 7.13); the legal wording is unchanged.
+10. Cormorant Garamond for the wordmark and headings in Latin script (section 4), chosen by the owner from three options after a short look at luxury store typography (serif headings with a sans body).
 
 Not done, because each needs logic or new copy: the card add button (7.6), a stepper on the product page, category tiles (7.5), the footer (7.11), banners and any announcement strip.
 
