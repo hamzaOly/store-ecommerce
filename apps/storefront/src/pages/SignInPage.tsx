@@ -114,7 +114,7 @@ export function SignInPage({
   const secondaryClass = `${SECONDARY} w-full`;
 
   return (
-    <div className="mx-auto max-w-md rounded-lg border border-line p-6 sm:mt-4 sm:p-8">
+    <div className="mx-auto max-w-md sm:mt-4 sm:rounded-lg sm:border sm:border-line sm:p-8">
       <PageHeading>
         {mode === 'signIn' ? t('signIn.title') : t('verify.title')}
       </PageHeading>

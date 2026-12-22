@@ -14,7 +14,7 @@ export const SECONDARY =
   'inline-flex min-h-11 items-center justify-center rounded-full border border-ink bg-surface px-5 font-semibold text-ink transition-colors duration-150 hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-40';
 
 export const CHOICE =
-  'flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-field px-4 has-[:checked]:border-gold-700 has-[:checked]:bg-gold-50 has-[:checked]:font-semibold has-[:checked]:text-ink has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink';
+  'flex min-h-11 cursor-pointer items-center gap-2 rounded-full [&>input]:accent-gold-700 border border-field px-4 has-[:checked]:border-gold-700 has-[:checked]:bg-gold-50 has-[:checked]:font-semibold has-[:checked]:text-ink has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink';
 
 export const ALERT = 'rounded-lg border border-line bg-muted p-4';
 

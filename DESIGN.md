@@ -143,7 +143,7 @@ Rules:
 - Full-width `surface` (white) band with a 1 px `line` bottom edge, `ink` text and icons (2026-12-22).
 - Row 1 (mobile): menu button, wordmark, cart icon with count bubble. Row 2 (mobile): full-width search.
 - Desktop (≥ 1024): one row: wordmark, search (grows to fill), language switch, sign in, cart.
-- Wordmark: **Orcase shop** (owner, 2026-12-22), from `app.name`, in Latin letters in both languages with `lang="en"` and `dir="ltr"`. Set in `font-serif`: "Orcase" 28 / 32 (`wordmark` token) 700 `ink`; "shop" lowercase, 18 px 600 `gold-700`, on the same baseline. No drawn logo yet.
+- Wordmark: **Orcase shop** (owner, 2026-12-22), from `app.name`, in Latin letters in both languages with `lang="en"` and `dir="ltr"`. Set in `font-serif`: "Orcase" 28 / 32 (`wordmark` token) 700 `ink`; "shop" lowercase, 18 px 600 `gold-700`, on the same baseline. Below `sm` the wordmark is 22 px and "shop" 16 px, and the header actions use 8 px side padding, so wordmark, language, account and cart share one row at 360 px. No drawn logo yet.
 - Cart count bubble: `ink` circle, white 12px number, sits on the cart icon's top-end corner.
 - Language switch: text button showing the other language in its own script (the existing `nav.language` text), with `lang` set on it.
 - The dev notice (`home.notice`) stays as a thin `muted` strip under the header.
@@ -230,6 +230,10 @@ States: hover (`gold-700` in the storefront, `reef-700` in staff), pressed scale
 - `muted` band: store name, links (About, Contact, Policies), "Kuwait only, prices in KWD". No payment-method logos.
 - Not built yet: its text needs owner-approved copy.
 
+### 7.16 Page not found (2026-12-22)
+
+- `max-w-md`, title as section 4, message in `subtle`, and the home link as a Secondary button.
+
 ### 7.15 Order confirmation (2026-12-22)
 
 - Title with a check mark in a `gold-50` circle (`gold-700` icon, decorative).
@@ -240,14 +244,14 @@ States: hover (`gold-700` in the storefront, `reef-700` in staff), pressed scale
 
 ### 7.14 Sign in and phone verification (2026-12-22)
 
-- One bordered card (radius `lg`, 24 px padding, 32 px from `sm`) inside `max-w-md`, title as section 4.
+- From `sm`, one bordered card (radius `lg`, 32 px padding) inside `max-w-md`; below `sm` no card edge, so the form uses the full width. Title as section 4.
 - The verification code field shows its digits centred at `h2` size, 600, with wide letter spacing, left to right in both languages.
 - Google and Apple stay disabled Secondary buttons under a `line` rule until social sign-in exists; no third-party logos.
 
 ### 7.13 Checkout (2026-12-22)
 
 - `max-w-2xl`. Each step is a bordered panel (radius `lg`, 16 px padding, 24 px from `sm`) with its title in `h2` 700: delivery method, then the address for delivery.
-- Pickup and Delivery are two equal pill choices filling the row; selected: `gold-700` border, `gold-50` fill, `ink` 600 text.
+- Pickup and Delivery are two equal pill choices filling the row; selected: `gold-700` border, `gold-50` fill, `ink` 600 text. Radio dots in every choice use `accent-color: gold-700`, never the browser blue.
 - Delivery fee notice: its own region, `gold-50` panel with a `gold` border and a 4 px `gold` edge at the inline start, `ink` text. Its wording is legal copy and does not change with the design; it must stay at least this visible.
 - Review and Confirm are Primary buttons, full width on mobile, at least 240 px from `sm`.
 - Order summary in a panel: lines divided by `line`, then the subtotal in `price-lg` under a 1 px `ink` rule, then the message preview in a bordered `muted` box.

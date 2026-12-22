@@ -38,7 +38,7 @@ export function OrderPage({ reference }: { reference: string }) {
   }
   if (session.status !== 'signedIn') {
     return (
-      <div className="mx-auto max-w-md rounded-lg border border-line p-6 sm:mt-4 sm:p-8">
+      <div className="mx-auto max-w-md sm:mt-4 sm:rounded-lg sm:border sm:border-line sm:p-8">
         <PageHeading>{t('order.title')}</PageHeading>
         <p className="mt-3 text-subtle">{t('order.needSignIn')}</p>
         <p className="mt-6">

@@ -150,7 +150,7 @@ export function CartPage() {
           </p>
         </div>
       ) : (
-        <div className="mt-6 lg:grid lg:grid-cols-[1fr_22rem] lg:items-start lg:gap-8">
+        <div className="mt-2 lg:grid lg:grid-cols-[1fr_22rem] lg:items-start lg:gap-8">
           <div>
             <ul className="divide-y divide-line rounded-lg border border-line">
               {cart.lines.map((line) => {
