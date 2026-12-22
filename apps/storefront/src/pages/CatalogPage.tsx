@@ -128,7 +128,7 @@ export function CatalogPage({ query }: { query: ListQuery }) {
                 <li key={item.slug}>
                   <Link
                     to={`/p/${item.slug}`}
-                    className="group block h-full rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink"
+                    className="group flex h-full flex-col rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink"
                   >
                     <div
                       aria-hidden="true"
@@ -145,10 +145,10 @@ export function CatalogPage({ query }: { query: ListQuery }) {
                         />
                       )}
                     </div>
-                    <span className="line-clamp-2 block min-h-[2lh] text-title-sm font-semibold sm:text-body">
+                    <span className="line-clamp-2 text-title-sm font-semibold sm:text-body">
                       {locale === 'ar' ? item.nameAr : item.nameEn}
                     </span>
-                    <span className="mt-1 flex flex-wrap items-baseline gap-x-1">
+                    <span className="mt-auto flex flex-wrap items-baseline gap-x-1 pt-1">
                       <span className="text-caption text-subtle">
                         {t('catalog.fromLabel')}
                       </span>
@@ -158,7 +158,7 @@ export function CatalogPage({ query }: { query: ListQuery }) {
                       />
                     </span>
                     {!item.available && (
-                      <span className="mt-2 inline-flex h-5 items-center rounded-sm bg-muted px-2 text-pill font-bold text-subtle">
+                      <span className="mt-2 inline-flex h-5 items-center self-start rounded-sm bg-muted px-2 text-pill font-bold text-subtle">
                         {t('catalog.unavailable')}
                       </span>
                     )}

@@ -180,7 +180,7 @@ Rules:
 - No card border and no card padding (2026-12-22); the photo carries the shape. Whole card is one link to the product page (one focusable element plus the add button).
 - Image area: square, radius `lg`, 1 px `line` border that turns `reef` on hover, `surface` background, no shadow, image `object-fit: contain` (section 9.1). Placeholder when no image: `muted` box with the category icon.
 - Name 12 px under the photo, `title-sm` 600 on mobile and `body` 600 from `sm` (2026-12-22).
-- "From" in `caption` `subtle` and the price on one line, wrapping when narrow.
+- "From" in `caption` `subtle` and the price on one line, wrapping when narrow, directly under the name (4 px). The card is a column: the name takes its real height (no reserved second line), and the price row is pushed to the bottom with `mt-auto`, so prices still line up across a row when names differ in length (2026-12-22).
 - Hover: the photo border turns `reef` and the photo scales to 103% over 150 ms; no scaling with `prefers-reduced-motion`.
 - Unavailable: the `muted` / `subtle` pill of 7.8 under the price, with the photo at 50% opacity.
 - Top-start corner: optional pill (`sand` "New", or `coral` "-20%").
