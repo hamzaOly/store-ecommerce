@@ -170,12 +170,19 @@ Rules:
 
 - No card border and no card padding (2026-12-22); the photo carries the shape. Whole card is one link to the product page (one focusable element plus the add button).
 - Image area: square, radius `lg`, 1 px `line` border that turns `reef` on hover, `surface` background, no shadow, image `object-fit: contain` (section 9.1). Placeholder when no image: `muted` box with the category icon.
-- Name 8 px under the photo.
+- Name 12 px under the photo, `title-sm` 600 on mobile and `body` 600 from `sm` (2026-12-22).
+- "From" in `caption` `subtle` and the price on one line, wrapping when narrow.
+- Hover: the photo border turns `reef` and the photo scales to 103% over 150 ms; no scaling with `prefers-reduced-motion`.
+- Unavailable: the `muted` / `subtle` pill of 7.8 under the price, with the photo at 50% opacity.
 - Top-start corner: optional pill (`sand` "New", or `coral` "-20%").
 - Name: `title-sm`, 2-line clamp.
 - Price row (section 5).
 - Status line in `caption`: "Unavailable" in `subtle` with the card image at 50% opacity; "Few left" in `warning` only from stock data.
 - Add button: icon button 36px visual / 44px target, `reef` circle with white "+", at the bottom inline-end. Becomes a quantity stepper after adding (if cart rules allow).
+- Catalogue head (2026-12-22): market line in `caption`, the page title with the product count under it, the sort control at the inline end (pill select with its own chevron, label in `caption` 600 `subtle`), then a `line` rule.
+- Loading: eight `muted` placeholder cards (pulse only without reduced motion), hidden from assistive technology; the live "Loading" text stays.
+- No results: one bordered panel (radius `lg`) with a search icon and the message.
+- Pagination: Secondary buttons with direction chevrons that flip in RTL, the "Page n of m" text in `subtle`, above it a `line` rule.
 - Grid: 2 columns mobile, 3 at `sm`, 4 at `lg` (2026-12-22; was up to 6 at `xl`). Larger photos suit a catalogue of 10 to 30 products. Row gap 24 px (32 px from `lg`), column gap as section 6.
 
 ### 7.7 Buttons

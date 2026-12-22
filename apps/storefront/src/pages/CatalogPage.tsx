@@ -7,6 +7,9 @@ import { Link, listHref, useRouter } from '../router';
 import { ALERT, SECONDARY } from '../ui';
 import { useLoad } from '../useLoad';
 
+const GRID =
+  'grid grid-cols-2 gap-x-2 gap-y-6 sm:grid-cols-3 sm:gap-x-3 lg:grid-cols-4 lg:gap-x-4 lg:gap-y-8';
+
 export function CatalogPage({ query }: { query: ListQuery }) {
   const { locale, t } = useLocale();
   const { navigate } = useRouter();
@@ -23,35 +26,60 @@ export function CatalogPage({ query }: { query: ListQuery }) {
   return (
     <div>
       <section aria-labelledby="results-title" className="min-w-0">
-        <p className="text-sm text-subtle">{t('home.market')}</p>
-        <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
-          <div id="results-title">
-            <PageHeading>{title}</PageHeading>
+        <p className="text-caption text-subtle">{t('home.market')}</p>
+        <div className="mt-1 flex flex-wrap items-end justify-between gap-4 border-b border-line pb-4">
+          <div>
+            <div id="results-title">
+              <PageHeading>{title}</PageHeading>
+            </div>
+            <div aria-live="polite" className="mt-1 text-sm text-subtle">
+              {state.status === 'ready' &&
+                t('catalog.count', { count: state.data.total })}
+              {state.status === 'loading' && t('catalog.loading')}
+            </div>
           </div>
-          <div className="flex items-center gap-2 text-sm">
-            <label htmlFor="sort">{t('catalog.sortLabel')}</label>
-            <select
-              id="sort"
-              value={query.sort}
-              onChange={(e) =>
-                navigate(
-                  listHref({ ...query, sort: e.target.value as Sort, page: 1 }),
-                )
-              }
-              className="min-h-11 rounded-full border border-field bg-surface px-3"
+          <div className="flex items-center gap-2">
+            <label
+              htmlFor="sort"
+              className="text-caption font-semibold text-subtle"
             >
-              {SORTS.map((s) => (
-                <option key={s} value={s}>
-                  {t(`catalog.sort.${s}` as MessageKey)}
-                </option>
-              ))}
-            </select>
+              {t('catalog.sortLabel')}
+            </label>
+            <span className="relative">
+              <select
+                id="sort"
+                value={query.sort}
+                onChange={(e) =>
+                  navigate(
+                    listHref({
+                      ...query,
+                      sort: e.target.value as Sort,
+                      page: 1,
+                    }),
+                  )
+                }
+                className="h-11 cursor-pointer appearance-none rounded-full border border-field bg-surface ps-4 pe-10 text-sm font-semibold text-ink"
+              >
+                {SORTS.map((s) => (
+                  <option key={s} value={s}>
+                    {t(`catalog.sort.${s}` as MessageKey)}
+                  </option>
+                ))}
+              </select>
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                className="pointer-events-none absolute end-4 top-1/2 size-4 -translate-y-1/2 text-ink"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </span>
           </div>
-        </div>
-        <div aria-live="polite" className="mt-2 text-sm text-subtle">
-          {state.status === 'ready' &&
-            t('catalog.count', { count: state.data.total })}
-          {state.status === 'loading' && t('catalog.loading')}
         </div>
         {state.status === 'error' && (
           <div role="alert" className={`mt-6 ${ALERT}`}>
@@ -65,12 +93,37 @@ export function CatalogPage({ query }: { query: ListQuery }) {
             </button>
           </div>
         )}
+        {state.status === 'loading' && (
+          <ul aria-hidden="true" className={`mt-6 ${GRID}`}>
+            {Array.from({ length: 8 }, (_, i) => (
+              <li key={i}>
+                <div className="aspect-square rounded-lg bg-muted motion-safe:animate-pulse" />
+                <div className="mt-2 h-4 w-3/4 rounded-sm bg-muted" />
+                <div className="mt-2 h-5 w-1/3 rounded-sm bg-muted" />
+              </li>
+            ))}
+          </ul>
+        )}
         {state.status === 'ready' && state.data.items.length === 0 && (
-          <p className="mt-6">{t('catalog.empty')}</p>
+          <p className="mt-6 flex items-center gap-3 rounded-lg border border-line p-6">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              className="size-6 shrink-0 text-subtle"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+            >
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-3.5-3.5" />
+            </svg>
+            {t('catalog.empty')}
+          </p>
         )}
         {state.status === 'ready' && state.data.items.length > 0 && (
           <>
-            <ul className="mt-6 grid grid-cols-2 gap-x-2 gap-y-6 sm:grid-cols-3 sm:gap-x-3 lg:grid-cols-4 lg:gap-x-4 lg:gap-y-8">
+            <ul className={`mt-6 ${GRID}`}>
               {state.data.items.map((item) => (
                 <li key={item.slug}>
                   <Link
@@ -80,7 +133,7 @@ export function CatalogPage({ query }: { query: ListQuery }) {
                     <div
                       aria-hidden="true"
                       data-testid="image"
-                      className={`relative mb-2 aspect-square overflow-hidden rounded-lg border border-line transition-colors duration-150 group-hover:border-reef ${item.imageId === null ? 'bg-muted' : 'bg-surface'} ${item.available ? '' : 'opacity-50'}`}
+                      className={`relative mb-3 aspect-square overflow-hidden rounded-lg border border-line transition-colors duration-150 group-hover:border-reef ${item.imageId === null ? 'bg-muted' : 'bg-surface'} ${item.available ? '' : 'opacity-50'}`}
                     >
                       {item.imageId !== null && (
                         <img
@@ -88,22 +141,24 @@ export function CatalogPage({ query }: { query: ListQuery }) {
                           alt=""
                           loading="lazy"
                           decoding="async"
-                          className="absolute inset-0 size-full object-contain"
+                          className="absolute inset-0 size-full object-contain transition-transform duration-150 ease-out group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
                         />
                       )}
                     </div>
-                    <span className="line-clamp-2 block min-h-[2lh] text-title-sm font-semibold">
+                    <span className="line-clamp-2 block min-h-[2lh] text-title-sm font-semibold sm:text-body">
                       {locale === 'ar' ? item.nameAr : item.nameEn}
                     </span>
-                    <span className="mt-1 block text-caption text-subtle">
-                      {t('catalog.fromLabel')}
+                    <span className="mt-1 flex flex-wrap items-baseline gap-x-1">
+                      <span className="text-caption text-subtle">
+                        {t('catalog.fromLabel')}
+                      </span>
+                      <Price
+                        fils={item.priceFils}
+                        className="text-price font-bold"
+                      />
                     </span>
-                    <Price
-                      fils={item.priceFils}
-                      className="block text-price font-bold"
-                    />
                     {!item.available && (
-                      <span className="block text-caption text-subtle">
+                      <span className="mt-2 inline-flex h-5 items-center rounded-sm bg-muted px-2 text-pill font-bold text-subtle">
                         {t('catalog.unavailable')}
                       </span>
                     )}
@@ -137,27 +192,53 @@ function Pagination({
   if (pages <= 1) {
     return null;
   }
-  const linkClass = SECONDARY;
+  const linkClass = `${SECONDARY} gap-1`;
   return (
     <nav
       aria-label={t('catalog.pages')}
-      className="mt-6 flex items-center gap-3 text-sm"
+      className="mt-10 flex flex-wrap items-center gap-3 border-t border-line pt-6 text-sm"
     >
       {query.page > 1 ? (
         <Link
           to={listHref({ ...query, page: query.page - 1 })}
           className={linkClass}
         >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            className="size-4 rtl:-scale-x-100"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="m15 6-6 6 6 6" />
+          </svg>
           {t('catalog.previous')}
         </Link>
       ) : null}
-      <span>{t('catalog.pageOf', { page: query.page, pages })}</span>
+      <span className="text-subtle tabular-nums">
+        {t('catalog.pageOf', { page: query.page, pages })}
+      </span>
       {query.page < pages ? (
         <Link
           to={listHref({ ...query, page: query.page + 1 })}
           className={linkClass}
         >
           {t('catalog.next')}
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            className="size-4 rtl:-scale-x-100"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="m9 6 6 6-6 6" />
+          </svg>
         </Link>
       ) : null}
     </nav>
