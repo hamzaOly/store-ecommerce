@@ -22,7 +22,7 @@ function Box({ query, className }: { query: ListQuery; className: string }) {
     navigate(listHref({ ...query, q: q === '' ? undefined : q, page: 1 }));
   };
   const control =
-    'absolute top-0 flex size-11 items-center justify-center rounded-md text-ink focus-visible:outline-2 focus-visible:outline-reef lg:size-12';
+    'absolute top-0 flex size-11 items-center justify-center rounded-full text-ink focus-visible:outline-2 focus-visible:outline-reef lg:size-12';
   return (
     <search className={className}>
       <form onSubmit={submit} className="relative">
@@ -37,7 +37,7 @@ function Box({ query, className }: { query: ListQuery; className: string }) {
           value={text}
           onChange={(e) => setText(e.target.value)}
           placeholder={t('catalog.searchLabel')}
-          className="h-11 w-full rounded-md bg-surface ps-11 pe-11 text-base text-ink placeholder:text-subtle focus:outline-2 focus:outline-reef lg:h-12 lg:ps-12 lg:pe-12 [&::-webkit-search-cancel-button]:appearance-none"
+          className="h-11 w-full rounded-full border border-field bg-muted ps-11 pe-11 text-base text-ink placeholder:text-subtle focus:outline-2 focus:outline-reef lg:h-12 lg:ps-12 lg:pe-12 [&::-webkit-search-cancel-button]:appearance-none"
         />
         <button
           type="submit"
