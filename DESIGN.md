@@ -199,8 +199,9 @@ States: hover darker (`reef-700`), pressed scale 0.98, focus 2px `reef` outline 
 - Mobile: list of rows (image 64px, name, unit price, stepper, line total, remove) inside one white panel with a 1 px `line` border and radius `lg`, then a sticky bottom bar with the total and the Checkout button (white bar, top shadow, safe-area padding).
 - Desktop: list panel on the start side, summary panel on the end side (white, 1 px `line` border, radius `lg`, 24 px padding), sticky (2026-12-22; was a `muted` panel).
 - Quantity stepper: pill shape, `field` border, − / number / +, each 44px target.
-- Summary shows subtotal and total only. The delivery fee line is not shown (release-one rule).
-- Empty cart: simple illustration-free message plus a Secondary button "Continue shopping".
+- Row (2026-12-22): photo box 64 px (80 px from `sm`, radius `lg`, `line` border) on the start side; name in `body` 600 with a `field` underline, options and unit price in `caption` `subtle`; under them the stepper, the line total at the inline end and Remove (`coral` text with a bin icon, `muted` on hover). The cart line carries no image yet, so the box stays the `muted` placeholder.
+- Summary shows subtotal and total only. The delivery fee line is not shown (release-one rule). On desktop the subtotal sits above a `line` rule in `price-lg`, then the Continue button.
+- Empty cart: one bordered panel (radius `lg`) with a small cart icon, the message and a Secondary button "Continue shopping". No illustration.
 
 ### 7.10 Forms (sign in, OTP, checkout, staff forms)
 

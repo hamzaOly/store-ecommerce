@@ -125,9 +125,25 @@ export function CartPage() {
       <PageHeading>{t('cart.title')}</PageHeading>
       <Notice message={message} />
       {cart.lines.length === 0 ? (
-        <div className="mt-4">
-          <p>{t('cart.empty')}</p>
-          <p className="mt-6">
+        <div className="mt-6 flex flex-col items-start gap-4 rounded-lg border border-line p-6 sm:flex-row sm:items-center sm:justify-between">
+          <p className="flex items-center gap-3">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              className="size-6 shrink-0 text-subtle"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M3 4h2l2.4 10.2a1 1 0 0 0 1 .8h8.9a1 1 0 0 0 1-.8L20 8H6" />
+              <circle cx="9" cy="19.5" r="1.5" />
+              <circle cx="17" cy="19.5" r="1.5" />
+            </svg>
+            {t('cart.empty')}
+          </p>
+          <p>
             <Link to="/" className={SECONDARY}>
               {t('cart.keepShopping')}
             </Link>
@@ -140,24 +156,24 @@ export function CartPage() {
               {cart.lines.map((line) => {
                 const name = locale === 'ar' ? line.nameAr : line.nameEn;
                 return (
-                  <li key={line.variantId} className="p-4">
-                    <div className="flex gap-3">
-                      <div
-                        aria-hidden="true"
-                        className="size-16 shrink-0 rounded-md bg-muted"
-                      />
-                      <div className="min-w-0 flex-1">
+                  <li key={line.variantId} className="flex gap-4 p-4">
+                    <div
+                      aria-hidden="true"
+                      className="size-16 shrink-0 rounded-lg border border-line bg-muted sm:size-20"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div>
                         <Link
                           to={`/p/${line.productSlug}`}
-                          className="text-title-sm font-semibold underline underline-offset-2"
+                          className="text-body font-semibold underline decoration-field underline-offset-4 hover:decoration-ink"
                         >
                           {name}
                         </Link>
-                        <p className="text-caption text-subtle">
+                        <p className="text-caption text-subtle empty:hidden">
                           {describe(line)}
                         </p>
                         {line.purchasable && line.unitPriceFils !== null ? (
-                          <p className="text-caption">
+                          <p className="mt-1 text-caption text-subtle">
                             {t('cart.unitPrice')}:{' '}
                             <Price
                               fils={line.unitPriceFils}
@@ -165,42 +181,56 @@ export function CartPage() {
                             />
                           </p>
                         ) : (
-                          <p className="text-caption text-subtle">
+                          <p className="mt-1 text-caption text-subtle">
                             {t('cart.notForSale')}
                           </p>
                         )}
                       </div>
-                    </div>
-                    <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-                      {line.purchasable && (
-                        <Stepper
-                          name={name}
-                          quantity={Math.min(line.quantity, MAX_QUANTITY)}
-                          busy={busy}
-                          onChange={(next) =>
-                            void change(() => cartApi.set(line.variantId, next))
-                          }
-                        />
-                      )}
-                      {line.lineTotalFils !== null && (
-                        <p className="ms-auto">
-                          <Price
-                            fils={line.lineTotalFils}
-                            className="text-price font-bold"
+                      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+                        {line.purchasable && (
+                          <Stepper
+                            name={name}
+                            quantity={Math.min(line.quantity, MAX_QUANTITY)}
+                            busy={busy}
+                            onChange={(next) =>
+                              void change(() =>
+                                cartApi.set(line.variantId, next),
+                              )
+                            }
                           />
-                        </p>
-                      )}
-                      <button
-                        type="button"
-                        disabled={busy}
-                        aria-label={t('cart.removeOf', { name })}
-                        onClick={() =>
-                          void change(() => cartApi.remove(line.variantId))
-                        }
-                        className="min-h-11 rounded-full px-3 text-sm font-semibold text-coral hover:underline focus-visible:outline-2 focus-visible:outline-reef disabled:cursor-not-allowed disabled:opacity-40"
-                      >
-                        {t('cart.remove')}
-                      </button>
+                        )}
+                        {line.lineTotalFils !== null && (
+                          <p className="ms-auto">
+                            <Price
+                              fils={line.lineTotalFils}
+                              className="text-price font-bold"
+                            />
+                          </p>
+                        )}
+                        <button
+                          type="button"
+                          disabled={busy}
+                          aria-label={t('cart.removeOf', { name })}
+                          onClick={() =>
+                            void change(() => cartApi.remove(line.variantId))
+                          }
+                          className="inline-flex min-h-11 items-center gap-1 rounded-full px-3 text-sm font-semibold text-coral hover:bg-muted focus-visible:outline-2 focus-visible:outline-reef disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          <svg
+                            aria-hidden="true"
+                            viewBox="0 0 24 24"
+                            className="size-4"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          >
+                            <path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-12M9 7V4h6v3" />
+                          </svg>
+                          {t('cart.remove')}
+                        </button>
+                      </div>
                     </div>
                   </li>
                 );
@@ -214,14 +244,14 @@ export function CartPage() {
             data-testid="summary"
             className="sticky bottom-0 z-10 -mx-4 mt-6 flex items-center justify-between gap-4 bg-surface px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-float sm:-mx-6 sm:px-6 lg:top-24 lg:bottom-auto lg:mx-0 lg:mt-0 lg:block lg:rounded-lg lg:border lg:border-line lg:bg-surface lg:p-6 lg:shadow-none"
           >
-            <dl className="flex items-baseline gap-2 lg:justify-between">
+            <dl className="flex items-baseline gap-2 lg:justify-between lg:border-b lg:border-line lg:pb-4">
               <dt className="text-caption text-subtle lg:text-body">
                 {t('cart.subtotal')}
               </dt>
               <dd>
                 <Price
                   fils={cart.subtotalFils}
-                  className="text-price font-bold"
+                  className="text-price font-bold lg:text-price-lg"
                 />
               </dd>
             </dl>
@@ -229,7 +259,7 @@ export function CartPage() {
               type="button"
               onClick={proceed}
               disabled={cart.itemCount === 0 || session.status === 'loading'}
-              className={`${PRIMARY} lg:mt-4 lg:w-full`}
+              className={`${PRIMARY} lg:mt-6 lg:w-full`}
             >
               {t('cart.continue')}
             </button>
