@@ -185,18 +185,29 @@ describe('adding to the cart', () => {
     const { calls } = world();
     renderAt('/p/arabic-coffee');
     const add = await screen.findByRole('button', { name: 'أضف إلى السلة' });
-    fireEvent.change(screen.getByRole('combobox', { name: 'الكمية' }), {
-      target: { value: '2' },
-    });
+    const more = screen.getByRole('button', { name: 'زيادة كمية قهوة عربية' });
+    const less = screen.getByRole('button', { name: 'تقليل كمية قهوة عربية' });
+    expect(
+      screen.getByRole('group', { name: 'كمية قهوة عربية' }),
+    ).toHaveTextContent('1');
+    expect(less).toBeDisabled();
+    fireEvent.click(more);
+    expect(less).toBeEnabled();
     fireEvent.click(add);
     expect(await screen.findByText('أُضيفت إلى السلة.')).toBeInTheDocument();
     expect(screen.getByTestId('notice')).toHaveClass('text-success');
     expect(screen.getByTestId('notice-icon')).toHaveTextContent('✓');
     expect(screen.getByRole('link', { name: 'السلة (2)' })).toBeInTheDocument();
     expect(screen.getByTestId('cart-count')).toHaveTextContent('2');
-    fireEvent.change(screen.getByRole('combobox', { name: 'الكمية' }), {
-      target: { value: '9' },
-    });
+    for (let i = 0; i < 7; i += 1) {
+      fireEvent.click(more);
+    }
+    expect(
+      screen.getByRole('group', { name: 'كمية قهوة عربية' }),
+    ).toHaveTextContent('9');
+    fireEvent.click(more);
+    expect(more).toBeDisabled();
+    fireEvent.click(less);
     fireEvent.click(screen.getByRole('button', { name: 'أضف إلى السلة' }));
     expect(
       await screen.findByRole('link', { name: 'السلة (10)' }),

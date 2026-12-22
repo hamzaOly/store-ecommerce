@@ -7320,3 +7320,14 @@ The disposable project was removed with `down -v`; no container, volume or netwo
 | Playwright with axe, fresh stack, API rebuilt | exit 0; 46 passed, 2 skipped (mobile-only tests in the desktop project) |
 | Screenshots, catalogue in both languages at 360 and 1280 px | buttons aligned across each row; no horizontal scroll |
 
+### Product page quantity stepper — 2026-12-22
+
+**Scope:** branch `feat/product-quantity-stepper` from `main` at `08e011e`, owner request. The cart page `Stepper` moved unchanged to `apps/storefront/src/Stepper.tsx` with `MAX_QUANTITY`; the product page uses it in place of the quantity select. It reuses the existing `cart.quantityOf`, `cart.increase` and `cart.decrease` texts with the product name. Same quantity state and the same add rule (line quantity plus the chosen quantity, capped at 10). No API change.
+
+| Check | Result |
+|---|---|
+| Storefront unit, lint, Prettier, build, budget | 204 passed (the product add test now drives the stepper: minus disabled at 1, plus disabled at 10, cap still 10); clean; first-page JS 74.8 KiB gzip |
+| Mutation: plus not disabled at 10 | 2 tests fail; restored |
+| Playwright with axe on a disposable stack (`browse to cart` now presses plus once) | exit 0; 46 passed, 2 skipped (mobile-only tests in the desktop project) |
+| Screenshots of the product page in both languages at 360 and 1280 px | stepper and Add to cart on one row |
+
