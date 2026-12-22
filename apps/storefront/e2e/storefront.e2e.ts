@@ -144,7 +144,7 @@ test('keyboard use in both directions', async ({ page }) => {
     page.getByRole('link', { name: 'Skip to content' }),
   ).toBeFocused();
   await page.keyboard.press('Tab');
-  await expect(page.getByRole('link', { name: 'Store' })).toBeFocused();
+  await expect(page.getByRole('link', { name: 'Orcase shop' })).toBeFocused();
 });
 
 test('checkout, not found and accessibility of other pages', async ({

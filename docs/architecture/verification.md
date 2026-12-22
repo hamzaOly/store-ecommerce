@@ -7281,6 +7281,15 @@ Each image gained one finding: `CVE-2026-148636` in perl (`perl-base` in the API
 
 **Checks after each commit (tools container, offline):** 10 test files and 201 tests passed; oxlint 0 warnings and 0 errors on 81 files; Prettier clean; build exit 0; first-page JS 73.5 KiB gzip at the end (limit 200 KiB). `build:staff` exit 0. `git diff origin/main...HEAD` touches no file in `apps/api`, `src/staff`, `api.ts`, `store.tsx`, `router.tsx` or `messages.ts`; outside classNames the code diff is the wordmark split, one chevron icon, imports and a wrapper `div` around the options fieldset (its handlers unchanged).
 
-**Store name not applied yet.** Setting `app.name` to "Orcase shop" in both locales failed `i18n.test.tsx` ("keeps each locale in its own script, except the language switch": 1 failed, 200 passed), because every Arabic message must contain Arabic script. Neither the test nor the Arabic copy was changed; the change is held back pending an owner decision (an Arabic form of the name, or a brand-name exception in that test).
+**Store name.** Setting `app.name` to "Orcase shop" in both locales first failed `i18n.test.tsx` ("keeps each locale in its own script": 1 failed, 200 passed), because every Arabic message must contain Arabic script. The owner chose a brand-name exception (2026-12-22): the Arabic loop of that test now skips `app.name` as it skips `nav.language`; the English loop is unchanged. The wordmark carries `lang="en"` and `dir="ltr"`. Mutation check: `app.skip` set to Latin text in the Arabic messages fails the test (exit 1, `{ key: 'app.skip', arabic: false }`); restored. After the change: 201 passed; lint, Prettier, build and budget clean. `e2e/storefront.e2e.ts` expected the old wordmark name `Store` in the keyboard test and now expects `Orcase shop`.
 
-**Not run:** Playwright e2e with axe (needs the local stack); no browser screenshot review at 360 px yet.
+**Browser tests (Playwright 1.65.1 with axe):** disposable compose project `orcase-e2e` with a fresh PostgreSQL and Redis (`store_dev` and the `store-local` stack not touched), API rebuilt, `db:deploy`, `db:seed-demo -- --synthetic` (30 products), `db:seed-e2e -- --synthetic` for customer, staff, Finance and Sales sessions passed through the environment and never printed, `DEV_RATE_LIMIT_SCALE=10`, and the `EVIDENCE_STORE_DIR` override outside the repository on the container tmpfs (as in Stage 9b).
+
+| Run | Result |
+|---|---|
+| First run, without the evidence override | 40 passed, 2 skipped, 4 failed: the keyboard test (expected `Store`) and the Finance/Sales order test (`503 evidence_unavailable`, the known missing local evidence store), each in both projects |
+| Fresh stack, expected name updated, evidence override | exit 0; 44 passed, 2 skipped (the mobile-only performance budget and 360 px font tests skip in the desktop project by design) |
+
+The disposable project was removed with `down -v`; no container, volume or network of it remains.
+
+**Not done:** no screenshot review by the owner yet.
