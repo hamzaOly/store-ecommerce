@@ -26,6 +26,7 @@ function page(total: number, pageNo = 1): ProductPage {
         priceFils: 1250,
         available: true,
         imageId: null,
+        singleVariantId: null,
       },
       {
         slug: 'green-tea',
@@ -34,6 +35,7 @@ function page(total: number, pageNo = 1): ProductPage {
         priceFils: 3000,
         available: false,
         imageId: null,
+        singleVariantId: 'gt1',
       },
     ],
     page: pageNo,
@@ -551,5 +553,90 @@ describe('product pictures', () => {
       'true',
     );
     expect(screen.getByTestId('gallery')).toHaveClass('bg-muted');
+  });
+});
+
+describe('card add to cart', () => {
+  const CARDAMOM = {
+    slug: 'cardamom',
+    nameAr: 'هيل',
+    nameEn: 'Cardamom',
+    priceFils: 700,
+    available: true,
+    imageId: null,
+    singleVariantId: 'v9',
+  };
+  const cartWith = (quantity: number) => ({
+    lines: [
+      {
+        variantId: 'v9',
+        productSlug: 'cardamom',
+        nameAr: 'هيل',
+        nameEn: 'Cardamom',
+        attributes: {},
+        quantity,
+        unitPriceFils: 700,
+        lineTotalFils: 700 * quantity,
+        purchasable: true,
+      },
+    ],
+    subtotalFils: 700 * quantity,
+    itemCount: quantity,
+  });
+  const shop = (put: () => { status?: number; body: unknown }) =>
+    mockApi((url, method) => {
+      if (url.pathname === '/api/catalog/categories') {
+        return { body: CATEGORIES };
+      }
+      if (url.pathname === '/api/catalog/products') {
+        const base = page(3);
+        return { body: { ...base, items: [...base.items, CARDAMOM] } };
+      }
+      if (url.pathname === '/api/cart' && method === 'GET') {
+        return { body: cartWith(2) };
+      }
+      if (url.pathname === '/api/cart/items/v9' && method === 'PUT') {
+        return put();
+      }
+      return undefined;
+    });
+
+  it('adds one more of a single-variant product from its card', async () => {
+    const calls = shop(() => ({ body: cartWith(3) }));
+    renderAt('/');
+    await screen.findByRole('link', { name: 'السلة (2)' });
+    const add = screen.getByRole('button', { name: 'أضف إلى السلة' });
+    expect(add).toHaveAccessibleDescription('هيل');
+    fireEvent.click(add);
+    expect(await screen.findByText('أُضيفت إلى السلة.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'السلة (3)' })).toBeInTheDocument();
+    expect(
+      calls.requests
+        .filter((r) => r.method === 'PUT')
+        .map((r) => [r.path, r.body]),
+    ).toEqual([['/api/cart/items/v9', { quantity: 3 }]]);
+  });
+
+  it('sends a product with several variants to its page and offers nothing when unavailable', async () => {
+    shop(() => ({ body: cartWith(3) }));
+    renderAt('/');
+    const options = await screen.findByRole('link', { name: 'الخيارات' });
+    expect(options).toHaveAttribute('href', '/p/arabic-coffee');
+    expect(options).toHaveAccessibleDescription('قهوة عربية');
+    expect(
+      screen.getAllByRole('button', { name: 'أضف إلى السلة' }),
+    ).toHaveLength(1);
+    expect(screen.getAllByRole('link', { name: 'الخيارات' })).toHaveLength(1);
+  });
+
+  it('shows the cart refusal next to the card', async () => {
+    shop(() => ({ status: 409, body: { error: 'cart_full' } }));
+    renderAt('/');
+    await screen.findByRole('link', { name: 'السلة (2)' });
+    fireEvent.click(screen.getByRole('button', { name: 'أضف إلى السلة' }));
+    expect(
+      await screen.findByText('وصلت السلة إلى الحد الأقصى من المنتجات.'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'السلة (2)' })).toBeInTheDocument();
   });
 });

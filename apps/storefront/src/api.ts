@@ -12,6 +12,7 @@ export type ProductCard = {
   priceFils: number;
   available: boolean;
   imageId: string | null;
+  singleVariantId: string | null;
 };
 
 export type ProductPage = {

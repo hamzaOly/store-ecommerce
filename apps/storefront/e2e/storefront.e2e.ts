@@ -59,12 +59,12 @@ test('catalog in Arabic and English with search and pages', async ({
     page.getByRole('heading', { level: 1, name: 'كل المنتجات' }),
   ).toBeVisible();
   await expect(page.getByText('30 منتج')).toBeVisible();
-  await expect(page.locator('main ul li a[href^="/p/"]')).toHaveCount(24);
+  await expect(page.locator('main ul > li')).toHaveCount(24);
   await noViolations(page);
   await noSideScroll(page);
   await page.getByRole('link', { name: 'التالي' }).click();
   await expect(page.getByText('صفحة 2 من 2')).toBeVisible();
-  await expect(page.locator('main ul li a[href^="/p/"]')).toHaveCount(6);
+  await expect(page.locator('main ul > li')).toHaveCount(6);
   await page.getByRole('searchbox', { name: 'ابحث عن منتج' }).fill('قهوه');
   await page.getByRole('button', { name: 'بحث', exact: true }).click();
   await expect(page.getByRole('link', { name: /قهوة عربية/ })).toBeVisible();
@@ -115,6 +115,17 @@ test('browse to cart with a secure cart cookie', async ({ page, context }) => {
   await expect(
     page.getByRole('heading', { level: 1, name: 'تسجيل الدخول' }),
   ).toBeVisible();
+  await noViolations(page);
+  await noSideScroll(page);
+});
+
+test('adds a product to the cart from its catalogue card', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByText('30 منتج')).toBeVisible();
+  const add = page.getByRole('button', { name: 'أضف إلى السلة' }).first();
+  await add.click();
+  await expect(page.getByText('أُضيفت إلى السلة.')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'السلة (1)' })).toBeVisible();
   await noViolations(page);
   await noSideScroll(page);
 });

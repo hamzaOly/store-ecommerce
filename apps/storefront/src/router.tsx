@@ -165,11 +165,13 @@ export function Link({
   children,
   className,
   'aria-current': ariaCurrent,
+  'aria-describedby': describedBy,
 }: {
   to: string;
   children: ReactNode;
   className?: string;
   'aria-current'?: 'page' | 'true';
+  'aria-describedby'?: string;
 }) {
   const { navigate } = useRouter();
   const onClick = (event: MouseEvent<HTMLAnchorElement>) => {
@@ -191,6 +193,7 @@ export function Link({
       onClick={onClick}
       className={className}
       aria-current={ariaCurrent}
+      aria-describedby={describedBy}
     >
       {children}
     </a>
