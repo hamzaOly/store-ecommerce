@@ -2,7 +2,7 @@ export const LOCALES = ['ar', 'en'] as const;
 export type Locale = (typeof LOCALES)[number];
 
 const ar = {
-  'app.name': 'المتجر',
+  'app.name': 'Orcase shop',
   'app.skip': 'انتقل إلى المحتوى',
   'nav.language': 'English',
   'home.notice': 'هذه نسخة تجريبية للتطوير. لا يمكن إتمام أي طلب أو دفع بعد.',
@@ -154,7 +154,7 @@ const ar = {
 export type MessageKey = keyof typeof ar;
 
 const en: Record<MessageKey, string> = {
-  'app.name': 'Store',
+  'app.name': 'Orcase shop',
   'app.skip': 'Skip to content',
   'nav.language': 'العربية',
   'home.notice':

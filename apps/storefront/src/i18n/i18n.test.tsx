@@ -20,9 +20,9 @@ describe('messages', () => {
     }
   });
 
-  it('keeps each locale in its own script, except the language switch', () => {
+  it('keeps each locale in its own script, except the language switch and the store name', () => {
     for (const [key, text] of Object.entries(MESSAGES.ar)) {
-      if (key !== 'nav.language') {
+      if (key !== 'nav.language' && key !== 'app.name') {
         expect({ key, arabic: ARABIC.test(text) }).toEqual({
           key,
           arabic: true,

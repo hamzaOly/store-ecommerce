@@ -134,13 +134,13 @@ export function CartPage() {
           </p>
         </div>
       ) : (
-        <div className="mt-4 lg:grid lg:grid-cols-[1fr_20rem] lg:items-start lg:gap-8">
+        <div className="mt-6 lg:grid lg:grid-cols-[1fr_22rem] lg:items-start lg:gap-8">
           <div>
-            <ul className="divide-y divide-line border-y border-line">
+            <ul className="divide-y divide-line rounded-lg border border-line">
               {cart.lines.map((line) => {
                 const name = locale === 'ar' ? line.nameAr : line.nameEn;
                 return (
-                  <li key={line.variantId} className="py-4">
+                  <li key={line.variantId} className="p-4">
                     <div className="flex gap-3">
                       <div
                         aria-hidden="true"
@@ -149,7 +149,7 @@ export function CartPage() {
                       <div className="min-w-0 flex-1">
                         <Link
                           to={`/p/${line.productSlug}`}
-                          className="text-title-sm font-semibold underline"
+                          className="text-title-sm font-semibold underline underline-offset-2"
                         >
                           {name}
                         </Link>
@@ -197,7 +197,7 @@ export function CartPage() {
                         onClick={() =>
                           void change(() => cartApi.remove(line.variantId))
                         }
-                        className="min-h-11 rounded-md px-2 text-sm text-coral hover:underline focus-visible:outline-2 focus-visible:outline-reef disabled:cursor-not-allowed disabled:opacity-40"
+                        className="min-h-11 rounded-full px-3 text-sm font-semibold text-coral hover:underline focus-visible:outline-2 focus-visible:outline-reef disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         {t('cart.remove')}
                       </button>
@@ -212,7 +212,7 @@ export function CartPage() {
           </div>
           <section
             data-testid="summary"
-            className="sticky bottom-0 z-10 -mx-4 mt-6 flex items-center justify-between gap-4 bg-surface px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-float sm:-mx-6 sm:px-6 lg:top-24 lg:bottom-auto lg:mx-0 lg:mt-0 lg:block lg:rounded-lg lg:bg-muted lg:p-4 lg:shadow-none"
+            className="sticky bottom-0 z-10 -mx-4 mt-6 flex items-center justify-between gap-4 bg-surface px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-float sm:-mx-6 sm:px-6 lg:top-24 lg:bottom-auto lg:mx-0 lg:mt-0 lg:block lg:rounded-lg lg:border lg:border-line lg:bg-surface lg:p-6 lg:shadow-none"
           >
             <dl className="flex items-baseline gap-2 lg:justify-between">
               <dt className="text-caption text-subtle lg:text-body">

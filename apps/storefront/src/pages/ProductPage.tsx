@@ -4,7 +4,7 @@ import { PageHeading } from '../Heading';
 import { useLocale } from '../i18n/locale';
 import { Notice } from '../Notice';
 import { Price } from '../Price';
-import { CHOICE, PRIMARY, SECONDARY } from '../ui';
+import { ALERT, CHOICE, PRIMARY, SECONDARY } from '../ui';
 import { Link, listHref } from '../router';
 import type { MessageKey } from '../i18n/messages';
 import { useStore } from '../store';
@@ -34,13 +34,9 @@ export function ProductPage({ slug }: { slug: string }) {
   }
   if (state.status === 'error') {
     return (
-      <div role="alert" className="rounded border border-line bg-muted p-4">
+      <div role="alert" className={ALERT}>
         <p>{t('product.loadError')}</p>
-        <button
-          type="button"
-          onClick={retry}
-          className="mt-2 min-h-11 rounded border border-line px-3"
-        >
+        <button type="button" onClick={retry} className={`mt-2 ${SECONDARY}`}>
           {t('catalog.retry')}
         </button>
       </div>
@@ -58,12 +54,12 @@ export function ProductPage({ slug }: { slug: string }) {
     locale === 'ar' ? product.category.nameAr : product.category.nameEn;
 
   return (
-    <article className="grid gap-6 md:grid-cols-2">
+    <article className="grid gap-8 md:grid-cols-2 lg:gap-12">
       <div>
         <div
           aria-hidden={main === undefined ? 'true' : undefined}
           data-testid="gallery"
-          className={`relative aspect-square overflow-hidden rounded-md ${main === undefined ? 'bg-muted' : 'bg-surface'}`}
+          className={`relative aspect-square overflow-hidden rounded-lg border border-line ${main === undefined ? 'bg-muted' : 'bg-surface'}`}
         >
           {main !== undefined && (
             <img
@@ -77,7 +73,7 @@ export function ProductPage({ slug }: { slug: string }) {
           )}
         </div>
         {product.images.length > 1 && (
-          <ul className="mt-2 flex flex-wrap gap-2">
+          <ul className="mt-3 flex flex-wrap gap-3">
             {product.images.map((image, index) => (
               <li key={image.id}>
                 <button
@@ -88,7 +84,7 @@ export function ProductPage({ slug }: { slug: string }) {
                   })}
                   aria-pressed={main?.id === image.id}
                   onClick={() => setPicture(index)}
-                  className="relative size-14 overflow-hidden rounded-sm border border-field bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-reef aria-pressed:border-reef"
+                  className="relative size-20 overflow-hidden rounded-md border border-field bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-reef aria-pressed:border-reef aria-pressed:ring-2 aria-pressed:ring-reef"
                 >
                   <img
                     src={imageUrl(product.slug, image.id)}
@@ -104,45 +100,59 @@ export function ProductPage({ slug }: { slug: string }) {
         )}
       </div>
       <div>
-        <nav aria-label={t('product.back')} className="mb-3 text-sm">
+        <nav aria-label={t('product.back')} className="mb-2 text-sm">
           <Link
             to={listHref({
               category: product.category.slug,
               sort: 'newest',
               page: 1,
             })}
-            className="underline"
+            className="inline-flex min-h-11 items-center gap-1 rounded-md font-semibold text-reef hover:underline"
           >
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              className="size-4 rtl:-scale-x-100"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="m15 6-6 6 6 6" />
+            </svg>
             {categoryName}
           </Link>
         </nav>
         <PageHeading key={slug}>{name}</PageHeading>
-        <p className="mt-3 text-subtle">
+        <p className="mt-4 max-w-prose text-subtle">
           {locale === 'ar' ? product.descriptionAr : product.descriptionEn}
         </p>
         {product.variants.length > 1 && (
-          <fieldset className="mt-6">
-            <legend className="mb-2 font-semibold">
-              {t('product.options')}
-            </legend>
-            <div className="flex flex-wrap gap-2">
-              {product.variants.map((v) => (
-                <label key={v.id} className={CHOICE}>
-                  <input
-                    type="radio"
-                    name="variant"
-                    value={v.id}
-                    checked={selected?.id === v.id}
-                    onChange={() => setChosen(v.id)}
-                  />
-                  {label(v)}
-                </label>
-              ))}
-            </div>
-          </fieldset>
+          <div className="mt-6 border-t border-line pt-6">
+            <fieldset>
+              <legend className="mb-2 font-semibold">
+                {t('product.options')}
+              </legend>
+              <div className="flex flex-wrap gap-2">
+                {product.variants.map((v) => (
+                  <label key={v.id} className={CHOICE}>
+                    <input
+                      type="radio"
+                      name="variant"
+                      value={v.id}
+                      checked={selected?.id === v.id}
+                      onChange={() => setChosen(v.id)}
+                    />
+                    {label(v)}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          </div>
         )}
         {selected !== undefined && (
-          <dl className="mt-6">
+          <dl className="mt-6 border-t border-line pt-6">
             <dt className="text-sm text-subtle">{t('product.price')}</dt>
             <dd aria-live="polite">
               <Price
@@ -162,7 +172,7 @@ export function ProductPage({ slug }: { slug: string }) {
         )}
         {selected?.available === true && (
           <form
-            className="mt-6 flex flex-wrap items-end gap-3"
+            className="mt-6 flex flex-wrap items-end gap-3 border-t border-line pt-6"
             onSubmit={(event) => {
               event.preventDefault();
               const inCart =
@@ -186,7 +196,7 @@ export function ProductPage({ slug }: { slug: string }) {
               <select
                 value={quantity}
                 onChange={(e) => setQuantity(Number(e.target.value))}
-                className="h-12 rounded-sm border border-field bg-surface px-2 text-base"
+                className="h-12 rounded-full border border-field bg-surface px-4 text-base"
               >
                 {Array.from({ length: 10 }, (_, i) => i + 1).map((q) => (
                   <option key={q} value={q}>
@@ -199,7 +209,7 @@ export function ProductPage({ slug }: { slug: string }) {
               type="submit"
               disabled={busy}
               aria-busy={busy}
-              className={`${PRIMARY} min-w-40`}
+              className={`${PRIMARY} min-w-40 flex-1`}
             >
               {busy && (
                 <svg

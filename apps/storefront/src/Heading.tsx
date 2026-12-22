@@ -14,7 +14,7 @@ export function PageHeading({ children }: { children: ReactNode }) {
     <h1
       ref={ref}
       tabIndex={-1}
-      className="text-xl/7 font-bold focus:outline-none md:text-h1"
+      className="text-xl/7 font-bold focus:outline-none md:text-display"
     >
       {children}
     </h1>

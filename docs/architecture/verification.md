@@ -7266,3 +7266,30 @@ Each image gained one finding: `CVE-2026-148636` in perl (`perl-base` in the API
 | Mutation: `staff` added to the storefront allowlist | 9 FAIL; the file restored |
 
 **Limit:** `csp-check.mjs` was not rerun in a browser for this change; every `/api/` path the two sites call falls inside the allowlists above, and `edge.test.sh` covers those prefixes. Certificates are internal and the test uses a stub API.
+
+### Storefront restyle "Orcase shop" — 2026-12-22
+
+**Scope:** `main` at `16c9e3e`, branch `style/orcase-storefront`: `DESIGN.md` and the storefront presentation in `apps/storefront/src` (no API, data, routing, state, validation or staff change). Adopted by Claude on the owner's instruction, pending owner review.
+
+**Owner instruction:** restyle the storefront, presentation layer only, following `DESIGN.md`; `DESIGN.md` may change so the style works; the store name is "Orcase shop" with "shop" small.
+
+**Decisions adopted by Claude, pending owner review:** see `DESIGN.md` section 14. The name is shown in Latin letters in both languages with `lang="en"`; whether the Arabic interface needs an Arabic form is open.
+
+**Baseline before any change (tools container, offline):** 10 test files and 201 tests passed; oxlint 0 warnings and 0 errors on 81 files; Prettier clean; build exit 0; first-page JS 73.3 KiB gzip (limit 200 KiB).
+
+**Commits:** design direction (`c2bf0a6`), header, wordmark and search (`8bfb4fc`), buttons, alert panel and control borders (`0ca8a4b`), product cards and titles (`968a373`), product page (`cb5e882`), cart panels (`1a87f35`).
+
+**Checks after each commit (tools container, offline):** 10 test files and 201 tests passed; oxlint 0 warnings and 0 errors on 81 files; Prettier clean; build exit 0; first-page JS 73.5 KiB gzip at the end (limit 200 KiB). `build:staff` exit 0. `git diff origin/main...HEAD` touches no file in `apps/api`, `src/staff`, `api.ts`, `store.tsx`, `router.tsx` or `messages.ts`; outside classNames the code diff is the wordmark split, one chevron icon, imports and a wrapper `div` around the options fieldset (its handlers unchanged).
+
+**Store name.** Setting `app.name` to "Orcase shop" in both locales first failed `i18n.test.tsx` ("keeps each locale in its own script": 1 failed, 200 passed), because every Arabic message must contain Arabic script. The owner chose a brand-name exception (2026-12-22): the Arabic loop of that test now skips `app.name` as it skips `nav.language`; the English loop is unchanged. The wordmark carries `lang="en"` and `dir="ltr"`. Mutation check: `app.skip` set to Latin text in the Arabic messages fails the test (exit 1, `{ key: 'app.skip', arabic: false }`); restored. After the change: 201 passed; lint, Prettier, build and budget clean. `e2e/storefront.e2e.ts` expected the old wordmark name `Store` in the keyboard test and now expects `Orcase shop`.
+
+**Browser tests (Playwright 1.65.1 with axe):** disposable compose project `orcase-e2e` with a fresh PostgreSQL and Redis (`store_dev` and the `store-local` stack not touched), API rebuilt, `db:deploy`, `db:seed-demo -- --synthetic` (30 products), `db:seed-e2e -- --synthetic` for customer, staff, Finance and Sales sessions passed through the environment and never printed, `DEV_RATE_LIMIT_SCALE=10`, and the `EVIDENCE_STORE_DIR` override outside the repository on the container tmpfs (as in Stage 9b).
+
+| Run | Result |
+|---|---|
+| First run, without the evidence override | 40 passed, 2 skipped, 4 failed: the keyboard test (expected `Store`) and the Finance/Sales order test (`503 evidence_unavailable`, the known missing local evidence store), each in both projects |
+| Fresh stack, expected name updated, evidence override | exit 0; 44 passed, 2 skipped (the mobile-only performance budget and 360 px font tests skip in the desktop project by design) |
+
+The disposable project was removed with `down -v`; no container, volume or network of it remains.
+
+**Not done:** no screenshot review by the owner yet.

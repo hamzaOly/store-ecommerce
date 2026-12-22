@@ -12,7 +12,24 @@ import { Link, useRouter } from './router';
 import { useStore } from './store';
 
 const ghost =
-  'flex min-h-11 items-center rounded-md px-3 hover:bg-ink/10 focus-visible:outline-2 focus-visible:outline-reef';
+  'flex min-h-11 items-center rounded-full px-3 font-semibold transition-colors duration-150 hover:bg-muted focus-visible:outline-2 focus-visible:outline-reef';
+
+function Wordmark({ name }: { name: string }) {
+  const [brand, ...rest] = name.split(' ');
+  return (
+    <span lang="en" dir="ltr">
+      <span className="text-h1 font-bold">{brand}</span>
+      {rest.length > 0 && (
+        <>
+          {' '}
+          <span className="text-title-sm font-semibold text-reef">
+            {rest.join(' ')}
+          </span>
+        </>
+      )}
+    </span>
+  );
+}
 
 export function App() {
   const { locale, setLocale, t } = useLocale();
@@ -27,14 +44,13 @@ export function App() {
       >
         {t('app.skip')}
       </a>
-      <header className="sticky top-0 z-10 bg-lagoon text-ink">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-2 gap-y-2 px-4 py-2 sm:px-6 lg:px-8 lg:flex-nowrap lg:gap-x-4">
+      <header className="sticky top-0 z-10 border-b border-line bg-surface text-ink">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-2 gap-y-2 px-4 py-3 sm:px-6 lg:px-8 lg:flex-nowrap lg:gap-x-8">
           <Link
             to="/"
-            className="flex min-h-11 items-center gap-2 rounded-md text-xl font-bold focus-visible:outline-2 focus-visible:outline-reef"
+            className="flex min-h-11 items-center rounded-md focus-visible:outline-2 focus-visible:outline-reef"
           >
-            <span aria-hidden="true" className="size-2.5 rounded-full bg-ink" />
-            {t('app.name')}
+            <Wordmark name={t('app.name')} />
           </Link>
           <SearchBox className="order-last w-full lg:order-none lg:flex-1" />
           <nav
