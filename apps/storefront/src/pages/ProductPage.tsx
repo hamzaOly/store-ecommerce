@@ -62,6 +62,21 @@ export function ProductPage({ slug }: { slug: string }) {
           data-testid="gallery"
           className={`relative aspect-square overflow-hidden rounded-lg border border-line ${main === undefined ? 'bg-muted' : 'bg-surface'}`}
         >
+          {main === undefined && (
+            <svg
+              viewBox="0 0 24 24"
+              className="absolute inset-0 m-auto size-16 text-line"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <rect x="3" y="4" width="18" height="16" rx="2" />
+              <circle cx="9" cy="10" r="2" />
+              <path d="m21 16-5-5-9 9" />
+            </svg>
+          )}
           {main !== undefined && (
             <img
               key={main.id}
@@ -74,9 +89,9 @@ export function ProductPage({ slug }: { slug: string }) {
           )}
         </div>
         {product.images.length > 1 && (
-          <ul className="mt-3 flex flex-wrap gap-3">
+          <ul className="-mx-4 mt-3 flex gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0 [&::-webkit-scrollbar]:hidden">
             {product.images.map((image, index) => (
-              <li key={image.id}>
+              <li key={image.id} className="shrink-0">
                 <button
                   type="button"
                   aria-label={t('product.imageOf', {
@@ -85,7 +100,7 @@ export function ProductPage({ slug }: { slug: string }) {
                   })}
                   aria-pressed={main?.id === image.id}
                   onClick={() => setPicture(index)}
-                  className="relative size-20 overflow-hidden rounded-md border border-field bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink aria-pressed:border-gold-700 aria-pressed:ring-2 aria-pressed:ring-gold-700"
+                  className="relative size-16 overflow-hidden rounded-md border border-field bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink aria-pressed:border-gold-700 aria-pressed:ring-2 aria-pressed:ring-gold-700 sm:size-20"
                 >
                   <img
                     src={imageUrl(product.slug, image.id)}
@@ -126,7 +141,7 @@ export function ProductPage({ slug }: { slug: string }) {
           </Link>
         </nav>
         <PageHeading key={slug}>{name}</PageHeading>
-        <p className="mt-4 max-w-prose text-subtle empty:hidden">
+        <p className="mt-4 max-w-prose leading-7 text-subtle empty:hidden">
           {locale === 'ar' ? product.descriptionAr : product.descriptionEn}
         </p>
         {product.variants.length > 1 && (
@@ -152,89 +167,93 @@ export function ProductPage({ slug }: { slug: string }) {
             </fieldset>
           </div>
         )}
-        {selected !== undefined && (
-          <dl className="mt-6 border-t border-line pt-6">
-            <dt className="text-caption text-subtle">{t('product.price')}</dt>
-            <dd aria-live="polite">
-              <Price
-                fils={selected.priceFils}
-                className="text-price-lg font-bold"
-              />
-            </dd>
-            <dd
-              data-testid="stock"
-              className={`mt-1 inline-flex items-center gap-2 text-caption font-semibold ${selected.available ? 'text-success' : 'text-subtle'}`}
-            >
-              <span
-                aria-hidden="true"
-                className="size-2 rounded-full bg-current"
-              />
-              {selected.available
-                ? t('catalog.available')
-                : t('catalog.unavailable')}
-            </dd>
-          </dl>
-        )}
-        {selected?.available === true && (
-          <form
-            className="mt-6 flex flex-wrap items-end gap-3"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const inCart =
-                cart?.lines.find((l) => l.variantId === selected.id)
-                  ?.quantity ?? 0;
-              setBusy(true);
-              cartApi
-                .set(selected.id, Math.min(MAX_QUANTITY, inCart + quantity))
-                .then(
-                  (next) => {
-                    setCart(next);
-                    setNotice('cart.added');
-                  },
-                  (error: unknown) => setNotice(cartError(error)),
-                )
-                .finally(() => setBusy(false));
-            }}
-          >
-            <div>
-              <span
-                aria-hidden="true"
-                className="mb-1 block text-caption font-semibold text-subtle"
+        <div className="mt-6 rounded-lg border border-line bg-surface p-4 pb-2 sm:p-6 sm:pb-4">
+          {selected !== undefined && (
+            <dl className="grid grid-cols-[1fr_auto] items-end gap-x-3">
+              <dt className="col-start-1 text-caption text-subtle">
+                {t('product.price')}
+              </dt>
+              <dd aria-live="polite" className="col-start-1">
+                <Price
+                  fils={selected.priceFils}
+                  className="text-price-lg font-bold"
+                />
+              </dd>
+              <dd
+                data-testid="stock"
+                className={`col-start-2 row-start-2 mb-1.5 inline-flex items-center gap-2 rounded-full bg-muted px-3 py-1 text-caption font-semibold ${selected.available ? 'text-success' : 'text-subtle'}`}
               >
-                {t('cart.quantity')}
-              </span>
-              <Stepper
-                name={name}
-                quantity={quantity}
-                busy={busy}
-                onChange={setQuantity}
-              />
-            </div>
-            <button
-              type="submit"
-              disabled={busy}
-              aria-busy={busy}
-              className={`${PRIMARY} min-w-40 flex-1`}
-            >
-              {busy && (
-                <svg
+                <span
                   aria-hidden="true"
-                  viewBox="0 0 24 24"
-                  className="size-5 animate-spin motion-reduce:animate-none"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="3"
-                  strokeLinecap="round"
+                  className="size-2 rounded-full bg-current"
+                />
+                {selected.available
+                  ? t('catalog.available')
+                  : t('catalog.unavailable')}
+              </dd>
+            </dl>
+          )}
+          {selected?.available === true && (
+            <form
+              className="mt-5 flex flex-wrap items-end gap-3 border-t border-line pt-5"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const inCart =
+                  cart?.lines.find((l) => l.variantId === selected.id)
+                    ?.quantity ?? 0;
+                setBusy(true);
+                cartApi
+                  .set(selected.id, Math.min(MAX_QUANTITY, inCart + quantity))
+                  .then(
+                    (next) => {
+                      setCart(next);
+                      setNotice('cart.added');
+                    },
+                    (error: unknown) => setNotice(cartError(error)),
+                  )
+                  .finally(() => setBusy(false));
+              }}
+            >
+              <div>
+                <span
+                  aria-hidden="true"
+                  className="mb-1 block text-caption font-semibold text-subtle"
                 >
-                  <path d="M12 3a9 9 0 1 0 9 9" />
-                </svg>
-              )}
-              {t('product.add')}
-            </button>
-          </form>
-        )}
-        <Notice message={notice} />
-        <p className="mt-4 border-t border-line pt-2">
+                  {t('cart.quantity')}
+                </span>
+                <Stepper
+                  name={name}
+                  quantity={quantity}
+                  busy={busy}
+                  onChange={setQuantity}
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={busy}
+                aria-busy={busy}
+                className={`${PRIMARY} min-w-40 flex-1`}
+              >
+                {busy && (
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 24 24"
+                    className="size-5 animate-spin motion-reduce:animate-none"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="3"
+                    strokeLinecap="round"
+                  >
+                    <path d="M12 3a9 9 0 1 0 9 9" />
+                  </svg>
+                )}
+                {t('product.add')}
+              </button>
+            </form>
+          )}
+          <Notice message={notice} />
+        </div>
+        <p className="mt-6">
           <Link
             to="/"
             className="inline-flex min-h-11 items-center gap-1 rounded-md text-sm font-semibold text-gold-700 hover:underline"

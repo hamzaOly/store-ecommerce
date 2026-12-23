@@ -262,13 +262,14 @@ States: hover (`gold-700` in the storefront, `reef-700` in staff), pressed scale
 ### 7.12 Product page (2026-12-22)
 
 - Two columns from `md`: gallery on the start side, details on the end side, 32 px apart (48 px from `lg`).
-- Main photo: square, radius `lg`, 1 px `line` border. Thumbnails 80 px, radius `md`, 1 px `field` border, 2 px `gold-700` ring when selected.
+- Main photo: square, radius `lg`, 1 px `line` border. Without a photo the `muted` box shows a 64 px picture outline in `line`, hidden from assistive technology. Thumbnails 64 px on mobile in one row that scrolls sideways edge to edge, 80 px and wrapping from `sm`; radius `md`, 1 px `field` border, 2 px `gold-700` ring when selected.
 - Above the title: a back link to the category, `gold-700` 600 text with a direction chevron that flips in RTL.
-- Title as section 4, then description in `subtle` (no gap when it is empty), then options, then one purchase block (price, stock line, quantity and Add to cart), each block separated by a 1 px `line` rule with 24 px space.
-- Stock line: `caption` 600 with an 8 px dot in the same colour; the word always stays.
+- Title as section 4, then description in `subtle` with 28 px lines (no gap when it is empty), then options under a 1 px `line` rule with 24 px space.
+- Purchase panel (2026-12-23): one white panel, 1 px `line` border, radius `lg`, 16 px padding (24 px from `sm`, less at the bottom because the notice line is reserved). Price label and price on the start side, the stock pill at the inline end on the price line; then a `line` rule, the quantity and Add to cart, and the cart notice.
+- Stock pill: `muted` fill, radius `full`, `caption` 600 with an 8 px dot in the same colour as the word; the word always stays.
 - Quantity (2026-12-22): the cart stepper of 7.7 (`Stepper.tsx`, shared), starting at 1, from 1 to 10; visible label in `caption` 600 `subtle`, hidden from assistive technology because the group already reads "Quantity of <name>".
 - The Add to cart button grows to fill the row next to the quantity control.
-- "Back to products" is a quiet `reef` text link with a chevron under a `line` rule, not a button.
+- "Back to products" is a quiet `gold-700` text link with a chevron, 24 px under the purchase panel, not a button.
 
 ## 8. RTL and bilingual rules
 
