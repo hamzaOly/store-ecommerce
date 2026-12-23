@@ -7465,3 +7465,15 @@ The disposable project was removed with `down -v`; no container, volume or netwo
 | Playwright with axe, fresh stack, API rebuilt | exit 0, 46 passed, 2 skipped |
 
 **Note:** the stack's `storefront` service runs `vite preview`, so it serves the last `dist` build; a browser check of a source change needs a build first. The first mutation run skipped the build and gave a false pass.
+
+### Catalogue placeholder, row gap and pagination — 2026-12-23
+
+**Scope:** branch `style/catalog-page` from `main` at `a5d1a5a`, owner request. Storefront render and classes only in `CatalogPage.tsx`; no data, query, routing, text or API change. Design rules in `DESIGN.md` 7.6.
+
+**Change:** a card without a photo shows the picture outline used on the product page and in the cart; the grid row gap is 8 px (12 px from `lg`) instead of 16 px (24 px), because each card already ends in the reserved notice line; pagination is centred.
+
+| Check | Result |
+|---|---|
+| Storefront unit, lint, Prettier, build, budget | 206 passed; 0 warnings and 0 errors; clean; first-page JS 75.9 KiB gzip |
+| Playwright with axe, fresh stack, API rebuilt | exit 0, 46 passed, 2 skipped |
+| Screenshots, catalogue in both languages at 360 and 1280 px, after a build | outline in every card without a photo; rows closer; pagination centred, chevron mirrored in Arabic |
