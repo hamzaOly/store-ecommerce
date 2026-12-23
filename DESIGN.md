@@ -254,10 +254,11 @@ States: hover (`gold-700` in the storefront, `reef-700` in staff), pressed scale
 ### 7.13 Checkout (2026-12-22)
 
 - `max-w-2xl`. Each step is a bordered panel (radius `lg`, 16 px padding, 24 px from `sm`) with its title in `h2` 700: delivery method, then the address for delivery.
-- Pickup and Delivery are two equal pill choices filling the row; selected: `gold-700` border, `gold-50` fill, `ink` 600 text. Radio dots in every choice use `accent-color: gold-700`, never the browser blue.
+- Pickup and Delivery are two equal pill choices, stacked full width on mobile with the radio and text at the start (the Arabic "office pickup" broke onto two lines inside a half-width pill), side by side and centred from `sm` (2026-12-23); selected: `gold-700` border, `gold-50` fill, `ink` 600 text. Radio dots in every choice use `accent-color: gold-700`, never the browser blue.
+- Address (2026-12-23): two columns on every width, 12 px apart on mobile and 16 px from `sm`; Area and Delivery notes span both, the other six fields pair up in their order (Block and Street, Avenue and House, Floor and Apartment), so no field is left alone on a row.
 - Delivery fee notice: its own region, `gold-50` panel with a `gold` border and a 4 px `gold` edge at the inline start, `ink` text. Its wording is legal copy and does not change with the design; it must stay at least this visible.
 - Review and Confirm are Primary buttons, full width on mobile, at least 240 px from `sm`.
-- Order summary in a panel: lines divided by `line`, then the subtotal in `price-lg` under a 1 px `ink` rule, then the message preview in a bordered `muted` box.
+- Order summary in a panel: lines divided by `line`, the quantity after the name in `subtle` (2026-12-23), then the subtotal in `price-lg` under a 1 px `ink` rule, then the message preview in a bordered `muted` box.
 
 ### 7.12 Product page (2026-12-22)
 

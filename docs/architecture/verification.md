@@ -7394,3 +7394,15 @@ The disposable project was removed with `down -v`; no container, volume or netwo
 | Storefront unit, lint, Prettier, build, budget | 206 passed; 0 warnings and 0 errors; clean; first-page JS 75.5 KiB gzip |
 | Playwright with axe, fresh stack, API rebuilt | exit 0, 46 passed, 2 skipped |
 | Screenshots, cart in both languages at 360 and 1280 px | first try: Remove still wrapped to its own line in English at 360 px; fixed by spanning the row on mobile; now one row in both languages |
+
+### Checkout layout — 2026-12-23
+
+**Scope:** branch `style/checkout-page` from `main` at `3dd63e4`, owner request. Storefront render and classes only in `CheckoutPage.tsx`; no data, state, validation, text, message or API change. The delivery fee notice (legal copy) is unchanged. Design rules in `DESIGN.md` 7.13.
+
+**Change:** Pickup and Delivery stack full width on mobile (the Arabic "office pickup" broke onto two lines inside a half-width pill); the address uses two columns on every width with Area and notes spanning both, so mobile has five rows instead of eight and desktop no longer leaves Apartment alone on a row; the summary shows the quantity in `subtle`.
+
+| Check | Result |
+|---|---|
+| Storefront unit, lint, Prettier, build, budget | 206 passed; 0 warnings and 0 errors; clean; first-page JS 75.5 KiB gzip |
+| Playwright with axe, fresh stack, API rebuilt | exit 0, 46 passed, 2 skipped |
+| Screenshots, checkout delivery and review in both languages at 360 and 1280 px | choices on one line each; address in pairs; no sideways scroll |
