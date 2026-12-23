@@ -21,7 +21,7 @@ import { useLoad } from '../useLoad';
 import { cartError } from './CartPage';
 
 const GRID =
-  'grid grid-cols-2 gap-x-2 gap-y-4 sm:grid-cols-3 sm:gap-x-3 lg:grid-cols-4 lg:gap-x-4 lg:gap-y-6';
+  'grid grid-cols-2 gap-x-2 gap-y-2 sm:grid-cols-3 sm:gap-x-3 lg:grid-cols-4 lg:gap-x-4 lg:gap-y-3';
 
 export function CatalogPage({ query }: { query: ListQuery }) {
   const { locale, t } = useLocale();
@@ -150,6 +150,21 @@ export function CatalogPage({ query }: { query: ListQuery }) {
                       data-testid="image"
                       className={`relative mb-3 aspect-square overflow-hidden rounded-lg border border-line transition-colors duration-150 group-hover:border-gold ${item.imageId === null ? 'bg-muted' : 'bg-surface'} ${item.available ? '' : 'opacity-50'}`}
                     >
+                      {item.imageId === null && (
+                        <svg
+                          viewBox="0 0 24 24"
+                          className="absolute inset-0 m-auto size-10 text-line lg:size-12"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.5"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <rect x="3" y="4" width="18" height="16" rx="2" />
+                          <circle cx="9" cy="10" r="2" />
+                          <path d="m21 16-5-5-9 9" />
+                        </svg>
+                      )}
                       {item.imageId !== null && (
                         <img
                           src={imageUrl(item.slug, item.imageId)}
@@ -285,7 +300,7 @@ function Pagination({
   return (
     <nav
       aria-label={t('catalog.pages')}
-      className="mt-10 flex flex-wrap items-center gap-3 border-t border-line pt-6 text-sm"
+      className="mt-10 flex flex-wrap items-center justify-center gap-3 border-t border-line pt-6 text-sm"
     >
       {query.page > 1 ? (
         <Link

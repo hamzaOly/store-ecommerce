@@ -179,7 +179,7 @@ Rules:
 ### 7.6 Product card
 
 - No card border and no card padding (2026-12-22); the photo carries the shape. Whole card is one link to the product page (one focusable element plus the add button).
-- Image area: square, radius `lg`, 1 px `line` border that turns `reef` on hover, `surface` background, no shadow, image `object-fit: contain` (section 9.1). Placeholder when no image: `muted` box with the category icon.
+- Image area: square, radius `lg`, 1 px `line` border that turns `reef` on hover, `surface` background, no shadow, image `object-fit: contain` (section 9.1). Placeholder when no image: `muted` box with a picture outline in `line` (40 px, 48 px from `lg`), the same outline as the product page and cart (2026-12-23; categories have no icons).
 - Name 12 px under the photo, `title-sm` 600 on mobile and `body` 600 from `sm` (2026-12-22).
 - "From" in `caption` `subtle` and the price on one line, wrapping when narrow, directly under the name (4 px). The card is a column: the name takes its real height (no reserved second line), and the price row is pushed to the bottom with `mt-auto`, so prices still line up across a row when names differ in length (2026-12-22).
 - Hover: the photo border turns `reef` and the photo scales to 103% over 150 ms; no scaling with `prefers-reduced-motion`.
@@ -193,8 +193,8 @@ Rules:
 - Catalogue head (2026-12-22): the page title with the product count under it, the sort control at the inline end (pill select with its own chevron, label in `caption` 600 `subtle`), then a `line` rule.
 - Loading: eight `muted` placeholder cards (pulse only without reduced motion), hidden from assistive technology; the live "Loading" text stays.
 - No results: one bordered panel (radius `lg`) with a search icon and the message.
-- Pagination: Secondary buttons with direction chevrons that flip in RTL, the "Page n of m" text in `subtle`, above it a `line` rule.
-- Grid: 2 columns mobile, 3 at `sm`, 4 at `lg` (2026-12-22; was up to 6 at `xl`). Larger photos suit a catalogue of 10 to 30 products. Row gap 24 px (32 px from `lg`), column gap as section 6.
+- Pagination: Secondary buttons with direction chevrons that flip in RTL, the "Page n of m" text in `subtle`, above it a `line` rule; centred (2026-12-23).
+- Grid: 2 columns mobile, 3 at `sm`, 4 at `lg` (2026-12-22; was up to 6 at `xl`). Larger photos suit a catalogue of 10 to 30 products. Row gap 8 px (12 px from `lg`; 2026-12-23, was 16 and 24 px), column gap as section 6. Each card already ends in the reserved 32 px notice line, so the visible space between rows is about 40 px (44 px from `lg`).
 
 ### 7.7 Buttons
 
