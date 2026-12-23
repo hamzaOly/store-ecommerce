@@ -193,11 +193,11 @@ export function CheckoutPage() {
             <legend className="mb-3 font-serif text-h2 font-bold">
               {t('checkout.method')}
             </legend>
-            <div className="flex flex-wrap gap-3">
+            <div className="grid gap-3 sm:grid-cols-2">
               {(['PICKUP', 'DELIVERY'] as const).map((m) => (
                 <label
                   key={m}
-                  className={`${CHOICE} min-h-12 flex-1 justify-center`}
+                  className={`${CHOICE} min-h-12 sm:justify-center`}
                 >
                   <input
                     type="radio"
@@ -225,7 +225,7 @@ export function CheckoutPage() {
         {method === 'DELIVERY' && (
           <>
             <div className={PANEL}>
-              <fieldset className="grid gap-4 sm:grid-cols-2">
+              <fieldset className="grid grid-cols-2 gap-x-3 gap-y-4 sm:gap-x-4">
                 <legend className="mb-3 font-serif text-h2 font-bold">
                   {t('checkout.address')}
                 </legend>
@@ -235,7 +235,11 @@ export function CheckoutPage() {
                   return (
                     <div
                       key={field.name}
-                      className={field.name === 'notes' ? 'sm:col-span-2' : ''}
+                      className={
+                        field.name === 'notes' || field.name === 'area'
+                          ? 'col-span-2'
+                          : 'min-w-0'
+                      }
                     >
                       <label htmlFor={id} className={LABEL}>
                         {t(`checkout.field.${field.name}` as MessageKey)}
@@ -299,8 +303,10 @@ export function CheckoutPage() {
                 className="flex justify-between gap-4 py-3"
               >
                 <span>
-                  {locale === 'ar' ? line.nameAr : line.nameEn} ×{' '}
-                  {line.quantity}
+                  {locale === 'ar' ? line.nameAr : line.nameEn}{' '}
+                  <span className="text-subtle">
+                    × <bdi>{line.quantity}</bdi>
+                  </span>
                 </span>
                 <Price
                   fils={line.lineTotalFils ?? 0}
