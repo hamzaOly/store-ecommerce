@@ -235,7 +235,8 @@ States: hover (`gold-700` in the storefront, `reef-700` in staff), pressed scale
 
 ### 7.16 Page not found (2026-12-22)
 
-- `max-w-md`, title as section 4, message in `subtle`, and the home link as a Secondary button.
+- Centred in `max-w-md` (2026-12-23): a decorative 64 px `gold-50` circle with a `gold-700` compass, the title as section 4, the message in `subtle`, and the home link as a Primary button, the only action on the page. No "404" numeral: it would be new copy.
+- `PRIMARY` puts its hover and press states behind `enabled:`, which a link never matches; a link styled as Primary adds `hover:bg-gold-700` and `active:scale-[0.98]` itself. The WhatsApp link on the order page (7.15) still lacks them.
 
 ### 7.15 Order confirmation (2026-12-22)
 

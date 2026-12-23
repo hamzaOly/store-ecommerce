@@ -7434,3 +7434,17 @@ The disposable project was removed with `down -v`; no container, volume or netwo
 | Screenshots, sign in in both languages at 360 and 1280 px | number field 198 px at 1280 px; hint on one line; no sideways scroll |
 
 **Limits:** the screenshot run shows only sign in; the verification step with its shield icon was not captured.
+
+### Page not found layout — 2026-12-23
+
+**Scope:** branch `style/not-found-page` from `main` at `5fcb8ca`, owner request. Storefront render and classes only in `NotFoundPage.tsx`; no text, routing or API change. Design rules in `DESIGN.md` 7.16.
+
+**Change:** the content is centred with a decorative compass in a `gold-50` circle; the home link is a Primary button instead of Secondary.
+
+**Found, not fixed here:** `PRIMARY` gates its hover and press states with `enabled:`, which never matches a link. This page adds them to its link. The WhatsApp link on the order page has no hover colour for the same reason; it is left for a separate change.
+
+| Check | Result |
+|---|---|
+| Storefront unit, lint, Prettier, build, budget | 206 passed; 0 warnings and 0 errors; clean; first-page JS 75.9 KiB gzip |
+| Playwright with axe, fresh stack, API rebuilt | exit 0, 46 passed, 2 skipped |
+| Screenshots, page not found in both languages at 360 and 1280 px | centred, no sideways scroll |
