@@ -7448,3 +7448,20 @@ The disposable project was removed with `down -v`; no container, volume or netwo
 | Storefront unit, lint, Prettier, build, budget | 206 passed; 0 warnings and 0 errors; clean; first-page JS 75.9 KiB gzip |
 | Playwright with axe, fresh stack, API rebuilt | exit 0, 46 passed, 2 skipped |
 | Screenshots, page not found in both languages at 360 and 1280 px | centred, no sideways scroll |
+
+### Primary hover on links — 2026-12-23
+
+**Scope:** branch `fix/primary-link-hover` from `main` at `9ce6e76`, owner request. Storefront classes only: `ui.ts` (`PRIMARY`) and `NotFoundPage.tsx`; staff screens do not use `PRIMARY`. Design rule in `DESIGN.md` 7.7.
+
+**Cause:** `PRIMARY` gated its hover colour and press scale with Tailwind `enabled:`. `:enabled` matches form controls only, so a link styled as Primary (the WhatsApp link on the order page) never changed colour on hover. The page-not-found link worked around it with its own classes.
+
+**Fix:** `enabled:` became `not-disabled:` (`:not(:disabled)`), which matches links and still excludes disabled buttons. The page-not-found workaround was removed.
+
+| Check | Result |
+|---|---|
+| Browser check at 1280 px, background before and during hover, fresh stack | Add to cart button `rgb(10, 36, 48)` to `rgb(125, 95, 40)`; same button disabled stays `rgb(10, 36, 48)`; WhatsApp link and page-not-found link `rgb(10, 36, 48)` to `rgb(125, 95, 40)` |
+| Mutation: `enabled:` restored and rebuilt | both links stay `rgb(10, 36, 48)` on hover; the disabled button is unchanged; restored |
+| Storefront unit, lint, Prettier, build, budget | 206 passed; 0 warnings and 0 errors; clean; first-page JS 75.9 KiB gzip |
+| Playwright with axe, fresh stack, API rebuilt | exit 0, 46 passed, 2 skipped |
+
+**Note:** the stack's `storefront` service runs `vite preview`, so it serves the last `dist` build; a browser check of a source change needs a build first. The first mutation run skipped the build and gave a false pass.
