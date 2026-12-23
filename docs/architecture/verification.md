@@ -7420,3 +7420,17 @@ The disposable project was removed with `down -v`; no container, volume or netwo
 | Screenshots, order page in both languages at 360 and 1280 px | hold-active box and button icon as designed; no sideways scroll |
 
 **Limits:** the screenshot run reaches only the hold-active state; the received and released boxes were checked by their unit tests (text, `role="alert"`), not by a screenshot. Contrast: coral on white 4.96 : 1, body text on `muted` 14.9 : 1.
+
+### Sign-in card width and icon — 2026-12-23
+
+**Scope:** branch `style/sign-in-page` from `main` at `c9b3009`, owner request. Storefront render and classes only in `SignInPage.tsx`; no data, state, validation, text or API change. Design rules in `DESIGN.md` 6 and 7.14.
+
+**Change:** from `sm` the card is `max-w-lg` instead of `max-w-md`, so the phone number field next to the 240 px country list grows from 134 px to 198 px; the country list keeps its width because long names such as "United States and Canada" would be cut. A decorative icon in a `gold-50` circle sits above the title (phone for sign in, shield for verification).
+
+| Check | Result |
+|---|---|
+| Storefront unit, lint, Prettier, build, budget | 206 passed; 0 warnings and 0 errors; clean; first-page JS 75.8 KiB gzip |
+| Playwright with axe, fresh stack, API rebuilt | exit 0, 46 passed, 2 skipped |
+| Screenshots, sign in in both languages at 360 and 1280 px | number field 198 px at 1280 px; hint on one line; no sideways scroll |
+
+**Limits:** the screenshot run shows only sign in; the verification step with its shield icon was not captured.
