@@ -144,15 +144,63 @@ export function OrderPage({ reference }: { reference: string }) {
         <p className="mt-4 border-t border-gold pt-4">{t('order.saved')}</p>
       </div>
       {received ? (
-        <p className="mt-4" data-testid="order-state">
+        <p
+          className="mt-4 flex items-start gap-3 rounded-lg border p-4 border-line bg-muted"
+          data-testid="order-state"
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            className="mt-0.5 size-5 shrink-0 text-success"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="m5 12.5 4.5 4.5L19 7.5" />
+          </svg>
           {t('order.received')}
         </p>
       ) : order.holds === 'ACTIVE' ? (
-        <p className="mt-4" data-testid="order-state">
+        <p
+          className="mt-4 flex items-start gap-3 rounded-lg border p-4 border-line bg-muted"
+          data-testid="order-state"
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            className="mt-0.5 size-5 shrink-0 text-gold-700"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 7v5l3 2" />
+          </svg>
           {t('order.holdActive', { time })}
         </p>
       ) : order.holds === 'RELEASED' ? (
-        <p role="alert" className="mt-4 text-coral" data-testid="order-state">
+        <p
+          role="alert"
+          className="mt-4 flex items-start gap-3 rounded-lg border p-4 border-coral bg-surface text-coral"
+          data-testid="order-state"
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            className="mt-0.5 size-5 shrink-0"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M12 4 2.5 20h19z" />
+            <path d="M12 10v4M12 17h.01" />
+          </svg>
           {t('order.holdReleased')}
         </p>
       ) : null}
@@ -189,6 +237,18 @@ export function OrderPage({ reference }: { reference: string }) {
               onClick={record}
               className={`${PRIMARY} w-full sm:w-auto sm:min-w-60`}
             >
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                className="size-5 shrink-0"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M4 5h16v11H9l-5 4z" />
+              </svg>
               {t('order.send')}
             </a>
             {opened && (
