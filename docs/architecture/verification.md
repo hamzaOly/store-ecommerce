@@ -7382,3 +7382,15 @@ The disposable project was removed with `down -v`; no container, volume or netwo
 | Screenshots, product page in both languages at 360 and 1280 px | panel, stock pill and empty-photo outline as designed; no sideways scroll |
 
 **Limits:** the demo catalogue has no pictures, so the thumbnail row was not seen in a screenshot; its markup is covered by the existing picture unit tests.
+
+### Cart line layout — 2026-12-23
+
+**Scope:** branch `style/cart-page` from `main` at `386ba11`, owner request. Storefront render and classes only in `CartPage.tsx`; no data, state, text or API change. Design rules in `DESIGN.md` 7.9.
+
+**Change:** the line total moved to the name line; the stepper and Remove share one row that spans the full row on mobile, so the row no longer wraps differently in Arabic and English; the empty photo box shows the picture outline of the product page; the list panel is white.
+
+| Check | Result |
+|---|---|
+| Storefront unit, lint, Prettier, build, budget | 206 passed; 0 warnings and 0 errors; clean; first-page JS 75.5 KiB gzip |
+| Playwright with axe, fresh stack, API rebuilt | exit 0, 46 passed, 2 skipped |
+| Screenshots, cart in both languages at 360 and 1280 px | first try: Remove still wrapped to its own line in English at 360 px; fixed by spanning the row on mobile; now one row in both languages |

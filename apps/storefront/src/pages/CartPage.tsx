@@ -96,17 +96,34 @@ export function CartPage() {
       ) : (
         <div className="mt-2 lg:grid lg:grid-cols-[1fr_22rem] lg:items-start lg:gap-8">
           <div>
-            <ul className="divide-y divide-line rounded-lg border border-line">
+            <ul className="divide-y divide-line rounded-lg border border-line bg-surface">
               {cart.lines.map((line) => {
                 const name = locale === 'ar' ? line.nameAr : line.nameEn;
                 return (
-                  <li key={line.variantId} className="flex gap-4 p-4">
+                  <li
+                    key={line.variantId}
+                    className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 p-4"
+                  >
                     <div
                       aria-hidden="true"
-                      className="size-16 shrink-0 rounded-lg border border-line bg-muted sm:size-20"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <div>
+                      className="relative size-16 shrink-0 rounded-lg border border-line bg-muted sm:size-20"
+                    >
+                      <svg
+                        viewBox="0 0 24 24"
+                        className="absolute inset-0 m-auto size-7 text-line sm:size-8"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <rect x="3" y="4" width="18" height="16" rx="2" />
+                        <circle cx="9" cy="10" r="2" />
+                        <path d="m21 16-5-5-9 9" />
+                      </svg>
+                    </div>
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0 break-words">
                         <Link
                           to={`/p/${line.productSlug}`}
                           className="text-body font-semibold underline decoration-field underline-offset-4 hover:decoration-ink"
@@ -130,51 +147,49 @@ export function CartPage() {
                           </p>
                         )}
                       </div>
-                      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-                        {line.purchasable && (
-                          <Stepper
-                            name={name}
-                            quantity={Math.min(line.quantity, MAX_QUANTITY)}
-                            busy={busy}
-                            onChange={(next) =>
-                              void change(() =>
-                                cartApi.set(line.variantId, next),
-                              )
-                            }
+                      {line.lineTotalFils !== null && (
+                        <p className="shrink-0">
+                          <Price
+                            fils={line.lineTotalFils}
+                            className="text-price font-bold"
                           />
-                        )}
-                        {line.lineTotalFils !== null && (
-                          <p className="ms-auto">
-                            <Price
-                              fils={line.lineTotalFils}
-                              className="text-price font-bold"
-                            />
-                          </p>
-                        )}
-                        <button
-                          type="button"
-                          disabled={busy}
-                          aria-label={t('cart.removeOf', { name })}
-                          onClick={() =>
-                            void change(() => cartApi.remove(line.variantId))
+                        </p>
+                      )}
+                    </div>
+                    <div className="col-span-2 mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 sm:col-span-1 sm:col-start-2">
+                      {line.purchasable && (
+                        <Stepper
+                          name={name}
+                          quantity={Math.min(line.quantity, MAX_QUANTITY)}
+                          busy={busy}
+                          onChange={(next) =>
+                            void change(() => cartApi.set(line.variantId, next))
                           }
-                          className="inline-flex min-h-11 items-center gap-1 rounded-full px-3 text-sm font-semibold text-coral hover:bg-muted focus-visible:outline-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-40"
+                        />
+                      )}
+                      <button
+                        type="button"
+                        disabled={busy}
+                        aria-label={t('cart.removeOf', { name })}
+                        onClick={() =>
+                          void change(() => cartApi.remove(line.variantId))
+                        }
+                        className="ms-auto inline-flex min-h-11 items-center gap-1 rounded-full px-3 text-sm font-semibold text-coral hover:bg-muted focus-visible:outline-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        <svg
+                          aria-hidden="true"
+                          viewBox="0 0 24 24"
+                          className="size-4"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
                         >
-                          <svg
-                            aria-hidden="true"
-                            viewBox="0 0 24 24"
-                            className="size-4"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                          >
-                            <path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-12M9 7V4h6v3" />
-                          </svg>
-                          {t('cart.remove')}
-                        </button>
-                      </div>
+                          <path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-12M9 7V4h6v3" />
+                        </svg>
+                        {t('cart.remove')}
+                      </button>
                     </div>
                   </li>
                 );
