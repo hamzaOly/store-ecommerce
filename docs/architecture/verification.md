@@ -7368,3 +7368,17 @@ The disposable project was removed with `down -v`; no container, volume or netwo
 | `tsc`, lint, Prettier | exit 0; 0 warnings and 0 errors; clean |
 | Full `test:db`, three fresh databases | 901 passed, 1 skipped in each run |
 
+
+### Product page purchase panel — 2026-12-23
+
+**Scope:** branch `style/product-page` from `main` at `a916cf9`, owner request. Storefront render and classes only in `ProductPage.tsx`; no data, state, text or API change. Design rules in `DESIGN.md` 7.12.
+
+**Change:** price, stock, quantity, Add to cart and the cart notice now sit in one bordered white panel, with the stock word as a pill on the price line; a product without photos shows a picture outline in its empty box; thumbnails scroll sideways in one row on mobile; the description has 28 px lines.
+
+| Check | Result |
+|---|---|
+| Storefront unit, lint, Prettier, build, budget | 206 passed; 0 warnings and 0 errors; clean; first-page JS 75.4 KiB gzip |
+| Playwright with axe, fresh stack, API rebuilt | exit 0, 46 passed, 2 skipped |
+| Screenshots, product page in both languages at 360 and 1280 px | panel, stock pill and empty-photo outline as designed; no sideways scroll |
+
+**Limits:** the demo catalogue has no pictures, so the thumbnail row was not seen in a screenshot; its markup is covered by the existing picture unit tests.
