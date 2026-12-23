@@ -47,7 +47,8 @@ describe('client address from the edge header (db)', () => {
       (
         await migrator.query<{ n: string }>(
           `SELECT count(*) AS n FROM app.security_events
-            WHERE event_type = $1 AND network_fingerprint = $2`,
+            WHERE event_type = $1 AND network_fingerprint = $2
+              AND subject_user_id IS NULL`,
           [type, fingerprint.of(address)],
         )
       ).rows[0].n,

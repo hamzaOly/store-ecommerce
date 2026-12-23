@@ -7348,7 +7348,23 @@ The disposable project was removed with `down -v`; no container, volume or netwo
 | Playwright with axe, fresh stack, API rebuilt | first run 2 failed: the e2e card count matched the tile items too (35 for 24), fixed by counting the `products` grid; second run exit 0, 46 passed, 2 skipped |
 | Screenshots, catalogue in both languages at 360 and 1280 px | first run: eleven tiles wrapped and left one alone on a second desktop row; now one row, spread from `lg` |
 
-**Known flaky test, not changed here:** `client-address.db-spec.ts` counts `rate_limit.exceeded` and `staff.sign_in_failed` events for `127.0.0.1` across the whole table, while other test files run at the same time against the same database and also send requests from loopback. The count is then sometimes higher than expected. Security events carry no request id, so this file's events cannot be told apart from the others. Possible fixes: run that file alone, or drop the loopback counts (the missing 429 is already checked). Left for the owner because it changes a security test.
+**Known flaky test, not changed here:** `client-address.db-spec.ts` failed once (7 `rate_limit.exceeded` events for `127.0.0.1` where it expects 0). The explanation first written here (files running at the same time) was wrong: the database tests run one file at a time. The real cause and the fix are in the next entry.
 
 **Limits:** the demo catalogue has no pictures, so the screenshots show only the letter fallback; the picture path is covered by the unit and db tests. In Arabic several categories start with the same letter (three with the letter meem), so the fallback says less in Arabic than in English.
+
+### Flaky client address test fixed — 2026-12-22
+
+**Scope:** branch `fix/client-address-flaky-test` from `main` at `4157fc7`, owner request. Test change only; no application code changed.
+
+**Cause:** `client-address.db-spec.ts` removes the anonymous `rate_limit.exceeded` and `staff.sign_in_failed` events of its addresses before it runs, but its `count` helper counted every event of an address, including events tied to a user. `money-limits.db-spec.ts` runs earlier from the same loopback address and leaves seven user-bound `rate_limit.exceeded` events (`checkout:actor`, `order_link:actor`, `finance_write:actor` twice, `supplier_write:actor`, `sales_write:actor`, `cart_write:actor`). The database tests run one file at a time, but Vitest's file order changes between runs, so the test failed only when that file ran first. Found with a temporary query in the failing test that listed the loopback events with their details and times (not committed).
+
+**Fix:** `count` now counts only events without a user (`subject_user_id IS NULL`), the same set that the file cleans. Every event this file creates is anonymous: unknown-login sign-in failures and the per-address rate limit.
+
+| Check | Result |
+|---|---|
+| Fresh database, `money-limits.db-spec.ts`, then the old `client-address.db-spec.ts` | 1 failed: "expected 7 to be +0", the same failure as before |
+| Same order with the fix | 3 passed |
+| Fresh database, `rate-limits.db-spec.ts` first, old and fixed versions | 3 passed each: that file does not leave such events |
+| `tsc`, lint, Prettier | exit 0; 0 warnings and 0 errors; clean |
+| Full `test:db`, three fresh databases | 901 passed, 1 skipped in each run |
 
