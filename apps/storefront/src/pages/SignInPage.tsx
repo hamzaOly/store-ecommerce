@@ -114,7 +114,33 @@ export function SignInPage({
   const secondaryClass = `${SECONDARY} w-full`;
 
   return (
-    <div className="mx-auto max-w-md sm:mt-4 sm:rounded-lg sm:border sm:border-line sm:p-8">
+    <div className="mx-auto max-w-md sm:mt-4 sm:max-w-lg sm:rounded-lg sm:border sm:border-line sm:p-8">
+      <span
+        aria-hidden="true"
+        className="mb-4 flex size-12 items-center justify-center rounded-full bg-gold-50 text-gold-700"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          className="size-6"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.75"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          {mode === 'signIn' ? (
+            <>
+              <rect x="7" y="2.5" width="10" height="19" rx="2" />
+              <path d="M11 18h2" />
+            </>
+          ) : (
+            <>
+              <path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6z" />
+              <path d="m9 12 2 2 4-4" />
+            </>
+          )}
+        </svg>
+      </span>
       <PageHeading>
         {mode === 'signIn' ? t('signIn.title') : t('verify.title')}
       </PageHeading>

@@ -129,7 +129,7 @@ Rules:
 ## 6. Spacing, radius, shadow, layout
 
 - Base unit 4px. Scale: 4, 8, 12, 16, 24, 32, 48. Do not add other steps.
-- Page max width 1280px; side gutter 16px mobile, 24px tablet, 32px desktop. Checkout and order pages use `max-w-2xl`, sign-in `max-w-md`.
+- Page max width 1280px; side gutter 16px mobile, 24px tablet, 32px desktop. Checkout and order pages use `max-w-2xl`, sign-in `max-w-md` (`max-w-lg` from `sm`, 2026-12-23).
 - Grid gap: 8px mobile, 12px tablet, 16px desktop.
 - Radius: `sm` 6px (inputs, pills), `md` 10px (staff buttons, tables, thumbnails), `lg` 16px (product photos, panels, banners, dialogs), `full` (storefront buttons, search field, category discs, icon buttons, quantity stepper). Storefront buttons became `full` on 2026-12-22; staff buttons stay `md`.
 - Shadows: almost none. Cards use a 1px `line` border. Only floating things (sticky cart bar, menus, toasts, dialogs) get `0 4px 16px rgb(10 36 48 / 0.12)`.
@@ -247,7 +247,8 @@ States: hover (`gold-700` in the storefront, `reef-700` in staff), pressed scale
 
 ### 7.14 Sign in and phone verification (2026-12-22)
 
-- From `sm`, one bordered card (radius `lg`, 32 px padding) inside `max-w-md`; below `sm` no card edge, so the form uses the full width. Title as section 4.
+- From `sm`, one bordered card (radius `lg`, 32 px padding) inside `max-w-lg` (2026-12-23; was `max-w-md`, which left the phone number field 134 px wide next to the 240 px country list); below `sm` no card edge, so the form uses the full width and the list sits above the number. Title as section 4.
+- Above the title (2026-12-23): a decorative 48 px `gold-50` circle with a `gold-700` line icon, a phone for sign in and a shield with a check for phone verification, like the check mark of 7.15.
 - The verification code field shows its digits centred at `h2` size, 600, with wide letter spacing, left to right in both languages.
 - Google and Apple stay disabled Secondary buttons under a `line` rule until social sign-in exists; no third-party logos.
 
