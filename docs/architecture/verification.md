@@ -7406,3 +7406,17 @@ The disposable project was removed with `down -v`; no container, volume or netwo
 | Storefront unit, lint, Prettier, build, budget | 206 passed; 0 warnings and 0 errors; clean; first-page JS 75.5 KiB gzip |
 | Playwright with axe, fresh stack, API rebuilt | exit 0, 46 passed, 2 skipped |
 | Screenshots, checkout delivery and review in both languages at 360 and 1280 px | choices on one line each; address in pairs; no sideways scroll |
+
+### Order confirmation status box — 2026-12-23
+
+**Scope:** branch `style/order-page` from `main` at `a8dc911`, owner request. Storefront render and classes only in `OrderPage.tsx`; no data, state, text, WhatsApp link or API change. Design rules in `DESIGN.md` 7.15.
+
+**Change:** the order state line (hold active, received, hold released) is a bordered box with a decorative icon (clock, check, warning sign), so the reservation deadline no longer reads as loose text between panels; the WhatsApp button has a generic speech-bubble icon. The test id, `role="alert"` on the released state and the text stay on the same element.
+
+| Check | Result |
+|---|---|
+| Storefront unit, lint, Prettier, build, budget | 206 passed; 0 warnings and 0 errors; clean; first-page JS 75.7 KiB gzip |
+| Playwright with axe, fresh stack, API rebuilt | exit 0, 46 passed, 2 skipped |
+| Screenshots, order page in both languages at 360 and 1280 px | hold-active box and button icon as designed; no sideways scroll |
+
+**Limits:** the screenshot run reaches only the hold-active state; the received and released boxes were checked by their unit tests (text, `role="alert"`), not by a screenshot. Contrast: coral on white 4.96 : 1, body text on `muted` 14.9 : 1.
