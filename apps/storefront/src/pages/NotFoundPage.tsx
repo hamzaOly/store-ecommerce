@@ -27,10 +27,7 @@ export function NotFoundPage() {
       <PageHeading>{t('notFound.title')}</PageHeading>
       <p className="mt-3 text-subtle">{t('notFound.body')}</p>
       <p className="mt-8">
-        <Link
-          to="/"
-          className={`${PRIMARY} px-8 hover:bg-gold-700 active:scale-[0.98]`}
-        >
+        <Link to="/" className={`${PRIMARY} px-8`}>
           {t('notFound.home')}
         </Link>
       </p>

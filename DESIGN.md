@@ -205,7 +205,7 @@ Rules:
 | Ghost | no border, `ink` text, `muted` on hover | Header actions, sign out |
 | Danger text | `coral` text, no fill; on staff screens a 1 px `coral` border too (class `danger`), `muted` on hover (coral on `coral-50` measures 4.49 : 1 and fails axe) | Remove from cart, destructive staff actions such as Delete in the product list |
 
-States: hover (`gold-700` in the storefront, `reef-700` in staff), pressed scale 0.98, focus 2px outline with 2px offset (`ink` in the storefront, `reef` in staff), disabled 40% opacity with no hover and `cursor: not-allowed`, busy shows a spinner and keeps width. These states are the same in both bundles.
+States: hover (`gold-700` in the storefront, `reef-700` in staff), pressed scale 0.98, focus 2px outline with 2px offset (`ink` in the storefront, `reef` in staff), disabled 40% opacity with no hover and `cursor: not-allowed`, busy shows a spinner and keeps width. These states are the same in both bundles. The storefront Primary gates hover and press with `not-disabled:` (2026-12-23; was `enabled:`, which never matches a link, so Primary links such as the WhatsApp link had no hover colour).
 
 ### 7.8 Badges and pills
 
@@ -236,7 +236,6 @@ States: hover (`gold-700` in the storefront, `reef-700` in staff), pressed scale
 ### 7.16 Page not found (2026-12-22)
 
 - Centred in `max-w-md` (2026-12-23): a decorative 64 px `gold-50` circle with a `gold-700` compass, the title as section 4, the message in `subtle`, and the home link as a Primary button, the only action on the page. No "404" numeral: it would be new copy.
-- `PRIMARY` puts its hover and press states behind `enabled:`, which a link never matches; a link styled as Primary adds `hover:bg-gold-700` and `active:scale-[0.98]` itself. The WhatsApp link on the order page (7.15) still lacks them.
 
 ### 7.15 Order confirmation (2026-12-22)
 
