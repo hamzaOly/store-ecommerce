@@ -47,7 +47,7 @@ function Pager({
   const { t } = useStaffLocale();
   const from = page.items.length === 0 ? 0 : offset + 1;
   return (
-    <p className="row">
+    <p className="row pager">
       <button
         type="button"
         aria-label={t(
@@ -110,7 +110,7 @@ function Records<T>({
         <TableScroll
           label={label === 'audit' ? t('audit.log') : t('audit.events')}
         >
-          <table>
+          <table className="records">
             <thead>
               <tr>
                 {head.map((h) => (
@@ -124,7 +124,9 @@ function Records<T>({
                 return (
                   <tr key={r.key}>
                     {r.cells.map((cell, i) => (
-                      <td key={head[i]}>{cell}</td>
+                      <td key={head[i]} data-label={head[i]}>
+                        <bdi>{cell}</bdi>
+                      </td>
                     ))}
                   </tr>
                 );
@@ -172,7 +174,7 @@ function Log({ all }: { all: boolean }) {
   return (
     <>
       <form
-        className="panel row"
+        className="panel filters"
         aria-label={t('audit.filters')}
         onSubmit={(e) => submit(e)}
       >
@@ -212,7 +214,7 @@ function Log({ all }: { all: boolean }) {
         <button type="submit">{t('audit.filter')}</button>
       </form>
       {all ? (
-        <p>
+        <p className="download">
           {windowSet ? (
             <a href={staffApi.auditCsvUrl(filter)}>{t('audit.csv')}</a>
           ) : (
@@ -220,7 +222,7 @@ function Log({ all }: { all: boolean }) {
           )}
         </p>
       ) : (
-        <p>{t('audit.financeOnly')}</p>
+        <p className="download">{t('audit.financeOnly')}</p>
       )}
       <Records<AuditItem>
         state={load.state}
@@ -278,7 +280,7 @@ function Events() {
   return (
     <>
       <form
-        className="panel row"
+        className="panel filters"
         aria-label={t('audit.eventFilters')}
         onSubmit={(e) => submit(e)}
       >

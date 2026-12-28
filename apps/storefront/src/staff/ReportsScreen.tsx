@@ -44,37 +44,37 @@ function Revenue({
   return (
     <>
       <TableScroll label={t('reports.revenue')}>
-        <table>
+        <table className="figures">
           <thead>
             <tr>
               <th>{t('reports.period')}</th>
-              <th>{t('reports.receipts')}</th>
-              <th>{t('reports.refunds')}</th>
-              <th>{t('reports.expenses')}</th>
-              <th>{t('reports.supplierCost')}</th>
-              <th>{t('reports.profit')}</th>
+              <th className="num">{t('reports.receipts')}</th>
+              <th className="num">{t('reports.refunds')}</th>
+              <th className="num">{t('reports.expenses')}</th>
+              <th className="num">{t('reports.supplierCost')}</th>
+              <th className="num">{t('reports.profit')}</th>
             </tr>
           </thead>
           <tbody>
             {rows.map((row) => (
               <tr key={row.period}>
                 <td>{row.period}</td>
-                <td>{money(row.receiptsFils)}</td>
-                <td>{money(row.refundsFils)}</td>
-                <td>{money(row.expensesFils)}</td>
-                <td>{money(row.supplierCostFils)}</td>
-                <td>{money(row.profitFils)}</td>
+                <td className="num">{money(row.receiptsFils)}</td>
+                <td className="num">{money(row.refundsFils)}</td>
+                <td className="num">{money(row.expensesFils)}</td>
+                <td className="num">{money(row.supplierCostFils)}</td>
+                <td className="num">{money(row.profitFils)}</td>
               </tr>
             ))}
           </tbody>
           <tfoot>
             <tr>
               <th>{t('common.total')}</th>
-              <td>{money(totals.receiptsFils)}</td>
-              <td>{money(totals.refundsFils)}</td>
-              <td>{money(totals.expensesFils)}</td>
-              <td>{money(totals.supplierCostFils)}</td>
-              <td>{money(totals.profitFils)}</td>
+              <td className="num">{money(totals.receiptsFils)}</td>
+              <td className="num">{money(totals.refundsFils)}</td>
+              <td className="num">{money(totals.expensesFils)}</td>
+              <td className="num">{money(totals.supplierCostFils)}</td>
+              <td className="num">{money(totals.profitFils)}</td>
             </tr>
           </tfoot>
         </table>
@@ -82,9 +82,11 @@ function Revenue({
       {rows.length === 0 ? (
         <p className="empty">{t('reports.noPostings')}</p>
       ) : null}
-      <ul>
+      <ul className="notes">
         {notes.map((note) => (
-          <li key={note}>{note}</li>
+          <li key={note} dir="auto">
+            {note}
+          </li>
         ))}
       </ul>
     </>
@@ -110,24 +112,24 @@ function Suppliers() {
         <thead>
           <tr>
             <th>{t('reports.supplier')}</th>
-            <th>{t('reports.orders')}</th>
-            <th>{t('reports.confirmedQty')}</th>
-            <th>{t('reports.confirmedCost')}</th>
-            <th>{t('reports.receivedQty')}</th>
-            <th>{t('reports.unreceivedQty')}</th>
-            <th>{t('reports.failedQty')}</th>
+            <th className="num">{t('reports.orders')}</th>
+            <th className="num">{t('reports.confirmedQty')}</th>
+            <th className="num">{t('reports.confirmedCost')}</th>
+            <th className="num">{t('reports.receivedQty')}</th>
+            <th className="num">{t('reports.unreceivedQty')}</th>
+            <th className="num">{t('reports.failedQty')}</th>
           </tr>
         </thead>
         <tbody>
           {report.state.data.items.map((line) => (
             <tr key={line.supplierId}>
               <td>{line.supplierName}</td>
-              <td>{line.purchaseOrders}</td>
-              <td>{line.confirmedQuantity}</td>
-              <td>{money(line.confirmedCostFils)}</td>
-              <td>{line.receivedQuantity}</td>
-              <td>{line.unreceivedQuantity}</td>
-              <td>{line.failedQuantity}</td>
+              <td className="num">{line.purchaseOrders}</td>
+              <td className="num">{line.confirmedQuantity}</td>
+              <td className="num">{money(line.confirmedCostFils)}</td>
+              <td className="num">{line.receivedQuantity}</td>
+              <td className="num">{line.unreceivedQuantity}</td>
+              <td className="num">{line.failedQuantity}</td>
             </tr>
           ))}
         </tbody>
@@ -159,20 +161,20 @@ function OpenRefunds() {
         <thead>
           <tr>
             <th>{t('reports.order')}</th>
-            <th>{t('reports.amount')}</th>
+            <th className="num">{t('reports.amount')}</th>
             <th>{t('common.status')}</th>
-            <th>{t('reports.age')}</th>
+            <th className="num">{t('reports.age')}</th>
           </tr>
         </thead>
         <tbody>
           {items.map((item) => (
             <tr key={item.id}>
-              <td>{item.orderReference}</td>
-              <td>{money(item.amountFils)}</td>
+              <td dir="ltr">{item.orderReference}</td>
+              <td className="num">{money(item.amountFils)}</td>
               <td>
                 <span className="pill">{label(item.status)}</span>
               </td>
-              <td>{item.ageHours}</td>
+              <td className="num">{item.ageHours}</td>
             </tr>
           ))}
         </tbody>
@@ -203,7 +205,7 @@ export function ReportsScreen() {
     <section>
       <h2>{t('reports.title')}</h2>
       <form
-        className="panel"
+        className="panel filters"
         aria-label={t('reports.periodForm')}
         onSubmit={(e) => submit(e)}
       >
@@ -226,7 +228,7 @@ export function ReportsScreen() {
       </form>
       <h3>{t('reports.revenue')}</h3>
       <Revenue range={range} />
-      <p>
+      <p className="download">
         <a href={staffApi.postingsUrl(range.from, range.to)}>
           {t('reports.csv')}
         </a>

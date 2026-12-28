@@ -86,7 +86,7 @@ function RequestForm({
   return (
     <>
       <form
-        className="panel"
+        className="panel filters"
         aria-label={t('refunds.requestForm')}
         onSubmit={(e) => submit(e)}
       >
@@ -163,7 +163,7 @@ function Execute({
   return (
     <>
       <form
-        className="panel"
+        className="panel filters"
         aria-label={t('refunds.recordForm', {
           reference: refund.orderReference,
         })}
@@ -225,13 +225,13 @@ function Row({
   return (
     <>
       <tr>
-        <td>{refund.orderReference}</td>
+        <td dir="ltr">{refund.orderReference}</td>
         <td className="num">{money(refund.amountFils)}</td>
         <td>{label(refund.reason)}</td>
         <td>
           <span className="pill">{label(refund.status)}</span>
         </td>
-        <td>
+        <td className="actions">
           {refund.status === 'REQUESTED' ? (
             <button type="button" onClick={() => approve('finance')}>
               {t('refunds.approveFinance')}
@@ -293,7 +293,7 @@ export function RefundsScreen() {
       <h2>{t('refunds.title')}</h2>
       <RequestForm onDone={changed} onError={fail} />
       {message === null ? null : <p role="alert">{message}</p>}
-      <label>
+      <label className="filter">
         {t('common.status')}
         <select
           value={status}
@@ -326,11 +326,11 @@ export function RefundsScreen() {
       {list.state.status === 'ready' ? (
         <>
           <TableScroll label={t('refunds.title')}>
-            <table>
+            <table className="refund-list">
               <thead>
                 <tr>
                   <th>{t('refunds.order')}</th>
-                  <th>{t('refunds.amountCol')}</th>
+                  <th className="num">{t('refunds.amountCol')}</th>
                   <th>{t('refunds.reasonCol')}</th>
                   <th>{t('common.status')}</th>
                   <th>
@@ -353,7 +353,7 @@ export function RefundsScreen() {
           {list.state.data.items.length === 0 ? (
             <p className="empty">{t('refunds.empty')}</p>
           ) : null}
-          <div className="row">
+          <div className="row pager">
             <button
               type="button"
               disabled={offset === 0}

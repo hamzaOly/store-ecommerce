@@ -389,7 +389,12 @@ Decisions:
 10. Product editor fields two per row from 768 px and save buttons next to their field, so one item no longer takes two screens on a desktop.
 11. One back button component (`Back.tsx`) for the order page and the product screens; the heading row class is `page-head`.
 
-Not done: the audit log is still long on a phone; the staff product list cannot show a thumbnail, because the list API returns no image (that would need an API change).
+12. Refunds, Reports and Audit (branch `style/staff-refunds-reports-audit`): every filter or request form is one `filters` grid (fields side by side, about 12 rem each, the button after the last field); the refunds status filter is at most 18 rem wide.
+13. Money and quantity columns use `num`, and their headings line up with the figures in both directions; the report total row is bold on `muted`; report notes and the CSV line are smaller and `subtle`.
+14. Below 640 px the refunds list is a card per refund (reference and status on the first line, amount and reason on the second, actions under them), and the audit and security event tables are a card per record with the column name before each value (`data-label`, read from the existing headings, hidden from screen readers because the table keeps its headers).
+15. Audit values are wrapped in `bdi`, because in Arabic an LTR value such as the time showed as "10:28:02 2026-12-28"; report notes, which the API sends in English, are `dir="auto"`.
+
+Not done: the audit log on a phone is as long as before (each record now reads as a labelled card instead of six narrow columns); the staff product list cannot show a thumbnail, because the list API returns no image (that would need an API change).
 
 ## Not used
 

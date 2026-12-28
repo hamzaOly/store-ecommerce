@@ -7547,3 +7547,19 @@ The disposable project was removed with `down -v`; no container, volume or netwo
 | Full database suite on a disposable stack | 902 passed, 1 skipped (the known self-skip) |
 
 **Applied to `store_dev` (owner approval of 2026-12-28):** backup `~/store-backups/postgres/store_dev-20261228T093231Z-before-demo-photos.dump` (503361 bytes, 71 tables listed by `pg_restore -l`) first. The seed from `main` failed and rolled back as above; the fixed seed then added the 30 demo products (31 active with `lamboo-parse`, one `DEMO-WH`). The Pexels photos of the previous entry were uploaded through the staff image route with a synthetic owner session made by `seed-e2e-staff.ts` (role `e2e_store_owner_*`): 32 uploads, 0 failures, `lamboo-parse` left as it was; the session was revoked right after (0 open sessions for that role). The public catalogue returns an image for all 31 products. The synthetic owner user stays in `store_dev` until the owner decides to remove it; the image uploads are audited under it.
+
+### Refunds, Reports and Audit screens, and a varied demo catalogue — 2026-12-28
+
+**Scope:** branch `style/staff-refunds-reports-audit` from `main` at `d1791a9`, owner request ("start on the Refunds, Reports and Audit screens"). Staff render and CSS only: `RefundsScreen.tsx`, `ReportsScreen.tsx`, `AuditScreen.tsx` (class names, `dir`, `data-label` and `bdi` wrappers) and `staff.css`; no text, data, API, permission, validation or state change. Design rules in `DESIGN.md` section 15, decisions 12 to 15.
+
+| Check | Result |
+|---|---|
+| Storefront unit, lint, Prettier, storefront and staff builds, budget | 206 passed; 0 warnings and 0 errors; clean; both builds exit 0; first-page JS 75.9 KiB gzip |
+| Playwright with axe, fresh stack, API rebuilt | exit 0, 46 passed, 2 skipped |
+| Screenshots before and after, the three tabs in both languages at 360 and 1280 px, with two paid orders and two refund requests made by Finance | document width equals the viewport in all 24 cases; at 360 px the refund actions are fully visible (before: cut at the table edge) and each audit record is a labelled card (before: six columns of about 50 px) |
+| Negative control for the `bdi` wrapper: the same shots without it | the Arabic audit card showed the time as "10:28:02 2026-12-28"; with `bdi` it reads "2026-12-28 10:28:02" |
+| Word breaks in the audit table at 1280 px | with `overflow-wrap: anywhere` the action column broke inside words ("refund.reque / st"); with `break-word` actions stay whole and identifiers break at their hyphens |
+
+**Limits:** the refund record form (shown after approval) and a refund awaiting owner approval were not screenshotted; no security event existed on the stack, so the events table was seen only empty.
+
+**Varied demo catalogue in `store_dev` (adopted by Claude, pending owner review):** the owner asked for different products instead of date boxes ("put clothes and accessories, vary the products"). Backup `~/store-backups/postgres/store_dev-20261228T101907Z-before-varied-demo.dump` (513870 bytes, 71 tables listed by `pg_restore -l`) first. 22 products (`demo-cotton-shirt` to `demo-fitness-set`) were added in one transaction as `store_migrator` with the same SQL as the demo seed (one warehouse variant each, 10 in stock at `DEMO-WH` / `A1`, KWD price), across all ten non-gift categories. 22 Pexels photos (free under the Pexels licence; two others dropped because a brand name showed) were cropped to 1000 px squares and uploaded through the staff image route with a synthetic owner session from `seed-e2e-staff.ts`, revoked right after (0 open). Date boxes 4 to 27 were archived through the staff archive route, so Restore brings them back. Result: 29 active products in 11 categories, 24 archived; the public catalogue lists 29, all with a photo. The seed file itself is unchanged: a fresh `db:seed-demo` still makes the 30 original products.
