@@ -12,7 +12,7 @@ export function Ask({
   const { t } = useStaffLocale();
   const question = t('actions.sure', { action });
   return (
-    <fieldset className="row">
+    <fieldset className="row ask">
       <legend>{question}</legend>
       <button type="button" onClick={onYes}>
         {t('actions.yes')}

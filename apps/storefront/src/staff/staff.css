@@ -449,3 +449,69 @@ dd.num {
     grid-template-columns: minmax(0, 1fr) minmax(0, 26rem);
   }
 }
+
+.ask {
+  inline-size: 100%;
+  margin-block-start: 0.75rem;
+  padding: 0.75rem 1rem 1rem;
+  border: 1px solid var(--color-gold);
+  border-radius: var(--radius-md);
+  background: var(--color-gold-50);
+  align-items: center;
+}
+
+.ask legend {
+  float: inline-start;
+  inline-size: 100%;
+  padding: 0;
+  font-weight: 600;
+}
+
+.ask > button:first-of-type {
+  background: var(--color-ink);
+  color: var(--color-surface);
+}
+
+.ask > button:first-of-type:hover:not(:disabled) {
+  border-color: var(--color-gold-700);
+  background: var(--color-gold-700);
+}
+
+.steps {
+  counter-reset: step;
+  list-style: none;
+  margin-block: 0;
+  padding: 0.5rem 1rem;
+}
+
+.steps > li {
+  counter-increment: step;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding-block: 0.75rem;
+}
+
+.steps > li + li {
+  border-block-start: 1px solid var(--color-line);
+}
+
+.steps > li::before {
+  content: counter(step) / '';
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 2rem;
+  block-size: 2rem;
+  border-radius: 9999px;
+  background: var(--color-gold-50);
+  color: var(--color-gold-700);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.steps > li:not(:has(> fieldset)):has(> button:disabled)::before {
+  background: var(--color-muted);
+  color: var(--color-subtle);
+}
