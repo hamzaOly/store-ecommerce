@@ -57,41 +57,43 @@ export function SalesActions({
     <section aria-label={t('actions.title')}>
       <h3>{t('actions.title')}</h3>
       {guard.prompt}
-      {steps.map((s) => {
-        const enabled =
-          order.status === 'OPEN' && s.from.includes(order.fulfillmentStatus);
-        return (
-          <div className="panel" key={s.step}>
-            <button
-              type="button"
-              disabled={!enabled || asking !== null}
-              onClick={() => setAsking(s.step)}
-            >
-              {t(s.label)}
-            </button>
-            {asking === s.step ? (
-              <Ask
-                action={t(s.label)}
-                onNo={() => setAsking(null)}
-                onYes={() => {
-                  setAsking(null);
-                  void guard.run(async () => {
-                    const result = await staffApi.fulfil(
-                      order.reference,
-                      s.step,
-                    );
-                    onDone(
-                      t('actions.stepDone', {
-                        status: label(result.fulfillmentStatus),
-                      }),
-                    );
-                  });
-                }}
-              />
-            ) : null}
-          </div>
-        );
-      })}
+      <ol className="panel steps">
+        {steps.map((s) => {
+          const enabled =
+            order.status === 'OPEN' && s.from.includes(order.fulfillmentStatus);
+          return (
+            <li key={s.step}>
+              <button
+                type="button"
+                disabled={!enabled || asking !== null}
+                onClick={() => setAsking(s.step)}
+              >
+                {t(s.label)}
+              </button>
+              {asking === s.step ? (
+                <Ask
+                  action={t(s.label)}
+                  onNo={() => setAsking(null)}
+                  onYes={() => {
+                    setAsking(null);
+                    void guard.run(async () => {
+                      const result = await staffApi.fulfil(
+                        order.reference,
+                        s.step,
+                      );
+                      onDone(
+                        t('actions.stepDone', {
+                          status: label(result.fulfillmentStatus),
+                        }),
+                      );
+                    });
+                  }}
+                />
+              ) : null}
+            </li>
+          );
+        })}
+      </ol>
     </section>
   );
 }
