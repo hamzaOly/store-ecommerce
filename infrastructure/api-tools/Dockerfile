@@ -4,5 +4,5 @@ RUN npm install -g npm@12.2.3 \
  && npm cache clean --force \
  && npm --version
 
-RUN mkdir /home/node/images \
- && chown node:node /home/node/images
+RUN mkdir /home/node/images /home/node/evidence \
+ && chown node:node /home/node/images /home/node/evidence
