@@ -118,24 +118,37 @@ export async function seedSyntheticCatalog(
         ]),
       );
     }
+    await client.query(
+      `INSERT INTO app.warehouses (code, name_ar, name_en, address_text, contact_phone, contact_email, updated_at)
+       VALUES ('DEMO-WH', 'مستودع تجريبي', 'Demo warehouse', 'synthetic', '+96500000000', 'demo@example.test', now())
+       ON CONFLICT (code) DO NOTHING`,
+    );
     const warehouse = await one(
       client,
-      `INSERT INTO app.warehouses (code, name_ar, name_en, address_text, contact_phone, contact_email, updated_at)
-       VALUES ('DEMO-WH', 'مستودع تجريبي', 'Demo warehouse', 'synthetic', '+96500000000', 'demo@example.test', now()) RETURNING id`,
+      `SELECT id FROM app.warehouses WHERE code = 'DEMO-WH'`,
       [],
     );
     await client.query(
       `UPDATE app.warehouses SET status = 'ACTIVE' WHERE id = $1`,
       [warehouse],
     );
+    await client.query(
+      `INSERT INTO app.inventory_locations (warehouse_id, code) VALUES ($1, 'A1')
+       ON CONFLICT (warehouse_id, code) DO NOTHING`,
+      [warehouse],
+    );
     const location = await one(
       client,
-      `INSERT INTO app.inventory_locations (warehouse_id, code) VALUES ($1, 'A1') RETURNING id`,
+      `SELECT id FROM app.inventory_locations WHERE warehouse_id = $1 AND code = 'A1'`,
       [warehouse],
+    );
+    await client.query(
+      `INSERT INTO app.suppliers (code, name_ar, name_en, status, updated_at) VALUES ('DEMO-SUP', 'مورد تجريبي', 'Demo supplier', 'ACTIVE', now())
+       ON CONFLICT (code) DO NOTHING`,
     );
     const supplier = await one(
       client,
-      `INSERT INTO app.suppliers (code, name_ar, name_en, status, updated_at) VALUES ('DEMO-SUP', 'مورد تجريبي', 'Demo supplier', 'ACTIVE', now()) RETURNING id`,
+      `SELECT id FROM app.suppliers WHERE code = 'DEMO-SUP'`,
       [],
     );
     const list = items();
