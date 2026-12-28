@@ -7530,3 +7530,20 @@ The disposable project was removed with `down -v`; no container, volume or netwo
 | Storefront with photos, catalogue and product page at 360 and 1280 px | every card shows its photo; the product page thumbnail row (section 7.12, not seen before for lack of photos) shows two thumbnails under the main photo |
 
 **Limits:** no mutation check: the change adds no rule to break; the row-role query of the delete test guards the table semantics. A draft product, the "Unfinished" panel with several missing parts and a variant in dropshipping mode were not screenshotted.
+
+### Demo seed after a catalogue wipe — 2026-12-28
+
+**Scope:** branch `fix/seed-demo-reuse` from `main` at `287bb0e`, found while the owner asked for the demo products back in `store_dev`. `apps/api/scripts/seed-synthetic-catalog.ts` and its database test only; no app, API, schema or migration change.
+
+**Cause:** `dev-wipe-catalog.ts` (PR #44) keeps warehouses, locations and suppliers, but the demo seed inserted `DEMO-WH`, its location `A1` and `DEMO-SUP` unconditionally. On `store_dev` after the wipe of 2026-12-09 the seed stopped with `duplicate key value violates unique constraint "warehouses_code_key"` and rolled back (nothing written; checked after the run). PR #45 had said the seed was safe on `store_dev`, which held for categories only.
+
+**Fix:** the three rows are inserted with `ON CONFLICT DO NOTHING` and then read by their code, as the categories already were.
+
+| Check | Result |
+|---|---|
+| New database test in `dev-wipe-catalog.db-spec.ts`: seed, wipe, seed again | 30 demo products; one `DEMO-WH`, one `DEMO-SUP`, one `A1`; a third run changes nothing |
+| Mutation: the seed from `main` with the new test | fails with the same `warehouses_code_key` error; fix restored |
+| API format, lint, types, unit | clean; 0 warnings and 0 errors; `tsc` 0; 306 passed |
+| Full database suite on a disposable stack | 902 passed, 1 skipped (the known self-skip) |
+
+**Applied to `store_dev` (owner approval of 2026-12-28):** backup `~/store-backups/postgres/store_dev-20261228T093231Z-before-demo-photos.dump` (503361 bytes, 71 tables listed by `pg_restore -l`) first. The seed from `main` failed and rolled back as above; the fixed seed then added the 30 demo products (31 active with `lamboo-parse`, one `DEMO-WH`). The Pexels photos of the previous entry were uploaded through the staff image route with a synthetic owner session made by `seed-e2e-staff.ts` (role `e2e_store_owner_*`): 32 uploads, 0 failures, `lamboo-parse` left as it was; the session was revoked right after (0 open sessions for that role). The public catalogue returns an image for all 31 products. The synthetic owner user stays in `store_dev` until the owner decides to remove it; the image uploads are audited under it.
