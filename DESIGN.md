@@ -328,6 +328,8 @@ The staff dashboard is a work tool for Finance, Sales, the warehouse and the own
 - **Cards and panels:** `surface` background, `line` border, radius `lg`, 16 px padding.
 - **Tables:** inside the scroll region (`TableScroll`), so a wide table scrolls and the page does not. The region carries the `line` border and radius `lg`, and is `position: relative` so the hidden column labels (`sr`) stay inside it. Header row in `muted` with `subtle` `caption` text that does not wrap. Rows divided by `line`, `muted` on hover. Numbers aligned to the end with tabular figures; references, SKUs and other left-to-right codes do not wrap.
 - **Status:** `gold-50` / `gold-700` pills with text, radius `full`. Errors use `coral-50` with a `coral` edge and `role="alert"`; a result notice (`output`) is white with a `line` border and a 4 px `gold` start edge.
+- **Products list:** a toolbar with the search form (search field, status select, Search as Secondary) and "New product" as the filled Primary at the end. Name in 600, slug in `subtle` `caption`, Open and Delete on one line. Below 640 px each table row is a card: name and status pill on the first line, slug under it, the buttons under that; the column headers stay for screen readers only and the table keeps its row and cell roles.
+- **Product editor and New product:** the same heading row with a back button. Each form is a panel; from 768 px the fields sit two per row (category and slug, the two names, the two descriptions), hints, the photo picker, "More details" and the save button span the row. The status line is its own panel with the buttons at the end. In an item panel the SKU is followed by `muted` mode and status pills, and each one-field form (price, mode, stock, attributes, photo) puts its save button next to the field as Secondary; Archive and Delete sit under a `line` divider. Only the product Save, Add item and New product are filled.
 - **Order page (Finance and Sales):** a heading row with a back button (chevron, flipped in RTL) next to the order reference; from 1024 px two columns, the summary and items on the start side and the actions in a 416 px column on the end side; one column below.
 - **Destructive actions** always go through the "Are you sure?" confirmation. Since 2026-12-28 it is a `gold-50` box with a `gold` border, radius `md`, the question on its own line in 600, "Yes, continue" as a filled `ink` button and "No" as Secondary.
 - **Sales steps:** Prepared, Out to customer and Arrived sit in one panel as a numbered list (`ol`), each row a 32 px number disc and the step button, rows divided by `line`. The disc is `gold-50` / `gold-700` while the step can be done and `muted` / `subtle` when its button is disabled; the number is decorative (CSS counter with empty alternative text).
@@ -383,7 +385,11 @@ Decisions:
 7. Sales steps as one numbered list instead of one panel per button (branch `style/staff-sales`), so the order of the steps and the current one show at a glance.
 8. The shared confirmation (`Ask`, 7 uses: Finance, Sales, refunds, late returns, product delete) as a `gold-50` box with a filled "Yes, continue".
 
-Not done: the other staff tabs only got the colours; the product list and the audit log are still cramped on a phone. They are separate units.
+9. Products list as cards below 640 px (branch `style/staff-products`), because names broke over three lines and the Open and Delete buttons were cut off at 360 px.
+10. Product editor fields two per row from 768 px and save buttons next to their field, so one item no longer takes two screens on a desktop.
+11. One back button component (`Back.tsx`) for the order page and the product screens; the heading row class is `page-head`.
+
+Not done: the audit log is still long on a phone; the staff product list cannot show a thumbnail, because the list API returns no image (that would need an API change).
 
 ## Not used
 
