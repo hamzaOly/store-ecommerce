@@ -3,6 +3,7 @@ import {
   assertDevDatabase,
   wipeCatalog,
 } from '../../scripts/dev-wipe-catalog.ts';
+import { seedSyntheticCatalog } from '../../scripts/seed-synthetic-catalog.ts';
 import { World } from './stage7-world.js';
 
 describe('dev wipe of products and test orders (db)', () => {
@@ -97,5 +98,47 @@ describe('dev wipe of products and test orders (db)', () => {
     const res = await quick(`Wipe ${w.t}`);
     expect(res.status).toBe(201);
     expect((res.body as { slug: string }).slug).toBe(`wipe-${w.t}`);
+  });
+
+  it('seeds the demo products again after a wipe, reusing the demo warehouse and supplier', async (ctx) => {
+    if (real) {
+      ctx.skip();
+    }
+    await seedSyntheticCatalog(w.db);
+    await wipeCatalog(w.db, true);
+    const demo = (sql: string) => w.count(sql);
+    expect(
+      await demo(
+        `SELECT count(*) AS n FROM app.warehouses WHERE code = 'DEMO-WH'`,
+      ),
+    ).toBe(1);
+    expect(await seedSyntheticCatalog(w.db)).toEqual({
+      created: true,
+      products: 30,
+    });
+    expect(
+      await demo(
+        `SELECT count(*) AS n FROM app.products WHERE slug LIKE 'demo-%'`,
+      ),
+    ).toBe(30);
+    expect(
+      await demo(
+        `SELECT count(*) AS n FROM app.warehouses WHERE code = 'DEMO-WH'`,
+      ),
+    ).toBe(1);
+    expect(
+      await demo(
+        `SELECT count(*) AS n FROM app.suppliers WHERE code = 'DEMO-SUP'`,
+      ),
+    ).toBe(1);
+    expect(
+      await demo(
+        `SELECT count(*) AS n FROM app.inventory_locations l JOIN app.warehouses h ON h.id = l.warehouse_id WHERE h.code = 'DEMO-WH'`,
+      ),
+    ).toBe(1);
+    expect(await seedSyntheticCatalog(w.db)).toEqual({
+      created: false,
+      products: 0,
+    });
   });
 });
