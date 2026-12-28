@@ -748,3 +748,208 @@ button.primary:hover:not(:disabled) {
   border-color: var(--color-ink);
   background: var(--color-muted);
 }
+
+.filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
+  gap: 0.75rem 1rem;
+  align-items: end;
+}
+
+.filters label {
+  margin: 0;
+}
+
+.filters > p {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--color-subtle);
+}
+
+.filters > button {
+  justify-self: start;
+}
+
+.filter {
+  max-inline-size: 18rem;
+  margin-block: 1rem 0.75rem;
+}
+
+.pager output {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-subtle);
+}
+
+.pager > span {
+  color: var(--color-subtle);
+}
+
+th.num {
+  direction: inherit;
+  unicode-bidi: normal;
+}
+
+[dir='rtl'] th.num {
+  text-align: start;
+}
+
+tfoot th,
+tfoot td {
+  border-block-start: 1px solid var(--color-line);
+  border-block-end: 0;
+  background: var(--color-muted);
+  color: var(--color-ink);
+  font-size: inherit;
+  font-weight: 700;
+}
+
+.notes {
+  margin-block: 0.75rem 0;
+  padding-inline-start: 1.25rem;
+  color: var(--color-subtle);
+  font-size: 0.875rem;
+}
+
+.notes li + li {
+  margin-block-start: 0.25rem;
+}
+
+.download {
+  margin-block: 0.75rem 0;
+  color: var(--color-subtle);
+  font-size: 0.875rem;
+}
+
+.actions {
+  white-space: nowrap;
+}
+
+.actions button + button {
+  margin-inline-start: 0.5rem;
+}
+
+.refund-list td:first-child {
+  font-weight: 600;
+}
+
+.records td {
+  font-size: 0.875rem;
+  overflow-wrap: break-word;
+}
+
+.records td:first-child {
+  white-space: nowrap;
+}
+
+@media (max-width: 39.99rem) {
+  .refund-list,
+  .refund-list tbody,
+  .records,
+  .records tbody {
+    display: block;
+  }
+
+  .refund-list thead,
+  .records thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .refund-list tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.25rem 0.75rem;
+    align-items: center;
+    padding-block: 0.75rem;
+    padding-inline: 1rem;
+    border-block-end: 1px solid var(--color-line);
+  }
+
+  .refund-list td {
+    padding: 0;
+    border: 0;
+  }
+
+  .refund-list td.num {
+    justify-self: start;
+  }
+
+  .refund-list td:nth-child(3) {
+    grid-column: 2;
+    grid-row: 2;
+    color: var(--color-subtle);
+  }
+
+  .refund-list td:nth-child(4) {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .refund-list td.actions,
+  .refund-list td[colspan] {
+    grid-column: 1 / -1;
+  }
+
+  .refund-list td.actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    white-space: normal;
+  }
+
+  .refund-list td.actions:empty {
+    display: none;
+  }
+
+  .refund-list .actions button + button {
+    margin-inline-start: 0;
+  }
+
+  .records tr {
+    display: block;
+    padding-block: 0.75rem;
+    padding-inline: 1rem;
+    border-block-end: 1px solid var(--color-line);
+  }
+
+  .refund-list tbody tr:last-child,
+  .records tbody tr:last-child {
+    border-block-end: 0;
+  }
+
+  .records td {
+    display: grid;
+    grid-template-columns: 6.5rem minmax(0, 1fr);
+    gap: 0.75rem;
+    padding-block: 0.2rem;
+    padding-inline: 0;
+    border: 0;
+    white-space: normal;
+  }
+
+  .records td:first-child {
+    white-space: normal;
+  }
+
+  .records td::before {
+    content: attr(data-label) / '';
+    color: var(--color-subtle);
+    font-size: var(--text-caption);
+    font-weight: 700;
+  }
+
+  .records td > bdi {
+    justify-self: start;
+  }
+
+  .records td code {
+    max-inline-size: none;
+  }
+}
