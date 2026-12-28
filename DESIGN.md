@@ -2,7 +2,7 @@
 
 **Status: approved by the owner.** The storefront rules were approved on 2026-12-01 (PR #7). The shared tokens, the staff screens and the owner decisions of 2026-12-07 (PR #31) were added on 2026-12-07. This file is the single source of truth for the look of both bundles in `apps/storefront`: the customer storefront and the staff screens. `apps/storefront/DESIGN.md` now only points here.
 
-**Storefront restyle of 2026-12-22 ("Orcase shop"): adopted by Claude, pending owner review.** On 2026-12-22 the owner allowed this file to change so the storefront could move to a cleaner look, and named the store "Orcase shop". Sections 1, 3, 4, 6, 7 and 11 were updated for it; section 14 lists the decisions and the code changes. The release-one rules of section 2, the palette, the font, Western digits, RTL and light mode only did not change, and the staff screens did not change.
+**Storefront restyle of 2026-12-22 ("Orcase shop"): adopted by Claude, pending owner review.** On 2026-12-22 the owner allowed this file to change so the storefront could move to a cleaner look, and named the store "Orcase shop". Sections 1, 3, 4, 6, 7 and 11 were updated for it; section 14 lists the decisions and the code changes. The release-one rules of section 2, the palette, the font, Western digits, RTL and light mode only did not change. The staff screens followed on 2026-12-28 (section 15).
 
 Tokens live in `apps/storefront/src/tokens.css` and are shared by both bundles. Section 13 lists the code changes made for the 2026-12-07 decisions.
 
@@ -44,12 +44,12 @@ These come from `docs/architecture/release-v1.5.md` and owner decisions, and win
 
 | Token | Hex | Role |
 |---|---|---|
-| `lagoon` | `#3FE0C5` | Staff top bar, active category underline, focus halo fill (storefront header band until 2026-12-21) |
-| `lagoon-50` | `#E3FAF5` | Category tile disc, selected chip, status pills, soft panels |
-| `reef` | `#0A6E66` | Primary action (Add to cart, Checkout), links, focus outline, selected staff tab |
-| `reef-700` | `#085751` | Primary hover / pressed |
-| `gold` | `#A8843F` | Storefront accent lines: active category bar, card hover border, fee notice edge (2026-12-22) |
-| `gold-700` | `#7D5F28` | Storefront accent text (wordmark "shop", back links), primary hover fill, selected option border |
+| `lagoon` | `#3FE0C5` | Not used since 2026-12-28 (storefront header band until 2026-12-21, staff top bar until 2026-12-28) |
+| `lagoon-50` | `#E3FAF5` | Not used since 2026-12-28 (staff status pills until then) |
+| `reef` | `#0A6E66` | No component uses it since 2026-12-28. It stays the `primary` alias of the shared focus outline, which both bundles override with `ink` (staff primary, links and tab until 2026-12-28) |
+| `reef-700` | `#085751` | Not used since 2026-12-28 (staff primary hover until then) |
+| `gold` | `#A8843F` | Accent lines: active category bar, card hover border, fee notice edge (2026-12-22), selected staff tab, staff notice edge (2026-12-28) |
+| `gold-700` | `#7D5F28` | Accent text (wordmark "shop", back links, staff status pills), primary hover fill, selected option border, staff tab hover |
 | `gold-50` | `#F7F1E3` | Storefront selected option fill, fee notice panel |
 | `coral` | `#D7263D` | Discount pill, sale price, error text, invalid borders |
 | `coral-50` | `#FFF1EC` | Error and sale panels |
@@ -68,7 +68,8 @@ Checked contrast (WCAG AA):
 | Pair | Ratio |
 |---|---|
 | ink on white | 16.1 : 1 |
-| ink on lagoon (header, staff bar) | 9.7 : 1 |
+| ink on lagoon (header until 2026-12-21, staff bar until 2026-12-28) | 9.7 : 1 |
+| gold-700 on gold-50 (staff status pill) | 5.3 : 1 |
 | white on reef (primary button) | 6.1 : 1 |
 | white on reef-700 (primary hover) | 8.4 : 1 |
 | white on coral (discount pill) | 5.0 : 1 |
@@ -89,8 +90,8 @@ Rules:
 
 - Text on `lagoon` is always `ink`, never white. `lagoon` is 1.7 : 1 on white, so it is never text or a lone boundary on white.
 - `coral` means "price is lower" or "something is wrong". Not for decoration. Coral text on `coral-50` sits at the 4.5 minimum, so it is never smaller than body size.
-- One filled primary button per view area (`ink` in the storefront since 2026-12-22, `reef` in staff). Everything else is outline or text.
-- Storefront (2026-12-22): navy `ink` and antique gold replace teal. `gold` is never text; gold text uses `gold-700`. `reef` and `lagoon` stay for the staff screens only.
+- One filled primary button per view area (`ink` in the storefront since 2026-12-22 and in staff since 2026-12-28). Everything else is outline or text.
+- Storefront (2026-12-22): navy `ink` and antique gold replace teal. `gold` is never text; gold text uses `gold-700`. The staff screens followed on 2026-12-28 (section 15).
 - Colour is never the only signal: sale = pill text, error = icon + text, stock = words, staff state = pill text or the timer label.
 - No new colours, gradients or transparency effects without a change to this file.
 
@@ -131,7 +132,7 @@ Rules:
 - Base unit 4px. Scale: 4, 8, 12, 16, 24, 32, 48. Do not add other steps.
 - Page max width 1280px; side gutter 16px mobile, 24px tablet, 32px desktop. Checkout and order pages use `max-w-2xl`, sign-in `max-w-md` (`max-w-lg` from `sm`, 2026-12-23).
 - Grid gap: 8px mobile, 12px tablet, 16px desktop.
-- Radius: `sm` 6px (inputs, pills), `md` 10px (staff buttons, tables, thumbnails), `lg` 16px (product photos, panels, banners, dialogs), `full` (storefront buttons, search field, category discs, icon buttons, quantity stepper). Storefront buttons became `full` on 2026-12-22; staff buttons stay `md`.
+- Radius: `sm` 6px (inputs, pills), `md` 10px (staff buttons, tables, thumbnails), `lg` 16px (product photos, panels, banners, dialogs), `full` (storefront buttons, search field, category discs, icon buttons, quantity stepper). Storefront buttons became `full` on 2026-12-22 and staff buttons on 2026-12-28. Staff tables, panels and the order summary use `lg` since 2026-12-28.
 - Shadows: almost none. Cards use a 1px `line` border. Only floating things (sticky cart bar, menus, toasts, dialogs) get `0 4px 16px rgb(10 36 48 / 0.12)`.
 - Breakpoints (Tailwind default): base < 640, `sm` 640, `md` 768, `lg` 1024, `xl` 1280.
 - Touch targets 44×44 minimum, in both bundles.
@@ -150,7 +151,7 @@ Rules:
 
 ### 7.2 Search
 
-- `muted` field, height 44px (mobile) / 48px (desktop), radius `full`, 1 px `field` border (3.6 : 1, so the field stays visible on the white header), 2px `reef` outline on focus (2026-12-22).
+- `muted` field, height 44px (mobile) / 48px (desktop), radius `full`, 1 px `field` border (3.6 : 1, so the field stays visible on the white header), 2px `ink` outline on focus.
 - Search icon at the inline start; clear (×) at the inline end when there is text.
 - Placeholder in `subtle`: "Search products" and its Arabic translation in `messages.ts`. No brand examples in the placeholder.
 
@@ -179,10 +180,10 @@ Rules:
 ### 7.6 Product card
 
 - No card border and no card padding (2026-12-22); the photo carries the shape. Whole card is one link to the product page (one focusable element plus the add button).
-- Image area: square, radius `lg`, 1 px `line` border that turns `reef` on hover, `surface` background, no shadow, image `object-fit: contain` (section 9.1). Placeholder when no image: `muted` box with a picture outline in `line` (40 px, 48 px from `lg`), the same outline as the product page and cart (2026-12-23; categories have no icons).
+- Image area: square, radius `lg`, 1 px `line` border that turns `gold` on hover, `surface` background, no shadow, image `object-fit: contain` (section 9.1). Placeholder when no image: `muted` box with a picture outline in `line` (40 px, 48 px from `lg`), the same outline as the product page and cart (2026-12-23; categories have no icons).
 - Name 12 px under the photo, `title-sm` 600 on mobile and `body` 600 from `sm` (2026-12-22).
 - "From" in `caption` `subtle` and the price on one line, wrapping when narrow, directly under the name (4 px). The card is a column: the name takes its real height (no reserved second line), and the price row is pushed to the bottom with `mt-auto`, so prices still line up across a row when names differ in length (2026-12-22).
-- Hover: the photo border turns `reef` and the photo scales to 103% over 150 ms; no scaling with `prefers-reduced-motion`.
+- Hover: the photo border turns `gold` and the photo scales to 103% over 150 ms; no scaling with `prefers-reduced-motion`.
 - Unavailable: the `muted` / `subtle` pill of 7.8 under the price, with the photo at 50% opacity.
 - Action under the price, outside the card link (2026-12-22): a full-width Secondary pill, 12 px above, `text-sm`. A product with one variant for sale gets "Add to cart" (`product.add`), which adds one and shows the cart notice under the button; a product with several variants gets "Options" (`product.options`), a link to its page. Both carry the product name as their accessible description. An unavailable product has no action. The notice line is reserved, so the grid does not move.
 - Top-start corner: optional pill (`sand` "New", or `coral` "-20%").
@@ -200,17 +201,17 @@ Rules:
 
 | Variant | Look | Use |
 |---|---|---|
-| Primary | white 600 text, height 48 (44 min). Storefront: `ink` fill, `gold-700` on hover, radius `full`. Staff: `reef` fill, `reef-700` on hover, radius `md` | Add to cart (product page), Checkout, Send order, the main staff action |
-| Secondary | white, 1px border and text in `ink` (storefront, radius `full`) or `reef` (staff) | Continue shopping, Retry, Edit |
+| Primary | white 600 text, height 48 (44 min). `ink` fill, `gold-700` on hover, radius `full` (staff since 2026-12-28, height 44) | Add to cart (product page), Checkout, Send order, the main staff action |
+| Secondary | white, 1px `ink` border and `ink` text, radius `full`, `muted` on hover (staff since 2026-12-28) | Continue shopping, Retry, Edit |
 | Ghost | no border, `ink` text, `muted` on hover | Header actions, sign out |
 | Danger text | `coral` text, no fill; on staff screens a 1 px `coral` border too (class `danger`), `muted` on hover (coral on `coral-50` measures 4.49 : 1 and fails axe) | Remove from cart, destructive staff actions such as Delete in the product list |
 
-States: hover (`gold-700` in the storefront, `reef-700` in staff), pressed scale 0.98, focus 2px outline with 2px offset (`ink` in the storefront, `reef` in staff), disabled 40% opacity with no hover and `cursor: not-allowed`, busy shows a spinner and keeps width. These states are the same in both bundles. The storefront Primary gates hover and press with `not-disabled:` (2026-12-23; was `enabled:`, which never matches a link, so Primary links such as the WhatsApp link had no hover colour).
+States: hover (`gold-700` fill on Primary, `muted` on the others), pressed scale 0.98, focus 2px outline with 2px offset in `ink` (staff `reef` until 2026-12-28), disabled 40% opacity with no hover and `cursor: not-allowed`, busy shows a spinner and keeps width. These states are the same in both bundles. The storefront Primary gates hover and press with `not-disabled:` (2026-12-23; was `enabled:`, which never matches a link, so Primary links such as the WhatsApp link had no hover colour).
 
 ### 7.8 Badges and pills
 
 - Height 20px, padding 0 8px, radius `sm`, `pill` text.
-- `coral` / white: discount. `sand` / `ink`: new or highlight. `lagoon-50` / `reef`: neutral info ("From supplier", if shown) and staff status. `muted` / `subtle`: unavailable.
+- `coral` / white: discount. `sand` / `ink`: new or highlight. `lagoon-50` / `reef`: neutral info ("From supplier", if shown). `gold-50` / `gold-700`, radius `full`: staff status and timers (since 2026-12-28; `lagoon-50` / `reef` before). `muted` / `subtle`: unavailable.
 
 ### 7.9 Cart
 
@@ -323,10 +324,11 @@ Open: the owner's review of the 2026-12-22 restyle (section 14), and whether the
 
 The staff dashboard is a work tool for Finance, Sales, the warehouse and the owner. It uses the same tokens, type, spacing and states as the storefront, with these rules:
 
-- **Top bar:** sticky `lagoon` bar with `ink` text and the title "Store staff". Tabs sit below it on `surface`; the selected tab has a 2 px `reef` underline.
-- **Cards and panels:** `surface` background, `line` border, radius `md`, 16 px padding.
-- **Tables:** inside the scroll region (`TableScroll`), so a wide table scrolls and the page does not. Header row in `muted` with `caption` size. Rows divided by `line`. Numbers aligned to the end with tabular figures.
-- **Status:** `lagoon-50` / `reef` pills with text. Errors use `coral-50` with `coral` text and `role="alert"`; success uses plain `success` text.
+- **Top bar:** sticky `surface` bar with `ink` text and the title "Store staff" (`lagoon` until 2026-12-28). Tabs sit below it on `surface` with a `line` edge; tab text is `subtle`, `gold-700` on hover, and the selected tab is `ink` with a 3 px `gold` underline.
+- **Cards and panels:** `surface` background, `line` border, radius `lg`, 16 px padding.
+- **Tables:** inside the scroll region (`TableScroll`), so a wide table scrolls and the page does not. The region carries the `line` border and radius `lg`, and is `position: relative` so the hidden column labels (`sr`) stay inside it. Header row in `muted` with `subtle` `caption` text that does not wrap. Rows divided by `line`, `muted` on hover. Numbers aligned to the end with tabular figures; references, SKUs and other left-to-right codes do not wrap.
+- **Status:** `gold-50` / `gold-700` pills with text, radius `full`. Errors use `coral-50` with a `coral` edge and `role="alert"`; a result notice (`output`) is white with a `line` border and a 4 px `gold` start edge.
+- **Order page (Finance and Sales):** a heading row with a back button (chevron, flipped in RTL) next to the order reference; from 1024 px two columns, the summary and items on the start side and the actions in a 416 px column on the end side; one column below.
 - **Destructive actions** always go through the "Are you sure?" confirmation.
 - **Not used in staff:** banners, offer pills, product grids or decoration.
 
@@ -362,6 +364,22 @@ Decisions:
 14. Category tiles on the first catalogue page (section 7.5), owner choice of 2026-12-22: a picture from the category's newest listed product, else the first letter. The API category carries `coverSlug` and `coverImageId` for this.
 
 Not done, because each needs logic or new copy: footer links (7.11), banners and any announcement strip.
+
+## 15. Staff screens restyle — 2026-12-28
+
+Adopted by Claude, pending owner review, on branch `style/staff-finance`. The owner asked for the staff screens in the storefront style, starting with the Finance screen. All the staff look lives in `apps/storefront/src/staff/staff.css`, so the colours changed on every staff tab at once; the layout change is in the order page shared by Finance and Sales. No token value, text, data, API, permission or state change.
+
+Decisions:
+
+1. Navy and gold replace teal in staff: white top bar, `ink` Primary with a `gold-700` hover, Secondary in `ink`, `gold` selected tab, `gold-50` / `gold-700` status pills, `ink` links and focus ring (section 12).
+2. Staff buttons radius `full` like the storefront; tables, panels and the order summary radius `lg`.
+3. Order page: back button with a chevron next to the reference, and two columns from 1024 px so Finance sees the order and the payment form side by side.
+4. Fix: at 360 px the Finance list made the whole page 549 px wide. The hidden "Open" column label (`sr`, `position: absolute`) had no positioned ancestor, so the table scroll region did not clip it. The scroll region is now `position: relative`.
+5. Pagers centred, as in the catalogue.
+
+6. Section 3 and 7.6 now say what the code does: no component uses `lagoon`, `lagoon-50`, `reef` or `reef-700`; the card photo border turns `gold` on hover and the search field outline is `ink` (the text still said `reef`). The tokens stay in `tokens.css`; removing them is a separate cleanup.
+
+Not done: the other staff tabs only got the colours; the product list and the audit log are still cramped on a phone. They are separate units.
 
 ## Not used
 

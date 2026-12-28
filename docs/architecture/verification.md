@@ -7477,3 +7477,24 @@ The disposable project was removed with `down -v`; no container, volume or netwo
 | Storefront unit, lint, Prettier, build, budget | 206 passed; 0 warnings and 0 errors; clean; first-page JS 75.9 KiB gzip |
 | Playwright with axe, fresh stack, API rebuilt | exit 0, 46 passed, 2 skipped |
 | Screenshots, catalogue in both languages at 360 and 1280 px, after a build | outline in every card without a photo; rows closer; pagination centred, chevron mirrored in Arabic |
+
+### Staff screens colours and the Finance order page — 2026-12-28
+
+**Scope:** branch `style/staff-finance` from `main` at `9c7b584`, owner request ("the Finance screen in the storefront style"). Staff render and CSS only: `staff/staff.css` and the order page markup in `staff/OrdersScreen.tsx`; no token value, text, data, API, permission or state change. Design rules in `DESIGN.md` sections 3, 7.7, 7.8, 12 and 15. The colours are in the one staff stylesheet, so every staff tab changed with them.
+
+**Change:** navy and gold instead of teal (white top bar, `ink` Primary with a `gold-700` hover, `gold` selected tab, `gold-50` / `gold-700` pills, `ink` focus ring), buttons radius `full`, tables and panels radius `lg`, centred pagers; on the order page (Finance and Sales) a back button with a chevron next to the reference, and two columns from 1024 px with the actions on the end side.
+
+**Fix found while checking:** at 360 px the Finance list made the whole page 549 px wide (Arabic) and 599 px (English). Cause: the visually hidden "Open" column label (`.sr`, `position: absolute`) had no positioned ancestor, so the scroll region of the table did not clip it and it widened the document. The scroll region is now `position: relative`.
+
+| Check | Result |
+|---|---|
+| Storefront unit, lint, Prettier, storefront and staff builds, budget | 206 passed; 0 warnings and 0 errors; clean; both builds exit 0; first-page JS 75.9 KiB gzip |
+| Playwright with axe, fresh stack, API rebuilt | exit 0, 46 passed, 2 skipped (includes axe on the Finance order page) |
+| Page width, Finance list and order page, both languages, 360 and 1280 px | document width equals the viewport in all 8 cases (was 549 and 599 px on the 360 px list) |
+| Mutation: `position: relative` removed from the scroll region, staff rebuilt | 360 px list width 624 px (Arabic) and 659 px (English), so the check catches it; fix restored |
+| Every staff tab and the staff sign-in, Arabic at 1280 px and English at 360 px | new colours everywhere, no page wider than the viewport |
+| Contrast | `gold-700` on `gold-50` 5.3 : 1, `gold-700` on white 5.9 : 1, `ink` on `muted` 14.9 : 1 |
+
+**Note:** the staff site is served by `vite preview` from `dist-staff`, built by `npm run build:staff`, not by `npm run build`. Browser checks of a staff change need that build first; the checks above ran after it.
+
+**Limits:** a Finance order was seen only in its first state (waiting for wallet details); the paid, underpaid and handed-to-Sales states were not screenshotted. The product list and the audit log are still cramped on a phone; they are separate units.
