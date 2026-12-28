@@ -5,6 +5,7 @@ import { parseAttributes } from './attributes';
 import { useLabel } from './i18n/labels';
 import { ImagesPanel } from './ImagesPanel';
 import { useStaffLocale } from './i18n/locale';
+import { Back } from './Back';
 import { NewProductForm } from './NewProductForm';
 import { Unfinished } from './Unfinished';
 import { useGuarded } from './useGuarded';
@@ -65,10 +66,10 @@ export function ProductEditor({
   if (loaded === null) {
     return (
       <section>
-        <button type="button" onClick={onBack}>
-          {t('editor.back')}
-        </button>
-        <h2>{t('catalog.new')}</h2>
+        <div className="page-head">
+          <Back label={t('editor.back')} onClick={onBack} />
+          <h2>{t('catalog.new')}</h2>
+        </div>
         <NewProductForm categories={categories} onOpen={onOpen} />
       </section>
     );
@@ -160,14 +161,15 @@ export function ProductEditor({
 
   return (
     <section>
-      <button type="button" onClick={onBack}>
-        {t('editor.back')}
-      </button>
-      <h2>{locale === 'ar' ? product.nameAr : product.nameEn}</h2>
+      <div className="page-head">
+        <Back label={t('editor.back')} onClick={onBack} />
+        <h2>{locale === 'ar' ? product.nameAr : product.nameEn}</h2>
+      </div>
       {notice === null ? null : <output>{notice}</output>}
       <Unfinished product={product} tick={tick} />
       <form
         key={product.updatedAt}
+        className="panel fields"
         aria-label={t('editor.product')}
         onSubmit={save}
       >
@@ -236,7 +238,7 @@ export function ProductEditor({
       </form>
       {guarded.prompt}
       <>
-        <div className="row">
+        <div className="row status-bar">
           <span>{t('editor.status', { status: label(product.status) })}</span>
           {product.status === 'DRAFT' ? (
             <button type="button" onClick={publish}>
@@ -279,7 +281,11 @@ export function ProductEditor({
           variants={product.variants}
           onNotice={noticed}
         />
-        <form aria-label={t('editor.addItemForm')} onSubmit={addVariant}>
+        <form
+          className="panel fields"
+          aria-label={t('editor.addItemForm')}
+          onSubmit={addVariant}
+        >
           <label>
             {t('editor.sku')}
             <input

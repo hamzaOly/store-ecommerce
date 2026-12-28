@@ -7513,3 +7513,20 @@ The disposable project was removed with `down -v`; no container, volume or netwo
 | Step states | before Prepared: disc 1 gold, 2 and 3 grey; confirmation open under step 1; after Prepared: disc 1 grey, disc 2 gold, notice "Recorded" shown |
 
 **Limits:** no mutation check: the change adds no rule or behaviour to break (the step rules and the confirmation flow are unchanged and covered by the Sales and Finance browser tests). The confirmation was seen on the Sales page only; its other six uses share the same component and CSS.
+
+### Staff products screens and demo photos — 2026-12-28
+
+**Scope:** branch `style/staff-products` from `main` at `287bb0e`, owner request ("the Products screen, and bring photos for the products onto the store"). Staff render and CSS only: `CatalogScreen.tsx`, `ProductEditor.tsx`, `NewProductForm.tsx`, `VariantRow.tsx`, `ImagesPanel.tsx` (class names and wrappers), the new `Back.tsx` (back button with a chevron, now also used by `OrdersScreen.tsx`) and `staff.css`; no text, data, API, permission, validation or state change. Design rules in `DESIGN.md` sections 12 and 15.
+
+**Change:** list toolbar with "New product" as the filled action; list rows as cards below 640 px; editor fields two per row from 768 px; one-field forms with the save button beside the field as Secondary; status line and image panel as panels.
+
+**Demo photos (not committed, not in `store_dev`):** the owner chose free stock photos for the demo products, on a temporary stack only. 14 photos were downloaded from Pexels (free to use under the Pexels licence; photo ids 40235682 and 30146018 for Arabic coffee, 4390014 for green tea, 10487658 and 33654800 for saffron, and 41350319, 20520969, 41350305, 4461563, 20632756, 40867465, 41350317, 3993529, 41350315 rotated over the 27 date boxes), cropped to 1000 px squares and uploaded through the staff image route as the owner account: 32 uploads, 0 failures; the storefront, which serves only `CLEAN` images, showed them. They live in the session scratchpad and were removed with the stack.
+
+| Check | Result |
+|---|---|
+| Storefront unit, lint, Prettier, storefront and staff builds, budget | 206 passed; 0 warnings and 0 errors; clean; both builds exit 0; first-page JS 75.9 KiB gzip |
+| Playwright with axe, fresh stack, API rebuilt | exit 0, 46 passed, 2 skipped. The product delete test finds list rows by their `row` role on the 360 px project too, so the card layout keeps the table semantics |
+| Screenshots with photos, products list, editor and New product in both languages at 360 and 1280 px | document width equals the viewport in all 12 cases; at 360 px names fit on one line and Open and Delete are fully visible (before: names on three lines, buttons cut) |
+| Storefront with photos, catalogue and product page at 360 and 1280 px | every card shows its photo; the product page thumbnail row (section 7.12, not seen before for lack of photos) shows two thumbnails under the main photo |
+
+**Limits:** no mutation check: the change adds no rule to break; the row-role query of the delete test guards the table semantics. A draft product, the "Unfinished" panel with several missing parts and a variant in dropshipping mode were not screenshotted.
