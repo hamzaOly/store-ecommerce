@@ -7563,3 +7563,20 @@ The disposable project was removed with `down -v`; no container, volume or netwo
 **Limits:** the refund record form (shown after approval) and a refund awaiting owner approval were not screenshotted; no security event existed on the stack, so the events table was seen only empty.
 
 **Varied demo catalogue in `store_dev` (adopted by Claude, pending owner review):** the owner asked for different products instead of date boxes ("put clothes and accessories, vary the products"). Backup `~/store-backups/postgres/store_dev-20261228T101907Z-before-varied-demo.dump` (513870 bytes, 71 tables listed by `pg_restore -l`) first. 22 products (`demo-cotton-shirt` to `demo-fitness-set`) were added in one transaction as `store_migrator` with the same SQL as the demo seed (one warehouse variant each, 10 in stock at `DEMO-WH` / `A1`, KWD price), across all ten non-gift categories. 22 Pexels photos (free under the Pexels licence; two others dropped because a brand name showed) were cropped to 1000 px squares and uploaded through the staff image route with a synthetic owner session from `seed-e2e-staff.ts`, revoked right after (0 open). Date boxes 4 to 27 were archived through the staff archive route, so Restore brings them back. Result: 29 active products in 11 categories, 24 archived; the public catalogue lists 29, all with a photo. The seed file itself is unchanged: a fresh `db:seed-demo` still makes the 30 original products.
+
+### Local receipt storage and the store_dev configuration — 2026-12-28
+
+**Scope:** branch `dev/evidence-store` from `main` at `7a49972`. The owner confirmed a payment as Finance on `store-local` and the revenue report stayed at 0. Local development files only: `compose.yaml` and `infrastructure/api-tools/Dockerfile`; no app, API, schema or migration change.
+
+**Cause:** the local `app` service had no `EVIDENCE_STORE_DIR`, so the receipt upload of "Confirm payment" answered 503 `evidence_unavailable` and nothing was recorded (0 rows in `wallet_credit_verifications`, 0 postings). The disposable stacks used for browser tests set `/tmp/evidence` in an override, which hid the gap.
+
+**Fix:** `EVIDENCE_STORE_DIR: /home/node/evidence` with its own named volume `evidence-store`, separate from `image-store` as in the production decision of PR #46; the tools image creates the folder owned by `node`, as it does for images (PR #38).
+
+| Check | Result |
+|---|---|
+| Negative control: new `compose.yaml`, old image, disposable stack, Finance confirms a payment in the browser | refused; 0 verifications; the volume is owned by `root` |
+| Same test after the image rebuild | "Payment recorded. Status: Paid and verified"; 1 verification, one `CUSTOMER_RECEIPT` posting of 1250 fils, one receipt file in the volume |
+| `store-local` after the recreate | variable set, `/home/node/evidence` owned by `node` and writable, catalogue 200 |
+
+**store_dev configuration (adopted by Claude, pending owner review, each after a backup in `~/store-backups/postgres/`):** the database had no order, payment or contact policy, so checkout could not create an order. Added the synthetic values of `seed-e2e-customer.ts` (reservation 15 minutes, extension 30 minutes, 2 extensions, 50 open orders; settlement window 420 minutes; synthetic Finance and Sales numbers); then, at the owner's request, the owner's own Finance WhatsApp number as contact policy version 2 (Sales stays synthetic); then the synthetic wallet `knet-wallet` through `POST /staff/config/wallet-methods`, with a temporary synthetic owner session revoked right after. These are local development values, not release decisions.
+
