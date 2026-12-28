@@ -329,7 +329,8 @@ The staff dashboard is a work tool for Finance, Sales, the warehouse and the own
 - **Tables:** inside the scroll region (`TableScroll`), so a wide table scrolls and the page does not. The region carries the `line` border and radius `lg`, and is `position: relative` so the hidden column labels (`sr`) stay inside it. Header row in `muted` with `subtle` `caption` text that does not wrap. Rows divided by `line`, `muted` on hover. Numbers aligned to the end with tabular figures; references, SKUs and other left-to-right codes do not wrap.
 - **Status:** `gold-50` / `gold-700` pills with text, radius `full`. Errors use `coral-50` with a `coral` edge and `role="alert"`; a result notice (`output`) is white with a `line` border and a 4 px `gold` start edge.
 - **Order page (Finance and Sales):** a heading row with a back button (chevron, flipped in RTL) next to the order reference; from 1024 px two columns, the summary and items on the start side and the actions in a 416 px column on the end side; one column below.
-- **Destructive actions** always go through the "Are you sure?" confirmation.
+- **Destructive actions** always go through the "Are you sure?" confirmation. Since 2026-12-28 it is a `gold-50` box with a `gold` border, radius `md`, the question on its own line in 600, "Yes, continue" as a filled `ink` button and "No" as Secondary.
+- **Sales steps:** Prepared, Out to customer and Arrived sit in one panel as a numbered list (`ol`), each row a 32 px number disc and the step button, rows divided by `line`. The disc is `gold-50` / `gold-700` while the step can be done and `muted` / `subtle` when its button is disabled; the number is decorative (CSS counter with empty alternative text).
 - **Not used in staff:** banners, offer pills, product grids or decoration.
 
 ## 13. Code changes from the 2026-12-07 decisions
@@ -378,6 +379,9 @@ Decisions:
 5. Pagers centred, as in the catalogue.
 
 6. Section 3 and 7.6 now say what the code does: no component uses `lagoon`, `lagoon-50`, `reef` or `reef-700`; the card photo border turns `gold` on hover and the search field outline is `ink` (the text still said `reef`). The tokens stay in `tokens.css`; removing them is a separate cleanup.
+
+7. Sales steps as one numbered list instead of one panel per button (branch `style/staff-sales`), so the order of the steps and the current one show at a glance.
+8. The shared confirmation (`Ask`, 7 uses: Finance, Sales, refunds, late returns, product delete) as a `gold-50` box with a filled "Yes, continue".
 
 Not done: the other staff tabs only got the colours; the product list and the audit log are still cramped on a phone. They are separate units.
 

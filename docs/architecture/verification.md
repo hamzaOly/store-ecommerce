@@ -7498,3 +7498,18 @@ The disposable project was removed with `down -v`; no container, volume or netwo
 **Note:** the staff site is served by `vite preview` from `dist-staff`, built by `npm run build:staff`, not by `npm run build`. Browser checks of a staff change need that build first; the checks above ran after it.
 
 **Limits:** a Finance order was seen only in its first state (waiting for wallet details); the paid, underpaid and handed-to-Sales states were not screenshotted. The product list and the audit log are still cramped on a phone; they are separate units.
+
+### Sales steps and the confirmation box — 2026-12-28
+
+**Scope:** branch `style/staff-sales` from `main` at `f906505`, owner request ("the Sales screen in the same style"). Staff render and CSS only: `staff/SalesActions.tsx` (the step rows sit in one `ol` instead of one `div.panel` each), `staff/Ask.tsx` (class `ask` on the fieldset) and `staff/staff.css`; no text, data, API, permission, step rule or state change. Design rules in `DESIGN.md` sections 12 and 15.
+
+**Change:** the Sales steps are one panel with a numbered list; the number disc is gold while the step can be done and grey when its button is disabled. The shared "Are you sure?" confirmation is a `gold-50` box with the question on its own line and a filled "Yes, continue"; it is used in 7 places, so the Finance, refund and delete confirmations changed with it.
+
+| Check | Result |
+|---|---|
+| Storefront unit, lint, Prettier, storefront and staff builds, budget | 206 passed; 0 warnings and 0 errors; clean; both builds exit 0; first-page JS 75.9 KiB gzip |
+| Playwright with axe, fresh stack, API rebuilt | exit 0, 45 passed, 1 flaky, 2 skipped. The flaky test is the throttled-phone performance check of the storefront first page (LCP 2680 ms against 2500 ms on the first attempt, passed on retry, machine load average 4.5); this branch changes no storefront file. The Sales and Finance tests, which find the confirmation by its group name, passed |
+| Screenshots, disposable stack with two orders paid by Finance and handed to Sales (one pickup, one delivery), Sales list and order page in both languages at 360 and 1280 px | document width equals the viewport in all cases; pickup shows steps 1 and 2, delivery steps 1 to 3 |
+| Step states | before Prepared: disc 1 gold, 2 and 3 grey; confirmation open under step 1; after Prepared: disc 1 grey, disc 2 gold, notice "Recorded" shown |
+
+**Limits:** no mutation check: the change adds no rule or behaviour to break (the step rules and the confirmation flow are unchanged and covered by the Sales and Finance browser tests). The confirmation was seen on the Sales page only; its other six uses share the same component and CSS.
