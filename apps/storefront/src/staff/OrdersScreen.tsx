@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { staffApi, type QueueKind } from './api';
+import { Back } from './Back';
 import { Countdown } from './Countdown';
 import { FinanceActions } from './FinanceActions';
 import { LateReturns } from './LateReturns';
@@ -51,21 +52,8 @@ function Detail({
   const order = detail.state.data;
   return (
     <section>
-      <div className="order-head">
-        <button type="button" className="back" onClick={onBack}>
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M15 18l-6-6 6-6" />
-          </svg>
-          {t('orders.backToList')}
-        </button>
+      <div className="page-head">
+        <Back label={t('orders.backToList')} onClick={onBack} />
         <h2 dir="ltr">{order.reference}</h2>
       </div>
       {notice === null ? null : <output>{notice}</output>}

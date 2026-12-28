@@ -78,7 +78,7 @@ export function CatalogScreen() {
   return (
     <section>
       <h2>{t('catalog.title')}</h2>
-      <div className="row">
+      <div className="toolbar">
         <form
           aria-label={t('catalog.search')}
           onSubmit={search}
@@ -99,7 +99,11 @@ export function CatalogScreen() {
           </label>
           <button type="submit">{t('catalog.search')}</button>
         </form>
-        <button type="button" onClick={() => setSelected(null)}>
+        <button
+          type="button"
+          className="primary"
+          onClick={() => setSelected(null)}
+        >
           {t('catalog.new')}
         </button>
       </div>
@@ -120,7 +124,7 @@ export function CatalogScreen() {
       {list.state.status === 'ready' ? (
         <>
           <TableScroll label={t('catalog.title')}>
-            <table>
+            <table className="product-list">
               <thead>
                 <tr>
                   <th>{t('catalog.name')}</th>
@@ -188,7 +192,7 @@ export function CatalogScreen() {
           {list.state.data.items.length === 0 ? (
             <p className="empty">{t('catalog.empty')}</p>
           ) : null}
-          <div className="row">
+          <div className="row pager">
             <button
               type="button"
               disabled={offset === 0}

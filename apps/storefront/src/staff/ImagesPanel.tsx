@@ -51,7 +51,7 @@ export function ImagesPanel({
   }
 
   return (
-    <section aria-label={t('image.title')}>
+    <section className="panel images" aria-label={t('image.title')}>
       <h3>{t('image.title')}</h3>
       {images.state.status === 'ready' ? (
         images.state.data.items.length === 0 ? (

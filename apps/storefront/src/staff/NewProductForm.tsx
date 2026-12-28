@@ -74,6 +74,7 @@ export function NewProductForm({
     <>
       {notice === null ? null : <output>{notice}</output>}
       <form
+        className="panel fields"
         aria-label={t('editor.product')}
         autoComplete="off"
         onSubmit={submit}

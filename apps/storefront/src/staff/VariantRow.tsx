@@ -102,7 +102,7 @@ export function VariantRow({
   }
 
   return (
-    <li className="panel" data-testid={`variant-${variant.sku}`}>
+    <li className="panel variant" data-testid={`variant-${variant.sku}`}>
       <h3>
         <span dir="ltr">{variant.sku}</span>{' '}
         <small>{label(variant.fulfillmentMode)}</small>{' '}
