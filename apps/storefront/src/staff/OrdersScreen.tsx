@@ -51,70 +51,89 @@ function Detail({
   const order = detail.state.data;
   return (
     <section>
-      <button type="button" onClick={onBack}>
-        {t('orders.backToList')}
-      </button>
-      <h2>{order.reference}</h2>
+      <div className="order-head">
+        <button type="button" className="back" onClick={onBack}>
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M15 18l-6-6 6-6" />
+          </svg>
+          {t('orders.backToList')}
+        </button>
+        <h2 dir="ltr">{order.reference}</h2>
+      </div>
       {notice === null ? null : <output>{notice}</output>}
-      <dl>
-        <dt>{t('orders.order')}</dt>
-        <dd>
-          <span className="pill">{label(order.status)}</span>
-        </dd>
-        <dt>{t('orders.message')}</dt>
-        <dd>
-          <span className="pill">{label(order.communicationStatus)}</span>
-        </dd>
-        <dt>{t('orders.payment')}</dt>
-        <dd>
-          <span className="pill">{label(order.paymentStatus)}</span>
-        </dd>
-        <dt>{t('orders.fulfillment')}</dt>
-        <dd>
-          <span className="pill">{label(order.fulfillmentStatus)}</span>
-        </dd>
-        <dt>{t('orders.delivery')}</dt>
-        <dd>{label(order.deliveryMethod)}</dd>
-        <dt>{t('orders.holds')}</dt>
-        <dd>{order.holds}</dd>
-        <dt>{t('common.total')}</dt>
-        <dd className="num">{money(order.productsTotalFils)}</dd>
-        {kind === 'finance' ? (
-          <>
-            <dt>{t('actions.timeLeft')}</dt>
+      <div className="order-layout">
+        <div>
+          <dl>
+            <dt>{t('orders.order')}</dt>
             <dd>
-              <Countdown deadline={order.deadline} />
+              <span className="pill">{label(order.status)}</span>
             </dd>
-          </>
-        ) : null}
-      </dl>
-      <TableScroll label={t('orders.items')}>
-        <table>
-          <thead>
-            <tr>
-              <th>{t('orders.sku')}</th>
-              <th>{t('orders.name')}</th>
-              <th>{t('orders.qty')}</th>
-              <th>{t('orders.lineTotal')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {order.items.map((line) => (
-              <tr key={line.sku}>
-                <td dir="ltr">{line.sku}</td>
-                <td>{line.nameEn}</td>
-                <td className="num">{line.quantity}</td>
-                <td className="num">{money(line.lineTotalFils)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </TableScroll>
-      {kind === 'finance' ? (
-        <FinanceActions order={order} onDone={after} onFail={after} />
-      ) : (
-        <SalesActions order={order} onDone={after} onFail={after} />
-      )}
+            <dt>{t('orders.message')}</dt>
+            <dd>
+              <span className="pill">{label(order.communicationStatus)}</span>
+            </dd>
+            <dt>{t('orders.payment')}</dt>
+            <dd>
+              <span className="pill">{label(order.paymentStatus)}</span>
+            </dd>
+            <dt>{t('orders.fulfillment')}</dt>
+            <dd>
+              <span className="pill">{label(order.fulfillmentStatus)}</span>
+            </dd>
+            <dt>{t('orders.delivery')}</dt>
+            <dd>{label(order.deliveryMethod)}</dd>
+            <dt>{t('orders.holds')}</dt>
+            <dd>{order.holds}</dd>
+            <dt>{t('common.total')}</dt>
+            <dd className="num">{money(order.productsTotalFils)}</dd>
+            {kind === 'finance' ? (
+              <>
+                <dt>{t('actions.timeLeft')}</dt>
+                <dd>
+                  <Countdown deadline={order.deadline} />
+                </dd>
+              </>
+            ) : null}
+          </dl>
+          <TableScroll label={t('orders.items')}>
+            <table>
+              <thead>
+                <tr>
+                  <th>{t('orders.sku')}</th>
+                  <th>{t('orders.name')}</th>
+                  <th>{t('orders.qty')}</th>
+                  <th>{t('orders.lineTotal')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {order.items.map((line) => (
+                  <tr key={line.sku}>
+                    <td dir="ltr">{line.sku}</td>
+                    <td>{line.nameEn}</td>
+                    <td className="num">{line.quantity}</td>
+                    <td className="num">{money(line.lineTotalFils)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableScroll>
+        </div>
+        <div>
+          {kind === 'finance' ? (
+            <FinanceActions order={order} onDone={after} onFail={after} />
+          ) : (
+            <SalesActions order={order} onDone={after} onFail={after} />
+          )}
+        </div>
+      </div>
     </section>
   );
 }

@@ -62,8 +62,9 @@ main,
 }
 
 .top {
-  background: var(--color-lagoon);
+  background: var(--color-surface);
   color: var(--color-ink);
+  min-block-size: 3.5rem;
   position: sticky;
   inset-block-start: 0;
   z-index: 10;
@@ -92,17 +93,18 @@ main,
   border-block-end: 3px solid transparent;
   border-radius: 0;
   background: transparent;
-  color: var(--color-ink);
+  color: var(--color-subtle);
   font-weight: 600;
 }
 
-.tabs button:hover {
-  color: var(--color-reef-700);
+.tabs button:hover:not(:disabled) {
+  background: transparent;
+  color: var(--color-gold-700);
 }
 
 .tabs button[aria-current='page'] {
-  color: var(--color-reef);
-  border-block-end-color: var(--color-reef);
+  color: var(--color-ink);
+  border-block-end-color: var(--color-gold);
 }
 
 .hint {
@@ -142,10 +144,14 @@ button {
   font-weight: 600;
   min-block-size: 44px;
   padding-inline: 1rem;
-  border: 1px solid var(--color-reef);
-  border-radius: var(--radius-md);
+  border: 1px solid var(--color-ink);
+  border-radius: 9999px;
   background: var(--color-surface);
-  color: var(--color-reef);
+  color: var(--color-ink);
+  transition:
+    background-color 150ms,
+    color 150ms,
+    border-color 150ms;
 }
 
 button:not(:disabled) {
@@ -153,16 +159,22 @@ button:not(:disabled) {
 }
 
 button:hover:not(:disabled) {
-  background: var(--color-lagoon-50);
+  background: var(--color-muted);
+}
+
+button:active:not(:disabled) {
+  scale: 0.98;
 }
 
 button[type='submit'] {
-  background: var(--color-reef);
-  color: #ffffff;
+  padding-inline: 1.5rem;
+  background: var(--color-ink);
+  color: var(--color-surface);
 }
 
 button[type='submit']:hover:not(:disabled) {
-  background: var(--color-reef-700);
+  border-color: var(--color-gold-700);
+  background: var(--color-gold-700);
 }
 
 button.danger {
@@ -181,12 +193,26 @@ button.ghost {
 }
 
 button.ghost:hover:not(:disabled) {
-  background: rgb(255 255 255 / 0.45);
+  background: var(--color-muted);
 }
 
 a {
-  color: var(--color-reef);
+  color: var(--color-ink);
   font-weight: 600;
+  text-underline-offset: 3px;
+}
+
+a:hover {
+  color: var(--color-gold-700);
+}
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline-color: var(--color-ink);
+}
+
+input[type='checkbox'],
+input[type='radio'] {
+  accent-color: var(--color-gold-700);
 }
 
 .row {
@@ -198,13 +224,14 @@ a {
 
 .pager {
   align-items: center;
+  justify-content: center;
   margin-block: 1rem;
 }
 
 .panel {
   background: var(--color-surface);
   border: 1px solid var(--color-line);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   padding: 1rem;
   margin-block: 0.75rem;
 }
@@ -215,8 +242,12 @@ a {
 }
 
 .table-scroll {
+  position: relative;
   max-inline-size: 100%;
   overflow-x: auto;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
 }
 
 table {
@@ -224,8 +255,6 @@ table {
   table-layout: auto;
   border-collapse: collapse;
   background: var(--color-surface);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-md);
 }
 
 th,
@@ -236,10 +265,24 @@ td {
   border-block-end: 1px solid var(--color-line);
 }
 
+tbody tr:last-child > * {
+  border-block-end: 0;
+}
+
+tbody tr:hover {
+  background: var(--color-muted);
+}
+
 th {
   background: var(--color-muted);
+  color: var(--color-subtle);
   font-weight: 700;
   font-size: var(--text-caption);
+  white-space: nowrap;
+}
+
+td[dir='ltr'] {
+  white-space: nowrap;
 }
 
 td code {
@@ -259,10 +302,11 @@ td code {
 
 .pill {
   display: inline-block;
-  padding-inline: 0.5rem;
-  border-radius: var(--radius-sm);
-  background: var(--color-lagoon-50);
-  color: var(--color-reef);
+  padding-block: 0.125rem;
+  padding-inline: 0.625rem;
+  border-radius: 9999px;
+  background: var(--color-gold-50);
+  color: var(--color-gold-700);
   font-size: var(--text-pill);
   line-height: var(--text-pill--line-height);
   font-weight: 700;
@@ -271,8 +315,8 @@ td code {
 
 .empty {
   padding: 1rem;
-  border: 1px dashed var(--color-field);
-  border-radius: var(--radius-md);
+  border: 1px dashed var(--color-line);
+  border-radius: var(--radius-lg);
   background: var(--color-surface);
   color: var(--color-subtle);
   text-align: center;
@@ -290,10 +334,12 @@ td code {
 
 output {
   display: block;
-  padding-block: 0.5rem;
-  padding-inline: 0.75rem;
-  border-radius: var(--radius-sm);
-  background: var(--color-lagoon-50);
+  padding-block: 0.75rem;
+  padding-inline: 1rem;
+  border: 1px solid var(--color-line);
+  border-inline-start: 4px solid var(--color-gold);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
   color: var(--color-ink);
 }
 
@@ -303,8 +349,9 @@ dl {
   gap: 0.5rem 1.5rem;
   background: var(--color-surface);
   border: 1px solid var(--color-line);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   padding: 1rem;
+  margin-block: 0 1rem;
 }
 
 dt {
@@ -316,12 +363,18 @@ dd {
   margin: 0;
 }
 
+dd.num {
+  justify-self: start;
+}
+
 .sr {
   position: absolute;
   inline-size: 1px;
   block-size: 1px;
+  margin: -1px;
   overflow: hidden;
   clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 
 .picker {
@@ -345,4 +398,54 @@ dd {
   width: 100%;
   height: 100%;
   object-fit: contain;
+}
+
+.order-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  margin-block-end: 1rem;
+}
+
+.order-head h2 {
+  margin: 0;
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-block-size: 44px;
+  padding-inline: 0.75rem;
+  border-color: transparent;
+}
+
+.back svg {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+}
+
+[dir='rtl'] .back svg {
+  scale: -1 1;
+}
+
+.order-layout {
+  display: grid;
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.order-layout > * {
+  min-inline-size: 0;
+}
+
+.order-layout h3 {
+  margin-block-start: 0;
+}
+
+@media (min-width: 64rem) {
+  .order-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 26rem);
+  }
 }
