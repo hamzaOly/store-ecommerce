@@ -7513,3 +7513,18 @@ The disposable project was removed with `down -v`; no container, volume or netwo
 | Step states | before Prepared: disc 1 gold, 2 and 3 grey; confirmation open under step 1; after Prepared: disc 1 grey, disc 2 gold, notice "Recorded" shown |
 
 **Limits:** no mutation check: the change adds no rule or behaviour to break (the step rules and the confirmation flow are unchanged and covered by the Sales and Finance browser tests). The confirmation was seen on the Sales page only; its other six uses share the same component and CSS.
+
+### Demo seed after a catalogue wipe — 2026-12-28
+
+**Scope:** branch `fix/seed-demo-reuse` from `main` at `287bb0e`, found while the owner asked for the demo products back in `store_dev`. `apps/api/scripts/seed-synthetic-catalog.ts` and its database test only; no app, API, schema or migration change.
+
+**Cause:** `dev-wipe-catalog.ts` (PR #44) keeps warehouses, locations and suppliers, but the demo seed inserted `DEMO-WH`, its location `A1` and `DEMO-SUP` unconditionally. On `store_dev` after the wipe of 2026-12-09 the seed stopped with `duplicate key value violates unique constraint "warehouses_code_key"` and rolled back (nothing written; checked after the run). PR #45 had said the seed was safe on `store_dev`, which held for categories only.
+
+**Fix:** the three rows are inserted with `ON CONFLICT DO NOTHING` and then read by their code, as the categories already were.
+
+| Check | Result |
+|---|---|
+| New database test in `dev-wipe-catalog.db-spec.ts`: seed, wipe, seed again | 30 demo products; one `DEMO-WH`, one `DEMO-SUP`, one `A1`; a third run changes nothing |
+| Mutation: the seed from `main` with the new test | fails with the same `warehouses_code_key` error; fix restored |
+| API format, lint, types, unit | clean; 0 warnings and 0 errors; `tsc` 0; 306 passed |
+| Full database suite on a disposable stack | 902 passed, 1 skipped (the known self-skip) |
