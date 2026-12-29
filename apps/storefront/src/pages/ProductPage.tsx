@@ -22,13 +22,16 @@ function label(variant: Variant): string {
 
 export function ProductPage({ slug }: { slug: string }) {
   const { locale, t } = useLocale();
-  const { state, retry } = useLoad((signal) => api.product(slug, signal), slug);
+  const { cart, setCart, currency } = useStore();
+  const { state, retry } = useLoad(
+    (signal) => api.product(slug, currency, signal),
+    `${currency}:${slug}`,
+  );
   const [chosen, setChosen] = useState<string | null>(null);
   const [picture, setPicture] = useState(0);
   const [quantity, setQuantity] = useState(1);
   const [notice, setNotice] = useState<MessageKey | null>(null);
   const [busy, setBusy] = useState(false);
-  const { cart, setCart } = useStore();
 
   if (state.status === 'error' && state.code === 404) {
     return <NotFoundPage />;
@@ -176,6 +179,7 @@ export function ProductPage({ slug }: { slug: string }) {
               <dd aria-live="polite" className="col-start-1">
                 <Price
                   fils={selected.priceFils}
+                  currency={product.currency}
                   className="text-price-lg font-bold"
                 />
               </dd>
@@ -203,7 +207,11 @@ export function ProductPage({ slug }: { slug: string }) {
                     ?.quantity ?? 0;
                 setBusy(true);
                 cartApi
-                  .set(selected.id, Math.min(MAX_QUANTITY, inCart + quantity))
+                  .set(
+                    selected.id,
+                    Math.min(MAX_QUANTITY, inCart + quantity),
+                    currency,
+                  )
                   .then(
                     (next) => {
                       setCart(next);

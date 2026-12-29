@@ -8,6 +8,18 @@ import {
   type ReactNode,
 } from 'react';
 import { authApi, cartApi, type Cart, type Session } from './api';
+import { isCurrency, type Currency } from './i18n/money';
+
+const CURRENCY_KEY = 'store.currency';
+
+function savedCurrency(): Currency {
+  try {
+    const saved = window.localStorage.getItem(CURRENCY_KEY);
+    return isCurrency(saved) ? saved : 'JOD';
+  } catch {
+    return 'JOD';
+  }
+}
 
 type SessionState =
   | { status: 'loading' }
@@ -17,6 +29,8 @@ type SessionState =
 type StoreValue = {
   session: SessionState;
   cart: Cart | null;
+  currency: Currency;
+  setCurrency: (currency: Currency) => void;
   loadFailed: boolean;
   refresh: () => Promise<void>;
   setCart: (cart: Cart) => void;
@@ -31,13 +45,13 @@ type Loaded = {
   failed: boolean;
 };
 
-async function load(): Promise<Loaded> {
+async function load(currency: Currency): Promise<Loaded> {
   let failed = false;
   const found = await authApi.session().catch(() => {
     failed = true;
     return undefined;
   });
-  const cart = await cartApi.get().catch(() => {
+  const cart = await cartApi.get(currency).catch(() => {
     failed = true;
     return undefined;
   });
@@ -47,6 +61,7 @@ async function load(): Promise<Loaded> {
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<SessionState>({ status: 'loading' });
   const [cart, setCart] = useState<Cart | null>(null);
+  const [currency, setCurrencyState] = useState<Currency>(savedCurrency);
   const [loadFailed, setLoadFailed] = useState(false);
 
   const apply = useCallback((loaded: Loaded) => {
@@ -64,12 +79,21 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const refresh = useCallback(async () => {
-    apply(await load());
-  }, [apply]);
+    apply(await load(currency));
+  }, [apply, currency]);
+
+  const setCurrency = useCallback((next: Currency) => {
+    setCurrencyState(next);
+    try {
+      window.localStorage.setItem(CURRENCY_KEY, next);
+    } catch {
+      return;
+    }
+  }, []);
 
   useEffect(() => {
     let live = true;
-    load().then(
+    load(currency).then(
       (loaded) => {
         if (live) {
           apply(loaded);
@@ -80,7 +104,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return () => {
       live = false;
     };
-  }, [apply]);
+  }, [apply, currency]);
 
   const signOut = useCallback(async () => {
     await authApi.signOut().catch(() => undefined);
@@ -88,8 +112,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [refresh]);
 
   const value = useMemo(
-    () => ({ session, cart, loadFailed, refresh, setCart, signOut }),
-    [session, cart, loadFailed, refresh, signOut],
+    () => ({
+      session,
+      cart,
+      currency,
+      setCurrency,
+      loadFailed,
+      refresh,
+      setCart,
+      signOut,
+    }),
+    [session, cart, currency, setCurrency, loadFailed, refresh, signOut],
   );
   return (
     <StoreContext.Provider value={value}>{children}</StoreContext.Provider>

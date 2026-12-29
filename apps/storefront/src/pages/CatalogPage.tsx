@@ -26,9 +26,10 @@ const GRID =
 export function CatalogPage({ query }: { query: ListQuery }) {
   const { locale, t } = useLocale();
   const { navigate } = useRouter();
-  const key = listHref(query);
+  const { currency } = useStore();
+  const key = `${currency}:${listHref(query)}`;
   const { state, retry } = useLoad(
-    (signal) => api.products(query, signal),
+    (signal) => api.products(query, currency, signal),
     key,
   );
   const title =
@@ -187,6 +188,7 @@ export function CatalogPage({ query }: { query: ListQuery }) {
                       </span>
                       <Price
                         fils={item.priceFils}
+                        currency={state.data.currency}
                         className="text-price font-bold"
                       />
                     </span>
@@ -216,7 +218,7 @@ const ACTION = `${SECONDARY} mt-3 w-full gap-2 px-3 text-sm`;
 
 function CardAction({ item }: { item: ProductCard }) {
   const { t } = useLocale();
-  const { cart, setCart } = useStore();
+  const { cart, setCart, currency } = useStore();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<MessageKey | null>(null);
   const variantId = item.singleVariantId;
@@ -251,7 +253,7 @@ function CardAction({ item }: { item: ProductCard }) {
           setBusy(true);
           setNotice(null);
           cartApi
-            .set(variantId, Math.min(10, inCart + 1))
+            .set(variantId, Math.min(10, inCart + 1), currency)
             .then(
               (next) => {
                 setCart(next);

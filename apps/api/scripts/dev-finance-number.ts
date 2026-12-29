@@ -1,6 +1,6 @@
-export const SYNTHETIC_FINANCE = '+96550000001';
-export const SYNTHETIC_SALES = '+96550000002';
-const SYNTHETIC_SALES_ALT = '+96550000003';
+export const SYNTHETIC_FINANCE = '+962790000001';
+export const SYNTHETIC_SALES = '+962790000002';
+const SYNTHETIC_SALES_ALT = '+962790000003';
 const E164 = /^\+[1-9][0-9]{7,14}$/;
 
 export type DevNumbers = { finance: string; sales: string; custom: boolean };

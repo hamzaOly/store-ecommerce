@@ -15,7 +15,7 @@ import { MemoryRateLimitStore } from '../support/memory-rate-limit.js';
 const ORIGIN = 'https://store.test';
 const CUSTOMER = '__Host-store_session';
 const STAFF = '__Host-store_staff';
-const REF = 'KW-7F3K-9Q2M';
+const REF = 'ST-7F3K-9Q2M';
 const ID = '00000000-0000-4000-8000-000000000000';
 
 const POSTS: { path: string; staff: boolean }[] = [
@@ -179,10 +179,10 @@ describe('Stage 6 routes: sign-in, origin and content type (db)', () => {
 
   it('answers not found, never an error page, to hostile references and ids', async () => {
     for (const bad of [
-      "KW-7F3K-9Q2M'--",
-      'KW-7F3K-9Q2M%00',
+      "ST-7F3K-9Q2M'--",
+      'ST-7F3K-9Q2M%00',
       '..%2F..%2Fetc',
-      'KW-7F3K-9Q2M%0d%0a',
+      'ST-7F3K-9Q2M%0d%0a',
       '%27%20OR%201%3D1',
     ]) {
       const res = await request(app.getHttpServer())

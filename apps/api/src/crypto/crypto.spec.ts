@@ -66,12 +66,12 @@ describe('FieldCipher', () => {
   const purpose = 'user_phones.phone_ciphertext';
 
   it('round-trips with a fresh IV and a length above 28 bytes', () => {
-    const a = cipher.seal(purpose, '+96550000001');
-    const b = cipher.seal(purpose, '+96550000001');
+    const a = cipher.seal(purpose, '+962790000001');
+    const b = cipher.seal(purpose, '+962790000001');
     expect(a.keyVersion).toBe(1);
     expect(a.ciphertext.length).toBeGreaterThan(28);
     expect(a.ciphertext.equals(b.ciphertext)).toBe(false);
-    expect(cipher.open(purpose, a)).toBe('+96550000001');
+    expect(cipher.open(purpose, a)).toBe('+962790000001');
   });
 
   it.each([0, 12, 30])('rejects a ciphertext with byte %i changed', (at) => {
@@ -84,7 +84,7 @@ describe('FieldCipher', () => {
   });
 
   it('binds the ciphertext to its column purpose', () => {
-    const sealed = cipher.seal(purpose, '+96550000001');
+    const sealed = cipher.seal(purpose, '+962790000001');
     expect(() =>
       cipher.open('order_versions.address_ciphertext', sealed),
     ).toThrow(FieldCipherError);
@@ -112,27 +112,27 @@ describe('FieldCipher', () => {
   it('refuses a ciphertext made with another key', () => {
     const other = new FieldCipher(ring(1, { 1: key() }));
     expect(() =>
-      other.open(purpose, cipher.seal(purpose, '+96550000001')),
+      other.open(purpose, cipher.seal(purpose, '+962790000001')),
     ).toThrow(FieldCipherError);
   });
 });
 
 describe('phone normalization and blind index', () => {
   it.each([
-    ['+965 5000 0001', '+96550000001'],
-    ['+965-5000-0001', '+96550000001'],
+    ['+962 79 000 0001', '+962790000001'],
+    ['+962-79-000-0001', '+962790000001'],
     ['+1 (202) 555.0100', '+12025550100'],
   ])('normalizes %j', (input, expected) => {
     expect(normalizePhone(input)).toBe(expected);
   });
 
   it.each([
-    '96550000001',
-    '0096550000001',
+    '962790000001',
+    '00962790000001',
     '+0123456789',
-    '+965',
-    '+9655000000123456',
-    '+965 5000 000a',
+    '+962',
+    '+9627900000123456',
+    '+962 79 000 000a',
   ])('refuses %j', (input) => {
     expect(() => normalizePhone(input)).toThrow(PhoneFormatError);
   });
@@ -140,13 +140,13 @@ describe('phone normalization and blind index', () => {
   it('gives one 32-byte index per number and key', () => {
     const k = key();
     const index = new PhoneIndex(ring(1, { 1: k }));
-    const a = index.index('+965 5000 0001');
+    const a = index.index('+962790000001');
     expect(a.index).toHaveLength(32);
     expect(a.keyVersion).toBe(1);
-    expect(index.index('+96550000001').index.equals(a.index)).toBe(true);
-    expect(index.index('+96550000002').index.equals(a.index)).toBe(false);
+    expect(index.index('+962790000001').index.equals(a.index)).toBe(true);
+    expect(index.index('+962790000002').index.equals(a.index)).toBe(false);
     const other = new PhoneIndex(ring(1, { 1: key() }));
-    expect(other.index('+96550000001').index.equals(a.index)).toBe(false);
+    expect(other.index('+962790000001').index.equals(a.index)).toBe(false);
   });
 });
 

@@ -47,8 +47,8 @@ const COMMON = new Set([
   'superman1234',
   'trustno11234',
   'starwars1234',
-  'kuwait123456',
-  'kuwait2026kw',
+  'jordan123456',
+  'amman2026jo1',
   'store1234567',
   'storepassword',
 ]);

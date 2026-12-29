@@ -447,7 +447,7 @@ export class CatalogAdminService {
              WHERE v.product_id = ${id}::uuid AND v.status = 'ACTIVE'
                AND EXISTS (
                  SELECT 1 FROM app.variant_prices p
-                  WHERE p.variant_id = v.id AND p.currency = 'KWD'
+                  WHERE p.variant_id = v.id AND p.currency = 'JOD'
                     AND p.valid_from <= clock_timestamp())
           ) AS priced`;
       if (!ready[0].items) {

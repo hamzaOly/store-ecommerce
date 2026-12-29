@@ -31,7 +31,7 @@ function reference(): string {
     Array.from({ length: 4 }, () => ALPHABET[randomInt(ALPHABET.length)]).join(
       '',
     );
-  return `KW-${part()}-${part()}`;
+  return `ST-${part()}-${part()}`;
 }
 
 async function one(
@@ -915,11 +915,11 @@ describe('financial postings (db)', () => {
       );
     }));
 
-  it('records product costs in positive KWD fils', () =>
+  it('records product costs in positive JOD fils', () =>
     inRollback(owner, async () => {
       const c = await till(owner);
-      await owner.query(COST, [c.variant, 900, 'KWD', c.admin]);
-      await rejects(owner, CHECK, COST, [c.variant, 0, 'KWD', c.admin]);
+      await owner.query(COST, [c.variant, 900, 'JOD', c.admin]);
+      await rejects(owner, CHECK, COST, [c.variant, 0, 'JOD', c.admin]);
       await rejects(owner, CHECK, COST, [c.variant, 900, 'USD', c.admin]);
     }));
 });

@@ -7,7 +7,7 @@ import {
   within,
 } from '@testing-library/react';
 import { imageUrl, type ProductDetail, type ProductPage } from '../api';
-import { formatKwd } from '../i18n/money';
+import { formatMoney } from '../i18n/money';
 import { parseList, parseRoute } from '../router';
 import { mockApi, renderAt } from '../test/render';
 
@@ -31,6 +31,7 @@ const CATEGORIES = [
 
 function page(total: number, pageNo = 1): ProductPage {
   return {
+    currency: 'JOD',
     items: [
       {
         slug: 'arabic-coffee',
@@ -58,6 +59,7 @@ function page(total: number, pageNo = 1): ProductPage {
 }
 
 const DETAIL: ProductDetail = {
+  currency: 'JOD',
   slug: 'arabic-coffee',
   nameAr: 'قهوة عربية',
   nameEn: 'Arabic coffee',
@@ -121,7 +123,7 @@ describe('route parsing', () => {
 });
 
 describe('catalog page', () => {
-  it('lists products with KWD prices and availability in Arabic', async () => {
+  it('lists products with JOD prices and availability in Arabic', async () => {
     const calls = standardApi();
     renderAt('/');
     const coffee = await screen.findByRole('link', { name: /قهوة عربية/ });
@@ -132,10 +134,10 @@ describe('catalog page', () => {
     );
     expect(coffee).not.toHaveTextContent('غير متوفر');
     expect(within(coffee).getByTestId('price').textContent).toBe(
-      formatKwd(1250, 'ar'),
+      formatMoney(1250, 'JOD', 'ar'),
     );
     const parts = [...within(coffee).getByTestId('price').children];
-    const currency = parts.filter((p) => /د\.ك/.test(p.textContent ?? ''));
+    const currency = parts.filter((p) => /د\.أ/.test(p.textContent ?? ''));
     expect(currency).toHaveLength(1);
     expect(currency[0]).toHaveClass('text-caption');
     for (const part of parts.filter((p) => !currency.includes(p))) {
@@ -360,10 +362,14 @@ describe('product page', () => {
     });
     await waitFor(() => expect(title).toHaveFocus());
     expect(screen.getByText('Roasted beans')).toBeInTheDocument();
-    expect(screen.getByTestId('price').textContent).toBe(formatKwd(1250, 'en'));
+    expect(screen.getByTestId('price').textContent).toBe(
+      formatMoney(1250, 'JOD', 'en'),
+    );
     expect(screen.getByText('Available')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('radio', { name: '1kg' }));
-    expect(screen.getByTestId('price').textContent).toBe(formatKwd(4500, 'en'));
+    expect(screen.getByTestId('price').textContent).toBe(
+      formatMoney(4500, 'JOD', 'en'),
+    );
     expect(screen.getByText('Unavailable')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Coffee' })).toHaveAttribute(
       'href',
@@ -375,12 +381,16 @@ describe('product page', () => {
     standardApi();
     renderAt('/p/arabic-coffee');
     await screen.findByRole('heading', { level: 1, name: 'قهوة عربية' });
-    expect(screen.getByTestId('price').textContent).toBe(formatKwd(1250, 'ar'));
+    expect(screen.getByTestId('price').textContent).toBe(
+      formatMoney(1250, 'JOD', 'ar'),
+    );
     expect(screen.getByTestId('stock')).toHaveTextContent('متوفر');
     expect(screen.getByTestId('stock')).toHaveClass('text-success');
     expect(screen.getByRole('button', { name: 'أضف إلى السلة' })).toBeEnabled();
     fireEvent.click(screen.getByRole('radio', { name: '1kg' }));
-    expect(screen.getByTestId('price').textContent).toBe(formatKwd(4500, 'ar'));
+    expect(screen.getByTestId('price').textContent).toBe(
+      formatMoney(4500, 'JOD', 'ar'),
+    );
     expect(screen.getByTestId('stock')).toHaveTextContent('غير متوفر');
     expect(screen.getByTestId('stock')).toHaveClass('text-subtle');
     expect(screen.getByTestId('stock')).not.toHaveClass('text-success');
@@ -594,6 +604,7 @@ describe('card add to cart', () => {
       },
     ],
     subtotalFils: 700 * quantity,
+    currency: 'JOD' as const,
     itemCount: quantity,
   });
   const shop = (put: () => { status?: number; body: unknown }) =>

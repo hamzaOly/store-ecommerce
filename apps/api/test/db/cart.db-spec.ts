@@ -84,7 +84,7 @@ describe('cart API (db)', () => {
     if (priceFils !== null) {
       await db.query(
         `INSERT INTO app.variant_prices (variant_id, amount_fils, currency, valid_from, created_by)
-         VALUES ($1, $2, 'KWD', now() - interval '1 day', $3)`,
+         VALUES ($1, $2, 'JOD', now() - interval '1 day', $3)`,
         [id, priceFils, staff],
       );
     }
@@ -117,7 +117,7 @@ describe('cart API (db)', () => {
     );
     await db.query(
       `INSERT INTO app.supplier_offer_costs (offer_id, cost_fils, currency, valid_from, valid_until, created_by)
-       VALUES ($1, 100, 'KWD', now() - interval '1 minute', now() + interval '1 day', $2)`,
+       VALUES ($1, 100, 'JOD', now() - interval '1 minute', now() + interval '1 day', $2)`,
       [offerId, staff],
     );
   };
@@ -193,7 +193,7 @@ describe('cart API (db)', () => {
     );
     made.warehouse = await one(
       `INSERT INTO app.warehouses (code, name_ar, name_en, address_text, contact_phone, contact_email, updated_at)
-       VALUES ($1, 'مستودع', 'Warehouse', 'synthetic', '+96500000000', 'w@example.test', now()) RETURNING id`,
+       VALUES ($1, 'مستودع', 'Warehouse', 'synthetic', '+962790000000', 'w@example.test', now()) RETURNING id`,
       [`C${t}`.toUpperCase()],
     );
     await db.query(
@@ -306,7 +306,12 @@ describe('cart API (db)', () => {
 
   it('starts empty without creating a cart or a cookie', async () => {
     const res = await view().expect(200);
-    expect(res.body).toEqual({ lines: [], subtotalFils: 0, itemCount: 0 });
+    expect(res.body).toEqual({
+      currency: 'JOD',
+      lines: [],
+      subtotalFils: 0,
+      itemCount: 0,
+    });
     expect(cookieFrom(res)).toBeUndefined();
   });
 
@@ -443,7 +448,7 @@ describe('cart API (db)', () => {
   it('follows current server prices and marks lines no longer for sale', async () => {
     const cookie = await anonymous(v.other, 2);
     await db.query(
-      `INSERT INTO app.variant_prices (variant_id, amount_fils, currency, valid_from, created_by) VALUES ($1, 800, 'KWD', now(), $2)`,
+      `INSERT INTO app.variant_prices (variant_id, amount_fils, currency, valid_from, created_by) VALUES ($1, 800, 'JOD', now(), $2)`,
       [v.other, staff],
     );
     await put(v.drop, { quantity: 1 }, cookie).expect(200);
@@ -537,7 +542,12 @@ describe('cart API (db)', () => {
     expect(rows.rows).toEqual([{ user_owned: true }]);
     await view(`${SESSION}=${randomBytes(32).toString('base64url')}`)
       .expect(200)
-      .expect({ lines: [], subtotalFils: 0, itemCount: 0 });
+      .expect({
+        currency: 'JOD',
+        lines: [],
+        subtotalFils: 0,
+        itemCount: 0,
+      });
   });
 
   it('requires the origin and JSON for changes', async () => {

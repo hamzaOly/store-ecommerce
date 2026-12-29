@@ -38,8 +38,8 @@ describe('the database refuses raw personal data in audit details (db)', () => {
     ['an email key', { email: 'amal@example.com' }],
     ['a location key', { location: 'Salmiya' }],
     ['an email in a value', { note: 'mail amal@example.com now' }],
-    ['a number with a plus in a value', { note: '+96555551234' }],
-    ['a number in a nested list', { a: { b: ['x', 'call +96555551234'] } }],
+    ['a number with a plus in a value', { note: '+962795551234' }],
+    ['a number in a nested list', { a: { b: ['x', 'call +962795551234'] } }],
   ];
 
   it.each(refused)('refuses %s in the audit log', (_name, details) =>
@@ -61,7 +61,7 @@ describe('the database refuses raw personal data in audit details (db)', () => {
   it('accepts the masked forms and ordinary values', () =>
     inRollback(async () => {
       const details = {
-        phoneMasked: '+965******34',
+        phoneMasked: '+962*******34',
         emailMasked: 'a***@example.com',
         addressMasked: 'B***',
         sku: 'SKU-12345678',

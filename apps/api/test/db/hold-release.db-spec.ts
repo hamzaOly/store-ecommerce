@@ -65,7 +65,7 @@ describe('release of expired stock holds (db)', () => {
       [product, `HR-${t}-${n}`.toUpperCase()],
     );
     await db.query(
-      `INSERT INTO app.variant_prices (variant_id, amount_fils, currency, valid_from, created_by) VALUES ($1, $2, 'KWD', now() - interval '1 day', $3)`,
+      `INSERT INTO app.variant_prices (variant_id, amount_fils, currency, valid_from, created_by) VALUES ($1, $2, 'JOD', now() - interval '1 day', $3)`,
       [id, price, admin],
     );
     const inventory = await one(
@@ -83,7 +83,7 @@ describe('release of expired stock holds (db)', () => {
     const id = await one(
       `INSERT INTO app.users (kind, locale, updated_at) VALUES ('CUSTOMER', 'ar', now()) RETURNING id`,
     );
-    const phone = `+9655${randomInt(0, 10_000_000).toString().padStart(7, '0')}`;
+    const phone = `+96279${randomInt(0, 10_000_000).toString().padStart(7, '0')}`;
     const index = phones.index(phone);
     await db.query(
       `INSERT INTO app.user_phones (user_id, phone_ciphertext, encryption_key_version, phone_blind_index, blind_index_key_version, verified_at) VALUES ($1, $2, 1, $3, $4, now())`,
@@ -367,7 +367,7 @@ describe('release of expired stock holds (db)', () => {
     expect(await reserved(late.inventory)).toBe(0);
 
     const wrong = await order();
-    await mark(wrong.reference, '+96555999999');
+    await mark(wrong.reference, '+962795999999');
     const wrongAt = await expiry(wrong.reference);
     expect(await sweep(wrongAt)).toContain(await orderId(wrong.reference));
     expect(await holding(wrong.reference)).toBe(0);
@@ -534,7 +534,7 @@ describe('release of expired stock holds (db)', () => {
       [product, `HD-${t}-${n}`.toUpperCase()],
     );
     await db.query(
-      `INSERT INTO app.variant_prices (variant_id, amount_fils, currency, valid_from, created_by) VALUES ($1, 500, 'KWD', now() - interval '1 day', $2)`,
+      `INSERT INTO app.variant_prices (variant_id, amount_fils, currency, valid_from, created_by) VALUES ($1, 500, 'JOD', now() - interval '1 day', $2)`,
       [drop, admin],
     );
     const supplier = await one(
@@ -550,7 +550,7 @@ describe('release of expired stock holds (db)', () => {
       [offer, `obs-${offer}`, admin],
     );
     await db.query(
-      `INSERT INTO app.supplier_offer_costs (offer_id, cost_fils, currency, valid_from, valid_until, created_by) VALUES ($1, 100, 'KWD', now() - interval '1 minute', now() + interval '1 day', $2)`,
+      `INSERT INTO app.supplier_offer_costs (offer_id, cost_fils, currency, valid_from, valid_until, created_by) VALUES ($1, 100, 'JOD', now() - interval '1 minute', now() + interval '1 day', $2)`,
       [offer, admin],
     );
     return drop;

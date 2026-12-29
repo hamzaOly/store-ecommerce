@@ -2,6 +2,7 @@ import { conflict } from '../admin/errors.js';
 import { CART } from '../cart/cart.service.js';
 import { LIVE_CATEGORIES } from '../catalog/catalog.service.js';
 import { Prisma } from '../generated/prisma/client.js';
+import type { Currency } from '../money/currency.js';
 
 type Tx = Prisma.TransactionClient;
 
@@ -20,6 +21,7 @@ export type PricedLine = {
 export async function priceLines(
   tx: Tx,
   wanted: WantedLine[],
+  currency: Currency,
 ): Promise<PricedLine[]> {
   const ids = wanted.map((w) => w.variantId);
   const quantities = wanted.map((w) => w.quantity);
@@ -33,7 +35,7 @@ export async function priceLines(
         JOIN live_categories lc ON lc.id = p.category_id
         CROSS JOIN LATERAL (
           SELECT id, amount_fils FROM app.variant_prices
-           WHERE variant_id = v.id AND currency = 'KWD' AND valid_from <= clock_timestamp()
+           WHERE variant_id = v.id AND currency = ${currency} AND valid_from <= clock_timestamp()
            ORDER BY valid_from DESC LIMIT 1) pr
        ORDER BY w.position`,
   );

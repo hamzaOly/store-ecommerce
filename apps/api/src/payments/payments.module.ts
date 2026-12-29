@@ -54,5 +54,6 @@ import { RateLimitModule } from '../ratelimit/rate-limit.module.js';
     AuthzService,
     PermissionGuard,
   ],
+  exports: [VerificationsService],
 })
 export class PaymentsModule {}

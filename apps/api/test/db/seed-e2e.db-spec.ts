@@ -56,7 +56,7 @@ describe('local test seed (db)', () => {
     try {
       await db.query(
         `INSERT INTO app.contact_channel_policies (version, finance_whatsapp_e164, sales_whatsapp_e164, active_from, created_by)
-         VALUES ((SELECT coalesce(max(version), 0) + 1 FROM app.contact_channel_policies), '+96550000066', '+96550000067', clock_timestamp(), '00000000-0000-4000-8000-000000000001')`,
+         VALUES ((SELECT coalesce(max(version), 0) + 1 FROM app.contact_channel_policies), '+962790000066', '+962790000067', clock_timestamp(), '00000000-0000-4000-8000-000000000001')`,
       );
       const before = await db.query<{ n: string }>(
         'SELECT count(*) AS n FROM app.contact_channel_policies',
@@ -67,7 +67,7 @@ describe('local test seed (db)', () => {
         'SELECT count(*) AS n FROM app.contact_channel_policies',
       );
       expect(after.rows[0].n).toBe(before.rows[0].n);
-      expect((await latest()).finance).toBe('+96550000066');
+      expect((await latest()).finance).toBe('+962790000066');
     } finally {
       await db.query('ROLLBACK');
     }
@@ -79,8 +79,8 @@ describe('local test seed (db)', () => {
       await db.query('DELETE FROM app.contact_channel_policies');
       await seedE2eCustomer(db, file, {});
       expect(await latest()).toEqual({
-        finance: '+96550000001',
-        sales: '+96550000002',
+        finance: '+962790000001',
+        sales: '+962790000002',
       });
     } finally {
       await db.query('ROLLBACK');
@@ -88,9 +88,9 @@ describe('local test seed (db)', () => {
   });
 
   it('puts a valid number into a new latest policy and leaves older ones', async () => {
-    const number = `+9655${(1_000_000 + (randomBytes(2).readUInt16BE() % 8_000_000)).toString()}`;
+    const number = `+96279${(1_000_000 + (randomBytes(2).readUInt16BE() % 8_000_000)).toString()}`;
     const result = await run({ DEV_FINANCE_WHATSAPP_E164: number });
-    expect(result.latest).toEqual({ finance: number, sales: '+96550000002' });
+    expect(result.latest).toEqual({ finance: number, sales: '+962790000002' });
     expect(result.added).toBe(1);
     const after = await latest();
     expect(after.finance).not.toBe(number);
@@ -101,19 +101,19 @@ describe('local test seed (db)', () => {
     try {
       await db.query(
         `INSERT INTO app.contact_channel_policies (version, finance_whatsapp_e164, sales_whatsapp_e164, active_from, created_by)
-         VALUES ((SELECT coalesce(max(version), 0) + 1 FROM app.contact_channel_policies), '+96550000055', '+96550000056', clock_timestamp() + interval '1 day', '00000000-0000-4000-8000-000000000001')`,
+         VALUES ((SELECT coalesce(max(version), 0) + 1 FROM app.contact_channel_policies), '+962790000055', '+962790000056', clock_timestamp() + interval '1 day', '00000000-0000-4000-8000-000000000001')`,
       );
       const before = await db.query<{ n: string }>(
         'SELECT count(*) AS n FROM app.contact_channel_policies',
       );
       await seedE2eCustomer(db, file, {
-        DEV_FINANCE_WHATSAPP_E164: '+96550000057',
+        DEV_FINANCE_WHATSAPP_E164: '+962790000057',
       });
       const after = await db.query<{ n: string }>(
         'SELECT count(*) AS n FROM app.contact_channel_policies',
       );
       expect(Number(after.rows[0].n) - Number(before.rows[0].n)).toBe(1);
-      expect((await latest()).finance).toBe('+96550000057');
+      expect((await latest()).finance).toBe('+962790000057');
     } finally {
       await db.query('ROLLBACK');
     }
@@ -123,19 +123,19 @@ describe('local test seed (db)', () => {
     await db.query('BEGIN');
     try {
       await seedE2eCustomer(db, file, {
-        DEV_FINANCE_WHATSAPP_E164: '+96550000077',
+        DEV_FINANCE_WHATSAPP_E164: '+962790000077',
       });
       const first = await db.query<{ n: string }>(
         'SELECT count(*) AS n FROM app.contact_channel_policies',
       );
       await seedE2eCustomer(db, file, {
-        DEV_FINANCE_WHATSAPP_E164: '+96550000077',
+        DEV_FINANCE_WHATSAPP_E164: '+962790000077',
       });
       const second = await db.query<{ n: string }>(
         'SELECT count(*) AS n FROM app.contact_channel_policies',
       );
       expect(second.rows[0].n).toBe(first.rows[0].n);
-      expect((await latest()).finance).toBe('+96550000077');
+      expect((await latest()).finance).toBe('+962790000077');
     } finally {
       await db.query('ROLLBACK');
     }

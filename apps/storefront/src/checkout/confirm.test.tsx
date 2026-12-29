@@ -24,10 +24,20 @@ const LINES: CartLine[] = [1, 2].map((i) => ({
   purchasable: true,
 }));
 
-const CART: Cart = { lines: LINES, subtotalFils: 3000, itemCount: 3 };
-const EMPTY: Cart = { lines: [], subtotalFils: 0, itemCount: 0 };
-const REFERENCE = 'KW-7F3K-9Q2M';
-const NUMBER = '+96550000001';
+const CART: Cart = {
+  lines: LINES,
+  subtotalFils: 3000,
+  currency: 'JOD' as const,
+  itemCount: 3,
+};
+const EMPTY: Cart = {
+  lines: [],
+  subtotalFils: 0,
+  currency: 'JOD' as const,
+  itemCount: 0,
+};
+const REFERENCE = 'ST-7F3K-9Q2M';
+const NUMBER = '+962790000001';
 
 function order(extra: Partial<Order> = {}): Order {
   return {
@@ -37,8 +47,9 @@ function order(extra: Partial<Order> = {}): Order {
     paymentStatus: 'AWAITING_WALLET_INSTRUCTIONS',
     fulfillmentStatus: 'WAITING_FINANCE',
     deliveryMethod: 'PICKUP',
+    destinationCountry: null,
     productsTotalFils: 3000,
-    currency: 'KWD',
+    currency: 'JOD',
     items: LINES.map((l) => ({
       variantId: l.variantId,
       sku: `SKU-${l.productSlug}`,
@@ -95,11 +106,10 @@ async function review(method: 'PICKUP' | 'DELIVERY' = 'PICKUP') {
       fireEvent.change(screen.getByRole('textbox', { name }), {
         target: { value },
       });
-    fill('Area', ' Salmiya ');
-    fill('Block', '4');
-    fill('Street', 'Street 7');
-    fill('House or building', '12');
-    fill('Floor (optional)', '   ');
+    fill('City', ' Irbid ');
+    fill('Street and house number', 'Street 7');
+    fill('Building, floor and apartment (optional)', '12');
+    fill('Postal code (optional)', '   ');
   }
   fireEvent.click(await screen.findByRole('button', { name: 'Review order' }));
   return screen.findByRole('button', { name: 'Confirm order' });
@@ -128,6 +138,7 @@ describe('confirming an order', () => {
       checkoutKey: expect.stringMatching(/^[A-Za-z0-9_-]{16,64}$/) as unknown,
       deliveryMethod: 'PICKUP',
       consent: true,
+      currency: 'JOD',
     });
     expect(window.location.pathname).toBe(`/orders/${REFERENCE}`);
     expect(screen.getByTestId('reference')).toHaveTextContent(REFERENCE);
@@ -144,10 +155,11 @@ describe('confirming an order', () => {
       checkoutKey: expect.any(String) as unknown,
       deliveryMethod: 'DELIVERY',
       consent: true,
+      currency: 'JOD',
       feeNoticeVersion: FEE_NOTICE_VERSION,
       address: {
-        area: 'Salmiya',
-        block: '4',
+        country: 'JO',
+        city: 'Irbid',
         street: 'Street 7',
         building: '12',
       },
@@ -284,6 +296,8 @@ describe('the saved order page', () => {
         reference: REFERENCE,
         lines: LINES,
         totalFils: 3000,
+        currency: 'JOD',
+        country: null,
         method: 'PICKUP',
       }),
     );
@@ -303,7 +317,7 @@ describe('the saved order page', () => {
     const text = screen.getByTestId('message-text').textContent ?? '';
     expect(link).toHaveAttribute(
       'href',
-      `https://wa.me/96550000001?text=${encodeURIComponent(text)}`,
+      `https://wa.me/962790000001?text=${encodeURIComponent(text)}`,
     );
     expect(link).toHaveAttribute('target', '_blank');
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');
@@ -391,6 +405,7 @@ describe('the saved order page', () => {
         body: {
           order: order({
             deliveryMethod: 'DELIVERY',
+            destinationCountry: 'JO',
             holds: 'NONE',
             holdsUntil: null,
           }),
@@ -454,14 +469,14 @@ describe('the saved order page', () => {
       reference: REFERENCE,
     });
     for (const path of [
-      '/orders/KW-7F3K-9Q2I',
-      '/orders/KW-7F3K-9Q2O',
-      '/orders/KW-7F3K-9Q2U',
-      '/orders/KW-7F3K-9Q2L',
-      '/orders/kw-7f3k-9q2m',
-      '/orders/KW-7F3K-9Q2',
-      '/orders/KW-7F3K-9Q2MX',
-      '/orders/KW-7F3K-9Q2M/x',
+      '/orders/ST-7F3K-9Q2I',
+      '/orders/ST-7F3K-9Q2O',
+      '/orders/ST-7F3K-9Q2U',
+      '/orders/ST-7F3K-9Q2L',
+      '/orders/st-7f3k-9q2m',
+      '/orders/ST-7F3K-9Q2',
+      '/orders/ST-7F3K-9Q2MX',
+      '/orders/ST-7F3K-9Q2M/x',
       '/orders/',
       '/orders',
     ]) {
@@ -471,7 +486,7 @@ describe('the saved order page', () => {
 
   it('ignores a malformed reference in the address', async () => {
     setup();
-    renderAt('/orders/KW-0000-0000', 'en');
+    renderAt('/orders/ST-0000-0000', 'en');
     expect(
       await screen.findByRole('heading', { level: 1 }),
     ).not.toHaveTextContent('Your order is saved');

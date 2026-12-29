@@ -17,6 +17,7 @@ import { StaffOrdersService } from './staff-orders.service.js';
 import { StaffSessionGuard } from './staff-session.guard.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const REFERENCE = /^ST-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$/;
 
 function notFound(): NotFoundException {
   return new NotFoundException({ error: 'not_found' });
@@ -70,7 +71,7 @@ export class StaffOrdersController {
     'customers:read_location_paid',
   )
   async contact(@Param('id') id: string, @Req() req: AuthorizedRequest) {
-    if (!UUID.test(id)) {
+    if (!UUID.test(id) && !REFERENCE.test(id)) {
       throw notFound();
     }
     const view = await this.orders.contact(

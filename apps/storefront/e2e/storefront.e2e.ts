@@ -327,20 +327,20 @@ test('a signed-in customer confirms an order and gets the ready WhatsApp message
   await noSideScroll(page);
   await page.getByRole('button', { name: 'تأكيد الطلب' }).click();
   await expect(page).toHaveURL(
-    /\/orders\/KW-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$/,
+    /\/orders\/ST-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$/,
   );
   await expect(
     page.getByRole('heading', { level: 1, name: 'تم حفظ طلبك' }),
   ).toBeVisible();
   const reference = (await page.getByTestId('reference').textContent()) ?? '';
-  expect(reference).toMatch(/^KW-/);
+  expect(reference).toMatch(/^ST-/);
   await expect(page.getByTestId('order-state')).toContainText(
     'المنتجات محجوزة لك حتى',
   );
   await expect(page.getByTestId('cart-count')).toHaveCount(0);
   const send = page.getByRole('link', { name: 'فتح واتساب وإرسال الرسالة' });
   const href = (await send.getAttribute('href')) ?? '';
-  expect(href.startsWith('https://wa.me/96550000001?text=')).toBe(true);
+  expect(href.startsWith('https://wa.me/962790000001?text=')).toBe(true);
   const text = decodeURIComponent(href.split('?text=')[1] ?? '');
   expect(text).toContain(`رقم الطلب: ${reference}`);
   expect(text).toContain('مرحباً، أود إتمام طلبي.');

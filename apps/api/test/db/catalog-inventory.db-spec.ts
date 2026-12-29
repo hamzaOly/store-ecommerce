@@ -304,19 +304,20 @@ describe('catalog and inventory constraints (db)', () => {
     inRollback(owner, async () => {
       const f = await fixture(owner);
       const from = new Date('2026-12-01T00:00:00Z');
-      await rejects(owner, CHECK, PRICE, [f.variant, -1, 'KWD', from, f.user]);
+      await rejects(owner, CHECK, PRICE, [f.variant, -1, 'JOD', from, f.user]);
       await rejects(owner, CHECK, PRICE, [
         f.variant,
         1000,
-        'USD',
+        'EUR',
         from,
         f.user,
       ]);
-      await owner.query(PRICE, [f.variant, 1500, 'KWD', from, f.user]);
+      await owner.query(PRICE, [f.variant, 1500, 'JOD', from, f.user]);
+      await owner.query(PRICE, [f.variant, 2115, 'USD', from, f.user]);
       await rejects(owner, UNIQUE, PRICE, [
         f.variant,
         1750,
-        'KWD',
+        'JOD',
         from,
         f.user,
       ]);
@@ -340,7 +341,7 @@ describe('catalog and inventory constraints (db)', () => {
         [f.warehouse],
       );
       await owner.query(
-        `UPDATE app.warehouses SET address_text = 'synthetic', contact_phone = '+96500000000', contact_email = 'w@example.test' WHERE id = $1`,
+        `UPDATE app.warehouses SET address_text = 'synthetic', contact_phone = '+962790000000', contact_email = 'w@example.test' WHERE id = $1`,
         [f.warehouse],
       );
       await owner.query(activate, [f.warehouse]);

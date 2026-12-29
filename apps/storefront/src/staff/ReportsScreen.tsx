@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import { staffApi } from './api';
+import { CURRENCIES, type Currency } from '../i18n/money';
+import { staffApi, type ReportRange } from './api';
 import { field } from './form';
 import { useLabel } from './i18n/labels';
 import { useStaffLocale } from './i18n/locale';
@@ -8,7 +9,7 @@ import { useStaffLoad } from './useStaffLoad';
 import { TableScroll } from './TableScroll';
 
 const today = () =>
-  new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kuwait' });
+  new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Amman' });
 const monthStart = () => `${today().slice(0, 8)}01`;
 
 function Failed({ code, reload }: { code: number; reload: () => void }) {
@@ -23,16 +24,12 @@ function Failed({ code, reload }: { code: number; reload: () => void }) {
   );
 }
 
-function Revenue({
-  range,
-}: {
-  range: { from: string; to: string; unit: 'day' | 'month' };
-}) {
+function Revenue({ range }: { range: ReportRange }) {
   const { t } = useStaffLocale();
   const money = useMoney();
   const report = useStaffLoad(
     (signal) => staffApi.revenue(range, signal),
-    `revenue:${range.from}:${range.to}:${range.unit}`,
+    `revenue:${range.from}:${range.to}:${range.unit}:${range.currency}`,
   );
   if (report.state.status === 'loading') {
     return <output>{t('common.loading')}</output>;
@@ -59,22 +56,40 @@ function Revenue({
             {rows.map((row) => (
               <tr key={row.period}>
                 <td>{row.period}</td>
-                <td className="num">{money(row.receiptsFils)}</td>
-                <td className="num">{money(row.refundsFils)}</td>
-                <td className="num">{money(row.expensesFils)}</td>
-                <td className="num">{money(row.supplierCostFils)}</td>
-                <td className="num">{money(row.profitFils)}</td>
+                <td className="num">
+                  {money(row.receiptsFils, range.currency)}
+                </td>
+                <td className="num">
+                  {money(row.refundsFils, range.currency)}
+                </td>
+                <td className="num">
+                  {money(row.expensesFils, range.currency)}
+                </td>
+                <td className="num">
+                  {money(row.supplierCostFils, range.currency)}
+                </td>
+                <td className="num">{money(row.profitFils, range.currency)}</td>
               </tr>
             ))}
           </tbody>
           <tfoot>
             <tr>
               <th>{t('common.total')}</th>
-              <td className="num">{money(totals.receiptsFils)}</td>
-              <td className="num">{money(totals.refundsFils)}</td>
-              <td className="num">{money(totals.expensesFils)}</td>
-              <td className="num">{money(totals.supplierCostFils)}</td>
-              <td className="num">{money(totals.profitFils)}</td>
+              <td className="num">
+                {money(totals.receiptsFils, range.currency)}
+              </td>
+              <td className="num">
+                {money(totals.refundsFils, range.currency)}
+              </td>
+              <td className="num">
+                {money(totals.expensesFils, range.currency)}
+              </td>
+              <td className="num">
+                {money(totals.supplierCostFils, range.currency)}
+              </td>
+              <td className="num">
+                {money(totals.profitFils, range.currency)}
+              </td>
             </tr>
           </tfoot>
         </table>
@@ -126,7 +141,7 @@ function Suppliers() {
               <td>{line.supplierName}</td>
               <td className="num">{line.purchaseOrders}</td>
               <td className="num">{line.confirmedQuantity}</td>
-              <td className="num">{money(line.confirmedCostFils)}</td>
+              <td className="num">{money(line.confirmedCostFils, 'JOD')}</td>
               <td className="num">{line.receivedQuantity}</td>
               <td className="num">{line.unreceivedQuantity}</td>
               <td className="num">{line.failedQuantity}</td>
@@ -170,7 +185,7 @@ function OpenRefunds() {
           {items.map((item) => (
             <tr key={item.id}>
               <td dir="ltr">{item.orderReference}</td>
-              <td className="num">{money(item.amountFils)}</td>
+              <td className="num">{money(item.amountFils, item.currency)}</td>
               <td>
                 <span className="pill">{label(item.status)}</span>
               </td>
@@ -185,11 +200,12 @@ function OpenRefunds() {
 
 export function ReportsScreen() {
   const { t } = useStaffLocale();
-  const [range, setRange] = useState<{
-    from: string;
-    to: string;
-    unit: 'day' | 'month';
-  }>({ from: monthStart(), to: today(), unit: 'month' });
+  const [range, setRange] = useState<ReportRange>({
+    from: monthStart(),
+    to: today(),
+    unit: 'month',
+    currency: 'JOD',
+  });
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -198,6 +214,7 @@ export function ReportsScreen() {
       from: field(form, 'from'),
       to: field(form, 'to'),
       unit: field(form, 'unit') === 'day' ? 'day' : 'month',
+      currency: field(form, 'currency') as Currency,
     });
   }
 
@@ -222,6 +239,16 @@ export function ReportsScreen() {
           <select name="unit" defaultValue={range.unit}>
             <option value="month">{t('reports.month')}</option>
             <option value="day">{t('reports.day')}</option>
+          </select>
+        </label>
+        <label>
+          {t('money.currency')}
+          <select name="currency" defaultValue={range.currency}>
+            {CURRENCIES.map((code) => (
+              <option key={code} value={code}>
+                {t(`money.${code}`)}
+              </option>
+            ))}
           </select>
         </label>
         <button type="submit">{t('reports.show')}</button>

@@ -95,7 +95,7 @@ test('the owner deletes a product from the list and restores it from the Deleted
   await page.getByLabel('Name (English)').fill(name);
   await page.getByLabel('Name (Arabic)').fill(name);
   await page.getByLabel('Quantity in stock').fill('0');
-  await page.getByLabel('Price (KWD)').fill('1.250');
+  await page.getByLabel('Price (JOD)').fill('1.250');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('heading', { name })).toBeVisible();
   await expect(page.getByText(/^[A-Z0-9]{2,3}-\d{4}$/)).toBeVisible();

@@ -140,7 +140,7 @@ describe('payment instructions and claims (db)', () => {
     }
     await w
       .post(
-        '/staff/finance/orders/KW-0000-0000/instructions-sent',
+        '/staff/finance/orders/ST-0000-0000/instructions-sent',
         { walletCode: wallet },
         w.staff.finance,
       )

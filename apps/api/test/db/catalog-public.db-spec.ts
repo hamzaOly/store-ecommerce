@@ -86,13 +86,13 @@ describe('public catalog API (db)', () => {
   const price = (variantId: string, amount: number, offset: string) =>
     db.query(
       `INSERT INTO app.variant_prices (variant_id, amount_fils, currency, valid_from, created_by)
-       VALUES ($1, $2, 'KWD', now() + $3::interval, $4)`,
+       VALUES ($1, $2, 'JOD', now() + $3::interval, $4)`,
       [variantId, amount, offset, ids.user],
     );
   const warehouse = async (code: string, active: boolean) => {
     const id = await one<string>(
       `INSERT INTO app.warehouses (code, name_ar, name_en, address_text, contact_phone, contact_email, updated_at)
-       VALUES ($1, 'مستودع', 'Warehouse', 'synthetic', '+96500000000', 'w@example.test', now()) RETURNING id`,
+       VALUES ($1, 'مستودع', 'Warehouse', 'synthetic', '+962790000000', 'w@example.test', now()) RETURNING id`,
       [code],
     );
     ids.warehouses.push(id);
@@ -154,7 +154,7 @@ describe('public catalog API (db)', () => {
     );
     await db.query(
       `INSERT INTO app.supplier_offer_costs (offer_id, cost_fils, currency, valid_from, valid_until, created_by)
-       VALUES ($1, 100, 'KWD', now() - interval '1 minute', now() + interval '1 day', $2)`,
+       VALUES ($1, 100, 'JOD', now() - interval '1 minute', now() + interval '1 day', $2)`,
       [offerId, ids.user],
     );
   };
@@ -454,6 +454,7 @@ describe('public catalog API (db)', () => {
     }
     expect(Object.keys(detail.body as object).sort()).toEqual([
       'category',
+      'currency',
       'descriptionAr',
       'descriptionEn',
       'images',

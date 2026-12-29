@@ -16,6 +16,7 @@ export const WIPED = new Set([
   'inventory',
   'late_payment_returns',
   'message_receipt_confirmations',
+  'online_payments',
   'order_delivery_locations',
   'order_fulfillment_groups',
   'order_items',

@@ -42,7 +42,7 @@ test('a staff save shows on the storefront with no refresh or build', async ({
   await staff.getByLabel('Name (English)').fill(first);
   await staff.getByLabel('Name (Arabic)').fill(first);
   await staff.getByLabel('Quantity in stock').fill('0');
-  await staff.getByLabel('Price (KWD)').fill('1.250');
+  await staff.getByLabel('Price (JOD)').fill('1.250');
   await staff.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(staff.getByRole('heading', { name: first })).toBeVisible();
   await expect(staff.getByText(/^[A-Z0-9]{2,3}-\d{4}$/)).toBeVisible();
@@ -62,9 +62,9 @@ test('a staff save shows on the storefront with no refresh or build', async ({
   await staff.getByLabel('Name (English)').fill(second);
   await staff.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(staff.getByRole('heading', { name: second })).toBeVisible();
-  await staff.getByLabel('New price (KWD)').fill('2.500');
+  await staff.getByLabel('New price').fill('2.500');
   await staff.getByRole('button', { name: 'Save price' }).click();
-  await expect(staff.getByText(/Price: KWD\s2\.500/)).toBeVisible();
+  await expect(staff.getByText(/Price: JOD\s2\.500/)).toBeVisible();
 
   await shop.goto(`/p/${slug}`);
   await expect(shop.getByText(second).first()).toBeVisible();

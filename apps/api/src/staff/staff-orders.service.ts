@@ -122,7 +122,7 @@ export class StaffOrdersService {
 
   async contact(
     userId: string,
-    orderId: string,
+    order: string,
     held: Set<Permission>,
   ): Promise<ContactView | null> {
     const phoneUnpaid = held.has('customers:read_phone_unpaid');
@@ -132,6 +132,7 @@ export class StaffOrdersService {
     return runAsActor(this.prisma.client, userId, async (tx) => {
       const rows = await tx.$queryRaw<
         {
+          id: string;
           paid: boolean;
           phone_ciphertext: Buffer;
           encryption_key_version: number;
@@ -141,7 +142,7 @@ export class StaffOrdersService {
           location_key_version: number | null;
         }[]
       >`
-        SELECT h.paid, p.phone_ciphertext, p.encryption_key_version,
+        SELECT o.id, h.paid, p.phone_ciphertext, p.encryption_key_version,
                v.address_ciphertext, v.address_key_version,
                l.location_ciphertext, l.key_version AS location_key_version
           FROM app.orders o
@@ -150,7 +151,7 @@ export class StaffOrdersService {
           JOIN LATERAL (SELECT * FROM app.order_versions WHERE order_id = o.id ORDER BY version_number DESC LIMIT 1) v ON true
           LEFT JOIN LATERAL (SELECT * FROM app.order_delivery_locations WHERE order_id = o.id
                               ORDER BY recorded_at DESC, id DESC LIMIT 1) l ON true
-         WHERE o.id = ${orderId}::uuid
+         WHERE (o.id::text = ${order} OR o.reference = ${order})
            AND CASE WHEN h.paid THEN ${phonePaid}::boolean OR ${placePaid}::boolean ELSE ${phoneUnpaid}::boolean OR ${placeUnpaid}::boolean END`;
       if (rows.length === 0) {
         return null;
@@ -195,7 +196,7 @@ export class StaffOrdersService {
       );
       await tx.$executeRaw`
         INSERT INTO app.audit_logs (actor_kind, actor_id, entity_type, entity_id, action, result, correlation_id, details)
-        VALUES ('USER', ${userId}::uuid, 'order', ${orderId}::uuid, 'contact.view', 'SUCCEEDED', ${randomUUID()}::uuid, ${details}::jsonb)`;
+        VALUES ('USER', ${userId}::uuid, 'order', ${row.id}::uuid, 'contact.view', 'SUCCEEDED', ${randomUUID()}::uuid, ${details}::jsonb)`;
       return view;
     });
   }

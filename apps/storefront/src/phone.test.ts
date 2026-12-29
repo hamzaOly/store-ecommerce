@@ -6,13 +6,13 @@ const shifted = (digits: string, base: number) =>
   Array.from(digits, (d) => String.fromCharCode(base + Number(d))).join('');
 
 describe('country list', () => {
-  it('has unique well-formed dial codes with Kuwait first', () => {
+  it('has unique well-formed dial codes with Jordan first', () => {
     const dials = COUNTRIES.map((c) => c.dial);
     expect(new Set(dials).size).toBe(dials.length);
     for (const dial of dials) {
       expect(dial).toMatch(/^\+[1-9][0-9]{0,2}$/);
     }
-    expect(dials[0]).toBe('+965');
+    expect(dials[0]).toBe('+962');
     for (const country of COUNTRIES) {
       expect(country.ar).not.toBe('');
       expect(country.en).not.toBe('');
@@ -24,26 +24,25 @@ describe('latinDigits', () => {
   it('converts Arabic-Indic and Persian digits and leaves the rest', () => {
     expect(latinDigits(shifted('0123456789', 0x660))).toBe('0123456789');
     expect(latinDigits(shifted('0123456789', 0x6f0))).toBe('0123456789');
-    expect(latinDigits('+965 abc-12')).toBe('+965 abc-12');
+    expect(latinDigits('+962 abc-12')).toBe('+962 abc-12');
   });
 });
 
 describe('toE164', () => {
-  it('accepts Kuwait numbers starting with 4, 5, 6 or 9', () => {
-    for (const first of ['4', '5', '6', '9']) {
-      expect(toE164('+965', `${first}0000000`)).toBe(`+965${first}0000000`);
+  it('accepts Jordan mobile numbers starting with 77, 78 or 79', () => {
+    for (const first of ['77', '78', '79']) {
+      expect(toE164('+962', `${first}0000000`)).toBe(`+962${first}0000000`);
     }
-    expect(toE164('+965', '5000 0000')).toBe('+96550000000');
-    expect(toE164('+965', '5000-0000')).toBe('+96550000000');
+    expect(toE164('+962', '79 000 0000')).toBe('+962790000000');
+    expect(toE164('+962', '079-000-0000')).toBe('+962790000000');
   });
 
-  it('refuses Kuwait numbers with the wrong start or length', () => {
-    for (const first of ['0', '1', '2', '3', '7', '8']) {
-      expect(toE164('+965', `${first}0000000`)).toBeNull();
+  it('refuses Jordan numbers with the wrong start or length', () => {
+    for (const first of ['06', '61', '70', '75', '76', '80']) {
+      expect(toE164('+962', `${first}0000000`)).toBeNull();
     }
-    expect(toE164('+965', '5000000')).toBeNull();
-    expect(toE164('+965', '500000000')).toBeNull();
-    expect(toE164('+965', '05000000')).toBeNull();
+    expect(toE164('+962', '79000000')).toBeNull();
+    expect(toE164('+962', '7900000000')).toBeNull();
   });
 
   it('builds Jordan and Saudi numbers and drops one leading zero', () => {
@@ -59,17 +58,17 @@ describe('toE164', () => {
   });
 
   it('reads a pasted international number whatever the chosen code', () => {
-    expect(toE164('+965', '+962 79 123 4567')).toBe('+962791234567');
-    expect(toE164('+962', '00965 5000 0000')).toBe('+96550000000');
-    expect(toE164('+965', '00962791234567')).toBe('+962791234567');
+    expect(toE164('+966', '+962 79 123 4567')).toBe('+962791234567');
+    expect(toE164('+962', '00971 50 000 0000')).toBe('+971500000000');
+    expect(toE164('+966', '00962791234567')).toBe('+962791234567');
     expect(toE164('', '+44 7911 123456')).toBe('+447911123456');
     expect(toE164('', '0044 7911 123456')).toBe('+447911123456');
   });
 
-  it('keeps the Kuwait rule for a pasted Kuwait number', () => {
-    expect(toE164('+962', '+96510000000')).toBeNull();
-    expect(toE164('', '+96510000000')).toBeNull();
-    expect(toE164('', '+96550000000')).toBe('+96550000000');
+  it('keeps the Jordan rule for a pasted Jordan number', () => {
+    expect(toE164('+966', '+96210000000')).toBeNull();
+    expect(toE164('', '+96210000000')).toBeNull();
+    expect(toE164('', '+962790000000')).toBe('+962790000000');
   });
 
   it('needs the full number when no country is chosen', () => {
@@ -79,12 +78,12 @@ describe('toE164', () => {
   });
 
   it('refuses numbers that are too short or too long', () => {
-    expect(toE164('+962', '1234')).toBeNull();
-    expect(toE164('+962', '12345')).toBe('+96212345');
-    expect(toE164('+962', '123456')).toBe('+962123456');
-    expect(toE164('+962', '123')).toBeNull();
-    expect(toE164('+962', '1'.repeat(13))).toBeNull();
-    expect(toE164('+962', '1'.repeat(12))).toBe(`+962${'1'.repeat(12)}`);
+    expect(toE164('+966', '1234')).toBeNull();
+    expect(toE164('+966', '12345')).toBe('+96612345');
+    expect(toE164('+966', '123456')).toBe('+966123456');
+    expect(toE164('+966', '123')).toBeNull();
+    expect(toE164('+966', '1'.repeat(13))).toBeNull();
+    expect(toE164('+966', '1'.repeat(12))).toBe(`+966${'1'.repeat(12)}`);
     expect(toE164('', `+${'1'.repeat(16)}`)).toBeNull();
     expect(toE164('+962', '')).toBeNull();
   });
@@ -97,8 +96,8 @@ describe('toE164', () => {
   });
 
   it('accepts Arabic-Indic and Persian digits', () => {
-    expect(toE164('+965', shifted('50000000', 0x660))).toBe('+96550000000');
-    expect(toE164('+965', shifted('50000000', 0x6f0))).toBe('+96550000000');
+    expect(toE164('+962', shifted('790000000', 0x660))).toBe('+962790000000');
+    expect(toE164('+962', shifted('790000000', 0x6f0))).toBe('+962790000000');
     expect(toE164('+962', shifted('0791234567', 0x660))).toBe('+962791234567');
     expect(toE164('', `+${shifted('962791234567', 0x660)}`)).toBe(
       '+962791234567',
@@ -107,7 +106,7 @@ describe('toE164', () => {
 
   it('only returns numbers the API accepts', () => {
     const samples: [string, string][] = [
-      ['+965', '50000000'],
+      ['+962', '770000000'],
       ['+962', '0791234567'],
       ['+966', '0512345678'],
       ['+20', '01012345678'],
@@ -127,9 +126,9 @@ describe('splitInternational', () => {
       dial: '+962',
       local: '791234567',
     });
-    expect(splitInternational('00965 5000 0000')).toEqual({
-      dial: '+965',
-      local: '50000000',
+    expect(splitInternational('00971 50 000 0000')).toEqual({
+      dial: '+971',
+      local: '500000000',
     });
     expect(splitInternational('+1 202 555 0100')).toEqual({
       dial: '+1',

@@ -90,7 +90,7 @@ async function fixture(client: pg.Client): Promise<Fixture> {
   );
   const warehouse = await one(
     client,
-    `INSERT INTO app.warehouses (code, name_ar, name_en, address_text, contact_phone, contact_email, status, updated_at) VALUES ($1, 'ar', 'en', 'addr', '+96550000000', 'w@example.test', 'ACTIVE', now()) RETURNING id`,
+    `INSERT INTO app.warehouses (code, name_ar, name_en, address_text, contact_phone, contact_email, status, updated_at) VALUES ($1, 'ar', 'en', 'addr', '+962790000000', 'w@example.test', 'ACTIVE', now()) RETURNING id`,
     [`W-${t.toUpperCase()}`],
   );
   const location = await one(

@@ -1,4 +1,7 @@
 const en = {
+  'money.currency': 'Currency',
+  'money.JOD': 'JOD',
+  'money.USD': 'USD',
   'staff.title': 'Store staff',
   'staff.skip': 'Skip to content',
   'staff.signOut': 'Sign out',
@@ -26,7 +29,7 @@ const en = {
   'tab.finance.hint':
     'Orders waiting for payment. Open one to check the wallet transfer.',
   'tab.sales.hint': 'Paid orders ready for Sales to follow up.',
-  'tab.refunds.hint': 'Request, approve and record refunds in KWD.',
+  'tab.refunds.hint': 'Request, approve and record refunds.',
   'tab.reports.hint': 'Revenue, cost and supplier reports for a period.',
   'tab.audit.hint': 'Who did what, and the security events.',
   'tab.none': 'Your account has no sections yet. Ask the store owner.',
@@ -44,6 +47,9 @@ const en = {
 } as const;
 
 const ar: Record<keyof typeof en, string> = {
+  'money.currency': 'العملة',
+  'money.JOD': 'دينار أردني',
+  'money.USD': 'دولار',
   'staff.title': 'لوحة الموظفين',
   'staff.skip': 'انتقل إلى المحتوى',
   'staff.signOut': 'تسجيل الخروج',
@@ -70,7 +76,7 @@ const ar: Record<keyof typeof en, string> = {
   'tab.catalog.hint': 'أضف وعدّل المنتجات والأصناف والأسعار والصور.',
   'tab.finance.hint': 'طلبات بانتظار الدفع. افتح الطلب لمراجعة تحويل المحفظة.',
   'tab.sales.hint': 'طلبات مدفوعة جاهزة لمتابعة المبيعات.',
-  'tab.refunds.hint': 'اطلب المرتجعات ووافق عليها وسجّلها بالدينار الكويتي.',
+  'tab.refunds.hint': 'اطلب المرتجعات ووافق عليها وسجّلها.',
   'tab.reports.hint': 'تقارير الإيرادات والتكلفة والموردين لفترة محددة.',
   'tab.audit.hint': 'من فعل ماذا، وأحداث الأمان.',
   'tab.none': 'حسابك لا يملك أقساماً بعد. اطلب ذلك من مالك المتجر.',

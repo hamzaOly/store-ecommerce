@@ -81,6 +81,7 @@ describe('wallet credit verification (db)', () => {
       requiredFils: 1200,
       receivedFils: 1200,
       differenceFils: 0,
+      currency: 'JOD',
       handedToSales: true,
     });
     expect(await w.paymentStatus(p.reference)).toBe('PAID_VERIFIED');
@@ -183,6 +184,7 @@ describe('wallet credit verification (db)', () => {
       requiredFils: 1200,
       receivedFils: 500,
       differenceFils: -700,
+      currency: 'JOD',
       handedToSales: false,
     });
     expect(await handoffs(p)).toBe(0);
@@ -213,6 +215,7 @@ describe('wallet credit verification (db)', () => {
       requiredFils: 1200,
       receivedFils: 1200,
       differenceFils: 0,
+      currency: 'JOD',
       handedToSales: true,
     });
     expect(await handoffs(p)).toBe(1);
@@ -231,6 +234,7 @@ describe('wallet credit verification (db)', () => {
       requiredFils: 1200,
       receivedFils: 2000,
       differenceFils: 800,
+      currency: 'JOD',
       handedToSales: true,
     });
     const mismatch = await w.db.query<{
@@ -393,7 +397,7 @@ describe('wallet credit verification (db)', () => {
     );
     await w
       .post(
-        '/staff/finance/orders/KW-0000-0000/verifications',
+        '/staff/finance/orders/ST-0000-0000/verifications',
         payload(p),
         w.staff.finance,
       )
@@ -480,7 +484,7 @@ describe('wallet credit verification (db)', () => {
     }
     await w.get(url(p)).expect(401);
     await w
-      .get('/staff/finance/orders/KW-0000-0000/verifications', w.staff.finance)
+      .get('/staff/finance/orders/ST-0000-0000/verifications', w.staff.finance)
       .expect(404);
   });
 

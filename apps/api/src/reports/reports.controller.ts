@@ -6,7 +6,7 @@ import {
 } from '../authz/permission.guard.js';
 import { Requires } from '../authz/permissions.js';
 import { StaffSessionGuard } from '../staff/staff-session.guard.js';
-import { parsePeriod, parseRange } from './reports.input.js';
+import { parseRange, parseRevenue } from './reports.input.js';
 import { ReportsService } from './reports.service.js';
 
 @Controller('staff/reports')
@@ -20,7 +20,7 @@ export class ReportsController {
     @Req() req: AuthorizedRequest,
     @Query() query: Record<string, unknown>,
   ) {
-    return this.reports.revenue(req.principal.userId, parsePeriod(query));
+    return this.reports.revenue(req.principal.userId, parseRevenue(query));
   }
 
   @Get('suppliers')

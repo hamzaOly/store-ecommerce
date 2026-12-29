@@ -36,8 +36,8 @@ describe('NetworkFingerprint', () => {
 
   it('never equals a phone blind index made with the same key', () => {
     const phones = new PhoneIndex(keyring);
-    expect(networks.of('+96550000001')).not.toEqual(
-      phones.index('+96550000001').index,
+    expect(networks.of('+962790000001')).not.toEqual(
+      phones.index('+962790000001').index,
     );
   });
 });

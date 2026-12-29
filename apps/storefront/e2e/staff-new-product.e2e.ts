@@ -60,7 +60,7 @@ test('one save creates the product with its first item, price and photo', async 
   await page.getByLabel('Name (English)').fill(`Whole ${id}`);
   await page.getByLabel('Name (Arabic)').fill(`Whole ${id}`);
   await page.getByLabel('Quantity in stock').fill('0');
-  await page.getByLabel('Price (KWD)').fill('4.500');
+  await page.getByLabel('Price (JOD)').fill('4.500');
   await page.getByLabel(/Photo \(PNG/).setInputFiles({
     name: 'photo.png',
     mimeType: 'image/png',

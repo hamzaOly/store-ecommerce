@@ -106,7 +106,7 @@ describe('manual supplier operations (db)', () => {
       [product, sku],
     );
     await db.query(
-      `INSERT INTO app.variant_prices (variant_id, amount_fils, currency, valid_from, created_by) VALUES ($1, $2, 'KWD', now() - interval '1 day', $3)`,
+      `INSERT INTO app.variant_prices (variant_id, amount_fils, currency, valid_from, created_by) VALUES ($1, $2, 'JOD', now() - interval '1 day', $3)`,
       [id, price, admin],
     );
     const supplier =
@@ -124,7 +124,7 @@ describe('manual supplier operations (db)', () => {
       [offer, `obs-${offer}`, admin],
     );
     await db.query(
-      `INSERT INTO app.supplier_offer_costs (offer_id, cost_fils, currency, valid_from, valid_until, created_by) VALUES ($1, 100, 'KWD', now() - interval '1 minute', now() + interval '1 day', $2)`,
+      `INSERT INTO app.supplier_offer_costs (offer_id, cost_fils, currency, valid_from, valid_until, created_by) VALUES ($1, 100, 'JOD', now() - interval '1 minute', now() + interval '1 day', $2)`,
       [offer, admin],
     );
     return { id, sku, supplier, offer };
@@ -137,7 +137,7 @@ describe('manual supplier operations (db)', () => {
       [product, `PW-${t}-${counter}`.toUpperCase()],
     );
     await db.query(
-      `INSERT INTO app.variant_prices (variant_id, amount_fils, currency, valid_from, created_by) VALUES ($1, $2, 'KWD', now() - interval '1 day', $3)`,
+      `INSERT INTO app.variant_prices (variant_id, amount_fils, currency, valid_from, created_by) VALUES ($1, $2, 'JOD', now() - interval '1 day', $3)`,
       [id, price, admin],
     );
     const inventory = await one(
@@ -158,7 +158,7 @@ describe('manual supplier operations (db)', () => {
     const id = await one(
       `INSERT INTO app.users (kind, locale, updated_at) VALUES ('CUSTOMER', 'ar', now()) RETURNING id`,
     );
-    const phone = `+9655${randomInt(0, 10_000_000).toString().padStart(7, '0')}`;
+    const phone = `+96279${randomInt(0, 10_000_000).toString().padStart(7, '0')}`;
     const index = phones.index(phone);
     await db.query(
       `INSERT INTO app.user_phones (user_id, phone_ciphertext, encryption_key_version, phone_blind_index, blind_index_key_version, verified_at) VALUES ($1, $2, 1, $3, $4, now())`,
@@ -372,7 +372,7 @@ describe('manual supplier operations (db)', () => {
     expect(d.lines[0].supplier.code).toMatch(/^PCS/);
     expect(JSON.stringify(d)).not.toContain(who.phone.slice(1));
     await get(`/staff/suppliers/orders/${plain}`, staff.sales).expect(404);
-    await get('/staff/suppliers/orders/KW-0000-0000', staff.sales).expect(404);
+    await get('/staff/suppliers/orders/ST-0000-0000', staff.sales).expect(404);
     await get('/staff/suppliers/orders/nonsense', staff.sales).expect(404);
   });
 

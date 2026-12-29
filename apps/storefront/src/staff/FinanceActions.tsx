@@ -7,7 +7,7 @@ import { encode } from './file';
 import { field } from './form';
 import { useLabel } from './i18n/labels';
 import { useStaffLocale } from './i18n/locale';
-import { parseKwd } from './money';
+import { parseMoney } from './money';
 import { useGuarded } from './useGuarded';
 import { useStaffLoad } from './useStaffLoad';
 
@@ -116,13 +116,13 @@ function PaymentForm({
         : t('actions.verify');
   const options =
     wallets.state.status === 'ready'
-      ? wallets.state.data.items.filter((w) => w.active)
+      ? wallets.state.data.items.filter((w) => w.active && w.code !== 'paypal')
       : [];
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const amount = parseKwd(field(form, 'amount'));
+    const amount = parseMoney(field(form, 'amount'), order.currency);
     if (amount === null) {
       onInvalid(t('actions.amountInvalid'));
       return;
@@ -161,7 +161,7 @@ function PaymentForm({
           </select>
         </label>
         <label>
-          {t('actions.amount')}
+          {t('actions.amount', { currency: t(`money.${order.currency}`) })}
           <input name="amount" inputMode="decimal" dir="ltr" required />
         </label>
         <label>

@@ -5,9 +5,13 @@ const ar = {
   'app.name': 'Orcase shop',
   'app.skip': 'انتقل إلى المحتوى',
   'nav.language': 'English',
-  'home.notice': 'هذه نسخة تجريبية للتطوير. لا يمكن إتمام أي طلب أو دفع بعد.',
+  'nav.currency': 'العملة',
+  'nav.currency.JOD': 'دينار',
+  'nav.currency.USD': 'دولار $',
+  'home.notice':
+    'هذه نسخة تجريبية للتطوير. الطلبات والدفع للتجربة فقط ولا يُخصم أي مبلغ حقيقي.',
   'home.market':
-    'التوصيل والاستلام داخل الكويت فقط، والأسعار بالدينار الكويتي.',
+    'نبيع لكل دول العالم، والأسعار بالدينار الأردني أو بالدولار الأمريكي.',
   'catalog.all': 'كل المنتجات',
   'catalog.categories': 'الأصناف',
   'catalog.allIn': 'كل {name}',
@@ -78,11 +82,13 @@ const ar = {
   'signIn.verify': 'تحقّق',
   'signIn.change': 'تغيير الرقم',
   'signIn.google': 'المتابعة مع Google',
-  'signIn.apple': 'المتابعة مع Apple',
-  'signIn.socialSoon': 'الدخول عبر Google وApple غير متاح بعد.',
+  'signIn.googleSoon': 'الدخول عبر Google غير متاح الآن.',
+  'signIn.googleFailed':
+    'تعذّر الدخول عبر Google. حاول مرة أخرى أو استخدم رقم هاتفك.',
+  'signIn.or': 'أو',
   'signIn.error.phone': 'أدخل رقم هاتف صحيحاً مع مفتاح الدولة.',
-  'signIn.error.phoneKuwait':
-    'رقم الكويت يتكون من 8 أرقام ويبدأ بـ 4 أو 5 أو 6 أو 9.',
+  'signIn.error.phoneJordan':
+    'رقم الأردن يتكون من 9 أرقام بعد مفتاح الدولة ويبدأ بـ 77 أو 78 أو 79.',
   'signIn.error.code': 'أدخل رمزاً من 6 أرقام.',
   'signIn.error.try_later': 'طلبات كثيرة. حاول مرة أخرى لاحقاً.',
   'signIn.error.invalid_code': 'الرمز غير صحيح أو منتهي.',
@@ -101,13 +107,12 @@ const ar = {
     'بعد تأكيد الطلب سيطلب منك فريق المالية مشاركة موقعك على الخريطة عبر واتساب.',
   'checkout.shipment': 'يُرسل طلبك في شحنة واحدة عندما تجهز كل المنتجات.',
   'checkout.address': 'عنوان التوصيل',
-  'checkout.field.area': 'المنطقة',
-  'checkout.field.block': 'القطعة',
-  'checkout.field.street': 'الشارع',
-  'checkout.field.avenue': 'الجادة (اختياري)',
-  'checkout.field.building': 'المنزل أو المبنى',
-  'checkout.field.floor': 'الطابق (اختياري)',
-  'checkout.field.apartment': 'الشقة (اختياري)',
+  'checkout.field.country': 'البلد',
+  'checkout.field.city': 'المدينة',
+  'checkout.field.region': 'المحافظة أو الولاية (اختياري)',
+  'checkout.field.street': 'الشارع ورقم المنزل',
+  'checkout.field.building': 'المبنى والطابق والشقة (اختياري)',
+  'checkout.field.postalCode': 'الرمز البريدي (اختياري)',
   'checkout.field.notes': 'ملاحظات للتوصيل (اختياري)',
   'checkout.required': 'هذا الحقل مطلوب.',
   'checkout.tooLong': 'النص أطول من المسموح.',
@@ -119,6 +124,10 @@ const ar = {
   'checkout.referencePending': 'يُضاف عند التأكيد',
   'checkout.confirm': 'تأكيد الطلب',
   'checkout.feeTitle': 'رسوم التوصيل',
+  'checkout.shippingTitle': 'الشحن الدولي',
+  'checkout.paypalReady': 'يمكنك الدفع عبر PayPal من صفحة الطلب بعد تأكيده.',
+  'checkout.paypalSwitch':
+    'للدفع عبر PayPal اختر الدولار من أعلى الصفحة قبل تأكيد الطلب.',
   'checkout.confirming': 'جارٍ تأكيد الطلب…',
   'checkout.error.stock':
     'بعض المنتجات لم تعد متاحة بالكمية الموجودة في سلتك. راجع السلة ثم حاول مرة أخرى.',
@@ -146,6 +155,27 @@ const ar = {
   'order.retry': 'لم يفتح واتساب؟ افتحه مرة أخرى',
   'order.noContact':
     'رقم فريق المالية غير متاح الآن. طلبك محفوظ وسيتواصل معك فريق المالية.',
+  'order.paid': 'استلمنا دفعتك، وطلبك محجوز لك.',
+  'paypal.title': 'ادفع الآن عبر PayPal',
+  'paypal.sandbox':
+    'هذا دفع تجريبي (Sandbox). استخدم حساب PayPal تجريبياً، ولن يُخصم أي مبلغ حقيقي.',
+  'paypal.shipping':
+    'هذا المبلغ ثمن المنتجات فقط ولا يشمل الشحن الدولي. لمعرفة كلفة الشحن قبل الدفع، أرسل رسالة واتساب أولاً.',
+  'paypal.pay': 'ادفع {total} عبر PayPal',
+  'paypal.opening': 'جارٍ فتح PayPal…',
+  'paypal.checking': 'جارٍ التأكد من الدفع…',
+  'paypal.pending':
+    'PayPal ما زال يراجع الدفعة. لا تدفع مرة أخرى، وأعد فتح الصفحة لاحقاً.',
+  'paypal.review':
+    'وصلت دفعتك وتحتاج مراجعة من فريق المالية. لا تدفع مرة أخرى.',
+  'paypal.cancelled': 'ألغيت الدفع ولم يُخصم أي مبلغ. يمكنك المحاولة مرة أخرى.',
+  'paypal.notApproved': 'لم تكتمل الموافقة في PayPal. حاول مرة أخرى.',
+  'paypal.declined': 'رفض PayPal طريقة الدفع. جرّب طريقة أخرى.',
+  'paypal.closed': 'لا يمكن دفع هذا الطلب الآن. راجع حالته أو أنشئ طلباً جديداً.',
+  'paypal.error': 'تعذّر الاتصال بـ PayPal. حاول مرة أخرى بعد قليل.',
+  'paypal.check': 'تحقق من الدفع مرة أخرى',
+  'paypal.dollarOnly':
+    'الدفع عبر PayPal متاح للطلبات بالدولار فقط، وهذا الطلب بالدينار.',
   'order.loadError': 'تعذّر تحميل الطلب.',
   'order.needSignIn': 'سجّل الدخول لعرض طلبك.',
   'order.continue': 'متابعة التسوق',
@@ -157,10 +187,13 @@ const en: Record<MessageKey, string> = {
   'app.name': 'Orcase shop',
   'app.skip': 'Skip to content',
   'nav.language': 'العربية',
+  'nav.currency': 'Currency',
+  'nav.currency.JOD': 'JOD',
+  'nav.currency.USD': 'USD $',
   'home.notice':
-    'This is a development preview. No order or payment can be completed yet.',
+    'This is a development preview. Orders and payments are for testing only, and no real money is charged.',
   'home.market':
-    'Delivery and pickup within Kuwait only, with prices in Kuwaiti dinars.',
+    'We sell to every country, with prices in Jordanian dinars or US dollars.',
   'catalog.all': 'All products',
   'catalog.categories': 'Categories',
   'catalog.allIn': 'All {name}',
@@ -233,11 +266,13 @@ const en: Record<MessageKey, string> = {
   'signIn.verify': 'Verify',
   'signIn.change': 'Change number',
   'signIn.google': 'Continue with Google',
-  'signIn.apple': 'Continue with Apple',
-  'signIn.socialSoon': 'Google and Apple sign-in are not available yet.',
+  'signIn.googleSoon': 'Google sign-in is not available right now.',
+  'signIn.googleFailed':
+    'Google sign-in did not work. Try again or use your phone number.',
+  'signIn.or': 'or',
   'signIn.error.phone': 'Enter a valid phone number with its country code.',
-  'signIn.error.phoneKuwait':
-    'A Kuwait number has 8 digits and starts with 4, 5, 6 or 9.',
+  'signIn.error.phoneJordan':
+    'A Jordan mobile number has 9 digits after the country code and starts with 77, 78 or 79.',
   'signIn.error.code': 'Enter a 6-digit code.',
   'signIn.error.try_later': 'Too many requests. Please try again later.',
   'signIn.error.invalid_code': 'The code is wrong or has expired.',
@@ -258,13 +293,12 @@ const en: Record<MessageKey, string> = {
   'checkout.shipment':
     'Your order ships in one delivery once every item is ready.',
   'checkout.address': 'Delivery address',
-  'checkout.field.area': 'Area',
-  'checkout.field.block': 'Block',
-  'checkout.field.street': 'Street',
-  'checkout.field.avenue': 'Avenue (optional)',
-  'checkout.field.building': 'House or building',
-  'checkout.field.floor': 'Floor (optional)',
-  'checkout.field.apartment': 'Apartment (optional)',
+  'checkout.field.country': 'Country',
+  'checkout.field.city': 'City',
+  'checkout.field.region': 'State or region (optional)',
+  'checkout.field.street': 'Street and house number',
+  'checkout.field.building': 'Building, floor and apartment (optional)',
+  'checkout.field.postalCode': 'Postal code (optional)',
   'checkout.field.notes': 'Delivery notes (optional)',
   'checkout.required': 'This field is required.',
   'checkout.tooLong': 'This text is too long.',
@@ -277,6 +311,11 @@ const en: Record<MessageKey, string> = {
   'checkout.referencePending': 'added on confirmation',
   'checkout.confirm': 'Confirm order',
   'checkout.feeTitle': 'Delivery fee',
+  'checkout.shippingTitle': 'International shipping',
+  'checkout.paypalReady':
+    'You can pay with PayPal on the order page after you confirm.',
+  'checkout.paypalSwitch':
+    'To pay with PayPal, choose US dollars at the top of the page before you confirm.',
   'checkout.confirming': 'Confirming your order…',
   'checkout.error.stock':
     'Some items are no longer available in the quantity in your cart. Review your cart and try again.',
@@ -309,6 +348,31 @@ const en: Record<MessageKey, string> = {
   'order.retry': 'WhatsApp did not open? Open it again',
   'order.noContact':
     'The finance team number is not available right now. Your order is saved and the finance team will contact you.',
+  'order.paid':
+    'We received your payment, and your items are reserved for you.',
+  'paypal.title': 'Pay now with PayPal',
+  'paypal.sandbox':
+    'This is a test payment (sandbox). Use a PayPal test account. No real money is charged.',
+  'paypal.shipping':
+    'This amount covers the products only, not international shipping. To know the shipping cost before you pay, send the WhatsApp message first.',
+  'paypal.pay': 'Pay {total} with PayPal',
+  'paypal.opening': 'Opening PayPal…',
+  'paypal.checking': 'Checking the payment…',
+  'paypal.pending':
+    'PayPal is still reviewing the payment. Do not pay again. Open this page later.',
+  'paypal.review':
+    'Your payment arrived and needs a check by the finance team. Do not pay again.',
+  'paypal.cancelled':
+    'You cancelled the payment and nothing was charged. You can try again.',
+  'paypal.notApproved':
+    'The payment was not approved at PayPal. Please try again.',
+  'paypal.declined': 'PayPal declined the payment method. Try another one.',
+  'paypal.closed':
+    'This order cannot be paid right now. Check its status or place a new order.',
+  'paypal.error': 'We could not reach PayPal. Please try again shortly.',
+  'paypal.check': 'Check the payment again',
+  'paypal.dollarOnly':
+    'PayPal is available for orders in US dollars only, and this order is in dinars.',
   'order.loadError': 'The order could not be loaded.',
   'order.needSignIn': 'Sign in to see your order.',
   'order.continue': 'Continue shopping',

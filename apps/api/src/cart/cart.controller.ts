@@ -8,6 +8,7 @@ import {
   HttpStatus,
   Param,
   Put,
+  Query,
   Req,
   Res,
 } from '@nestjs/common';
@@ -16,6 +17,7 @@ import { fields, invalid } from '../auth/body.js';
 import { clearOptions, cookieOptions, readCookie } from '../auth/cookies.js';
 import { SESSION_POLICY } from '../auth/session-policy.js';
 import { SessionService } from '../auth/session.service.js';
+import { parseCurrency, type Currency } from '../money/currency.js';
 import { ActorLimiter } from '../ratelimit/actor-limiter.js';
 import { RateLimit } from '../ratelimit/rate-limits.js';
 import {
@@ -62,8 +64,10 @@ export class CartController {
   async view(
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
+    @Query('currency') currency?: unknown,
   ): Promise<CartView> {
-    return this.carts.view(await this.owner(req, res));
+    const wanted = parseCurrency(currency);
+    return this.carts.view(await this.owner(req, res), wanted);
   }
 
   @Put('items/:variantId')
@@ -74,6 +78,7 @@ export class CartController {
     @Body() body: unknown,
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
+    @Query('currency') currency?: unknown,
   ): Promise<CartView> {
     const input = fields(body, ['quantity']);
     const quantity = input.quantity;
@@ -85,7 +90,7 @@ export class CartController {
     ) {
       throw invalid();
     }
-    return this.apply(req, res, variant(id), quantity);
+    return this.apply(req, res, variant(id), quantity, parseCurrency(currency));
   }
 
   @Delete('items/:variantId')
@@ -95,8 +100,9 @@ export class CartController {
     @Param('variantId') id: string,
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
+    @Query('currency') currency?: unknown,
   ): Promise<CartView> {
-    return this.apply(req, res, variant(id), 0);
+    return this.apply(req, res, variant(id), 0, parseCurrency(currency));
   }
 
   private async apply(
@@ -104,6 +110,7 @@ export class CartController {
     res: Response,
     id: string,
     quantity: number,
+    currency: Currency,
   ) {
     const owner = await this.owner(req, res);
     const subject =
@@ -116,7 +123,7 @@ export class CartController {
       await this.limiter.consume('cart_write', subject, req, res);
     }
     const result = await this.carts
-      .setQuantity(owner, id, quantity)
+      .setQuantity(owner, id, quantity, currency)
       .catch(failure);
     if (result.issuedToken !== null) {
       res.cookie(

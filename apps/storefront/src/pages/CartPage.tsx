@@ -29,7 +29,7 @@ function describe(line: CartLine): string {
 
 export function CartPage() {
   const { locale, t } = useLocale();
-  const { cart, setCart, session, loadFailed } = useStore();
+  const { cart, setCart, currency, session, loadFailed } = useStore();
   const { navigate } = useRouter();
   const [message, setMessage] = useState<MessageKey | null>(null);
   const [busy, setBusy] = useState(false);
@@ -138,6 +138,7 @@ export function CartPage() {
                             {t('cart.unitPrice')}:{' '}
                             <Price
                               fils={line.unitPriceFils}
+                              currency={cart.currency}
                               className="text-caption"
                             />
                           </p>
@@ -151,6 +152,7 @@ export function CartPage() {
                         <p className="shrink-0">
                           <Price
                             fils={line.lineTotalFils}
+                            currency={cart.currency}
                             className="text-price font-bold"
                           />
                         </p>
@@ -163,7 +165,9 @@ export function CartPage() {
                           quantity={Math.min(line.quantity, MAX_QUANTITY)}
                           busy={busy}
                           onChange={(next) =>
-                            void change(() => cartApi.set(line.variantId, next))
+                            void change(() =>
+                              cartApi.set(line.variantId, next, currency),
+                            )
                           }
                         />
                       )}
@@ -172,7 +176,9 @@ export function CartPage() {
                         disabled={busy}
                         aria-label={t('cart.removeOf', { name })}
                         onClick={() =>
-                          void change(() => cartApi.remove(line.variantId))
+                          void change(() =>
+                            cartApi.remove(line.variantId, currency),
+                          )
                         }
                         className="ms-auto inline-flex min-h-11 items-center gap-1 rounded-full px-3 text-sm font-semibold text-coral hover:bg-muted focus-visible:outline-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-40"
                       >
@@ -210,6 +216,7 @@ export function CartPage() {
               <dd>
                 <Price
                   fils={cart.subtotalFils}
+                  currency={cart.currency}
                   className="text-price font-bold lg:text-price-lg"
                 />
               </dd>

@@ -49,7 +49,7 @@ describe('customer identity and OTP (db)', () => {
   const users = new Set<string>();
 
   const newPhone = (): string => {
-    const phone = `+9655${randomInt(0, 10_000_000).toString().padStart(7, '0')}`;
+    const phone = `+96279${randomInt(0, 10_000_000).toString().padStart(7, '0')}`;
     indexes.push(phones.index(phone).index);
     return phone;
   };

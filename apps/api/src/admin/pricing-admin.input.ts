@@ -1,4 +1,5 @@
 import { fields, invalid } from '../auth/body.js';
+import { parseCurrency, type Currency } from '../money/currency.js';
 
 export const MAX_FILS = 1_000_000_000;
 
@@ -17,4 +18,15 @@ export function parseAmount(
     throw invalid();
   }
   return value;
+}
+
+export function parsePrice(input: unknown): {
+  amount: number;
+  currency: Currency;
+} {
+  const { currency, ...rest } = fields(input, ['amountFils', 'currency']);
+  return {
+    amount: parseAmount(rest, 'amountFils'),
+    currency: parseCurrency(currency),
+  };
 }

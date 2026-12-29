@@ -1,0 +1,19 @@
+services:
+  app:
+    environment:
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      PAYPAL_ENV: sandbox
+      PAYPAL_CLIENT_ID: ${PAYPAL_CLIENT_ID:-}
+      PAYPAL_CLIENT_SECRET_FILE: /run/secrets/paypal_client_secret
+      PUBLIC_STORE_URL: ${PUBLIC_STORE_URL:-http://localhost:5173}
+    secrets:
+      - paypal_client_secret
+    networks:
+      - egress
+
+secrets:
+  paypal_client_secret:
+    file: ./.secrets/paypal_client_secret.txt
+
+networks:
+  egress: {}

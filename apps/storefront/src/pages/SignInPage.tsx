@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from 'react';
 import { ApiRefusal, authApi } from '../api';
+import { GoogleSignIn } from '../GoogleSignIn';
 import { PageHeading } from '../Heading';
 import { useLocale } from '../i18n/locale';
 import type { MessageKey } from '../i18n/messages';
 import {
   COUNTRIES,
-  KUWAIT,
+  JORDAN,
   latinDigits,
   splitInternational,
   toE164,
@@ -43,7 +44,7 @@ export function SignInPage({
   const { locale, t } = useLocale();
   const { navigate } = useRouter();
   const { refresh } = useStore();
-  const [dial, setDial] = useState(KUWAIT);
+  const [dial, setDial] = useState(JORDAN);
   const [local, setLocal] = useState('');
   const [phone, setPhone] = useState<string | null>(null);
   const [code, setCode] = useState('');
@@ -55,7 +56,7 @@ export function SignInPage({
     const full = toE164(dial, local);
     if (full === null) {
       setError(
-        dial === KUWAIT ? 'signIn.error.phoneKuwait' : 'signIn.error.phone',
+        dial === JORDAN ? 'signIn.error.phoneJordan' : 'signIn.error.phone',
       );
       return;
     }
@@ -97,7 +98,7 @@ export function SignInPage({
   };
 
   const phoneWrong =
-    error === 'signIn.error.phone' || error === 'signIn.error.phoneKuwait';
+    error === 'signIn.error.phone' || error === 'signIn.error.phoneJordan';
   const onNumber = (value: string) => {
     const text = latinDigits(value);
     const pasted = splitInternational(text);
@@ -248,27 +249,12 @@ export function SignInPage({
         </form>
       )}
       {mode === 'signIn' && (
-        <div className="mt-8 space-y-3 border-t border-line pt-6">
-          <button
-            type="button"
-            disabled
-            aria-describedby="social-soon"
-            className={secondaryClass}
-          >
-            {t('signIn.google')}
-          </button>
-          <button
-            type="button"
-            disabled
-            aria-describedby="social-soon"
-            className={secondaryClass}
-          >
-            {t('signIn.apple')}
-          </button>
-          <p id="social-soon" className="text-caption text-subtle">
-            {t('signIn.socialSoon')}
-          </p>
-        </div>
+        <GoogleSignIn
+          onDone={async () => {
+            await refresh();
+            navigate(next);
+          }}
+        />
       )}
     </div>
   );

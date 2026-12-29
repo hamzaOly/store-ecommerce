@@ -15,7 +15,7 @@ import {
 import { Requires } from '../authz/permissions.js';
 import { StaffSessionGuard } from '../staff/staff-session.guard.js';
 import { isUuid } from './catalog-admin.input.js';
-import { parseAmount } from './pricing-admin.input.js';
+import { parseAmount, parsePrice } from './pricing-admin.input.js';
 import { PricingAdminService } from './pricing-admin.service.js';
 
 function id(value: string): string {
@@ -43,11 +43,13 @@ export class PricingAdminController {
     @Param('id') target: string,
     @Body() body: unknown,
   ) {
+    const { amount, currency } = parsePrice(body);
     return this.pricing.set(
       req.principal.userId,
       'price',
       id(target),
-      parseAmount(body, 'amountFils'),
+      amount,
+      currency,
     );
   }
 

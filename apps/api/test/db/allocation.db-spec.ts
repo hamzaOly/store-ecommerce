@@ -17,7 +17,7 @@ const ALPHABET = '23456789ABCDEFGHJKMNPQRSTVWXYZ';
 function reference(): string {
   const part = (): string =>
     Array.from(randomBytes(4), (b) => ALPHABET[b % ALPHABET.length]).join('');
-  return `KW-${part()}-${part()}`;
+  return `ST-${part()}-${part()}`;
 }
 
 describe('order allocation and holds (db)', () => {
@@ -147,7 +147,7 @@ describe('order allocation and holds (db)', () => {
     );
     await migrator.query(
       `INSERT INTO app.supplier_offer_costs (offer_id, cost_fils, currency, valid_from, valid_until, created_by)
-       VALUES ($1, $2, 'KWD', now() - interval '2 seconds', now() + interval '1 hour', $3)`,
+       VALUES ($1, $2, 'JOD', now() - interval '2 seconds', now() + interval '1 hour', $3)`,
       [id, costFils, admin],
     );
     return { id, supplier };

@@ -21,18 +21,18 @@ describe('warehouse admin input', () => {
       addressText: 'a',
       latitude: 29.5,
       longitude: -47.5,
-      contactPhone: '+96550000000',
+      contactPhone: '+962790000000',
       contactEmail: 'a@b.test',
     });
     expect(full.latitude).toBe(29.5);
-    expect(full.contactPhone).toBe('+96550000000');
+    expect(full.contactPhone).toBe('+962790000000');
   });
 
   it('refuses bad codes, contacts and coordinates', () => {
     for (const code of ['wh-1', 'A', '-W1', 'W 1', `W${'1'.repeat(32)}`]) {
       refused(() => parseWarehouseCreate({ ...BASE, code }));
     }
-    for (const contactPhone of ['123', '+0123456789', '+9655', 'x', '']) {
+    for (const contactPhone of ['123', '+0123456789', '+96279', 'x', '']) {
       refused(() => parseWarehouseCreate({ ...BASE, contactPhone }));
     }
     for (const contactEmail of ['nope', 'a@b', '@b.test', 'a b@c.test', '']) {

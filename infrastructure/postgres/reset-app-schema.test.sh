@@ -19,6 +19,9 @@ check "refuses store-local without the flag" 3 $?
 RESET_STORE_LOCAL=true sh "$script" store-local >/dev/null 2>&1
 check "refuses store-local for another flag value" 3 $?
 
+env -u RESET_STORE_LOCAL sh "$script" store-world >/dev/null 2>&1
+check "refuses store-world without the flag" 3 $?
+
 sh "$script" >/dev/null 2>&1
 check "needs a project name" 2 $?
 

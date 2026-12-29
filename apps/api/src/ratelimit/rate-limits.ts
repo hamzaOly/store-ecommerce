@@ -8,6 +8,7 @@ export type Bucket =
   | 'code_verify'
   | 'checkout'
   | 'order_link'
+  | 'online_payment'
   | 'cart_write'
   | 'finance_write'
   | 'sales_write'
@@ -29,6 +30,12 @@ export const RATE_LIMITS: Readonly<Record<Bucket, Limit>> = {
   code_verify: { max: 30, windowSeconds: 15 * 60, failClosed: true },
   checkout: { max: 10, windowSeconds: 60, failClosed: true, networkMax: 100 },
   order_link: { max: 30, windowSeconds: 60, failClosed: true, networkMax: 300 },
+  online_payment: {
+    max: 10,
+    windowSeconds: 60,
+    failClosed: true,
+    networkMax: 100,
+  },
   cart_write: {
     max: 60,
     windowSeconds: 60,
@@ -59,6 +66,7 @@ export const RATE_LIMITS: Readonly<Record<Bucket, Limit>> = {
 const SCALED: readonly Bucket[] = [
   'checkout',
   'order_link',
+  'online_payment',
   'cart_write',
   'finance_write',
   'sales_write',

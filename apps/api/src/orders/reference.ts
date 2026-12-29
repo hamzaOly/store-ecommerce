@@ -1,6 +1,6 @@
 import { NotFoundException } from '@nestjs/common';
 
-const REFERENCE = /^KW-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$/;
+const REFERENCE = /^ST-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$/;
 
 export function referenceOf(value: string): string {
   const text = value.trim().toUpperCase();

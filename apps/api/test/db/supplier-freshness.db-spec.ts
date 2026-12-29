@@ -5,7 +5,7 @@ import pg from 'pg';
 const CHECK = '23514';
 const UNIQUE = '23505';
 const OBSERVE = `INSERT INTO app.supplier_availability_observations (offer_id, status, quantity, observed_at, valid_until, operation_key, created_by) VALUES ($1, $2::app.availability_result, $3, $4::timestamptz, $5::timestamptz, $6, $7)`;
-const COST = `INSERT INTO app.supplier_offer_costs (offer_id, cost_fils, currency, valid_from, valid_until, created_by) VALUES ($1, 700, 'KWD', $2::timestamptz, $3::timestamptz, $4)`;
+const COST = `INSERT INTO app.supplier_offer_costs (offer_id, cost_fils, currency, valid_from, valid_until, created_by) VALUES ($1, 700, 'JOD', $2::timestamptz, $3::timestamptz, $4)`;
 const ELIGIBLE =
   'SELECT eligible, reason FROM app.offer_eligibility($1, $2::timestamptz)';
 

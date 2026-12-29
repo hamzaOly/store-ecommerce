@@ -202,7 +202,7 @@ describe('session network and limits (db)', () => {
       })
     ).token;
     const res = await w.post(
-      '/staff/finance/orders/KW-0000-0000/verifications',
+      '/staff/finance/orders/ST-0000-0000/verifications',
       {},
       `__Host-store_staff=${token}`,
     );

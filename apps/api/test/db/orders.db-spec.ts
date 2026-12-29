@@ -19,7 +19,7 @@ const USER = `INSERT INTO app.users (kind, locale, updated_at) VALUES ($1, 'en',
 const PHONE = `INSERT INTO app.user_phones (user_id, phone_ciphertext, encryption_key_version, phone_blind_index, blind_index_key_version, verified_at) VALUES ($1, $2, 1, $3, 1, CASE WHEN $4::boolean THEN now() END) RETURNING id`;
 const POLICY = `INSERT INTO app.order_policies (version, reservation_minutes, extension_minutes, max_extensions, max_open_orders_per_user, active_from, created_by) VALUES ($1, 60, 30, 2, $2, now() - interval '1 minute', $3) RETURNING id`;
 const ORDER = `INSERT INTO app.orders (reference, user_id, phone_id, phone_blind_index, checkout_key, policy_id, updated_at) VALUES ($1, $2, $3, $4, $5, $6, now()) RETURNING id`;
-const VERSION = `INSERT INTO app.order_versions (order_id, version_number, delivery_method, address_ciphertext, address_key_version, delivery_fee_notice_version, products_total_fils, consented_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`;
+const VERSION = `INSERT INTO app.order_versions (order_id, version_number, delivery_method, address_ciphertext, address_key_version, delivery_fee_notice_version, products_total_fils, consented_at, destination_country) VALUES ($1, $2, $3::text::app.delivery_method, $4, $5, $6, $7, $8, CASE WHEN $3::text = 'DELIVERY' THEN 'DE' END) RETURNING id`;
 const ITEM = `INSERT INTO app.order_items (version_id, variant_id, price_id, sku, name_ar, name_en, quantity, unit_price_fils, line_total_fils) VALUES ($1, $2, $3, $4, 'ar', 'en', $5, $6, $7)`;
 const CART = `INSERT INTO app.carts (user_id, capability_hash, expires_at, updated_at) VALUES ($1, $2, $3, now()) RETURNING id`;
 
@@ -40,7 +40,7 @@ function reference(): string {
     Array.from({ length: 4 }, () => ALPHABET[randomInt(ALPHABET.length)]).join(
       '',
     );
-  return `KW-${part()}-${part()}`;
+  return `ST-${part()}-${part()}`;
 }
 
 async function inRollback(
@@ -354,7 +354,7 @@ describe('order constraints and triggers (db)', () => {
     inRollback(owner, async () => {
       const b = await base(owner);
       await rejects(owner, CHECK, ORDER, [
-        'KW-ILOU-1234',
+        'ST-ILOU-1234',
         b.customer,
         b.phone,
         Buffer.alloc(32),
@@ -559,7 +559,7 @@ describe('store_app order privileges (db)', () => {
     ['UPDATE app.order_versions SET products_total_fils = 0', []],
     ['UPDATE app.order_items SET quantity = 1', []],
     ['DELETE FROM app.orders', []],
-    ['UPDATE app.orders SET reference = $1', ['KW-0000-0000']],
+    ['UPDATE app.orders SET reference = $1', ['ST-0000-0000']],
     ['UPDATE app.orders SET user_id = NULL', []],
     [
       `INSERT INTO app.order_status_events (order_id, domain, to_status) VALUES (gen_random_uuid(), 'ORDER', 'OPEN')`,

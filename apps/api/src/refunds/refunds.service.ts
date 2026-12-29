@@ -6,6 +6,7 @@ import { databaseCode } from '../database/db-error.js';
 import { PrismaService } from '../database/prisma.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { activeWallet, lockOrder } from '../payments/claims.service.js';
+import type { Currency } from '../money/currency.js';
 import { EvidenceService } from '../payments/evidence.service.js';
 import type {
   ExecutionInput,
@@ -36,6 +37,7 @@ export type RefundView = {
   orderReference: string;
   requestKey: string;
   amountFils: number;
+  currency: string;
   reason: string;
   status: string;
   ownerApprovalRequired: boolean;
@@ -58,6 +60,7 @@ export type LateReturnView = {
   verificationId: string;
   orderReference: string;
   amountFils: number;
+  currency: string;
   walletCode: string;
   transactionReference: string;
   creditedAt: string;
@@ -76,6 +79,7 @@ type Row = {
   reference: string;
   key: string;
   amount: bigint;
+  currency: string;
   reason: string;
   status: string;
   required: boolean;
@@ -144,6 +148,19 @@ export class RefundsService {
     return { refund: await this.view(tx, rows[0].id), replayed: true };
   }
 
+  private async sameCurrency(
+    tx: Tx,
+    orderId: string,
+    currency: Currency,
+  ): Promise<void> {
+    const rows = await tx.$queryRaw<{ currency: string }[]>`
+      SELECT currency FROM app.order_versions
+       WHERE order_id = ${orderId}::uuid ORDER BY version_number DESC LIMIT 1`;
+    if (rows[0]?.currency !== currency) {
+      throw conflict('currency_mismatch');
+    }
+  }
+
   private async create(
     tx: Tx,
     actor: string,
@@ -154,6 +171,9 @@ export class RefundsService {
     const again = await this.replay(tx, reference, input);
     if (again !== null) {
       return again;
+    }
+    if (input.currency !== undefined) {
+      await this.sameCurrency(tx, order.id, input.currency);
     }
     const amount = input.amountFils ?? (await this.shortage(tx, order.id));
     const rows = await tx.$queryRaw<{ id: string }[]>`
@@ -275,6 +295,7 @@ export class RefundsService {
   private async view(tx: Tx, id: string): Promise<RefundView> {
     const rows = await tx.$queryRaw<Row[]>`
       SELECT r.id, o.reference, r.request_key AS key, r.amount_fils AS amount, r.reason::text AS reason,
+             (SELECT currency FROM app.order_versions v WHERE v.order_id = o.id ORDER BY v.version_number DESC LIMIT 1) AS currency,
              r.status::text AS status, r.owner_approval_required AS required, r.requested_by AS by,
              r.requested_at AS at, r.status_changed_at AS changed
         FROM app.refund_requests r JOIN app.orders o ON o.id = r.order_id
@@ -307,6 +328,7 @@ export class RefundsService {
       orderReference: r.reference,
       requestKey: r.key,
       amountFils: Number(r.amount),
+      currency: r.currency,
       reason: r.reason,
       status: r.status,
       ownerApprovalRequired: r.required,
@@ -406,6 +428,7 @@ export class RefundsService {
           verification: string;
           reference: string;
           amount: bigint;
+          currency: string;
           wallet: string;
           transfer: string;
           credited: Date;
@@ -414,6 +437,7 @@ export class RefundsService {
         }[]
       >`
         SELECT l.verification_id AS verification, o.reference, l.amount_fils AS amount,
+               (SELECT currency FROM app.order_versions v WHERE v.order_id = o.id ORDER BY v.version_number DESC LIMIT 1) AS currency,
                c.wallet_code AS wallet, c.transaction_reference AS transfer,
                c.credited_at AS credited, l.created_at AS created,
                EXISTS (SELECT 1 FROM app.refund_requests r
@@ -430,6 +454,7 @@ export class RefundsService {
           verificationId: r.verification,
           orderReference: r.reference,
           amountFils: Number(r.amount),
+          currency: r.currency,
           walletCode: r.wallet,
           transactionReference: r.transfer,
           creditedAt: r.credited.toISOString(),

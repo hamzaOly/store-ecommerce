@@ -10,7 +10,8 @@ import { field } from './form';
 import { useLabel } from './i18n/labels';
 import { useStaffLocale } from './i18n/locale';
 import { useMoney } from './i18n/money';
-import { parseKwd } from './money';
+import { CURRENCIES, type Currency } from '../i18n/money';
+import { parseMoney } from './money';
 import { useGuarded } from './useGuarded';
 import { useStaffLoad } from './useStaffLoad';
 import { TableScroll } from './TableScroll';
@@ -59,6 +60,7 @@ function RequestForm({
   const { t } = useStaffLocale();
   const label = useLabel();
   const [reason, setReason] = useState<RefundReason>('PAYMENT_ERROR');
+  const [currency, setCurrency] = useState<Currency>('JOD');
   const [key, setKey] = useState(() => globalThis.crypto.randomUUID());
   const guard = useGuarded(onError);
 
@@ -67,7 +69,7 @@ function RequestForm({
     const form = new FormData(event.currentTarget);
     const reference = field(form, 'reference').trim().toUpperCase();
     const shortage = reason === 'SUPPLIER_SHORTAGE';
-    const amount = parseKwd(field(form, 'amount'));
+    const amount = parseMoney(field(form, 'amount'), currency);
     if (!shortage && amount === null) {
       onError(t('refunds.amountInvalid'));
       return;
@@ -76,6 +78,7 @@ function RequestForm({
       await staffApi.requestRefund(reference, {
         requestKey: key,
         reason,
+        currency,
         ...(shortage || amount === null ? {} : { amountFils: amount }),
       });
       setKey(globalThis.crypto.randomUUID());
@@ -93,6 +96,19 @@ function RequestForm({
         <label>
           {t('refunds.orderReference')}
           <input name="reference" required maxLength={32} />
+        </label>
+        <label>
+          {t('refunds.currency')}
+          <select
+            value={currency}
+            onChange={(e) => setCurrency(e.target.value as Currency)}
+          >
+            {CURRENCIES.map((code) => (
+              <option key={code} value={code}>
+                {t(`money.${code}`)}
+              </option>
+            ))}
+          </select>
         </label>
         <label>
           {t('refunds.reason')}
@@ -226,7 +242,7 @@ function Row({
     <>
       <tr>
         <td dir="ltr">{refund.orderReference}</td>
-        <td className="num">{money(refund.amountFils)}</td>
+        <td className="num">{money(refund.amountFils, refund.currency)}</td>
         <td>{label(refund.reason)}</td>
         <td>
           <span className="pill">{label(refund.status)}</span>

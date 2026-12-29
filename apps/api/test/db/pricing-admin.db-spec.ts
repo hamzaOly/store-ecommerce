@@ -256,7 +256,7 @@ describe('staff price and cost management (db)', () => {
     ).body as Json;
     expect(first.version).toMatchObject({
       amountFils: 2500,
-      currency: 'KWD',
+      currency: 'JOD',
       current: true,
       createdBy: id.owner,
     });
@@ -336,7 +336,7 @@ describe('staff price and cost management (db)', () => {
       { amountFils: null },
       { amountFils: 1_000_000_001 },
       { amountFils: Number.NaN },
-      { amountFils: 100, currency: 'USD' },
+      { amountFils: 100, currency: 'EUR' },
       { amountFils: 100, validFrom: '2020-01-01T00:00:00.000Z' },
       { costFils: 100 },
       [],
@@ -376,7 +376,7 @@ describe('staff price and cost management (db)', () => {
   it('refuses a version older than one already scheduled', async () => {
     const v = await newVariant();
     await db.query(
-      `INSERT INTO app.variant_prices (variant_id, amount_fils, currency, valid_from, created_by) VALUES ($1, 5000, 'KWD', now() + interval '1 day', $2)`,
+      `INSERT INTO app.variant_prices (variant_id, amount_fils, currency, valid_from, created_by) VALUES ($1, 5000, 'JOD', now() + interval '1 day', $2)`,
       [v, admin],
     );
     const res = await post(`/${v}/prices`, 'owner', {

@@ -25,6 +25,8 @@ import {
   RATE_LIMIT_STORE,
   RATE_LIMITS,
 } from '../../src/ratelimit/rate-limits.js';
+import { PAYPAL_CLIENT } from '../../src/online/paypal.client.js';
+import { FakePayPal } from '../support/fake-paypal.js';
 import { MemoryImageStore } from '../support/memory-image-store.js';
 import {
   MemoryRateLimitStore,
@@ -49,6 +51,7 @@ export class World {
 
   readonly t = randomBytes(3).toString('hex');
   readonly store = new MemoryImageStore();
+  readonly paypal = new FakePayPal();
   readonly verdict: { value: ScanVerdict } = { value: 'CLEAN' };
   readonly staff: Record<string, string> = {};
   readonly ids: Record<string, string> = {};
@@ -110,6 +113,8 @@ export class World {
       .useValue(new MemoryRateLimitStore())
       .overrideProvider(RATE_LIMIT_POLICIES)
       .useValue(this.strictLimits ? RATE_LIMITS : RELAXED_LIMITS)
+      .overrideProvider(PAYPAL_CLIENT)
+      .useValue(this.paypal)
       .overrideProvider(EVIDENCE_STORE)
       .useValue(this.store)
       .overrideProvider(IMAGE_SCANNER)
@@ -197,7 +202,7 @@ export class World {
     const id = await this.one(
       `INSERT INTO app.users (kind, locale, updated_at) VALUES ('CUSTOMER', 'ar', now()) RETURNING id`,
     );
-    const phone = `+9655${randomInt(0, 10_000_000).toString().padStart(7, '0')}`;
+    const phone = `+96279${randomInt(0, 10_000_000).toString().padStart(7, '0')}`;
     const index = this.phones.index(phone);
     await this.db.query(
       `INSERT INTO app.user_phones (user_id, phone_ciphertext, encryption_key_version, phone_blind_index, blind_index_key_version, verified_at) VALUES ($1, $2, 1, $3, $4, now())`,
@@ -223,7 +228,7 @@ export class World {
       [this.product, `S7-${this.t}-${n}`.toUpperCase(), mode],
     );
     await this.db.query(
-      `INSERT INTO app.variant_prices (variant_id, amount_fils, currency, valid_from, created_by) VALUES ($1, $2, 'KWD', now() - interval '1 day', $3)`,
+      `INSERT INTO app.variant_prices (variant_id, amount_fils, currency, valid_from, created_by) VALUES ($1, $2, 'JOD', now() - interval '1 day', $3)`,
       [id, price, this.admin],
     );
     if (mode === 'WAREHOUSE') {
@@ -258,7 +263,7 @@ export class World {
       [offer, `obs-${offer}`, this.admin],
     );
     await this.db.query(
-      `INSERT INTO app.supplier_offer_costs (offer_id, cost_fils, currency, valid_from, valid_until, created_by) VALUES ($1, 100, 'KWD', now() - interval '1 minute', now() + interval '1 day', $2)`,
+      `INSERT INTO app.supplier_offer_costs (offer_id, cost_fils, currency, valid_from, valid_until, created_by) VALUES ($1, 100, 'JOD', now() - interval '1 minute', now() + interval '1 day', $2)`,
       [offer, this.admin],
     );
     return { id, inventory: null };
@@ -295,6 +300,7 @@ export class World {
       onHand?: number;
       variant?: { id: string; inventory: string | null };
       delivery?: boolean;
+      usd?: number;
     } = {},
   ): Promise<
     Placed & {
@@ -309,6 +315,12 @@ export class World {
         options.price ?? 600,
         options.onHand ?? 50,
       ));
+    if (options.usd !== undefined) {
+      await this.db.query(
+        `INSERT INTO app.variant_prices (variant_id, amount_fils, currency, valid_from, created_by) VALUES ($1, $2, 'USD', now() - interval '1 day', $3)`,
+        [v.id, options.usd, this.admin],
+      );
+    }
     const who = await this.customer();
     const cart = await this.one(
       `INSERT INTO app.carts (user_id, updated_at) VALUES ($1, now()) RETURNING id`,
@@ -323,13 +335,14 @@ export class World {
       {
         checkoutKey: randomBytes(12).toString('hex'),
         consent: true,
+        ...(options.usd === undefined ? {} : { currency: 'USD' }),
         ...(options.delivery === true
           ? {
               deliveryMethod: 'DELIVERY',
               feeNoticeVersion: FEE_NOTICE_VERSION,
               address: {
-                area: 'Synthetic area',
-                block: '7',
+                country: 'DE',
+                city: 'Synthetic city',
                 street: 'Synthetic street 99',
                 building: '12',
               },

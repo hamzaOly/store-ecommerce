@@ -158,6 +158,7 @@ export class CustomerIdentityService {
     network: string;
     locale: OtpLocale;
   }): Promise<SignedIn> {
+    await this.tokens.prepare(input.provider, input.idToken);
     const identity = this.tokens.verify(
       input.provider,
       input.idToken,

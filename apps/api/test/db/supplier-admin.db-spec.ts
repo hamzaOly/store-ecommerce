@@ -309,7 +309,7 @@ describe('staff supplier management (db)', () => {
       await call('patch', `/suppliers/${made.id}`, 'owner', {
         expectedUpdatedAt: made.updatedAt,
         status: 'ACTIVE',
-        contactPhone: '+96550000000',
+        contactPhone: '+962790000000',
       }).expect(200)
     ).body as Json;
     expect(patched.status).toBe('ACTIVE');

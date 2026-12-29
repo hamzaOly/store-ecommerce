@@ -59,7 +59,7 @@ describe('own orders and the Finance inbox (db)', () => {
     (await db.query<{ id: string }>(sql, params)).rows[0].id;
 
   const phoneNumber = () =>
-    `+9655${randomInt(0, 10_000_000).toString().padStart(7, '0')}`;
+    `+96279${randomInt(0, 10_000_000).toString().padStart(7, '0')}`;
 
   const customer = async () => {
     const id = await one(
@@ -176,7 +176,7 @@ describe('own orders and the Finance inbox (db)', () => {
       [product, `IB-${t}`.toUpperCase()],
     );
     await db.query(
-      `INSERT INTO app.variant_prices (variant_id, amount_fils, currency, valid_from, created_by) VALUES ($1, 600, 'KWD', now() - interval '1 day', $2)`,
+      `INSERT INTO app.variant_prices (variant_id, amount_fils, currency, valid_from, created_by) VALUES ($1, 600, 'JOD', now() - interval '1 day', $2)`,
       [variant, admin],
     );
     const supplier = await one(
@@ -192,7 +192,7 @@ describe('own orders and the Finance inbox (db)', () => {
       [offer, `obs-${offer}`, admin],
     );
     await db.query(
-      `INSERT INTO app.supplier_offer_costs (offer_id, cost_fils, currency, valid_from, valid_until, created_by) VALUES ($1, 100, 'KWD', now() - interval '1 minute', now() + interval '1 day', $2)`,
+      `INSERT INTO app.supplier_offer_costs (offer_id, cost_fils, currency, valid_from, valid_until, created_by) VALUES ($1, 100, 'JOD', now() - interval '1 minute', now() + interval '1 day', $2)`,
       [offer, admin],
     );
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
@@ -246,7 +246,7 @@ describe('own orders and the Finance inbox (db)', () => {
       communicationStatus: 'ORDER_CREATED',
       paymentStatus: 'AWAITING_WALLET_INSTRUCTIONS',
       productsTotalFils: 1200,
-      currency: 'KWD',
+      currency: 'JOD',
       deliveryMethod: 'PICKUP',
     });
     const detail = (
@@ -265,11 +265,11 @@ describe('own orders and the Finance inbox (db)', () => {
     const reference = await place(mine);
     const theirs = await place(other);
     for (const [years, number] of [
-      [20, '+96550000011'],
-      [19, '+96550000012'],
+      [20, '+962790000011'],
+      [19, '+962790000012'],
     ] as const) {
       await db.query(
-        `INSERT INTO app.contact_channel_policies (version, finance_whatsapp_e164, sales_whatsapp_e164, active_from, created_by) VALUES ($1, $2, '+96550000013', now() - $3::int * interval '1 year', $4)`,
+        `INSERT INTO app.contact_channel_policies (version, finance_whatsapp_e164, sales_whatsapp_e164, active_from, created_by) VALUES ($1, $2, '+962790000013', now() - $3::int * interval '1 year', $4)`,
         [randomInt(1_000_000, 2_000_000_000), number, years, admin],
       );
     }
@@ -289,7 +289,7 @@ describe('own orders and the Finance inbox (db)', () => {
     expect((lower.body as Json).order.reference).toBe(reference);
     for (const path of [
       `/orders/${theirs}`,
-      '/orders/KW-0000-0000',
+      '/orders/ST-0000-0000',
       '/orders/nonsense',
     ]) {
       expect(
@@ -325,7 +325,7 @@ describe('own orders and the Finance inbox (db)', () => {
   it('confirms a message only when the sender phone is the verified order phone', async () => {
     const who = await customer();
     const reference = await place(who);
-    const wrong = await receipt(reference, '+96555999999').expect(201);
+    const wrong = await receipt(reference, '+962795999999').expect(201);
     expect(wrong.body).toEqual({
       matched: false,
       communicationStatus: 'CONTACT_EXCEPTION',
@@ -333,7 +333,7 @@ describe('own orders and the Finance inbox (db)', () => {
     });
     const right = await receipt(
       reference,
-      who.phone.replace('+965', '+965 '),
+      who.phone.replace('+962', '+962 '),
     ).expect(201);
     expect(right.body).toEqual({
       matched: true,
@@ -358,7 +358,7 @@ describe('own orders and the Finance inbox (db)', () => {
     const who = await customer();
     const reference = await place(who);
     expect(
-      ((await receipt('KW-0000-0000', who.phone).expect(404)).body as Json)
+      ((await receipt('ST-0000-0000', who.phone).expect(404)).body as Json)
         .error,
     ).toBe('not_found');
     await receipt('not-a-reference', who.phone).expect(404);
@@ -370,7 +370,7 @@ describe('own orders and the Finance inbox (db)', () => {
       { senderPhone: who.phone, matched: true },
       staff.finance,
     ).expect(400);
-    await get('/staff/finance/orders/KW-0000-0000', staff.finance).expect(404);
+    await get('/staff/finance/orders/ST-0000-0000', staff.finance).expect(404);
     const detail = (
       await get(`/staff/finance/orders/${reference}`, staff.finance).expect(200)
     ).body as Json;

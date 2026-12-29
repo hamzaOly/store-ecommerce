@@ -411,7 +411,7 @@ export class SupplierAdminService {
       const rows = await tx.$queryRaw<
         { id: string; costFils: number; validFrom: Date; validUntil: Date }[]
       >`INSERT INTO app.supplier_offer_costs (offer_id, cost_fils, currency, valid_from, valid_until, created_by)
-          VALUES (${offerId}::uuid, ${costFils}, 'KWD', clock_timestamp(), ${validUntil}::timestamptz, ${actor}::uuid)
+          VALUES (${offerId}::uuid, ${costFils}, 'JOD', clock_timestamp(), ${validUntil}::timestamptz, ${actor}::uuid)
           RETURNING id, cost_fils::float8 AS "costFils", valid_from AS "validFrom", valid_until AS "validUntil"`;
       await recordAudit(tx, {
         actorId: actor,

@@ -66,7 +66,7 @@ describe('Sales handoff and queue (db)', () => {
     (await db.query<{ id: string }>(sql, params)).rows[0].id;
 
   const phoneNumber = () =>
-    `+9655${randomInt(0, 10_000_000).toString().padStart(7, '0')}`;
+    `+96279${randomInt(0, 10_000_000).toString().padStart(7, '0')}`;
 
   const customer = async () => {
     const id = await one(
@@ -136,10 +136,10 @@ describe('Sales handoff and queue (db)', () => {
           consent: true,
           ...(delivery
             ? {
-                feeNoticeVersion: 'owner-2026-12-01',
+                feeNoticeVersion: 'world-2026-12-29',
                 address: {
-                  area: 'Synthetic area',
-                  block: '1',
+                  country: 'DE',
+                  city: 'Synthetic city',
                   street: 'Synthetic street',
                   building: '2',
                 },
@@ -197,7 +197,7 @@ describe('Sales handoff and queue (db)', () => {
       [product, `SQ-${t}`.toUpperCase()],
     );
     await db.query(
-      `INSERT INTO app.variant_prices (variant_id, amount_fils, currency, valid_from, created_by) VALUES ($1, 600, 'KWD', now() - interval '1 day', $2)`,
+      `INSERT INTO app.variant_prices (variant_id, amount_fils, currency, valid_from, created_by) VALUES ($1, 600, 'JOD', now() - interval '1 day', $2)`,
       [variant, admin],
     );
     const supplier = await one(
@@ -213,7 +213,7 @@ describe('Sales handoff and queue (db)', () => {
       [offer, `obs-${offer}`, admin],
     );
     await db.query(
-      `INSERT INTO app.supplier_offer_costs (offer_id, cost_fils, currency, valid_from, valid_until, created_by) VALUES ($1, 100, 'KWD', now() - interval '1 minute', now() + interval '1 day', $2)`,
+      `INSERT INTO app.supplier_offer_costs (offer_id, cost_fils, currency, valid_from, valid_until, created_by) VALUES ($1, 100, 'JOD', now() - interval '1 minute', now() + interval '1 day', $2)`,
       [offer, admin],
     );
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
@@ -286,7 +286,7 @@ describe('Sales handoff and queue (db)', () => {
           .body as Json
       ).error,
     ).toBe('not_found');
-    await get('/staff/sales/orders/KW-0000-0000', staff.sales).expect(404);
+    await get('/staff/sales/orders/ST-0000-0000', staff.sales).expect(404);
     await get('/staff/sales/orders/nonsense', staff.sales).expect(404);
   });
 
@@ -314,7 +314,7 @@ describe('Sales handoff and queue (db)', () => {
       paymentStatus: 'PAID_VERIFIED',
       fulfillmentStatus: 'SALES_REVIEW',
       productsTotalFils: 1200,
-      currency: 'KWD',
+      currency: 'JOD',
       deliveryMethod: 'PICKUP',
     });
     const detail = (
@@ -403,11 +403,11 @@ describe('Sales handoff and queue (db)', () => {
 
   it('prepares the Sales message for Finance only after payment', async () => {
     for (const [years, number] of [
-      [20, '+96550000021'],
-      [19, '+96550000022'],
+      [20, '+962790000021'],
+      [19, '+962790000022'],
     ] as const) {
       await db.query(
-        `INSERT INTO app.contact_channel_policies (version, finance_whatsapp_e164, sales_whatsapp_e164, active_from, created_by) VALUES ($1, '+96550000023', $2, now() - $3::int * interval '1 year', $4)`,
+        `INSERT INTO app.contact_channel_policies (version, finance_whatsapp_e164, sales_whatsapp_e164, active_from, created_by) VALUES ($1, '+962790000023', $2, now() - $3::int * interval '1 year', $4)`,
         [randomInt(1_000_000, 2_000_000_000), number, years, admin],
       );
     }
@@ -419,7 +419,7 @@ describe('Sales handoff and queue (db)', () => {
     ).expect(409);
     expect((early.body as Json).reason).toBe('not_paid');
     await get(
-      '/staff/finance/orders/KW-0000-0000/sales-message',
+      '/staff/finance/orders/ST-0000-0000/sales-message',
       staff.finance,
     ).expect(404);
     await pay(reference);
@@ -435,7 +435,7 @@ describe('Sales handoff and queue (db)', () => {
     expect(res.toE164).toBe(policy.rows[0].sales);
     expect(res.toE164).not.toBe(policy.rows[0].finance);
     expect(res.text).toContain(`Order: ${reference}`);
-    expect(res.text).toContain('Total: 1.200 KWD (products only)');
+    expect(res.text).toContain('Total: 1.200 JOD (products only)');
     expect(res.text).toContain('Fulfilment: Pickup');
     expect(res.text).toContain(`- 2 x SQ-${t.toUpperCase()}`);
     expect(res.text).not.toContain(who.phone.slice(1));
@@ -481,7 +481,7 @@ describe('Sales handoff and queue (db)', () => {
       {},
     ).expect(401);
     await post(
-      '/staff/finance/orders/KW-0000-0000/sales-link-opened',
+      '/staff/finance/orders/ST-0000-0000/sales-link-opened',
       {},
       staff.finance,
     ).expect(404);

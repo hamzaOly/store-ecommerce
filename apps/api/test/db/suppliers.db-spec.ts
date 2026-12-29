@@ -34,7 +34,7 @@ function reference(): string {
     Array.from({ length: 4 }, () => ALPHABET[randomInt(ALPHABET.length)]).join(
       '',
     );
-  return `KW-${part()}-${part()}`;
+  return `ST-${part()}-${part()}`;
 }
 
 async function one(
@@ -137,7 +137,7 @@ async function supplier(client: pg.Client, status = 'ACTIVE'): Promise<string> {
   return one(client, SUPPLIER, [
     `S-${tag()}`,
     'ar',
-    '+96550000001',
+    '+962790000001',
     'supplier@example.com',
     status,
   ]);
@@ -232,7 +232,7 @@ async function placeOrder(
   );
   const version = await one(
     client,
-    `INSERT INTO app.order_versions (order_id, version_number, delivery_method, address_ciphertext, address_key_version, delivery_fee_notice_version, products_total_fils) VALUES ($1, 1, $2, $3, $4, $5, 3000) RETURNING id`,
+    `INSERT INTO app.order_versions (order_id, version_number, delivery_method, address_ciphertext, address_key_version, delivery_fee_notice_version, destination_country, products_total_fils) VALUES ($1, 1, $2::text::app.delivery_method, $3, $4, $5, CASE WHEN $2::text = 'DELIVERY' THEN 'DE' END, 3000) RETURNING id`,
     delivery
       ? [order, 'DELIVERY', randomBytes(40), 1, 'notice-v1']
       : [order, 'PICKUP', null, null, null],
@@ -277,7 +277,7 @@ describe('supplier, offer and cost constraints (db)', () => {
       await rejects(owner, CHECK, SUPPLIER, [
         `S-${tag()}`,
         'ar',
-        '96550000001',
+        '962790000001',
         null,
         'ACTIVE',
       ]);
@@ -347,11 +347,11 @@ describe('supplier, offer and cost constraints (db)', () => {
       }),
   );
 
-  it('records KWD costs in positive fils only', () =>
+  it('records JOD costs in positive fils only', () =>
     inRollback(owner, async () => {
       const y = await yard(owner);
-      await owner.query(COST, [y.offer, 1200, 'KWD', y.admin]);
-      await rejects(owner, CHECK, COST, [y.offer, 0, 'KWD', y.admin]);
+      await owner.query(COST, [y.offer, 1200, 'JOD', y.admin]);
+      await rejects(owner, CHECK, COST, [y.offer, 0, 'JOD', y.admin]);
       await rejects(owner, CHECK, COST, [y.offer, 1200, 'USD', y.admin]);
     }));
 });
@@ -758,7 +758,7 @@ describe('store_app supplier privileges (db)', () => {
         'UPDATE app.supplier_offers SET active = true, lead_time_days = 5, updated_at = now() WHERE id = $1',
         [offer],
       );
-      await app.query(COST, [offer, 900, 'KWD', admin]);
+      await app.query(COST, [offer, 900, 'JOD', admin]);
     }));
 
   it.each([
@@ -817,7 +817,7 @@ async function procure(
     );
   }
   await client.query(
-    `INSERT INTO app.supplier_offer_costs (offer_id, cost_fils, currency, valid_from, created_by) VALUES ($1, 1100, 'KWD', now() - interval '1 day', $2), ($1, 1200, 'KWD', now() - interval '1 hour', $2), ($1, 9900, 'KWD', now() + interval '1 day', $2)`,
+    `INSERT INTO app.supplier_offer_costs (offer_id, cost_fils, currency, valid_from, created_by) VALUES ($1, 1100, 'JOD', now() - interval '1 day', $2), ($1, 1200, 'JOD', now() - interval '1 hour', $2), ($1, 9900, 'JOD', now() + interval '1 day', $2)`,
     [y.offer, y.admin],
   );
   if (paid) {
@@ -946,7 +946,7 @@ describe('supplier purchase orders (db)', () => {
         'SELECT unit_cost_fils::text AS cost, currency FROM app.supplier_purchase_order_items WHERE id = $1',
         [item],
       );
-      expect(rows[0]).toEqual({ cost: '1200', currency: 'KWD' });
+      expect(rows[0]).toEqual({ cost: '1200', currency: 'JOD' });
       await rejects(owner, UNIQUE, PO_ITEM, [po, p.allocations[0], y.offer, 1]);
     }));
 

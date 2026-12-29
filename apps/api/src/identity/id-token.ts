@@ -30,9 +30,14 @@ export class IdTokenError extends Error {}
 
 export type ProviderKeys = Map<string, KeyObject>;
 
+export interface KeySource {
+  find(kid: string): Promise<ProviderKeys>;
+}
+
 export type IdTokenConfig = {
   audiences: Partial<Record<SocialProvider, string>>;
   keys: Partial<Record<SocialProvider, ProviderKeys>>;
+  remote?: Partial<Record<SocialProvider, KeySource>>;
 };
 
 export type VerifiedIdentity = {
@@ -127,6 +132,21 @@ export class IdTokenVerifier {
       (this.config.audiences[provider] ?? '') !== '' &&
       (this.config.keys[provider]?.size ?? 0) > 0
     );
+  }
+
+  async prepare(provider: SocialProvider, token: string): Promise<void> {
+    const source = this.config.remote?.[provider];
+    if (
+      source === undefined ||
+      token.length > MAX_TOKEN_LENGTH ||
+      !COMPACT.test(token)
+    ) {
+      return;
+    }
+    const { kid } = decodeJson(token.split('.')[0]);
+    if (typeof kid === 'string') {
+      this.config.keys[provider] = await source.find(kid);
+    }
   }
 
   verify(

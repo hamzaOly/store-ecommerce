@@ -49,6 +49,7 @@ describe('quick product input', () => {
       descriptionAr: '',
       descriptionEn: '',
       amountFils: 2500,
+      amountUsdCents: null,
       quantity: 0,
     });
   });

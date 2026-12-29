@@ -14,10 +14,10 @@ import { MemoryRateLimitStore } from '../support/memory-rate-limit.js';
 
 const ORIGIN = 'https://store.test';
 const SESSION = '__Host-store_session';
-const FEE = 'owner-2026-12-01';
+const FEE = 'world-2026-12-29';
 const ADDRESS = {
-  area: 'Synthetic area',
-  block: '7',
+  country: 'DE',
+  city: 'Synthetic city',
   street: 'Synthetic street 99',
   building: '12',
 };
@@ -85,7 +85,7 @@ describe('checkout API (db)', () => {
       [inProduct, sku, mode],
     );
     await db.query(
-      `INSERT INTO app.variant_prices (variant_id, amount_fils, currency, valid_from, created_by) VALUES ($1, $2, 'KWD', now() - interval '1 day', $3)`,
+      `INSERT INTO app.variant_prices (variant_id, amount_fils, currency, valid_from, created_by) VALUES ($1, $2, 'JOD', now() - interval '1 day', $3)`,
       [id, price, staff],
     );
     let inventory = '';
@@ -111,7 +111,7 @@ describe('checkout API (db)', () => {
         [offer, `obs-${offer}`, staff],
       );
       await db.query(
-        `INSERT INTO app.supplier_offer_costs (offer_id, cost_fils, currency, valid_from, valid_until, created_by) VALUES ($1, 100, 'KWD', now() - interval '1 minute', now() + interval '1 day', $2)`,
+        `INSERT INTO app.supplier_offer_costs (offer_id, cost_fils, currency, valid_from, valid_until, created_by) VALUES ($1, 100, 'JOD', now() - interval '1 minute', now() + interval '1 day', $2)`,
         [offer, staff],
       );
     }
@@ -270,7 +270,7 @@ describe('checkout API (db)', () => {
     const res = await post(pickup(), who.cookie).expect(201);
     const order = (res.body as Body).order;
     expect(order.reference).toMatch(
-      /^KW-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$/,
+      /^ST-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$/,
     );
     expect(order).toMatchObject({
       status: 'OPEN',
@@ -279,7 +279,7 @@ describe('checkout API (db)', () => {
       fulfillmentStatus: 'WAITING_FINANCE',
       deliveryMethod: 'PICKUP',
       productsTotalFils: 3 * 1250 + 2 * 500,
-      currency: 'KWD',
+      currency: 'JOD',
     });
     expect(order.items.map((i) => i.variantId)).toEqual([stocked.id, other.id]);
     expect(order.items).toEqual(
@@ -340,9 +340,9 @@ describe('checkout API (db)', () => {
     expect(mail.sent).toHaveLength(before + 1);
     const sent = mail.sent[before];
     expect(sent.to).toBe(alertTo);
-    expect(sent.subject).toBe(`New order ${reference} - 2.500 KWD`);
+    expect(sent.subject).toBe(`New order ${reference} - 2.500 JOD`);
     expect(sent.text).toContain(`Order: ${reference}`);
-    expect(sent.text).toContain('Total: 2.500 KWD');
+    expect(sent.text).toContain('Total: 2.500 JOD');
     expect(sent.text).toMatch(
       /Time left before the hold is released: (59|60) min/,
     );
@@ -376,7 +376,7 @@ describe('checkout API (db)', () => {
       expect(Date.now() - started).toBeLessThan(2000);
       expect(await orders(who)).toBe(1);
       expect(await reserved(stocked.inventory)).toBe(1);
-      expect((res.body as Body).order.reference).toMatch(/^KW-/);
+      expect((res.body as Body).order.reference).toMatch(/^ST-/);
     }
     mail.mode = 'ok';
   });
@@ -405,11 +405,11 @@ describe('checkout API (db)', () => {
     const who = await customer();
     await fill(who, [{ id: stocked.id, quantity: 2 }]);
     await db.query(
-      `INSERT INTO app.variant_prices (variant_id, amount_fils, currency, valid_from, created_by) VALUES ($1, 1400, 'KWD', now() - interval '1 second', $2)`,
+      `INSERT INTO app.variant_prices (variant_id, amount_fils, currency, valid_from, created_by) VALUES ($1, 1400, 'JOD', now() - interval '1 second', $2)`,
       [stocked.id, staff],
     );
     await db.query(
-      `INSERT INTO app.variant_prices (variant_id, amount_fils, currency, valid_from, created_by) VALUES ($1, 9000, 'KWD', now() + interval '1 day', $2)`,
+      `INSERT INTO app.variant_prices (variant_id, amount_fils, currency, valid_from, created_by) VALUES ($1, 9000, 'JOD', now() + interval '1 day', $2)`,
       [stocked.id, staff],
     );
     const res = await post(pickup(), who.cookie).expect(201);
@@ -494,7 +494,7 @@ describe('checkout API (db)', () => {
     const delivery = { deliveryMethod: 'DELIVERY', feeNoticeVersion: FEE };
     await post(pickup({ ...delivery }), who.cookie).expect(400);
     await post(
-      pickup({ ...delivery, address: { ...ADDRESS, area: '' } }),
+      pickup({ ...delivery, address: { ...ADDRESS, city: '' } }),
       who.cookie,
     ).expect(400);
     await post(

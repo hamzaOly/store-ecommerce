@@ -1,25 +1,28 @@
 import { fields, invalid } from '../auth/body.js';
+import { parseCurrency, type Currency } from '../money/currency.js';
+import { isCountry } from './countries.js';
 
-export const FEE_NOTICE_VERSION = 'owner-2026-12-01';
+export const FEE_NOTICE_VERSION = 'world-2026-12-29';
 
 const KEY = /^[A-Za-z0-9_-]{16,64}$/;
 
 const ADDRESS = [
-  ['area', 60, true],
-  ['block', 10, true],
-  ['street', 60, true],
-  ['avenue', 60, false],
-  ['building', 20, true],
-  ['floor', 10, false],
-  ['apartment', 10, false],
+  ['country', 2, true],
+  ['city', 80, true],
+  ['region', 80, false],
+  ['street', 120, true],
+  ['building', 80, false],
+  ['postalCode', 20, false],
   ['notes', 200, false],
 ] as const;
 
 export type CheckoutInput =
-  | { key: string; method: 'PICKUP' }
+  | { key: string; currency: Currency; method: 'PICKUP' }
   | {
       key: string;
+      currency: Currency;
       method: 'DELIVERY';
+      country: string;
       address: Record<string, string>;
       feeNotice: string;
     };
@@ -70,6 +73,7 @@ export function parseCheckout(body: unknown): CheckoutInput {
     'address',
     'feeNoticeVersion',
     'consent',
+    'currency',
   ]);
   const key = input.checkoutKey;
   if (typeof key !== 'string' || !KEY.test(key)) {
@@ -78,11 +82,12 @@ export function parseCheckout(body: unknown): CheckoutInput {
   if (input.consent !== true) {
     throw invalid();
   }
+  const currency = parseCurrency(input.currency);
   if (input.deliveryMethod === 'PICKUP') {
     if (input.address !== undefined || input.feeNoticeVersion !== undefined) {
       throw invalid();
     }
-    return { key, method: 'PICKUP' };
+    return { key, currency, method: 'PICKUP' };
   }
   if (input.deliveryMethod !== 'DELIVERY') {
     throw invalid();
@@ -91,10 +96,16 @@ export function parseCheckout(body: unknown): CheckoutInput {
   if (typeof notice !== 'string' || notice.length === 0 || notice.length > 64) {
     throw invalid();
   }
+  const place = address(input.address);
+  if (!isCountry(place.country)) {
+    throw invalid();
+  }
   return {
     key,
+    currency,
     method: 'DELIVERY',
-    address: address(input.address),
+    country: place.country,
+    address: place,
     feeNotice: notice,
   };
 }

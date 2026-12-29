@@ -22,6 +22,8 @@ export const AUDIT_ACTIONS: Readonly<Record<string, readonly string[]>> = {
     'message_receipt',
     'sales_link_opened',
     'payment.instructions',
+    'payment.online_start',
+    'payment.online_review',
     'payment.claim',
     'claim.receipt_view',
     'payment.underpayment_notice',
@@ -70,6 +72,8 @@ export const FINANCE_AUDIT_EVENTS: readonly {
   action: string;
 }[] = [
   { entityType: 'order', action: 'payment.instructions' },
+  { entityType: 'order', action: 'payment.online_start' },
+  { entityType: 'order', action: 'payment.online_review' },
   { entityType: 'order', action: 'payment.claim' },
   { entityType: 'order', action: 'claim.receipt_view' },
   { entityType: 'order', action: 'payment.underpayment_notice' },

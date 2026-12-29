@@ -8,6 +8,7 @@ describe('parseProductQuery', () => {
       category: undefined,
       sort: 'newest',
       page: 1,
+      currency: 'JOD',
     });
     expect(
       parseProductQuery({
@@ -21,12 +22,14 @@ describe('parseProductQuery', () => {
       category: 'hot-drinks',
       sort: 'price_desc',
       page: 3,
+      currency: 'JOD',
     });
     expect(parseProductQuery({ q: '   ' }).q).toBeUndefined();
   });
 
   it.each([
     [{ sort: 'cheap' }],
+    [{ currency: 'EUR' }],
     [{ page: '0' }],
     [{ page: '1001' }],
     [{ page: '1.5' }],

@@ -13,7 +13,7 @@ type Row = {
 type Revenue = { rows: Row[]; totals: Omit<Row, 'period'>; notes: string[] };
 
 const today = () =>
-  new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kuwait' });
+  new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Amman' });
 
 describe('reports (db)', () => {
   const w = new World();
@@ -179,7 +179,7 @@ describe('reports (db)', () => {
     expect(res.headers['content-disposition']).toContain('attachment');
     const lines = res.text.trim().split('\n');
     expect(lines[0]).toBe(
-      'posting_key,created_at,kind,amount_fils,order_reference,refund_request,reversal_of',
+      'posting_key,created_at,kind,amount_minor,order_reference,refund_request,reversal_of,currency',
     );
     const mine = lines.filter((l) => l.includes(order.reference));
     expect(mine.map((l) => l.split(',')[2]).sort()).toEqual([

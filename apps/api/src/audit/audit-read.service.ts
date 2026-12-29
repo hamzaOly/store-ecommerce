@@ -10,7 +10,7 @@ import type {
   SecurityQuery,
 } from './audit-read.input.js';
 
-const ZONE = 'Asia/Kuwait';
+const ZONE = 'Asia/Amman';
 const CSV_LIMIT = 10_000;
 
 type Page<T> = { items: T[]; limit: number; offset: number; hasMore: boolean };

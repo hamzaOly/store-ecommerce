@@ -1,6 +1,6 @@
 # Storefront
 
-Customer storefront for release one (Kuwait only, KWD). React 19, TypeScript, Vite 8 and Tailwind CSS 4, with Arabic RTL as the default and English LTR.
+Customer storefront of the global edition (any country, JOD and USD). React 19, TypeScript, Vite 8 and Tailwind CSS 4, with Arabic RTL as the default and English LTR.
 
 ## Commands
 
@@ -37,7 +37,7 @@ Focus moves to the page title when the page changes.
 
 - **Text:** every visible string comes from `src/i18n/messages.ts`. Both locales must have the same keys, and a unit test checks this. Arabic is the default. The owner reviews and approves all text.
 - **Direction:** `LocaleProvider` sets `lang` and `dir` on `<html>`. Use logical utilities (`ms-`, `me-`, `ps-`, `pe-`, `start-`, `end-`), never `left`/`right`.
-- **Money:** prices come from the API as integer fils. Show them with `formatKwd`: three decimals, Latin digits.
+- **Money:** prices come from the API as integers in the smallest unit (fils or cents) with their currency. Show them with `formatMoney`: three decimals for JOD, two for USD, Latin digits.
 - **Lint:** `jsx-a11y` and React rules, and any warning fails the lint.
 - **Identity:** the identity is temporary and neutral; the final name, logo and colours are owner decisions before Stage 13. The font is IBM Plex Sans Arabic (OFL 1.1), self-hosted from `@fontsource`.
 - **Secrets:** none in this app. Everything here ships to the browser.

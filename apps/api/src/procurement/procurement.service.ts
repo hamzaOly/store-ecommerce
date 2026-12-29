@@ -4,6 +4,7 @@ import { recordAudit } from '../audit/audit-trail.js';
 import { runAsActor } from '../database/actor-context.js';
 import { PrismaService } from '../database/prisma.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
+import type { Currency } from '../money/currency.js';
 import { AllocationError, allocateOrder } from '../orders/allocation.js';
 import { priceLines } from '../orders/order-lines.js';
 import { loadOrderView, type OrderView } from '../orders/order-view.js';
@@ -234,7 +235,7 @@ export class ProcurementService {
           const alloc = found.find((f) => f.id === item.allocationId);
           await tx.$executeRaw`
             INSERT INTO app.supplier_purchase_order_items (purchase_order_id, allocation_id, offer_id, quantity, unit_cost_fils, currency)
-            VALUES (${made[0].id}::uuid, ${item.allocationId}::uuid, ${alloc?.offerId}::uuid, ${item.quantity}, 1, 'KWD')`;
+            VALUES (${made[0].id}::uuid, ${item.allocationId}::uuid, ${alloc?.offerId}::uuid, ${item.quantity}, 1, 'JOD')`;
         }
         await recordAudit(tx, {
           actorId: actor,
@@ -349,11 +350,6 @@ export class ProcurementService {
         ) {
           throw conflict('payment_started');
         }
-        const lines = await priceLines(tx, input.items);
-        const total = lines.reduce(
-          (sum, l) => sum + l.amount * BigInt(l.quantity),
-          0n,
-        );
         const previous = await tx.$queryRaw<
           {
             number: number;
@@ -361,21 +357,29 @@ export class ProcurementService {
             address: Buffer | null;
             keyVersion: number | null;
             notice: string | null;
+            currency: Currency;
+            country: string | null;
           }[]
         >`
           SELECT version_number AS number, delivery_method::text AS method,
                  address_ciphertext AS address, address_key_version AS "keyVersion",
-                 delivery_fee_notice_version AS notice
+                 delivery_fee_notice_version AS notice, currency,
+                 destination_country AS country
             FROM app.order_versions WHERE order_id = ${id}::uuid
            ORDER BY version_number DESC LIMIT 1`;
         const old = previous[0];
+        const lines = await priceLines(tx, input.items, old.currency);
+        const total = lines.reduce(
+          (sum, l) => sum + l.amount * BigInt(l.quantity),
+          0n,
+        );
         await this.release(tx, id);
         const number = old.number + 1;
         await tx.$executeRaw`
-          INSERT INTO app.order_versions (order_id, version_number, delivery_method, address_ciphertext, address_key_version, delivery_fee_notice_version, products_total_fils, consented_at)
+          INSERT INTO app.order_versions (order_id, version_number, delivery_method, address_ciphertext, address_key_version, delivery_fee_notice_version, products_total_fils, currency, destination_country, consented_at)
           VALUES (${id}::uuid, ${number}, ${old.method}::app.delivery_method,
                   ${old.address === null ? null : new Uint8Array(old.address)}, ${old.keyVersion},
-                  ${old.notice}, ${total}, now())`;
+                  ${old.notice}, ${total}, ${old.currency}, ${old.country}, now())`;
         for (const l of lines) {
           await tx.$executeRaw`
             INSERT INTO app.order_items (version_id, variant_id, price_id, sku, name_ar, name_en, quantity, unit_price_fils, line_total_fils)

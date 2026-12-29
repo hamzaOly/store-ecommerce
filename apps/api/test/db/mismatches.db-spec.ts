@@ -136,7 +136,7 @@ describe('payment mismatches and cancellation (db)', () => {
       .expect(401);
     await w
       .post(
-        '/staff/finance/orders/KW-0000-0000/underpayment-notice',
+        '/staff/finance/orders/ST-0000-0000/underpayment-notice',
         {},
         w.staff.finance,
       )
@@ -369,7 +369,7 @@ describe('payment mismatches and cancellation (db)', () => {
         w.staff.finance,
       )
       .expect(400);
-    await cancel({ ...p, reference: 'KW-0000-0000' }, 'NOT_PAID').expect(404);
+    await cancel({ ...p, reference: 'ST-0000-0000' }, 'NOT_PAID').expect(404);
     const status = await w.db.query<{ s: string }>(
       'SELECT status::text AS s FROM app.orders WHERE id = $1',
       [p.id],

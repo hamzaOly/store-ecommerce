@@ -74,7 +74,7 @@ export function parseRoute(pathname: string, search: string): Route {
     return { name: 'checkout' };
   }
   const order =
-    /^\/orders\/(KW-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4})$/.exec(
+    /^\/orders\/(ST-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4})$/.exec(
       pathname,
     );
   if (order !== null && order[1] !== undefined) {
