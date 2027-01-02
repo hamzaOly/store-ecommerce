@@ -51,6 +51,17 @@ export function SignInPage({
   const [error, setError] = useState<MessageKey | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const fail = async (e: unknown) => {
+    if (
+      mode === 'verify' &&
+      e instanceof ApiRefusal &&
+      e.code === 'not_signed_in'
+    ) {
+      await refresh();
+    }
+    setError(signInError(e));
+  };
+
   const sendCode = async (event: FormEvent) => {
     event.preventDefault();
     const full = toE164(dial, local);
@@ -68,7 +79,7 @@ export function SignInPage({
         : authApi.requestPhone(full, locale));
       setPhone(full);
     } catch (e) {
-      setError(signInError(e));
+      await fail(e);
     } finally {
       setBusy(false);
     }
@@ -90,9 +101,9 @@ export function SignInPage({
         ? authApi.verifyCode(phone, code, locale)
         : authApi.verifyPhone(phone, code));
       await refresh();
-      navigate(next);
+      navigate(next, { replace: mode === 'verify' });
     } catch (e) {
-      setError(signInError(e));
+      await fail(e);
       setBusy(false);
     }
   };

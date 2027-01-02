@@ -113,7 +113,7 @@ export function listHref(query: ListQuery): string {
 
 type RouterValue = {
   route: Route;
-  navigate: (to: string) => void;
+  navigate: (to: string, options?: { replace?: boolean }) => void;
   navigated: boolean;
 };
 
@@ -136,12 +136,19 @@ export function RouterProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('popstate', onPop);
   }, []);
 
-  const navigate = useCallback((to: string) => {
-    window.history.pushState(null, '', to);
-    setRoute(current());
-    setNavigated(true);
-    window.scrollTo?.(0, 0);
-  }, []);
+  const navigate = useCallback(
+    (to: string, options?: { replace?: boolean }) => {
+      if (options?.replace === true) {
+        window.history.replaceState(null, '', to);
+      } else {
+        window.history.pushState(null, '', to);
+      }
+      setRoute(current());
+      setNavigated(true);
+      window.scrollTo?.(0, 0);
+    },
+    [],
+  );
 
   const value = useMemo(
     () => ({ route, navigate, navigated }),

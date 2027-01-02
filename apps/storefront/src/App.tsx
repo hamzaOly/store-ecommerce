@@ -9,6 +9,7 @@ import { OrderPage } from './pages/OrderPage';
 import { ProductPage } from './pages/ProductPage';
 import { SearchBox } from './SearchBox';
 import { SignInPage } from './pages/SignInPage';
+import { VerifyPhonePage } from './pages/VerifyPhonePage';
 import { Link, useRouter } from './router';
 import { useStore } from './store';
 
@@ -145,9 +146,7 @@ export function App() {
         {route.name === 'signIn' && (
           <SignInPage key="signIn" mode="signIn" next={route.next} />
         )}
-        {route.name === 'verifyPhone' && (
-          <SignInPage key="verify" mode="verify" next={route.next} />
-        )}
+        {route.name === 'verifyPhone' && <VerifyPhonePage next={route.next} />}
         {route.name === 'checkout' && <CheckoutPage />}
         {route.name === 'order' && (
           <OrderPage key={route.reference} reference={route.reference} />

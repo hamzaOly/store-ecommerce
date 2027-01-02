@@ -694,6 +694,7 @@ describe('sign-in', () => {
       },
     });
     renderAt('/verify-phone?next=%2Fcart', 'en');
+    const depth = window.history.length;
     expect(
       await screen.findByRole('heading', {
         level: 1,
@@ -715,6 +716,7 @@ describe('sign-in', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Verify' }));
     await waitFor(() => expect(window.location.pathname).toBe('/cart'));
+    expect(window.history.length).toBe(depth);
     expect(
       calls.requests
         .filter((r) => r.method === 'POST')
@@ -723,6 +725,67 @@ describe('sign-in', () => {
       ['/api/auth/phone/request', { phone: '+962780000000', locale: 'en' }],
       ['/api/auth/phone/verify', { phone: '+962780000000', code: '654321' }],
     ]);
+  });
+
+  it('sends a signed-out customer to sign-in and back to the same place', async () => {
+    const { calls } = world();
+    const depth = window.history.length;
+    renderAt('/verify-phone?next=%2Fcheckout', 'en');
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Sign in' }),
+    ).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/sign-in');
+    expect(new URLSearchParams(window.location.search).get('next')).toBe(
+      '/verify-phone?next=%2Fcheckout',
+    );
+    expect(calls.requests.some((r) => r.method === 'POST')).toBe(false);
+    expect(window.history.length).toBeLessThanOrEqual(depth + 1);
+    fireEvent.change(screen.getByRole('textbox', { name: 'Phone number' }), {
+      target: { value: '790000000' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Send code' }));
+    fireEvent.change(
+      await screen.findByRole('textbox', { name: 'Verification code' }),
+      { target: { value: '123456' } },
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Verify' }));
+    await waitFor(() => expect(window.location.pathname).toBe('/checkout'));
+  });
+
+  it('skips verification when the phone is already verified', async () => {
+    const { calls } = world({
+      session: {
+        audience: 'CUSTOMER',
+        authStrength: 'PHONE_OTP',
+        phoneVerified: true,
+      },
+    });
+    renderAt('/verify-phone?next=%2Fcart', 'en');
+    await waitFor(() => expect(window.location.pathname).toBe('/cart'));
+    expect(screen.queryByRole('textbox', { name: 'Phone number' })).toBeNull();
+    expect(calls.requests.some((r) => r.method === 'POST')).toBe(false);
+  });
+
+  it('asks for sign-in again when the session ended before the code was sent', async () => {
+    const { w } = world({
+      session: {
+        audience: 'CUSTOMER',
+        authStrength: 'SOCIAL',
+        phoneVerified: false,
+      },
+    });
+    renderAt('/verify-phone?next=%2Fcheckout', 'en');
+    fireEvent.change(
+      await screen.findByRole('textbox', { name: 'Phone number' }),
+      { target: { value: '790000000' } },
+    );
+    w.session = null;
+    w.refuse = { status: 401, error: 'not_signed_in' };
+    fireEvent.click(screen.getByRole('button', { name: 'Send code' }));
+    await waitFor(() => expect(window.location.pathname).toBe('/sign-in'));
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Sign in' }),
+    ).toBeInTheDocument();
   });
 
   it('signs out from the header', async () => {
