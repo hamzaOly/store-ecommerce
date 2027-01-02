@@ -62,7 +62,9 @@
     "vitest": "4.1.12"
   },
   "overrides": {
-    "effect": "3.22.5"
+    "effect": "3.22.5",
+    "minimatch": "11.0.33",
+    "mysql2": "3.27.0"
   },
   "allowScripts": {
     "prisma@7.10.1": true,
