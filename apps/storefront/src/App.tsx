@@ -1,5 +1,7 @@
 import { useLocale } from './i18n/locale';
 import { CURRENCIES, isCurrency } from './i18n/money';
+import { DemoNotice, DemoPage } from './demo/DemoPage';
+import { DEMO } from './demo/flag';
 import { CategoryBar } from './CategoryBar';
 import { CartPage } from './pages/CartPage';
 import { CatalogPage } from './pages/CatalogPage';
@@ -32,6 +34,8 @@ function Wordmark({ name }: { name: string }) {
     </span>
   );
 }
+
+const SERVER_ONLY = ['signIn', 'verifyPhone', 'checkout', 'order'];
 
 export function App() {
   const { locale, setLocale, t } = useLocale();
@@ -132,7 +136,7 @@ export function App() {
       </header>
       <CategoryBar />
       <p role="note" className="bg-muted px-4 py-1.5 text-center text-sm">
-        {t('home.notice')}
+        {DEMO ? <DemoNotice /> : t('home.notice')}
       </p>
       <main
         id="main"
@@ -143,12 +147,15 @@ export function App() {
           <ProductPage key={route.slug} slug={route.slug} />
         )}
         {route.name === 'cart' && <CartPage />}
-        {route.name === 'signIn' && (
+        {DEMO && SERVER_ONLY.includes(route.name) && <DemoPage />}
+        {!DEMO && route.name === 'signIn' && (
           <SignInPage key="signIn" mode="signIn" next={route.next} />
         )}
-        {route.name === 'verifyPhone' && <VerifyPhonePage next={route.next} />}
-        {route.name === 'checkout' && <CheckoutPage />}
-        {route.name === 'order' && (
+        {!DEMO && route.name === 'verifyPhone' && (
+          <VerifyPhonePage next={route.next} />
+        )}
+        {!DEMO && route.name === 'checkout' && <CheckoutPage />}
+        {!DEMO && route.name === 'order' && (
           <OrderPage key={route.reference} reference={route.reference} />
         )}
         {route.name === 'notFound' && <NotFoundPage />}

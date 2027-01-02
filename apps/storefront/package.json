@@ -12,6 +12,7 @@
     "format:check": "prettier --check src e2e index.html staff.html playwright.config.ts vite.staff.config.ts",
     "budget": "node scripts/check-budget.mjs",
     "e2e": "playwright test",
+    "build:demo": "tsc --noEmit && vite build --mode demo",
     "build:staff": "tsc --noEmit && vite build --config vite.staff.config.ts"
   },
   "dependencies": {

@@ -1,3 +1,4 @@
+import { DEMO, withBase } from './demo/flag';
 import type { Currency } from './i18n/money';
 
 export type Category = {
@@ -47,6 +48,9 @@ export type ProductDetail = {
 };
 
 export function imageUrl(slug: string, id: string): string {
+  if (DEMO) {
+    return withBase(`/images/${id}`);
+  }
   return `/api/catalog/products/${encodeURIComponent(slug)}/images/${encodeURIComponent(id)}`;
 }
 

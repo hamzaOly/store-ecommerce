@@ -7705,3 +7705,17 @@ The disposable project was removed with `down -v`; no container, volume or netwo
 | `store-world`, same database, no payment in progress | build before the fix: 10.4 s, exit 137; this build: 0.4 s, exit 0; payments and orders unchanged after the restart |
 
 **Limits:** a capture whose customer closed the page is not waited for; the check resolves it after the next start. Stopping during a PayPal call was tested with a fake client only.
+
+### Showcase build for GitHub Pages — 2027-01-02
+
+**Scope:** branch `claude/project-thread-542r40` from `global` at `5eb0287`, owner request for a public link. Storefront, one workflow and [showcase.md](../setup/showcase.md); no API, schema or migration change.
+
+**Change (adopted by Claude, pending owner review):** `npm run build:demo` builds the storefront without a server. Catalogue answers come from a saved copy, the cart stays in the browser, and sign-in, checkout and order pages show a notice.
+
+| Check | Result |
+|---|---|
+| Storefront unit, lint, Prettier, build, budget | 234 passed (8 new); 0 warnings and 0 errors; clean; build 0; 80.6 KiB gzip. The normal build holds no showcase code |
+| Export from a stand-in API with 29 synthetic products, then the showcase build | 29 products in both currencies, 30 photos, one page per product |
+| Chromium on a local server that copies the GitHub Pages rules, 360 and 1280 px, both languages | home, category, second page, product, search, cart, currency, notice, reload and Back work; no failed request, script error, broken image or sideways scroll |
+
+**Limits:** not yet run with the owner's real demo products, and not yet published on GitHub.

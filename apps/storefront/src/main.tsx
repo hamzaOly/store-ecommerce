@@ -4,7 +4,13 @@ import { App } from './App';
 import { LocaleProvider } from './i18n/locale';
 import { RouterProvider } from './router';
 import { StoreProvider } from './store';
+import { DEMO } from './demo/flag';
+import { startDemo } from './demo/server';
 import './styles.css';
+
+if (DEMO) {
+  startDemo(import.meta.env.BASE_URL);
+}
 
 const root = document.getElementById('root');
 if (root === null) {

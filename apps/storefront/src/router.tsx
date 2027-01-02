@@ -8,6 +8,7 @@ import {
   type MouseEvent,
   type ReactNode,
 } from 'react';
+import { withBase, withoutBase } from './demo/flag';
 import { SORTS, type ListQuery, type Sort } from './api';
 
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -120,7 +121,10 @@ type RouterValue = {
 const RouterContext = createContext<RouterValue | null>(null);
 
 function current(): Route {
-  return parseRoute(window.location.pathname, window.location.search);
+  return parseRoute(
+    withoutBase(window.location.pathname),
+    window.location.search,
+  );
 }
 
 export function RouterProvider({ children }: { children: ReactNode }) {
@@ -139,9 +143,9 @@ export function RouterProvider({ children }: { children: ReactNode }) {
   const navigate = useCallback(
     (to: string, options?: { replace?: boolean }) => {
       if (options?.replace === true) {
-        window.history.replaceState(null, '', to);
+        window.history.replaceState(null, '', withBase(to));
       } else {
-        window.history.pushState(null, '', to);
+        window.history.pushState(null, '', withBase(to));
       }
       setRoute(current());
       setNavigated(true);
@@ -196,7 +200,7 @@ export function Link({
   };
   return (
     <a
-      href={to}
+      href={withBase(to)}
       onClick={onClick}
       className={className}
       aria-current={ariaCurrent}
