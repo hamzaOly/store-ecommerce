@@ -7687,3 +7687,21 @@ The disposable project was removed with `down -v`; no container, volume or netwo
 | `db:check` | no difference |
 
 **Limits:** the stop was not measured on the production image of this branch. If requests, emails and a PayPal check all use their full limits, the total passes the 10 seconds of Docker and the container is killed. The browser tests were not run, because no route or storefront file changed.
+
+### PayPal check on shutdown, one limit for all — 2027-01-02
+
+**Scope:** branch `global` from `0ce9974`, owner approval of 2027-01-02. `online-payments.service.ts` and its test only. It closes the first two limits of the section above.
+
+**Change (adopted by Claude, pending owner review):** the 2 second wait for the PayPal check came on top of the 7 seconds for requests and the 2 for emails, 11 in total. The check now gets the same 7 seconds as open requests, counted from the signal, so the three limits end after 9 of Docker's 10 seconds.
+
+**Money safety of a cut** is unchanged: `CAPTURING` is stored before PayPal is asked for the money, the result is written in one transaction, and `online-payments.db-spec.ts` covers the recovery of a lost reply with a single credit.
+
+| Check | Result |
+|---|---|
+| Unit, `test:e2e`, lint, types, build | 324 and 8 passed; 0 warnings and 0 errors; `tsc` 0; build 0 |
+| 10 mutations on temporary copies | 8 caught at first; the two left (a timer left behind, two checks at once) are caught after one more assertion each |
+| Full database suite in three parts on fresh databases | 922 passed, 1 skipped (`smtp-alert`, needs Mailpit) |
+| Production image on a fresh database, `docker compose stop` | no traffic: 0.4 s, exit 0; a request held by a table lock: answered with 200 after 3.1 s, stop 2.8 s, exit 0 |
+| `store-world`, same database, no payment in progress | build before the fix: 10.4 s, exit 137; this build: 0.4 s, exit 0; payments and orders unchanged after the restart |
+
+**Limits:** a capture whose customer closed the page is not waited for; the check resolves it after the next start. Stopping during a PayPal call was tested with a fake client only.
