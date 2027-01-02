@@ -64,4 +64,29 @@ describe('hold release schedule', () => {
     await vi.advanceTimersByTimeAsync(5 * 60_000);
     expect(run).toHaveBeenCalledTimes(3);
   });
+
+  it('waits for a running release on shutdown, also when it fails', async () => {
+    process.env.HOLD_SWEEP_SECONDS = '30';
+    const service = make();
+    await service.onApplicationShutdown();
+    let fail: ((error: Error) => void) | undefined;
+    vi.spyOn(service, 'releaseDue').mockImplementationOnce(
+      () =>
+        new Promise((_, reject) => {
+          fail = reject;
+        }),
+    );
+    service.onModuleInit();
+    await vi.advanceTimersByTimeAsync(30_000);
+    service.onModuleDestroy();
+    let done = false;
+    const stopped = service.onApplicationShutdown().then(() => {
+      done = true;
+    });
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(done).toBe(false);
+    fail?.(new Error('db down'));
+    await stopped;
+    expect(done).toBe(true);
+  });
 });

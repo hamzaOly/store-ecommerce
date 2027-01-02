@@ -53,7 +53,7 @@ describe('rate limits in Redis (db)', () => {
       `${tag}:a`,
       `${tag}:b`,
     ]);
-    store.onModuleDestroy();
+    store.onApplicationShutdown();
     await app.close();
     admin.destroy();
     process.env.ALLOWED_ORIGINS = previousOrigins;
@@ -77,7 +77,7 @@ describe('rate limits in Redis (db)', () => {
       timeoutMs: 500,
     });
     await expect(wrong.hit(`${tag}:a`, 1000)).rejects.toThrow();
-    wrong.onModuleDestroy();
+    wrong.onApplicationShutdown();
   });
 
   it('cannot run administrative commands', async () => {

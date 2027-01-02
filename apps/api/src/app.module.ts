@@ -16,6 +16,7 @@ import { RateLimitModule } from './ratelimit/rate-limit.module.js';
 import { RefundsModule } from './refunds/refunds.module.js';
 import { AuditReadModule } from './audit/audit-read.module.js';
 import { ReportsModule } from './reports/reports.module.js';
+import { HttpDrainService } from './shutdown/http-drain.service.js';
 import { StaffModule } from './staff/staff.module.js';
 
 @Module({
@@ -39,5 +40,6 @@ import { StaffModule } from './staff/staff.module.js';
     HoldsModule,
   ],
   controllers: [HealthController],
+  providers: [HttpDrainService],
 })
 export class AppModule {}
