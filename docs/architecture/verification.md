@@ -7580,3 +7580,29 @@ The disposable project was removed with `down -v`; no container, volume or netwo
 
 **store_dev configuration (adopted by Claude, pending owner review, each after a backup in `~/store-backups/postgres/`):** the database had no order, payment or contact policy, so checkout could not create an order. Added the synthetic values of `seed-e2e-customer.ts` (reservation 15 minutes, extension 30 minutes, 2 extensions, 50 open orders; settlement window 420 minutes; synthetic Finance and Sales numbers); then, at the owner's request, the owner's own Finance WhatsApp number as contact policy version 2 (Sales stays synthetic); then the synthetic wallet `knet-wallet` through `POST /staff/config/wallet-methods`, with a temporary synthetic owner session revoked right after. These are local development values, not release decisions.
 
+### Audit findings of the API packages — 2027-01-02
+
+**Scope:** branch `fix/api-audit-overrides` from `main` at `41b0117`, owner approval of 2027-01-02. `apps/api/package.json` (`overrides`) and `package-lock.json` only; no code, API, schema or migration change. The same change was made first on the `global` branch.
+
+**Finding:** `npm audit` reported 5 findings (2 high, 2 moderate, 1 low) in the API packages and 0 in the storefront. All come from development tools: `mysql2` 3.24.4 (GHSA-f763-mv98-7rv9, high) through the Prisma command-line tool, and `minimatch` 11.0.9 with `@isaacs/nonrecursive-glob-match` 1.1.0 through the NestJS command-line tool. The store uses PostgreSQL, and a production install of the old lock file (`--omit=dev --omit=optional`) contained none of them. The migration image did.
+
+**Fix:** `overrides` for `mysql2` 3.27.0 and `minimatch` 11.0.33, next to the existing one for `effect`. Six packages change in the lock file.
+
+| Option tried on a temporary copy | Findings left |
+|---|---|
+| Overrides (chosen) | 0 |
+| `@nestjs/cli` 12.1.0 with the `mysql2` override | 2 moderate |
+| `prisma` 8.0.2, the npm suggestion | 9 (1 high), and a major version |
+
+| Check | Result |
+|---|---|
+| `npm ci`, `npm audit` | exit 0; 0 vulnerabilities; the Prisma schema engine has the same SHA-256 as before |
+| Unit, lint, types, build | 306 passed; 0 warnings and 0 errors; `tsc` 0; `dist` identical to a build of `main` with the old packages |
+| Full database suite in three parts on fresh databases | 902 passed, 1 skipped (`smtp-alert`, needs Mailpit), after a rerun of the third part |
+| Production images built locally | runtime image without `mysql2` and `minimatch`; migration image with the fixed versions |
+| Migration image on a fresh database, twice | all migrations applied; then no pending migrations |
+| Runtime image on that database, with development settings | started; `/health` answers 200 |
+
+**One failure on the first run:** in the third part, `staff.db-spec.ts` "lets only a Store Owner create and reset accounts, never their own" passed the 5 second limit. The three parts, two image builds and the unit tests were running together (load average 12 on 4 cores), and this test hashes several passwords with Argon2id. The whole part was run again alone on a fresh database: 335 of 335 passed, and that test took 1.2 seconds. The test was not changed.
+
+**Limits:** the browser tests were not run, because the storefront did not change and the API build is identical. `store_dev` was not touched. The overrides use newer versions than Prisma (3.24.4) and NestJS (11.0.9) pin. Remove each one when an update of that tool brings a fixed version, and run `npm audit` again.
