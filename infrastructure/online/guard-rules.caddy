@@ -1,0 +1,4 @@
+# Used next to guard.caddy, which holds the password and lives outside Git.
+# "private" stops Cloudflare from keeping a file and serving it without the password.
+request_header -Authorization
+header >Cache-Control public private
