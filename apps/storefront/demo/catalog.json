@@ -1,0 +1,1522 @@
+{
+ "categories": [
+  {
+   "slug": "accessories-watches",
+   "parentSlug": null,
+   "nameAr": "إكسسوارات وساعات",
+   "nameEn": "Accessories & Watches",
+   "coverSlug": "demo-wood-sunglasses",
+   "coverImageId": "demo-wood-sunglasses-1.jpg"
+  },
+  {
+   "slug": "beauty-fragrance",
+   "parentSlug": null,
+   "nameAr": "عطور وتجميل",
+   "nameEn": "Beauty & Fragrance",
+   "coverSlug": "demo-perfume-set",
+   "coverImageId": "demo-perfume-set-1.jpg"
+  },
+  {
+   "slug": "electronics-mobile",
+   "parentSlug": null,
+   "nameAr": "إلكترونيات وإكسسوارات الموبايل",
+   "nameEn": "Electronics & Mobile Accessories",
+   "coverSlug": "demo-headphones-case",
+   "coverImageId": "demo-headphones-case-1.jpg"
+  },
+  {
+   "slug": "gifts-misc",
+   "parentSlug": null,
+   "nameAr": "هدايا ومتفرقات",
+   "nameEn": "Gifts & Misc",
+   "coverSlug": "demo-date-box-27",
+   "coverImageId": "demo-date-box-27-1.jpg"
+  },
+  {
+   "slug": "home-kitchen",
+   "parentSlug": null,
+   "nameAr": "البيت والمطبخ",
+   "nameEn": "Home & Kitchen",
+   "coverSlug": "demo-white-mug",
+   "coverImageId": "demo-white-mug-1.jpg"
+  },
+  {
+   "slug": "kids-fashion",
+   "parentSlug": null,
+   "nameAr": "ملابس أطفال",
+   "nameEn": "Kids' Fashion",
+   "coverSlug": "demo-baby-set",
+   "coverImageId": "demo-baby-set-1.jpg"
+  },
+  {
+   "slug": "mens-fashion",
+   "parentSlug": null,
+   "nameAr": "ملابس رجالي",
+   "nameEn": "Men's Fashion",
+   "coverSlug": "demo-casual-outfit",
+   "coverImageId": "demo-casual-outfit-1.jpg"
+  },
+  {
+   "slug": "shoes-bags",
+   "parentSlug": null,
+   "nameAr": "أحذية وشنط",
+   "nameEn": "Shoes & Bags",
+   "coverSlug": "demo-leather-bag",
+   "coverImageId": "demo-leather-bag-1.jpg"
+  },
+  {
+   "slug": "sports",
+   "parentSlug": null,
+   "nameAr": "رياضة",
+   "nameEn": "Sports",
+   "coverSlug": "demo-fitness-set",
+   "coverImageId": "demo-fitness-set-1.jpg"
+  },
+  {
+   "slug": "toys-baby",
+   "parentSlug": null,
+   "nameAr": "ألعاب وأطفال",
+   "nameEn": "Toys & Baby",
+   "coverSlug": "demo-bowtie-bear",
+   "coverImageId": "demo-bowtie-bear-1.jpg"
+  },
+  {
+   "slug": "womens-fashion",
+   "parentSlug": null,
+   "nameAr": "ملابس نسائي",
+   "nameEn": "Women's Fashion",
+   "coverSlug": "demo-patterned-dress",
+   "coverImageId": "demo-patterned-dress-1.jpg"
+  }
+ ],
+ "products": {
+  "JOD": [
+   {
+    "currency": "JOD",
+    "slug": "demo-patterned-dress",
+    "nameAr": "فستان منقوش",
+    "nameEn": "Patterned dress",
+    "descriptionAr": "وصف فستان منقوش للتجربة.",
+    "descriptionEn": "Synthetic description of Patterned dress.",
+    "category": {
+     "slug": "womens-fashion",
+     "nameAr": "ملابس نسائي",
+     "nameEn": "Women's Fashion"
+    },
+    "images": [
+     {
+      "id": "demo-patterned-dress-1.jpg",
+      "variantId": null
+     }
+    ],
+    "variants": [
+     {
+      "id": "01a2d624-5e12-7c75-8f65-983d90c3ebdb",
+      "attributes": {
+       "size": "S"
+      },
+      "priceFils": 16500,
+      "available": true
+     }
+    ]
+   },
+   {
+    "currency": "JOD",
+    "slug": "demo-white-dress",
+    "nameAr": "فستان أبيض",
+    "nameEn": "White dress",
+    "descriptionAr": "وصف فستان أبيض للتجربة.",
+    "descriptionEn": "Synthetic description of White dress.",
+    "category": {
+     "slug": "womens-fashion",
+     "nameAr": "ملابس نسائي",
+     "nameEn": "Women's Fashion"
+    },
+    "images": [
+     {
+      "id": "demo-white-dress-1.jpg",
+      "variantId": null
+     }
+    ],
+    "variants": [
+     {
+      "id": "01a2d624-5e0e-7dec-ba1a-5d10768947ea",
+      "attributes": {
+       "size": "M"
+      },
+      "priceFils": 18000,
+      "available": true
+     }
+    ]
+   },
+   {
+    "currency": "JOD",
+    "slug": "demo-casual-outfit",
+    "nameAr": "طقم كاجوال رجالي",
+    "nameEn": "Men's casual set",
+    "descriptionAr": "وصف طقم كاجوال رجالي للتجربة.",
+    "descriptionEn": "Synthetic description of Men's casual set.",
+    "category": {
+     "slug": "mens-fashion",
+     "nameAr": "ملابس رجالي",
+     "nameEn": "Men's Fashion"
+    },
+    "images": [
+     {
+      "id": "demo-casual-outfit-1.jpg",
+      "variantId": null
+     }
+    ],
+    "variants": [
+     {
+      "id": "01a2d624-5e0b-7fb9-8393-ad7a4087471e",
+      "attributes": {
+       "size": "L"
+      },
+      "priceFils": 14000,
+      "available": true
+     }
+    ]
+   },
+   {
+    "currency": "JOD",
+    "slug": "demo-cotton-shirt",
+    "nameAr": "قميص قطن أبيض",
+    "nameEn": "White cotton shirt",
+    "descriptionAr": "وصف قميص قطن أبيض للتجربة.",
+    "descriptionEn": "Synthetic description of White cotton shirt.",
+    "category": {
+     "slug": "mens-fashion",
+     "nameAr": "ملابس رجالي",
+     "nameEn": "Men's Fashion"
+    },
+    "images": [
+     {
+      "id": "demo-cotton-shirt-1.jpg",
+      "variantId": null
+     }
+    ],
+    "variants": [
+     {
+      "id": "01a2d624-5e08-7d2f-b24f-f2d763271d7e",
+      "attributes": {
+       "size": "M"
+      },
+      "priceFils": 8500,
+      "available": true
+     }
+    ]
+   },
+   {
+    "currency": "JOD",
+    "slug": "demo-fitness-set",
+    "nameAr": "مجموعة لياقة",
+    "nameEn": "Fitness set",
+    "descriptionAr": "وصف مجموعة لياقة للتجربة.",
+    "descriptionEn": "Synthetic description of Fitness set.",
+    "category": {
+     "slug": "sports",
+     "nameAr": "رياضة",
+     "nameEn": "Sports"
+    },
+    "images": [
+     {
+      "id": "demo-fitness-set-1.jpg",
+      "variantId": null
+     }
+    ],
+    "variants": [
+     {
+      "id": "01a2d624-5e05-7a71-b954-6f6e345d21b1",
+      "attributes": {
+       "size": "SET"
+      },
+      "priceFils": 10500,
+      "available": true
+     }
+    ]
+   },
+   {
+    "currency": "JOD",
+    "slug": "demo-home-workout",
+    "nameAr": "عدة تمارين منزلية",
+    "nameEn": "Home workout kit",
+    "descriptionAr": "وصف عدة تمارين منزلية للتجربة.",
+    "descriptionEn": "Synthetic description of Home workout kit.",
+    "category": {
+     "slug": "sports",
+     "nameAr": "رياضة",
+     "nameEn": "Sports"
+    },
+    "images": [
+     {
+      "id": "demo-home-workout-1.jpg",
+      "variantId": null
+     }
+    ],
+    "variants": [
+     {
+      "id": "01a2d624-5e01-7950-8f2d-55bbbfaf79c5",
+      "attributes": {
+       "size": "SET"
+      },
+      "priceFils": 13000,
+      "available": true
+     }
+    ]
+   },
+   {
+    "currency": "JOD",
+    "slug": "demo-bowtie-bear",
+    "nameAr": "دبدوب بفيونكة",
+    "nameEn": "Bow-tie teddy bear",
+    "descriptionAr": "وصف دبدوب بفيونكة للتجربة.",
+    "descriptionEn": "Synthetic description of Bow-tie teddy bear.",
+    "category": {
+     "slug": "toys-baby",
+     "nameAr": "ألعاب وأطفال",
+     "nameEn": "Toys & Baby"
+    },
+    "images": [
+     {
+      "id": "demo-bowtie-bear-1.jpg",
+      "variantId": null
+     }
+    ],
+    "variants": [
+     {
+      "id": "01a2d624-5dfd-73da-9298-4895d470ea1a",
+      "attributes": {
+       "size": "30CM"
+      },
+      "priceFils": 5500,
+      "available": true
+     }
+    ]
+   },
+   {
+    "currency": "JOD",
+    "slug": "demo-teddy-bear",
+    "nameAr": "دبدوب",
+    "nameEn": "Teddy bear",
+    "descriptionAr": "وصف دبدوب للتجربة.",
+    "descriptionEn": "Synthetic description of Teddy bear.",
+    "category": {
+     "slug": "toys-baby",
+     "nameAr": "ألعاب وأطفال",
+     "nameEn": "Toys & Baby"
+    },
+    "images": [
+     {
+      "id": "demo-teddy-bear-1.jpg",
+      "variantId": null
+     }
+    ],
+    "variants": [
+     {
+      "id": "01a2d624-5dfa-71d1-aad0-ec423164f326",
+      "attributes": {
+       "size": "40CM"
+      },
+      "priceFils": 5000,
+      "available": true
+     }
+    ]
+   },
+   {
+    "currency": "JOD",
+    "slug": "demo-headphones-case",
+    "nameAr": "سماعة مع حافظة",
+    "nameEn": "Headphones with case",
+    "descriptionAr": "وصف سماعة مع حافظة للتجربة.",
+    "descriptionEn": "Synthetic description of Headphones with case.",
+    "category": {
+     "slug": "electronics-mobile",
+     "nameAr": "إلكترونيات وإكسسوارات الموبايل",
+     "nameEn": "Electronics & Mobile Accessories"
+    },
+    "images": [
+     {
+      "id": "demo-headphones-case-1.jpg",
+      "variantId": null
+     }
+    ],
+    "variants": [
+     {
+      "id": "01a2d624-5df7-7735-b104-df9ad5486278",
+      "attributes": {
+       "size": "ONE"
+      },
+      "priceFils": 19500,
+      "available": true
+     }
+    ]
+   },
+   {
+    "currency": "JOD",
+    "slug": "demo-wireless-headphones",
+    "nameAr": "سماعة لاسلكية بيضاء",
+    "nameEn": "White wireless headphones",
+    "descriptionAr": "وصف سماعة لاسلكية بيضاء للتجربة.",
+    "descriptionEn": "Synthetic description of White wireless headphones.",
+    "category": {
+     "slug": "electronics-mobile",
+     "nameAr": "إلكترونيات وإكسسوارات الموبايل",
+     "nameEn": "Electronics & Mobile Accessories"
+    },
+    "images": [
+     {
+      "id": "demo-wireless-headphones-1.jpg",
+      "variantId": null
+     }
+    ],
+    "variants": [
+     {
+      "id": "01a2d624-5df3-739e-8e79-9eb71226070e",
+      "attributes": {
+       "size": "ONE"
+      },
+      "priceFils": 17500,
+      "available": true
+     }
+    ]
+   },
+   {
+    "currency": "JOD",
+    "slug": "demo-white-mug",
+    "nameAr": "كوب سيراميك أبيض",
+    "nameEn": "White ceramic mug",
+    "descriptionAr": "وصف كوب سيراميك أبيض للتجربة.",
+    "descriptionEn": "Synthetic description of White ceramic mug.",
+    "category": {
+     "slug": "home-kitchen",
+     "nameAr": "البيت والمطبخ",
+     "nameEn": "Home & Kitchen"
+    },
+    "images": [
+     {
+      "id": "demo-white-mug-1.jpg",
+      "variantId": null
+     }
+    ],
+    "variants": [
+     {
+      "id": "01a2d624-5def-79aa-a8c5-8aab19d85036",
+      "attributes": {
+       "size": "1PC"
+      },
+      "priceFils": 2750,
+      "available": true
+     }
+    ]
+   },
+   {
+    "currency": "JOD",
+    "slug": "demo-brown-mugs",
+    "nameAr": "كوبين سيراميك بني",
+    "nameEn": "Brown ceramic mugs",
+    "descriptionAr": "وصف كوبين سيراميك بني للتجربة.",
+    "descriptionEn": "Synthetic description of Brown ceramic mugs.",
+    "category": {
+     "slug": "home-kitchen",
+     "nameAr": "البيت والمطبخ",
+     "nameEn": "Home & Kitchen"
+    },
+    "images": [
+     {
+      "id": "demo-brown-mugs-1.jpg",
+      "variantId": null
+     }
+    ],
+    "variants": [
+     {
+      "id": "01a2d624-5dec-72be-bde3-0630aa00db2b",
+      "attributes": {
+       "size": "2PCS"
+      },
+      "priceFils": 4500,
+      "available": true
+     }
+    ]
+   },
+   {
+    "currency": "JOD",
+    "slug": "demo-perfume-set",
+    "nameAr": "مجموعة عطور",
+    "nameEn": "Perfume set",
+    "descriptionAr": "وصف مجموعة عطور للتجربة.",
+    "descriptionEn": "Synthetic description of Perfume set.",
+    "category": {
+     "slug": "beauty-fragrance",
+     "nameAr": "عطور وتجميل",
+     "nameEn": "Beauty & Fragrance"
+    },
+    "images": [
+     {
+      "id": "demo-perfume-set-1.jpg",
+      "variantId": null
+     }
+    ],
+    "variants": [
+     {
+      "id": "01a2d624-5de9-721d-bbac-a9bd9c52f1ae",
+      "attributes": {
+       "size": "3X50ML"
+      },
+      "priceFils": 27000,
+      "available": true
+     }
+    ]
+   },
+   {
+    "currency": "JOD",
+    "slug": "demo-wood-sunglasses",
+    "nameAr": "نظارة شمسية بإطار خشبي",
+    "nameEn": "Wood-frame sunglasses",
+    "descriptionAr": "وصف نظارة شمسية بإطار خشبي للتجربة.",
+    "descriptionEn": "Synthetic description of Wood-frame sunglasses.",
+    "category": {
+     "slug": "accessories-watches",
+     "nameAr": "إكسسوارات وساعات",
+     "nameEn": "Accessories & Watches"
+    },
+    "images": [
+     {
+      "id": "demo-wood-sunglasses-1.jpg",
+      "variantId": null
+     }
+    ],
+    "variants": [
+     {
+      "id": "01a2d624-5de5-7b5b-8ffb-cc249cfa3b77",
+      "attributes": {
+       "size": "ONE"
+      },
+      "priceFils": 8000,
+      "available": true
+     }
+    ]
+   },
+   {
+    "currency": "JOD",
+    "slug": "demo-black-sunglasses",
+    "nameAr": "نظارة شمسية سوداء",
+    "nameEn": "Black sunglasses",
+    "descriptionAr": "وصف نظارة شمسية سوداء للتجربة.",
+    "descriptionEn": "Synthetic description of Black sunglasses.",
+    "category": {
+     "slug": "accessories-watches",
+     "nameAr": "إكسسوارات وساعات",
+     "nameEn": "Accessories & Watches"
+    },
+    "images": [
+     {
+      "id": "demo-black-sunglasses-1.jpg",
+      "variantId": null
+     }
+    ],
+    "variants": [
+     {
+      "id": "01a2d624-5de2-7d34-bd89-d4a936401960",
+      "attributes": {
+       "size": "ONE"
+      },
+      "priceFils": 6500,
+      "available": true
+     }
+    ]
+   },
+   {
+    "currency": "JOD",
+    "slug": "demo-leather-bag",
+    "nameAr": "شنطة جلد بني",
+    "nameEn": "Brown leather bag",
+    "descriptionAr": "وصف شنطة جلد بني للتجربة.",
+    "descriptionEn": "Synthetic description of Brown leather bag.",
+    "category": {
+     "slug": "shoes-bags",
+     "nameAr": "أحذية وشنط",
+     "nameEn": "Shoes & Bags"
+    },
+    "images": [
+     {
+      "id": "demo-leather-bag-1.jpg",
+      "variantId": null
+     }
+    ],
+    "variants": [
+     {
+      "id": "01a2d624-5dd6-74bc-8dd1-292a38611f85",
+      "attributes": {
+       "size": "ONE"
+      },
+      "priceFils": 19000,
+      "available": true
+     }
+    ]
+   },
+   {
+    "currency": "JOD",
+    "slug": "demo-baby-set",
+    "nameAr": "طقم ملابس أطفال",
+    "nameEn": "Baby clothes set",
+    "descriptionAr": "وصف طقم ملابس أطفال للتجربة.",
+    "descriptionEn": "Synthetic description of Baby clothes set.",
+    "category": {
+     "slug": "kids-fashion",
+     "nameAr": "ملابس أطفال",
+     "nameEn": "Kids' Fashion"
+    },
+    "images": [
+     {
+      "id": "demo-baby-set-1.jpg",
+      "variantId": null
+     }
+    ],
+    "variants": [
+     {
+      "id": "01a2d624-5dc9-7e9a-9470-4e436d469001",
+      "attributes": {
+       "size": "12M"
+      },
+      "priceFils": 7250,
+      "available": true
+     }
+    ]
+   },
+   {
+    "currency": "JOD",
+    "slug": "demo-satin-dress",
+    "nameAr": "فستان ساتان",
+    "nameEn": "Satin dress",
+    "descriptionAr": "وصف فستان ساتان للتجربة.",
+    "descriptionEn": "Synthetic description of Satin dress.",
+    "category": {
+     "slug": "womens-fashion",
+     "nameAr": "ملابس نسائي",
+     "nameEn": "Women's Fashion"
+    },
+    "images": [
+     {
+      "id": "demo-satin-dress-1.jpg",
+      "variantId": null
+     }
+    ],
+    "variants": [
+     {
+      "id": "01a2d624-5dc5-7c7f-beed-bc6828f22fc3",
+      "attributes": {
+       "size": "M"
+      },
+      "priceFils": 22000,
+      "available": true
+     }
+    ]
+   },
+   {
+    "currency": "JOD",
+    "slug": "demo-date-box-27",
+    "nameAr": "علبة تمر 27",
+    "nameEn": "Date box 27",
+    "descriptionAr": "وصف علبة تمر 27 للتجربة.",
+    "descriptionEn": "Synthetic description of Date box 27.",
+    "category": {
+     "slug": "gifts-misc",
+     "nameAr": "هدايا ومتفرقات",
+     "nameEn": "Gifts & Misc"
+    },
+    "images": [
+     {
+      "id": "demo-date-box-27-1.jpg",
+      "variantId": null
+     }
+    ],
+    "variants": [
+     {
+      "id": "01a2c174-980b-77f1-897c-1afe086adc08",
+      "attributes": {
+       "size": "3kg"
+      },
+      "priceFils": 4750,
+      "available": true
+     }
+    ]
+   },
+   {
+    "currency": "JOD",
+    "slug": "demo-date-box-7",
+    "nameAr": "علبة تمر 7",
+    "nameEn": "Date box 7",
+    "descriptionAr": "وصف علبة تمر 7 للتجربة.",
+    "descriptionEn": "Synthetic description of Date box 7.",
+    "category": {
+     "slug": "gifts-misc",
+     "nameAr": "هدايا ومتفرقات",
+     "nameEn": "Gifts & Misc"
+    },
+    "images": [
+     {
+      "id": "demo-date-box-7-1.jpg",
+      "variantId": null
+     }
+    ],
+    "variants": [
+     {
+      "id": "01a2c174-97aa-783d-81cb-4e976f7fb186",
+      "attributes": {
+       "size": "1kg"
+      },
+      "priceFils": 2250,
+      "available": true
+     }
+    ]
+   },
+   {
+    "currency": "JOD",
+    "slug": "demo-date-box-5",
+    "nameAr": "علبة تمر 5",
+    "nameEn": "Date box 5",
+    "descriptionAr": "وصف علبة تمر 5 للتجربة.",
+    "descriptionEn": "Synthetic description of Date box 5.",
+    "category": {
+     "slug": "gifts-misc",
+     "nameAr": "هدايا ومتفرقات",
+     "nameEn": "Gifts & Misc"
+    },
+    "images": [
+     {
+      "id": "demo-date-box-5-1.jpg",
+      "variantId": null
+     }
+    ],
+    "variants": [
+     {
+      "id": "01a2c174-979e-774a-9d0e-c93df92606f6",
+      "attributes": {
+       "size": "2kg"
+      },
+      "priceFils": 2000,
+      "available": true
+     }
+    ]
+   },
+   {
+    "currency": "JOD",
+    "slug": "demo-saffron",
+    "nameAr": "زعفران",
+    "nameEn": "Saffron",
+    "descriptionAr": "وصف زعفران للتجربة.",
+    "descriptionEn": "Synthetic description of Saffron.",
+    "category": {
+     "slug": "gifts-misc",
+     "nameAr": "هدايا ومتفرقات",
+     "nameEn": "Gifts & Misc"
+    },
+    "images": [
+     {
+      "id": "demo-saffron-1.jpg",
+      "variantId": null
+     },
+     {
+      "id": "demo-saffron-2.jpg",
+      "variantId": null
+     }
+    ],
+    "variants": [
+     {
+      "id": "01a2c174-977e-7026-aab4-64d06f3265bf",
+      "attributes": {
+       "size": "5g"
+      },
+      "priceFils": 3750,
+      "available": false
+     }
+    ]
+   },
+   {
+    "currency": "JOD",
+    "slug": "demo-green-tea",
+    "nameAr": "شاي أخضر",
+    "nameEn": "Green tea",
+    "descriptionAr": "وصف شاي أخضر للتجربة.",
+    "descriptionEn": "Synthetic description of Green tea.",
+    "category": {
+     "slug": "gifts-misc",
+     "nameAr": "هدايا ومتفرقات",
+     "nameEn": "Gifts & Misc"
+    },
+    "images": [
+     {
+      "id": "demo-green-tea-1.jpg",
+      "variantId": null
+     }
+    ],
+    "variants": [
+     {
+      "id": "01a2c174-9779-7bcc-8810-4156f002b056",
+      "attributes": {
+       "size": "100g"
+      },
+      "priceFils": 900,
+      "available": false
+     }
+    ]
+   },
+   {
+    "currency": "JOD",
+    "slug": "demo-arabic-coffee",
+    "nameAr": "قهوة عربية",
+    "nameEn": "Arabic coffee",
+    "descriptionAr": "وصف قهوة عربية للتجربة.",
+    "descriptionEn": "Synthetic description of Arabic coffee.",
+    "category": {
+     "slug": "gifts-misc",
+     "nameAr": "هدايا ومتفرقات",
+     "nameEn": "Gifts & Misc"
+    },
+    "images": [
+     {
+      "id": "demo-arabic-coffee-1.jpg",
+      "variantId": null
+     },
+     {
+      "id": "demo-arabic-coffee-2.jpg",
+      "variantId": null
+     }
+    ],
+    "variants": [
+     {
+      "id": "01a2c174-9767-74dd-acca-5f2dd49ae78f",
+      "attributes": {
+       "size": "250g"
+      },
+      "priceFils": 1250,
+      "available": true
+     },
+     {
+      "id": "01a2c174-9775-7258-aeb6-ac5d8b380685",
+      "attributes": {
+       "size": "1kg"
+      },
+      "priceFils": 4500,
+      "available": false
+     }
+    ]
+   }
+  ],
+  "USD": [
+   {
+    "currency": "USD",
+    "slug": "demo-patterned-dress",
+    "nameAr": "فستان منقوش",
+    "nameEn": "Patterned dress",
+    "descriptionAr": "وصف فستان منقوش للتجربة.",
+    "descriptionEn": "Synthetic description of Patterned dress.",
+    "category": {
+     "slug": "womens-fashion",
+     "nameAr": "ملابس نسائي",
+     "nameEn": "Women's Fashion"
+    },
+    "images": [
+     {
+      "id": "demo-patterned-dress-1.jpg",
+      "variantId": null
+     }
+    ],
+    "variants": [
+     {
+      "id": "01a2d624-5e12-7c75-8f65-983d90c3ebdb",
+      "attributes": {
+       "size": "S"
+      },
+      "priceFils": 2327,
+      "available": true
+     }
+    ]
+   },
+   {
+    "currency": "USD",
+    "slug": "demo-white-dress",
+    "nameAr": "فستان أبيض",
+    "nameEn": "White dress",
+    "descriptionAr": "وصف فستان أبيض للتجربة.",
+    "descriptionEn": "Synthetic description of White dress.",
+    "category": {
+     "slug": "womens-fashion",
+     "nameAr": "ملابس نسائي",
+     "nameEn": "Women's Fashion"
+    },
+    "images": [
+     {
+      "id": "demo-white-dress-1.jpg",
+      "variantId": null
+     }
+    ],
+    "variants": [
+     {
+      "id": "01a2d624-5e0e-7dec-ba1a-5d10768947ea",
+      "attributes": {
+       "size": "M"
+      },
+      "priceFils": 2539,
+      "available": true
+     }
+    ]
+   },
+   {
+    "currency": "USD",
+    "slug": "demo-casual-outfit",
+    "nameAr": "طقم كاجوال رجالي",
+    "nameEn": "Men's casual set",
+    "descriptionAr": "وصف طقم كاجوال رجالي للتجربة.",
+    "descriptionEn": "Synthetic description of Men's casual set.",
+    "category": {
+     "slug": "mens-fashion",
+     "nameAr": "ملابس رجالي",
+     "nameEn": "Men's Fashion"
+    },
+    "images": [
+     {
+      "id": "demo-casual-outfit-1.jpg",
+      "variantId": null
+     }
+    ],
+    "variants": [
+     {
+      "id": "01a2d624-5e0b-7fb9-8393-ad7a4087471e",
+      "attributes": {
+       "size": "L"
+      },
+      "priceFils": 1975,
+      "available": true
+     }
+    ]
+   },
+   {
+    "currency": "USD",
+    "slug": "demo-cotton-shirt",
+    "nameAr": "قميص قطن أبيض",
+    "nameEn": "White cotton shirt",
+    "descriptionAr": "وصف قميص قطن أبيض للتجربة.",
+    "descriptionEn": "Synthetic description of White cotton shirt.",
+    "category": {
+     "slug": "mens-fashion",
+     "nameAr": "ملابس رجالي",
+     "nameEn": "Men's Fashion"
+    },
+    "images": [
+     {
+      "id": "demo-cotton-shirt-1.jpg",
+      "variantId": null
+     }
+    ],
+    "variants": [
+     {
+      "id": "01a2d624-5e08-7d2f-b24f-f2d763271d7e",
+      "attributes": {
+       "size": "M"
+      },
+      "priceFils": 1199,
+      "available": true
+     }
+    ]
+   },
+   {
+    "currency": "USD",
+    "slug": "demo-fitness-set",
+    "nameAr": "مجموعة لياقة",
+    "nameEn": "Fitness set",
+    "descriptionAr": "وصف مجموعة لياقة للتجربة.",
+    "descriptionEn": "Synthetic description of Fitness set.",
+    "category": {
+     "slug": "sports",
+     "nameAr": "رياضة",
+     "nameEn": "Sports"
+    },
+    "images": [
+     {
+      "id": "demo-fitness-set-1.jpg",
+      "variantId": null
+     }
+    ],
+    "variants": [
+     {
+      "id": "01a2d624-5e05-7a71-b954-6f6e345d21b1",
+      "attributes": {
+       "size": "SET"
+      },
+      "priceFils": 1481,
+      "available": true
+     }
+    ]
+   },
+   {
+    "currency": "USD",
+    "slug": "demo-home-workout",
+    "nameAr": "عدة تمارين منزلية",
+    "nameEn": "Home workout kit",
+    "descriptionAr": "وصف عدة تمارين منزلية للتجربة.",
+    "descriptionEn": "Synthetic description of Home workout kit.",
+    "category": {
+     "slug": "sports",
+     "nameAr": "رياضة",
+     "nameEn": "Sports"
+    },
+    "images": [
+     {
+      "id": "demo-home-workout-1.jpg",
+      "variantId": null
+     }
+    ],
+    "variants": [
+     {
+      "id": "01a2d624-5e01-7950-8f2d-55bbbfaf79c5",
+      "attributes": {
+       "size": "SET"
+      },
+      "priceFils": 1834,
+      "available": true
+     }
+    ]
+   },
+   {
+    "currency": "USD",
+    "slug": "demo-bowtie-bear",
+    "nameAr": "دبدوب بفيونكة",
+    "nameEn": "Bow-tie teddy bear",
+    "descriptionAr": "وصف دبدوب بفيونكة للتجربة.",
+    "descriptionEn": "Synthetic description of Bow-tie teddy bear.",
+    "category": {
+     "slug": "toys-baby",
+     "nameAr": "ألعاب وأطفال",
+     "nameEn": "Toys & Baby"
+    },
+    "images": [
+     {
+      "id": "demo-bowtie-bear-1.jpg",
+      "variantId": null
+     }
+    ],
+    "variants": [
+     {
+      "id": "01a2d624-5dfd-73da-9298-4895d470ea1a",
+      "attributes": {
+       "size": "30CM"
+      },
+      "priceFils": 776,
+      "available": true
+     }
+    ]
+   },
+   {
+    "currency": "USD",
+    "slug": "demo-teddy-bear",
+    "nameAr": "دبدوب",
+    "nameEn": "Teddy bear",
+    "descriptionAr": "وصف دبدوب للتجربة.",
+    "descriptionEn": "Synthetic description of Teddy bear.",
+    "category": {
+     "slug": "toys-baby",
+     "nameAr": "ألعاب وأطفال",
+     "nameEn": "Toys & Baby"
+    },
+    "images": [
+     {
+      "id": "demo-teddy-bear-1.jpg",
+      "variantId": null
+     }
+    ],
+    "variants": [
+     {
+      "id": "01a2d624-5dfa-71d1-aad0-ec423164f326",
+      "attributes": {
+       "size": "40CM"
+      },
+      "priceFils": 705,
+      "available": true
+     }
+    ]
+   },
+   {
+    "currency": "USD",
+    "slug": "demo-headphones-case",
+    "nameAr": "سماعة مع حافظة",
+    "nameEn": "Headphones with case",
+    "descriptionAr": "وصف سماعة مع حافظة للتجربة.",
+    "descriptionEn": "Synthetic description of Headphones with case.",
+    "category": {
+     "slug": "electronics-mobile",
+     "nameAr": "إلكترونيات وإكسسوارات الموبايل",
+     "nameEn": "Electronics & Mobile Accessories"
+    },
+    "images": [
+     {
+      "id": "demo-headphones-case-1.jpg",
+      "variantId": null
+     }
+    ],
+    "variants": [
+     {
+      "id": "01a2d624-5df7-7735-b104-df9ad5486278",
+      "attributes": {
+       "size": "ONE"
+      },
+      "priceFils": 2750,
+      "available": true
+     }
+    ]
+   },
+   {
+    "currency": "USD",
+    "slug": "demo-wireless-headphones",
+    "nameAr": "سماعة لاسلكية بيضاء",
+    "nameEn": "White wireless headphones",
+    "descriptionAr": "وصف سماعة لاسلكية بيضاء للتجربة.",
+    "descriptionEn": "Synthetic description of White wireless headphones.",
+    "category": {
+     "slug": "electronics-mobile",
+     "nameAr": "إلكترونيات وإكسسوارات الموبايل",
+     "nameEn": "Electronics & Mobile Accessories"
+    },
+    "images": [
+     {
+      "id": "demo-wireless-headphones-1.jpg",
+      "variantId": null
+     }
+    ],
+    "variants": [
+     {
+      "id": "01a2d624-5df3-739e-8e79-9eb71226070e",
+      "attributes": {
+       "size": "ONE"
+      },
+      "priceFils": 2468,
+      "available": true
+     }
+    ]
+   },
+   {
+    "currency": "USD",
+    "slug": "demo-white-mug",
+    "nameAr": "كوب سيراميك أبيض",
+    "nameEn": "White ceramic mug",
+    "descriptionAr": "وصف كوب سيراميك أبيض للتجربة.",
+    "descriptionEn": "Synthetic description of White ceramic mug.",
+    "category": {
+     "slug": "home-kitchen",
+     "nameAr": "البيت والمطبخ",
+     "nameEn": "Home & Kitchen"
+    },
+    "images": [
+     {
+      "id": "demo-white-mug-1.jpg",
+      "variantId": null
+     }
+    ],
+    "variants": [
+     {
+      "id": "01a2d624-5def-79aa-a8c5-8aab19d85036",
+      "attributes": {
+       "size": "1PC"
+      },
+      "priceFils": 388,
+      "available": true
+     }
+    ]
+   },
+   {
+    "currency": "USD",
+    "slug": "demo-brown-mugs",
+    "nameAr": "كوبين سيراميك بني",
+    "nameEn": "Brown ceramic mugs",
+    "descriptionAr": "وصف كوبين سيراميك بني للتجربة.",
+    "descriptionEn": "Synthetic description of Brown ceramic mugs.",
+    "category": {
+     "slug": "home-kitchen",
+     "nameAr": "البيت والمطبخ",
+     "nameEn": "Home & Kitchen"
+    },
+    "images": [
+     {
+      "id": "demo-brown-mugs-1.jpg",
+      "variantId": null
+     }
+    ],
+    "variants": [
+     {
+      "id": "01a2d624-5dec-72be-bde3-0630aa00db2b",
+      "attributes": {
+       "size": "2PCS"
+      },
+      "priceFils": 635,
+      "available": true
+     }
+    ]
+   },
+   {
+    "currency": "USD",
+    "slug": "demo-perfume-set",
+    "nameAr": "مجموعة عطور",
+    "nameEn": "Perfume set",
+    "descriptionAr": "وصف مجموعة عطور للتجربة.",
+    "descriptionEn": "Synthetic description of Perfume set.",
+    "category": {
+     "slug": "beauty-fragrance",
+     "nameAr": "عطور وتجميل",
+     "nameEn": "Beauty & Fragrance"
+    },
+    "images": [
+     {
+      "id": "demo-perfume-set-1.jpg",
+      "variantId": null
+     }
+    ],
+    "variants": [
+     {
+      "id": "01a2d624-5de9-721d-bbac-a9bd9c52f1ae",
+      "attributes": {
+       "size": "3X50ML"
+      },
+      "priceFils": 3808,
+      "available": true
+     }
+    ]
+   },
+   {
+    "currency": "USD",
+    "slug": "demo-wood-sunglasses",
+    "nameAr": "نظارة شمسية بإطار خشبي",
+    "nameEn": "Wood-frame sunglasses",
+    "descriptionAr": "وصف نظارة شمسية بإطار خشبي للتجربة.",
+    "descriptionEn": "Synthetic description of Wood-frame sunglasses.",
+    "category": {
+     "slug": "accessories-watches",
+     "nameAr": "إكسسوارات وساعات",
+     "nameEn": "Accessories & Watches"
+    },
+    "images": [
+     {
+      "id": "demo-wood-sunglasses-1.jpg",
+      "variantId": null
+     }
+    ],
+    "variants": [
+     {
+      "id": "01a2d624-5de5-7b5b-8ffb-cc249cfa3b77",
+      "attributes": {
+       "size": "ONE"
+      },
+      "priceFils": 1128,
+      "available": true
+     }
+    ]
+   },
+   {
+    "currency": "USD",
+    "slug": "demo-black-sunglasses",
+    "nameAr": "نظارة شمسية سوداء",
+    "nameEn": "Black sunglasses",
+    "descriptionAr": "وصف نظارة شمسية سوداء للتجربة.",
+    "descriptionEn": "Synthetic description of Black sunglasses.",
+    "category": {
+     "slug": "accessories-watches",
+     "nameAr": "إكسسوارات وساعات",
+     "nameEn": "Accessories & Watches"
+    },
+    "images": [
+     {
+      "id": "demo-black-sunglasses-1.jpg",
+      "variantId": null
+     }
+    ],
+    "variants": [
+     {
+      "id": "01a2d624-5de2-7d34-bd89-d4a936401960",
+      "attributes": {
+       "size": "ONE"
+      },
+      "priceFils": 917,
+      "available": true
+     }
+    ]
+   },
+   {
+    "currency": "USD",
+    "slug": "demo-leather-bag",
+    "nameAr": "شنطة جلد بني",
+    "nameEn": "Brown leather bag",
+    "descriptionAr": "وصف شنطة جلد بني للتجربة.",
+    "descriptionEn": "Synthetic description of Brown leather bag.",
+    "category": {
+     "slug": "shoes-bags",
+     "nameAr": "أحذية وشنط",
+     "nameEn": "Shoes & Bags"
+    },
+    "images": [
+     {
+      "id": "demo-leather-bag-1.jpg",
+      "variantId": null
+     }
+    ],
+    "variants": [
+     {
+      "id": "01a2d624-5dd6-74bc-8dd1-292a38611f85",
+      "attributes": {
+       "size": "ONE"
+      },
+      "priceFils": 2680,
+      "available": true
+     }
+    ]
+   },
+   {
+    "currency": "USD",
+    "slug": "demo-baby-set",
+    "nameAr": "طقم ملابس أطفال",
+    "nameEn": "Baby clothes set",
+    "descriptionAr": "وصف طقم ملابس أطفال للتجربة.",
+    "descriptionEn": "Synthetic description of Baby clothes set.",
+    "category": {
+     "slug": "kids-fashion",
+     "nameAr": "ملابس أطفال",
+     "nameEn": "Kids' Fashion"
+    },
+    "images": [
+     {
+      "id": "demo-baby-set-1.jpg",
+      "variantId": null
+     }
+    ],
+    "variants": [
+     {
+      "id": "01a2d624-5dc9-7e9a-9470-4e436d469001",
+      "attributes": {
+       "size": "12M"
+      },
+      "priceFils": 1023,
+      "available": true
+     }
+    ]
+   },
+   {
+    "currency": "USD",
+    "slug": "demo-satin-dress",
+    "nameAr": "فستان ساتان",
+    "nameEn": "Satin dress",
+    "descriptionAr": "وصف فستان ساتان للتجربة.",
+    "descriptionEn": "Synthetic description of Satin dress.",
+    "category": {
+     "slug": "womens-fashion",
+     "nameAr": "ملابس نسائي",
+     "nameEn": "Women's Fashion"
+    },
+    "images": [
+     {
+      "id": "demo-satin-dress-1.jpg",
+      "variantId": null
+     }
+    ],
+    "variants": [
+     {
+      "id": "01a2d624-5dc5-7c7f-beed-bc6828f22fc3",
+      "attributes": {
+       "size": "M"
+      },
+      "priceFils": 3103,
+      "available": true
+     }
+    ]
+   },
+   {
+    "currency": "USD",
+    "slug": "demo-date-box-27",
+    "nameAr": "علبة تمر 27",
+    "nameEn": "Date box 27",
+    "descriptionAr": "وصف علبة تمر 27 للتجربة.",
+    "descriptionEn": "Synthetic description of Date box 27.",
+    "category": {
+     "slug": "gifts-misc",
+     "nameAr": "هدايا ومتفرقات",
+     "nameEn": "Gifts & Misc"
+    },
+    "images": [
+     {
+      "id": "demo-date-box-27-1.jpg",
+      "variantId": null
+     }
+    ],
+    "variants": [
+     {
+      "id": "01a2c174-980b-77f1-897c-1afe086adc08",
+      "attributes": {
+       "size": "3kg"
+      },
+      "priceFils": 670,
+      "available": true
+     }
+    ]
+   },
+   {
+    "currency": "USD",
+    "slug": "demo-date-box-7",
+    "nameAr": "علبة تمر 7",
+    "nameEn": "Date box 7",
+    "descriptionAr": "وصف علبة تمر 7 للتجربة.",
+    "descriptionEn": "Synthetic description of Date box 7.",
+    "category": {
+     "slug": "gifts-misc",
+     "nameAr": "هدايا ومتفرقات",
+     "nameEn": "Gifts & Misc"
+    },
+    "images": [
+     {
+      "id": "demo-date-box-7-1.jpg",
+      "variantId": null
+     }
+    ],
+    "variants": [
+     {
+      "id": "01a2c174-97aa-783d-81cb-4e976f7fb186",
+      "attributes": {
+       "size": "1kg"
+      },
+      "priceFils": 317,
+      "available": true
+     }
+    ]
+   },
+   {
+    "currency": "USD",
+    "slug": "demo-date-box-5",
+    "nameAr": "علبة تمر 5",
+    "nameEn": "Date box 5",
+    "descriptionAr": "وصف علبة تمر 5 للتجربة.",
+    "descriptionEn": "Synthetic description of Date box 5.",
+    "category": {
+     "slug": "gifts-misc",
+     "nameAr": "هدايا ومتفرقات",
+     "nameEn": "Gifts & Misc"
+    },
+    "images": [
+     {
+      "id": "demo-date-box-5-1.jpg",
+      "variantId": null
+     }
+    ],
+    "variants": [
+     {
+      "id": "01a2c174-979e-774a-9d0e-c93df92606f6",
+      "attributes": {
+       "size": "2kg"
+      },
+      "priceFils": 282,
+      "available": true
+     }
+    ]
+   },
+   {
+    "currency": "USD",
+    "slug": "demo-saffron",
+    "nameAr": "زعفران",
+    "nameEn": "Saffron",
+    "descriptionAr": "وصف زعفران للتجربة.",
+    "descriptionEn": "Synthetic description of Saffron.",
+    "category": {
+     "slug": "gifts-misc",
+     "nameAr": "هدايا ومتفرقات",
+     "nameEn": "Gifts & Misc"
+    },
+    "images": [
+     {
+      "id": "demo-saffron-1.jpg",
+      "variantId": null
+     },
+     {
+      "id": "demo-saffron-2.jpg",
+      "variantId": null
+     }
+    ],
+    "variants": [
+     {
+      "id": "01a2c174-977e-7026-aab4-64d06f3265bf",
+      "attributes": {
+       "size": "5g"
+      },
+      "priceFils": 529,
+      "available": false
+     }
+    ]
+   },
+   {
+    "currency": "USD",
+    "slug": "demo-green-tea",
+    "nameAr": "شاي أخضر",
+    "nameEn": "Green tea",
+    "descriptionAr": "وصف شاي أخضر للتجربة.",
+    "descriptionEn": "Synthetic description of Green tea.",
+    "category": {
+     "slug": "gifts-misc",
+     "nameAr": "هدايا ومتفرقات",
+     "nameEn": "Gifts & Misc"
+    },
+    "images": [
+     {
+      "id": "demo-green-tea-1.jpg",
+      "variantId": null
+     }
+    ],
+    "variants": [
+     {
+      "id": "01a2c174-9779-7bcc-8810-4156f002b056",
+      "attributes": {
+       "size": "100g"
+      },
+      "priceFils": 127,
+      "available": false
+     }
+    ]
+   },
+   {
+    "currency": "USD",
+    "slug": "demo-arabic-coffee",
+    "nameAr": "قهوة عربية",
+    "nameEn": "Arabic coffee",
+    "descriptionAr": "وصف قهوة عربية للتجربة.",
+    "descriptionEn": "Synthetic description of Arabic coffee.",
+    "category": {
+     "slug": "gifts-misc",
+     "nameAr": "هدايا ومتفرقات",
+     "nameEn": "Gifts & Misc"
+    },
+    "images": [
+     {
+      "id": "demo-arabic-coffee-1.jpg",
+      "variantId": null
+     },
+     {
+      "id": "demo-arabic-coffee-2.jpg",
+      "variantId": null
+     }
+    ],
+    "variants": [
+     {
+      "id": "01a2c174-9767-74dd-acca-5f2dd49ae78f",
+      "attributes": {
+       "size": "250g"
+      },
+      "priceFils": 176,
+      "available": true
+     },
+     {
+      "id": "01a2c174-9775-7258-aeb6-ac5d8b380685",
+      "attributes": {
+       "size": "1kg"
+      },
+      "priceFils": 635,
+      "available": false
+     }
+    ]
+   }
+  ]
+ }
+}
