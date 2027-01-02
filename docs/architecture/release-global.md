@@ -45,6 +45,7 @@ The owner said "dinar". Jordanian dinar is an assumption that the owner has been
 - A stock hold is not released while a payment is being checked, for up to one day.
 - Finance cannot record a PayPal payment by hand.
 - Setup and limits: [online-services.md](../setup/online-services.md).
+- Private test copy online from a home computer: [online-from-home.md](../setup/online-from-home.md).
 
 ## Open before launch
 

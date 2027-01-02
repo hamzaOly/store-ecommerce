@@ -1,0 +1,110 @@
+# Overlay for compose.production.template.yaml: a password-protected test copy on
+# the owner's computer, published through Cloudflare Tunnel. No host port is opened.
+# Run it with online.sh, which sets every ${NAME:?}. Guide: docs/setup/online-from-home.md
+name: store-online
+
+services:
+  api:
+    environment:
+      PGDATABASE: ${POSTGRES_DB:?}
+      ALLOWED_ORIGINS: ${STORE_URL:?},${STAFF_URL:?}
+      PUBLIC_STORE_URL: ${STORE_URL:?}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      PAYPAL_CLIENT_ID: ${PAYPAL_CLIENT_ID:-}
+    secrets:
+      - paypal_client_secret
+
+  edge:
+    image: ${WEB_IMAGE:?}
+    user: "1000:1000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      STORE_HOST: http://${STORE_DOMAIN:?}
+      STAFF_HOST: http://${STAFF_DOMAIN:?}
+      XDG_CONFIG_HOME: /tmp/config
+      XDG_DATA_HOME: /tmp/data
+    volumes:
+      - type: bind
+        source: ./edge/Caddyfile.template
+        target: /etc/caddy/Caddyfile
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ../online/global.caddy
+        target: /etc/caddy/global.caddy
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${SECRETS_DIR:?}/guard.caddy
+        target: /etc/caddy/guard/guard.caddy
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ../online/guard-rules.caddy
+        target: /etc/caddy/guard/rules.caddy
+        read_only: true
+        bind: {create_host_path: false}
+    tmpfs:
+      - /tmp
+    networks:
+      - front
+      - tunnel
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "nc", "-z", "127.0.0.1", "8080"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    restart: unless-stopped
+
+  tunnel:
+    image: docker.io/cloudflare/cloudflared:2026.12.2@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4
+    profiles: ["tunnel"]
+    command: ["tunnel", "--no-autoupdate", "run"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      TUNNEL_TOKEN_FILE: /run/secrets/tunnel_token
+      TUNNEL_METRICS: 127.0.0.1:20241
+      TUNNEL_MANAGEMENT_DIAGNOSTICS: "false"
+    secrets:
+      - tunnel_token
+    networks:
+      - tunnel
+      - public
+    depends_on:
+      edge:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "cloudflared", "tunnel", "--metrics", "127.0.0.1:20241", "ready"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    restart: unless-stopped
+
+secrets:
+  paypal_client_secret:
+    file: ${SECRETS_DIR:?}/paypal_client_secret.txt
+  tunnel_token:
+    file: ${SECRETS_DIR:?}/tunnel_token.txt
+
+networks:
+  tunnel:
+    internal: true
+  public: {}

@@ -7705,3 +7705,40 @@ The disposable project was removed with `down -v`; no container, volume or netwo
 | `store-world`, same database, no payment in progress | build before the fix: 10.4 s, exit 137; this build: 0.4 s, exit 0; payments and orders unchanged after the restart |
 
 **Limits:** a capture whose customer closed the page is not waited for; the check resolves it after the next start. Stopping during a PayPal call was tested with a fake client only.
+
+### Private test copy online from a home computer — 2027-01-02
+
+**Scope:** branch `feat/online-home` from `global` at `5eb0287`, owner approval of 2027-01-02. New: `infrastructure/online/` and `docs/setup/online-from-home.md`. Changed: one optional import line in `infrastructure/production/edge/Caddyfile.template`. No application code changed.
+
+**Decisions adopted by Claude, pending owner review:**
+
+- A password at the edge, always on, instead of Cloudflare Access alone. It keeps working when a Cloudflare setting is missing or wrong, and the site does not start without it. Access stays an optional second lock.
+- `NODE_ENV=development`, because the PayPal sandbox and `OTP_SENDER=dev-log` are refused in production. No `DEV_*` switch is set, and the password is the condition for this.
+- Its own compose project, database, passwords and Redis users. The three keyrings are copied from the local store, so the copied phones and staff logins keep working. Every copied session is revoked in the copy.
+- No host port. The tunnel container shares a network with the edge only, and gets only its token.
+- Every `public` response becomes `private`. Cloudflare keeps `public` files even when the request carried a password, and would then serve them without one.
+
+| Check | Result |
+|---|---|
+| `online.test.sh` (stub API, disposable project) | 31 ok: closed without the password on both hosts, wrong user and password refused, visitor address taken from Cloudflare only, password not passed to the API, nothing kept by Cloudflare, layout of networks and secrets. With an empty password file the same checks fail; without the file the edge does not start |
+| `edge.test.sh` after the template change | 65 ok, 0 FAIL |
+| Disposable copy of `store-world` on the production image | 72 tables, 53 products, 5 orders and 11 users on both sides, same 31 photo files by hash, 0 open sessions in the copy and 9 untouched in the source; a second copy is refused |
+| Chromium through the edge | 401 without the password; with it 29 products at 1280 and 390 px, 35 images, 0 broken; phone sign-in with the code from `online.sh codes`; staff sign-in with the saved login and its authenticator code |
+| All four services killed at once | all came back without help |
+| Backup | restored into an empty database: 53 products |
+| `new-password`, `update`, `stop`, `start` | the old password gives 401 and the new one 200; the others end with healthy services |
+| False tunnel token | the tunnel is stopped with a clear message; the site keeps running locally |
+
+**Found and fixed on the way:** `update` went on after a failed build or backup, because `&&` switches off `set -e` inside the functions. Shown with planned failures before the fix, and stopped by the same failures after it.
+
+**Limits:** the real tunnel was not tested, because there is no domain or token yet; only the readiness command was checked against a stand-in. Google sign-in and a PayPal payment were not tried on the copy, as both need the real address. The return after a restart of the computer was not tested.
+
+### Demo products and photos in `store-world` — 2027-01-02
+
+**Scope:** data only, in the local `store-world` database, on the owner's instruction. No code changed. A backup was taken first, and the change was rehearsed in a transaction that was rolled back.
+
+| Check | Result |
+|---|---|
+| Result | 23 products added, 31 photos uploaded, 24 date boxes archived; 29 active products, all with photos and with prices in JOD and USD |
+| Three date boxes | not archived: open test orders still use them, and the store refused as designed |
+| Chromium at 1280 and 390 px | 0 broken images |

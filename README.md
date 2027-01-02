@@ -19,6 +19,8 @@ There are two ways to pay: PayPal for orders in dollars (test mode only for now)
 
 Google and PayPal are off until you add your own free keys: [how to set them up](docs/setup/online-services.md).
 
+To show a private test copy on the internet from your own computer: [online from home](docs/setup/online-from-home.md).
+
 There are two sites:
 
 - **Store:** what the customer sees.

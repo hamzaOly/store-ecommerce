@@ -1,9 +1,11 @@
 # TEMPLATE ONLY. Never started by this repository.
 # Copy to the host as Caddyfile next to a global.caddy that holds the global options
 # (for example the ACME email); STORE_HOST and STAFF_HOST come from the environment.
+# guard/*.caddy is optional and applies to both sites (see infrastructure/online).
 import /etc/caddy/global.caddy
 
 (static_site) {
+	import /etc/caddy/guard/*.caddy
 	@api path_regexp {args[2]}
 	handle @api {
 		uri strip_prefix /api
