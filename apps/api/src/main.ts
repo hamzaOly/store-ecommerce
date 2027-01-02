@@ -3,6 +3,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module.js';
 import { warnStepUpSkip } from './authz/step-up-skip.js';
 import { configureApp } from './configure-app.js';
+import { enableShutdown } from './shutdown/enable-shutdown.js';
 
 async function bootstrap() {
   warnStepUpSkip();
@@ -10,6 +11,7 @@ async function bootstrap() {
     bodyParser: false,
   });
   configureApp(app);
+  enableShutdown(app);
   await app.listen(process.env.PORT ?? 3000);
 }
 await bootstrap();

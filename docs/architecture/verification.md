@@ -7631,3 +7631,59 @@ The disposable project was removed with `down -v`; no container, volume or netwo
 | `store-world` after the restart | schema up to date; storefront and staff checked in Chromium |
 
 **Limits:** the overrides use newer versions than Prisma (3.24.4) and NestJS (11.0.9) pin. Remove each one when an update of that tool brings a fixed version, and run `npm audit` again. The same change reached `main` in PR #92.
+
+### Clean stop of the API — 2027-01-02
+
+**Scope:** branch `fix/api-graceful-shutdown` from `main` at `ecde794`, owner approval of 2027-01-02. API code and tests only; no route, schema, migration, dependency or compose change.
+
+**Finding:** the API ignored the stop signal. Node is the first process of the container, and `main.ts` never enabled the shutdown hooks of NestJS, so every `docker stop` waited 10 seconds and then killed the process (exit 137, seen before in this log). Requests, emails and database work that were still open at that moment were cut.
+
+**Why one line was not enough:** NestJS 12 calls `onModuleDestroy` before it closes the HTTP server. The database and Redis clients closed in that hook, so enabling the signals alone would have closed both under open requests. The new test shows it on the old hooks: both were closed while a request was still waiting.
+
+**Fix:**
+
+| Part | Change |
+|---|---|
+| `shutdown/enable-shutdown.ts`, `main.ts` | SIGTERM and SIGINT start the shutdown; the process then exits with 0 |
+| `PrismaService`, `RedisRateLimitStore` | close in `onApplicationShutdown`, after the HTTP server |
+| `shutdown/http-drain.service.ts` | closes each connection once its answer is sent; cuts what is left after 7 seconds and logs a warning |
+| `HoldReleaseService` | starts no new release and waits for the running one |
+| `FinanceAlertService` | waits up to 2 seconds for the order emails that are still being sent; logs a warning with the number it gave up on |
+
+**Adopted by Claude, pending owner review:** the limits of 7 seconds for open requests and 2 seconds for emails, together under Docker's 10 seconds. An email lost this way is only the alert: the order itself is already in the Finance dashboard. The first limit is needed: on Node 24.24.0 a connection that is open without a request keeps the server from closing at all, and a kept connection adds 6 seconds after its last answer.
+
+"Before" is the same production image with the build of `main` mounted over its code.
+
+| Production image on a fresh database, `docker compose stop` | Before | After |
+|---|---|---|
+| No traffic | 10.5 s, exit 137 | 0.5 s, exit 0 |
+| Request held by a table lock, answered after 3.1 s | 200; 10.5 s, exit 137 | 200; 2.8 s and 3.4 s in two runs, exit 0 |
+| Connection open without a request | 10.4 s, exit 137 | 7.4 s, exit 0, one warning |
+| Request held by a table lock for 25 s | not measured | connection cut after 7 s; 10.3 s, exit 137 |
+
+| Check | Result |
+|---|---|
+| New tests on the old code | the order, limit and signal tests failed; the kept-connection test passed at first because it answered too early, and was corrected |
+| Unit, lint, types, build | 309 passed; 0 warnings and 0 errors; `tsc` 0; build 0 |
+| `test:e2e` | 8 passed (4 new) |
+| 16 mutations on temporary copies | 14 caught at first; the two left (a sent email never removed from the list, a warning on every stop) are caught after one more assertion each |
+| Full database suite in three parts on fresh databases, final code | 902 passed, 1 skipped (`smtp-alert`, needs Mailpit) |
+
+**One failure on the first database run:** `checkout.db-spec.ts` did not finish closing within 10 seconds. It uses a mail server that never answers, and the first version of this change waited for emails without a limit. The code was wrong, not the test: the 2 second limit was added with its own unit test, which fails without it, and the whole suite was run again.
+
+**Limits:** a request or query that runs longer than the limit is still cut, and the container is then killed after 10 seconds as before. A signal that arrives before NestJS has started the application is still ignored. The browser tests were not run, because no route or storefront file changed.
+
+### Clean stop on `global` — 2027-01-02
+
+**Scope:** merge of `main` at `7411438` into `global`. The section above is the record of the `main` branch; its numbers belong to that branch.
+
+**Added for this edition (adopted by Claude, pending owner review):** the job that checks unfinished PayPal payments exists only here, and `main` could not cover it. On shutdown it now starts no new check, stops after the payment it is working on, and is waited for up to 2 seconds. A check that is cut is safe: the payment stays `CAPTURING` or `PENDING`, and the job checks it again after the restart.
+
+| Check | Result |
+|---|---|
+| Unit, lint, types, build | 322 passed (2 new); 0 warnings and 0 errors; `tsc` 0; build 0 |
+| `test:e2e` | 8 passed |
+| Database suite | 919 passed, 4 skipped. Three skips come from demo products already in that database; on a fresh one those tests pass |
+| `db:check` | no difference |
+
+**Limits:** the stop was not measured on the production image of this branch. If requests, emails and a PayPal check all use their full limits, the total passes the 10 seconds of Docker and the container is killed. The browser tests were not run, because no route or storefront file changed.

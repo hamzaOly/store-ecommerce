@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import {
   Injectable,
   Logger,
+  OnApplicationShutdown,
   OnModuleDestroy,
   OnModuleInit,
 } from '@nestjs/common';
@@ -19,10 +20,12 @@ export type Release = {
 };
 
 @Injectable()
-export class HoldReleaseService implements OnModuleInit, OnModuleDestroy {
+export class HoldReleaseService
+  implements OnModuleInit, OnModuleDestroy, OnApplicationShutdown
+{
   private readonly log = new Logger(HoldReleaseService.name);
   private timer: NodeJS.Timeout | null = null;
-  private running = false;
+  private running: Promise<void> | null = null;
 
   constructor(private readonly prisma: PrismaService) {}
 
@@ -33,18 +36,18 @@ export class HoldReleaseService implements OnModuleInit, OnModuleDestroy {
       return;
     }
     this.timer = setInterval(() => {
-      if (this.running) {
+      if (this.running !== null) {
         return;
       }
-      this.running = true;
-      this.releaseDue()
+      this.running = this.releaseDue()
+        .then(() => undefined)
         .catch((error: unknown) => {
           this.log.warn(
             `hold release failed: ${error instanceof Error ? error.name : 'error'}`,
           );
         })
         .finally(() => {
-          this.running = false;
+          this.running = null;
         });
     }, seconds * 1000);
     this.timer.unref();
@@ -55,6 +58,10 @@ export class HoldReleaseService implements OnModuleInit, OnModuleDestroy {
       clearInterval(this.timer);
       this.timer = null;
     }
+  }
+
+  async onApplicationShutdown(): Promise<void> {
+    await this.running;
   }
 
   async releaseDue(now: Date = new Date()): Promise<Release[]> {

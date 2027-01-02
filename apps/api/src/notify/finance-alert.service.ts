@@ -1,4 +1,9 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import {
+  Inject,
+  Injectable,
+  Logger,
+  type OnApplicationShutdown,
+} from '@nestjs/common';
 import { amountText } from '../money/currency.js';
 import type { OrderView } from '../orders/order-view.js';
 import {
@@ -7,6 +12,8 @@ import {
   type AlertConfig,
   type Mailer,
 } from './mailer.js';
+
+export const SEND_WAIT_MS = 2_000;
 
 export function minutesLeft(until: string | null, now: Date): number | null {
   if (until === null) {
@@ -17,8 +24,9 @@ export function minutesLeft(until: string | null, now: Date): number | null {
 }
 
 @Injectable()
-export class FinanceAlertService {
+export class FinanceAlertService implements OnApplicationShutdown {
   private readonly log = new Logger(FinanceAlertService.name);
+  private readonly sending = new Set<Promise<void>>();
 
   constructor(
     @Inject(MAILER) private readonly mailer: Mailer | null,
@@ -35,7 +43,7 @@ export class FinanceAlertService {
       left === null
         ? 'No warehouse hold on this order.'
         : `Time left before the hold is released: ${left} min (until ${order.holdsUntil}).`;
-    void Promise.resolve()
+    const sending: Promise<void> = Promise.resolve()
       .then(() =>
         mailer.send({
           from: config.from,
@@ -55,6 +63,24 @@ export class FinanceAlertService {
         this.log.warn(
           `finance alert failed: ${error instanceof Error ? error.name : 'error'}`,
         );
+      })
+      .finally(() => {
+        this.sending.delete(sending);
       });
+    this.sending.add(sending);
+  }
+
+  async onApplicationShutdown(): Promise<void> {
+    let timer: NodeJS.Timeout | undefined;
+    const limit = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, SEND_WAIT_MS);
+    });
+    await Promise.race([Promise.all(this.sending), limit]);
+    clearTimeout(timer);
+    if (this.sending.size > 0) {
+      this.log.warn(
+        `finance alerts not sent before shutdown: ${this.sending.size}`,
+      );
+    }
   }
 }

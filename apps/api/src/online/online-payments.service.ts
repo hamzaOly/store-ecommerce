@@ -5,6 +5,7 @@ import {
   Inject,
   Injectable,
   Logger,
+  OnApplicationShutdown,
   OnModuleDestroy,
   OnModuleInit,
 } from '@nestjs/common';
@@ -39,6 +40,7 @@ const PAYPAL = 'PAYPAL';
 const REUSE_HOURS = 2;
 const STALE_SECONDS = 60;
 const SWEEP_MS = 60_000;
+export const SWEEP_WAIT_MS = 2_000;
 const BATCH = 20;
 const UNPAID = ['AWAITING_WALLET_INSTRUCTIONS', 'AWAITING_TRANSFER'];
 
@@ -76,10 +78,13 @@ function unavailable(): HttpException {
 }
 
 @Injectable()
-export class OnlinePaymentsService implements OnModuleInit, OnModuleDestroy {
+export class OnlinePaymentsService
+  implements OnModuleInit, OnModuleDestroy, OnApplicationShutdown
+{
   private readonly log = new Logger(OnlinePaymentsService.name);
   private timer: NodeJS.Timeout | null = null;
-  private running = false;
+  private running: Promise<void> | null = null;
+  private stopping = false;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -93,24 +98,37 @@ export class OnlinePaymentsService implements OnModuleInit, OnModuleDestroy {
       return;
     }
     this.timer = setInterval(() => {
-      if (this.running) {
+      if (this.running !== null) {
         return;
       }
-      this.running = true;
-      this.reconcile()
+      this.running = this.reconcile()
+        .then(() => undefined)
         .catch((error: unknown) => this.warn('reconcile failed', error))
         .finally(() => {
-          this.running = false;
+          this.running = null;
         });
     }, SWEEP_MS);
     this.timer.unref();
   }
 
   onModuleDestroy(): void {
+    this.stopping = true;
     if (this.timer !== null) {
       clearInterval(this.timer);
       this.timer = null;
     }
+  }
+
+  async onApplicationShutdown(): Promise<void> {
+    if (this.running === null) {
+      return;
+    }
+    let timer: NodeJS.Timeout | undefined;
+    const limit = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, SWEEP_WAIT_MS);
+    });
+    await Promise.race([this.running, limit]);
+    clearTimeout(timer);
   }
 
   private warn(what: string, error: unknown): void {
@@ -313,6 +331,9 @@ export class OnlinePaymentsService implements OnModuleInit, OnModuleDestroy {
          ORDER BY updated_at LIMIT ${BATCH}`,
     );
     for (const row of rows) {
+      if (this.stopping) {
+        break;
+      }
       try {
         await this.apply(row.id, await client.get(row.providerId));
       } catch (error) {
