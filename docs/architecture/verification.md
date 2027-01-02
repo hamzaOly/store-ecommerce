@@ -7580,3 +7580,28 @@ The disposable project was removed with `down -v`; no container, volume or netwo
 
 **store_dev configuration (adopted by Claude, pending owner review, each after a backup in `~/store-backups/postgres/`):** the database had no order, payment or contact policy, so checkout could not create an order. Added the synthetic values of `seed-e2e-customer.ts` (reservation 15 minutes, extension 30 minutes, 2 extensions, 50 open orders; settlement window 420 minutes; synthetic Finance and Sales numbers); then, at the owner's request, the owner's own Finance WhatsApp number as contact policy version 2 (Sales stays synthetic); then the synthetic wallet `knet-wallet` through `POST /staff/config/wallet-methods`, with a temporary synthetic owner session revoked right after. These are local development values, not release decisions.
 
+### Phone verification page and the first real Google and PayPal run — 2027-01-02
+
+**Scope:** branch `global` from `0379c7e`, owner approval of 2027-01-02. Storefront only (`VerifyPhonePage.tsx`, `SignInPage.tsx`, `router.tsx`, `App.tsx`, messages) and the secrets step of `new-machine.md`; no API, schema or migration change.
+
+**Found while the owner tested with the real services on 2026-12-30:**
+
+- `/verify-phone` opened without a session showed the form, and "Send code" answered "Something went wrong" (API: 401 `not_signed_in`).
+- A number that belongs to another account was refused with "This account cannot sign in", which points at the wrong problem.
+- `new-machine.md` still created `redis_app_password.txt` with mode 600, so on a new machine the API stopped with `EACCES`. The mode had been changed to 644 for existing checkouts only.
+
+**Fix:** a signed-out customer goes to sign-in and comes back to verification; a customer with a verified phone goes straight on; a session that ended meanwhile leads to sign-in. These moves replace the history entry, so Back does not return to them. The refusal now reads "This number cannot be added to your account. Try another number." It does not say that the number belongs to someone else (adopted by Claude, pending owner review). The secrets step uses 644 for every file.
+
+| Check | Result |
+|---|---|
+| New tests on the old code | 5 of 5 failed. A sixth test, for a refusal at the code step, was added later and is covered by a mutation |
+| Storefront unit, lint, Prettier, storefront and staff builds, budget | 226 passed; 0 warnings and 0 errors; clean; both builds exit 0; first-page JS 80.5 KiB gzip |
+| Mutations of the redirect, the return path, the ended session, the history entry and the message | 7 of 7 killed; one survived at first, so the verification test now checks the history length |
+| Chromium with axe on the running store, 360 and 1280 px, Arabic (refusal answer simulated) | redirect and message correct, 0 violations, no horizontal overflow |
+| Secrets step run in an empty folder | 9 files, all 644 |
+
+**Real services, sandbox only (2026-12-30):** Google sign-in and then phone verification on that account; a PayPal payment of 6.70 USD, captured once, with the same amount in the database and at PayPal, and shown as paid to Finance and Sales; a cancelled payment left its order unpaid.
+
+**Local configuration:** the owner's Finance WhatsApp number is contact policy version 2 in the `store-world` database, after the backup `store-world-20270102T061522Z-before-finance-number.dump` (72 tables listed by `pg_restore -l`). The number is only in `.env` and the database.
+
+**Limits:** the API database suite was not run, because no API code changed. `npm audit` lists 4 findings in the API packages (2 high, `mysql2` through the Prisma command-line tool); they are also on `main` and were not changed here.
