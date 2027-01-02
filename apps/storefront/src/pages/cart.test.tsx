@@ -120,6 +120,9 @@ function world(start: Partial<World> = {}) {
         : { status: 202, body: { status: 'sent' } };
     }
     if (path === '/api/auth/otp/verify' || path === '/api/auth/phone/verify') {
+      if (w.refuse !== undefined) {
+        return { status: w.refuse.status, body: { error: w.refuse.error } };
+      }
       if (!w.codeOk) {
         return { status: 401, body: { error: 'invalid_code' } };
       }
@@ -786,6 +789,60 @@ describe('sign-in', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Sign in' }),
     ).toBeInTheDocument();
+  });
+
+  it.each([
+    ['en', 'Phone number', 'Send code', /cannot be added to your account/],
+    ['ar', 'رقم الهاتف', 'أرسل الرمز', /لا يمكن إضافة هذا الرقم إلى حسابك/],
+  ] as const)(
+    'says the number is the problem when it cannot be added (%s)',
+    async (locale, field, send, message) => {
+      world({
+        session: {
+          audience: 'CUSTOMER',
+          authStrength: 'SOCIAL',
+          phoneVerified: false,
+        },
+        refuse: { status: 403, error: 'sign_in_refused' },
+      });
+      renderAt('/verify-phone?next=%2Fcheckout', locale);
+      const phone = await screen.findByRole('textbox', { name: field });
+      fireEvent.change(phone, { target: { value: '790000000' } });
+      fireEvent.click(screen.getByRole('button', { name: send }));
+      expect(await screen.findByText(message)).toBeInTheDocument();
+      expect(phone).toHaveAttribute('aria-invalid', 'true');
+      expect(phone).toHaveAccessibleDescription(message);
+      expect(
+        screen.queryByText(/This account cannot sign in|لا يمكن تسجيل الدخول/),
+      ).toBeNull();
+    },
+  );
+
+  it('shows the refusal next to the code when the number is taken meanwhile', async () => {
+    const { w } = world({
+      session: {
+        audience: 'CUSTOMER',
+        authStrength: 'SOCIAL',
+        phoneVerified: false,
+      },
+    });
+    renderAt('/verify-phone?next=%2Fcheckout', 'en');
+    fireEvent.change(
+      await screen.findByRole('textbox', { name: 'Phone number' }),
+      { target: { value: '790000000' } },
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Send code' }));
+    const code = await screen.findByRole('textbox', {
+      name: 'Verification code',
+    });
+    w.refuse = { status: 403, error: 'sign_in_refused' };
+    fireEvent.change(code, { target: { value: '123456' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Verify' }));
+    expect(
+      await screen.findByText(/cannot be added to your account/),
+    ).toBeInTheDocument();
+    expect(code).toHaveAttribute('aria-invalid', 'false');
+    expect(window.location.pathname).toBe('/verify-phone');
   });
 
   it('signs out from the header', async () => {

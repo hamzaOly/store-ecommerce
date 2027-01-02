@@ -20,8 +20,13 @@ const OTHER = 'other';
 const LRI = String.fromCharCode(0x2066);
 const PDI = String.fromCharCode(0x2069);
 
-function signInError(error: unknown): MessageKey {
+type Mode = 'signIn' | 'verify';
+
+function signInError(error: unknown, mode: Mode): MessageKey {
   const code = error instanceof ApiRefusal ? error.code : '';
+  if (mode === 'verify' && code === 'sign_in_refused') {
+    return 'verify.error.refused';
+  }
   if (code === 'try_later' || code === 'rate_limited') {
     return 'signIn.error.try_later';
   }
@@ -34,13 +39,7 @@ function signInError(error: unknown): MessageKey {
   return 'signIn.error.generic';
 }
 
-export function SignInPage({
-  next,
-  mode,
-}: {
-  next: string;
-  mode: 'signIn' | 'verify';
-}) {
+export function SignInPage({ next, mode }: { next: string; mode: Mode }) {
   const { locale, t } = useLocale();
   const { navigate } = useRouter();
   const { refresh } = useStore();
@@ -59,7 +58,7 @@ export function SignInPage({
     ) {
       await refresh();
     }
-    setError(signInError(e));
+    setError(signInError(e, mode));
   };
 
   const sendCode = async (event: FormEvent) => {
@@ -109,7 +108,9 @@ export function SignInPage({
   };
 
   const phoneWrong =
-    error === 'signIn.error.phone' || error === 'signIn.error.phoneJordan';
+    error === 'signIn.error.phone' ||
+    error === 'signIn.error.phoneJordan' ||
+    (phone === null && error === 'verify.error.refused');
   const onNumber = (value: string) => {
     const text = latinDigits(value);
     const pasted = splitInternational(text);

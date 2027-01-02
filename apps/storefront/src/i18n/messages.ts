@@ -96,6 +96,7 @@ const ar = {
   'signIn.error.generic': 'حدث خطأ. حاول مرة أخرى.',
   'verify.title': 'توثيق رقم الهاتف',
   'verify.intro': 'يجب توثيق رقم هاتفك قبل تأكيد الطلب.',
+  'verify.error.refused': 'لا يمكن إضافة هذا الرقم إلى حسابك. جرّب رقماً آخر.',
   'checkout.title': 'إتمام الطلب',
   'checkout.needSignIn': 'سجّل الدخول وتحقق من رقم هاتفك للمتابعة.',
   'checkout.method': 'طريقة الاستلام',
@@ -281,6 +282,8 @@ const en: Record<MessageKey, string> = {
   'verify.title': 'Verify your phone number',
   'verify.intro':
     'Your phone number must be verified before you confirm an order.',
+  'verify.error.refused':
+    'This number cannot be added to your account. Try another number.',
   'checkout.title': 'Checkout',
   'checkout.needSignIn': 'Sign in and verify your phone number to continue.',
   'checkout.method': 'Pickup or delivery',
