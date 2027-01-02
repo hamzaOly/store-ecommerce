@@ -7605,3 +7605,29 @@ The disposable project was removed with `down -v`; no container, volume or netwo
 **Local configuration:** the owner's Finance WhatsApp number is contact policy version 2 in the `store-world` database, after the backup `store-world-20270102T061522Z-before-finance-number.dump` (72 tables listed by `pg_restore -l`). The number is only in `.env` and the database.
 
 **Limits:** the API database suite was not run, because no API code changed. `npm audit` lists 4 findings in the API packages (2 high, `mysql2` through the Prisma command-line tool); they are also on `main` and were not changed here.
+
+### Audit findings of the API packages — 2027-01-02
+
+**Scope:** branch `global` from `3cb53f4`, owner approval of 2027-01-02. `apps/api/package.json` (`overrides`) and `package-lock.json` only; no code, API, schema or migration change.
+
+**Finding:** `npm audit` reported 5 findings (2 high, 2 moderate, 1 low) in the API packages and 0 in the storefront. All come from development tools: `mysql2` 3.24.4 (GHSA-f763-mv98-7rv9, high) through the Prisma command-line tool, and `minimatch` 11.0.9 with `@isaacs/nonrecursive-glob-match` 1.1.0 through the NestJS command-line tool. The store uses PostgreSQL, and a production install of the old lock file (`--omit=dev --omit=optional`) contained none of them. The migration image did.
+
+**Fix:** `overrides` for `mysql2` 3.27.0 and `minimatch` 11.0.33, next to the existing one for `effect`. Six packages change in the lock file.
+
+| Option tried on a temporary copy | Findings left |
+|---|---|
+| Overrides (chosen) | 0 |
+| `@nestjs/cli` 12.1.0 with the `mysql2` override | 2 moderate |
+| `prisma` 8.0.2, the npm suggestion | 9 (1 high), and a major version |
+
+| Check | Result |
+|---|---|
+| `npm ci`, `npm audit` | exit 0; 0 vulnerabilities; the Prisma schema engine has the same SHA-256 as before |
+| Unit, lint, types, build | 317 passed; 0 warnings and 0 errors; `tsc` 0; `dist` identical to the build before the change |
+| Full database suite in three parts on three fresh databases | 922 passed, 1 skipped (`smtp-alert`, needs Mailpit) |
+| Production images built locally | runtime image without `mysql2` and `minimatch`; migration image with the fixed versions |
+| Migration image on a fresh database, twice | all migrations applied; then no pending migrations |
+| Runtime image on that database, with development settings | started; `/health` answers 200 |
+| `store-world` after the restart | schema up to date; storefront and staff checked in Chromium |
+
+**Limits:** the overrides use newer versions than Prisma (3.24.4) and NestJS (11.0.9) pin. Remove each one when an update of that tool brings a fixed version, and run `npm audit` again. `main` has the same findings and is not changed here.
