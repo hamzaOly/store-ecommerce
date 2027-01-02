@@ -7630,4 +7630,4 @@ The disposable project was removed with `down -v`; no container, volume or netwo
 | Runtime image on that database, with development settings | started; `/health` answers 200 |
 | `store-world` after the restart | schema up to date; storefront and staff checked in Chromium |
 
-**Limits:** the overrides use newer versions than Prisma (3.24.4) and NestJS (11.0.9) pin. Remove each one when an update of that tool brings a fixed version, and run `npm audit` again. `main` has the same findings and is not changed here.
+**Limits:** the overrides use newer versions than Prisma (3.24.4) and NestJS (11.0.9) pin. Remove each one when an update of that tool brings a fixed version, and run `npm audit` again. The same change reached `main` in PR #92.
