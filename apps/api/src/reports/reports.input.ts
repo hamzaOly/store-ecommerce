@@ -1,4 +1,5 @@
 import { invalid } from '../auth/body.js';
+import { parseCurrency, type Currency } from '../money/currency.js';
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const WINDOW_DAYS = 366;
@@ -40,6 +41,13 @@ export function parsePeriod(query: Record<string, unknown>): Period {
     throw invalid();
   }
   return { from, to, unit };
+}
+
+export function parseRevenue(
+  query: Record<string, unknown>,
+): Period & { currency: Currency } {
+  const { currency, ...rest } = query;
+  return { ...parsePeriod(rest), currency: parseCurrency(currency) };
 }
 
 export function parseRange(query: Record<string, unknown>): Period {

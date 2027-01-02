@@ -120,7 +120,7 @@ export async function seedSyntheticCatalog(
     }
     await client.query(
       `INSERT INTO app.warehouses (code, name_ar, name_en, address_text, contact_phone, contact_email, updated_at)
-       VALUES ('DEMO-WH', 'مستودع تجريبي', 'Demo warehouse', 'synthetic', '+96500000000', 'demo@example.test', now())
+       VALUES ('DEMO-WH', 'مستودع تجريبي', 'Demo warehouse', 'synthetic', '+962790000000', 'demo@example.test', now())
        ON CONFLICT (code) DO NOTHING`,
     );
     const warehouse = await one(
@@ -181,8 +181,9 @@ export async function seedSyntheticCatalog(
         );
         await client.query(
           `INSERT INTO app.variant_prices (variant_id, amount_fils, currency, valid_from, created_by)
-           VALUES ($1, $2, 'KWD', now() - interval '1 day', $3)`,
-          [variant, v.fils, actor],
+           VALUES ($1, $2, 'JOD', now() - interval '1 day', $4),
+                  ($1, $3, 'USD', now() - interval '1 day', $4)`,
+          [variant, v.fils, Math.round((v.fils * 100) / 709), actor],
         );
         if (mode === 'DROPSHIPPING') {
           await client.query(

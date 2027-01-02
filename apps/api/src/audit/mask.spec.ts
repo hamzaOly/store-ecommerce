@@ -4,8 +4,8 @@ import { maskEmail, maskPhone, maskText, scrubDetails } from './mask.js';
 
 describe('masking personal data', () => {
   it('keeps the country code and the last two digits of a phone', () => {
-    expect(maskPhone('+96555551234')).toBe('+965******34');
-    expect(maskPhone('96555551234')).toBe('+965******34');
+    expect(maskPhone('+962795551234')).toBe('+962*******34');
+    expect(maskPhone('962795551234')).toBe('+962*******34');
     expect(maskPhone('123')).toBe('***');
   });
 
@@ -22,14 +22,14 @@ describe('masking personal data', () => {
   it('renames and masks the personal keys', () => {
     expect(
       scrubDetails({
-        phone: '+96555551234',
+        phone: '+962795551234',
         email: 'amal@example.com',
         address: 'Block 4, Street 12',
         location: 'Salmiya',
         count: 3,
       }),
     ).toEqual({
-      phoneMasked: '+965******34',
+      phoneMasked: '+962*******34',
       emailMasked: 'a***@example.com',
       addressMasked: 'B***',
       locationMasked: 'S***',
@@ -38,7 +38,7 @@ describe('masking personal data', () => {
   });
 
   it('masks a personal key that is not text', () => {
-    expect(scrubDetails({ phone: 96555551234 })).toEqual({
+    expect(scrubDetails({ phone: 962795551234 })).toEqual({
       phoneMasked: '***',
     });
   });
@@ -46,12 +46,12 @@ describe('masking personal data', () => {
   it('masks an email and an international number inside any text', () => {
     expect(
       scrubDetails({
-        evidence: 'call +96555551234 or mail amal@example.com today',
-        nested: { list: ['x', 'ask +96555550000'] },
+        evidence: 'call +962795551234 or mail amal@example.com today',
+        nested: { list: ['x', 'ask +962795550000'] },
       }),
     ).toEqual({
-      evidence: 'call +965******34 or mail a***@example.com today',
-      nested: { list: ['x', 'ask +965******00'] },
+      evidence: 'call +962*******34 or mail a***@example.com today',
+      nested: { list: ['x', 'ask +962*******00'] },
     });
   });
 
@@ -59,7 +59,7 @@ describe('masking personal data', () => {
     const same = {
       id: '0197c6a0-0000-7000-8000-000000000001',
       sku: 'SKU-12345678',
-      reference: 'KW-ABCD-1234',
+      reference: 'ST-ABCD-1234',
       amountFils: 1200,
       slug: 'blue-shirt',
     };
@@ -72,7 +72,7 @@ describe('masking personal data', () => {
   });
 
   it('does not change its input', () => {
-    const input = { phone: '+96555551234', list: [{ email: 'a@b.co' }] };
+    const input = { phone: '+962795551234', list: [{ email: 'a@b.co' }] };
     const copy = JSON.parse(JSON.stringify(input)) as typeof input;
     scrubDetails(input);
     expect(input).toEqual(copy);
@@ -91,16 +91,16 @@ describe('masking personal data', () => {
       entityType: 'order',
       entityId: '0197c6a0-0000-7000-8000-000000000002',
       action: 'create',
-      details: { evidence: 'ring +96555551234', phone: '+96555551234' },
+      details: { evidence: 'ring +962795551234', phone: '+962795551234' },
     });
     const json = written.find(
       (v) => typeof v === 'string' && v.startsWith('{'),
     ) as string;
     expect(JSON.parse(json)).toEqual({
-      evidence: 'ring +965******34',
-      phoneMasked: '+965******34',
+      evidence: 'ring +962*******34',
+      phoneMasked: '+962*******34',
     });
-    expect(json).not.toContain('96555551234');
+    expect(json).not.toContain('962795551234');
   });
 
   it('writes the masked reason of a security event', async () => {

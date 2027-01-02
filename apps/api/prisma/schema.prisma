@@ -89,54 +89,55 @@ model User {
   createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  externalIdentities      ExternalIdentity[]
-  phones                  UserPhone[]
-  otpChallenges           OtpChallenge[]
-  sessions                UserSession[]
-  roles                   UserRole[]                   @relation("UserRoleUser")
-  grantedRoles            UserRole[]                   @relation("UserRoleGrantedBy")
-  revokedRoles            UserRole[]                   @relation("UserRoleRevokedBy")
-  prices                  VariantPrice[]
-  stockMovements          StockMovement[]
-  locationGrants          UserLocationGrant[]          @relation("LocationGrantUser")
-  grantedLocationGrants   UserLocationGrant[]          @relation("LocationGrantGrantedBy")
-  revokedLocationGrants   UserLocationGrant[]          @relation("LocationGrantRevokedBy")
-  carts                   Cart[]
-  orders                  Order[]
-  orderPolicies           OrderPolicy[]
-  deliveryLocations       OrderDeliveryLocation[]
-  statusEvents            OrderStatusEvent[]
-  walletMethods           WalletMethod[]
-  contactChannelPolicies  ContactChannelPolicy[]
-  receiptConfirmations    MessageReceiptConfirmation[]
-  paymentPolicies         PaymentPolicy[]
-  transferClaims          TransferClaim[]
-  creditVerifications     WalletCreditVerification[]
-  underpaymentNotices     UnderpaymentNotice[]
-  salesLinkEvents         SalesLinkEvent[]
-  supplierOfferCosts      SupplierOfferCost[]
-  availabilityChecks      SupplierAvailabilityCheck[]
+  externalIdentities       ExternalIdentity[]
+  phones                   UserPhone[]
+  otpChallenges            OtpChallenge[]
+  sessions                 UserSession[]
+  roles                    UserRole[]                        @relation("UserRoleUser")
+  grantedRoles             UserRole[]                        @relation("UserRoleGrantedBy")
+  revokedRoles             UserRole[]                        @relation("UserRoleRevokedBy")
+  prices                   VariantPrice[]
+  stockMovements           StockMovement[]
+  locationGrants           UserLocationGrant[]               @relation("LocationGrantUser")
+  grantedLocationGrants    UserLocationGrant[]               @relation("LocationGrantGrantedBy")
+  revokedLocationGrants    UserLocationGrant[]               @relation("LocationGrantRevokedBy")
+  carts                    Cart[]
+  orders                   Order[]
+  orderPolicies            OrderPolicy[]
+  deliveryLocations        OrderDeliveryLocation[]
+  statusEvents             OrderStatusEvent[]
+  walletMethods            WalletMethod[]
+  onlinePayments           OnlinePayment[]
+  contactChannelPolicies   ContactChannelPolicy[]
+  receiptConfirmations     MessageReceiptConfirmation[]
+  paymentPolicies          PaymentPolicy[]
+  transferClaims           TransferClaim[]
+  creditVerifications      WalletCreditVerification[]
+  underpaymentNotices      UnderpaymentNotice[]
+  salesLinkEvents          SalesLinkEvent[]
+  supplierOfferCosts       SupplierOfferCost[]
+  availabilityChecks       SupplierAvailabilityCheck[]
   availabilityObservations SupplierAvailabilityObservation[]
-  purchaseOrders          SupplierPurchaseOrder[]
-  supplierConfirmations   SupplierConfirmation[]
-  supplierFailures        SupplierFailure[]
-  supplierReceipts        SupplierReceipt[]
-  shipments               Shipment[]
-  trackingEvents          TrackingEvent[]
-  refundPolicies          RefundPolicy[]
-  refundRequests          RefundRequest[]
-  refundApprovals         RefundApproval[]
-  refundExecutions        RefundExecution[]
-  financialPostings       FinancialPosting[]
-  productCosts            ProductCost[]
-  auditLogs               AuditLog[]
-  securityEvents          SecurityEvent[]
-  staffAccount            StaffAccount?                @relation("StaffAccountUser")
-  createdStaffAccounts    StaffAccount[]               @relation("StaffAccountCreatedBy")
-  staffInvites            StaffInvite[]                @relation("StaffInviteUser")
-  createdStaffInvites     StaffInvite[]                @relation("StaffInviteCreatedBy")
-  staffCredentials        StaffCredential[]            @relation("StaffCredentialUser")
-  revokedStaffCredentials StaffCredential[]            @relation("StaffCredentialRevokedBy")
+  purchaseOrders           SupplierPurchaseOrder[]
+  supplierConfirmations    SupplierConfirmation[]
+  supplierFailures         SupplierFailure[]
+  supplierReceipts         SupplierReceipt[]
+  shipments                Shipment[]
+  trackingEvents           TrackingEvent[]
+  refundPolicies           RefundPolicy[]
+  refundRequests           RefundRequest[]
+  refundApprovals          RefundApproval[]
+  refundExecutions         RefundExecution[]
+  financialPostings        FinancialPosting[]
+  productCosts             ProductCost[]
+  auditLogs                AuditLog[]
+  securityEvents           SecurityEvent[]
+  staffAccount             StaffAccount?                     @relation("StaffAccountUser")
+  createdStaffAccounts     StaffAccount[]                    @relation("StaffAccountCreatedBy")
+  staffInvites             StaffInvite[]                     @relation("StaffInviteUser")
+  createdStaffInvites      StaffInvite[]                     @relation("StaffInviteCreatedBy")
+  staffCredentials         StaffCredential[]                 @relation("StaffCredentialUser")
+  revokedStaffCredentials  StaffCredential[]                 @relation("StaffCredentialRevokedBy")
 
   @@map("users")
 }
@@ -264,18 +265,18 @@ model OtpChallenge {
 }
 
 model UserSession {
-  id           String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  userId       String          @map("user_id") @db.Uuid
-  audience     SessionAudience
-  tokenHash    Bytes           @unique @map("token_hash")
-  authStrength AuthStrength    @map("auth_strength")
-  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
-  expiresAt    DateTime        @map("expires_at") @db.Timestamptz(3)
-  lastSeenAt   DateTime?       @map("last_seen_at") @db.Timestamptz(3)
-  revokedAt    DateTime?       @map("revoked_at") @db.Timestamptz(3)
-  mfaAt        DateTime?       @map("mfa_at") @db.Timestamptz(3)
-  networkFingerprint    Bytes? @map("network_fingerprint")
-  mfaNetworkFingerprint Bytes? @map("mfa_network_fingerprint")
+  id                    String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId                String          @map("user_id") @db.Uuid
+  audience              SessionAudience
+  tokenHash             Bytes           @unique @map("token_hash")
+  authStrength          AuthStrength    @map("auth_strength")
+  createdAt             DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt             DateTime        @map("expires_at") @db.Timestamptz(3)
+  lastSeenAt            DateTime?       @map("last_seen_at") @db.Timestamptz(3)
+  revokedAt             DateTime?       @map("revoked_at") @db.Timestamptz(3)
+  mfaAt                 DateTime?       @map("mfa_at") @db.Timestamptz(3)
+  networkFingerprint    Bytes?          @map("network_fingerprint")
+  mfaNetworkFingerprint Bytes?          @map("mfa_network_fingerprint")
 
   user User @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
@@ -474,7 +475,7 @@ model VariantPrice {
   id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
   variantId  String   @map("variant_id") @db.Uuid
   amountFils BigInt   @map("amount_fils")
-  currency   String   @default("KWD") @db.Char(3)
+  currency   String   @default("JOD") @db.Char(3)
   validFrom  DateTime @map("valid_from") @db.Timestamptz(3)
   createdBy  String   @map("created_by") @db.Uuid
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -483,7 +484,7 @@ model VariantPrice {
   creator    User           @relation(fields: [createdBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
   orderItems OrderItem[]
 
-  @@unique([variantId, validFrom])
+  @@unique([variantId, currency, validFrom])
   @@map("variant_prices")
 }
 
@@ -731,6 +732,7 @@ model Order {
   shipments            Shipment[]
   refundRequests       RefundRequest[]
   financialPostings    FinancialPosting[]
+  onlinePayments       OnlinePayment[]
 
   @@unique([userId, checkoutKey])
   @@index([userId, status])
@@ -746,7 +748,8 @@ model OrderVersion {
   addressKeyVersion        Int?           @map("address_key_version") @db.SmallInt
   deliveryFeeNoticeVersion String?        @map("delivery_fee_notice_version")
   productsTotalFils        BigInt         @map("products_total_fils")
-  currency                 String         @default("KWD") @db.Char(3)
+  currency                 String         @default("JOD") @db.Char(3)
+  destinationCountry       String?        @map("destination_country") @db.Char(2)
   consentedAt              DateTime?      @map("consented_at") @db.Timestamptz(3)
   createdAt                DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
 
@@ -932,6 +935,43 @@ model WalletMethod {
   @@unique([code, version])
   @@unique([id, code])
   @@map("wallet_methods")
+}
+
+enum OnlinePaymentStatus {
+  CREATED
+  CAPTURING
+  PENDING
+  COMPLETED
+  FAILED
+  EXPIRED
+  REVIEW
+
+  @@map("online_payment_status")
+}
+
+model OnlinePayment {
+  id              String              @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  orderId         String              @map("order_id") @db.Uuid
+  provider        String
+  status          OnlinePaymentStatus @default(CREATED)
+  amountMinor     BigInt              @map("amount_minor")
+  currency        String              @db.Char(3)
+  providerOrderId String?             @map("provider_order_id")
+  approveUrl      String?             @map("approve_url")
+  captureId       String?             @map("capture_id")
+  capturedAt      DateTime?           @map("captured_at") @db.Timestamptz(3)
+  failureReason   String?             @map("failure_reason")
+  createdBy       String              @map("created_by") @db.Uuid
+  createdAt       DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  order   Order @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  creator User  @relation(fields: [createdBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([provider, providerOrderId])
+  @@unique([provider, captureId])
+  @@index([status, updatedAt])
+  @@map("online_payments")
 }
 
 model ContactChannelPolicy {
@@ -1157,8 +1197,8 @@ model SupplierOffer {
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  supplier           Supplier                    @relation(fields: [supplierId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  variant            ProductVariant              @relation(fields: [variantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  supplier           Supplier                          @relation(fields: [supplierId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  variant            ProductVariant                    @relation(fields: [variantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   costs              SupplierOfferCost[]
   checks             SupplierAvailabilityCheck[]
   observations       SupplierAvailabilityObservation[]
@@ -1173,14 +1213,14 @@ model SupplierOffer {
 }
 
 model SupplierOfferCost {
-  id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  offerId   String   @map("offer_id") @db.Uuid
-  costFils  BigInt   @map("cost_fils")
-  currency  String   @default("KWD") @db.Char(3)
-  validFrom DateTime @map("valid_from") @db.Timestamptz(3)
+  id         String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  offerId    String    @map("offer_id") @db.Uuid
+  costFils   BigInt    @map("cost_fils")
+  currency   String    @default("JOD") @db.Char(3)
+  validFrom  DateTime  @map("valid_from") @db.Timestamptz(3)
   validUntil DateTime? @map("valid_until") @db.Timestamptz(3)
-  createdBy String   @map("created_by") @db.Uuid
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy  String    @map("created_by") @db.Uuid
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
   offer   SupplierOffer @relation(fields: [offerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   creator User          @relation(fields: [createdBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
@@ -1277,7 +1317,7 @@ model SupplierPurchaseOrderItem {
   offerId         String   @map("offer_id") @db.Uuid
   quantity        Int
   unitCostFils    BigInt   @map("unit_cost_fils")
-  currency        String   @default("KWD") @db.Char(3)
+  currency        String   @default("JOD") @db.Char(3)
   createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   purchaseOrder SupplierPurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Restrict, onUpdate: Restrict)
@@ -1527,7 +1567,7 @@ model FinancialPosting {
   postingKey        String      @unique @map("posting_key")
   kind              PostingKind
   amountFils        BigInt      @map("amount_fils")
-  currency          String      @default("KWD") @db.Char(3)
+  currency          String      @default("JOD") @db.Char(3)
   orderId           String?     @map("order_id") @db.Uuid
   verificationId    String?     @map("verification_id") @db.Uuid
   refundRequestId   String?     @map("refund_request_id") @db.Uuid
@@ -1554,7 +1594,7 @@ model ProductCost {
   id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
   variantId String   @map("variant_id") @db.Uuid
   costFils  BigInt   @map("cost_fils")
-  currency  String   @default("KWD") @db.Char(3)
+  currency  String   @default("JOD") @db.Char(3)
   validFrom DateTime @map("valid_from") @db.Timestamptz(3)
   createdBy String   @map("created_by") @db.Uuid
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)

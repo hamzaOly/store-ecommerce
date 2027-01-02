@@ -5,7 +5,8 @@ import { parseAttributes, showAttributes } from './attributes';
 import { useLabel } from './i18n/labels';
 import { useStaffLocale } from './i18n/locale';
 import { useMoney } from './i18n/money';
-import { parseKwd } from './money';
+import { CURRENCIES, type Currency } from '../i18n/money';
+import { parseMoney } from './money';
 import { useGuarded } from './useGuarded';
 import { StockLine } from './StockLine';
 import { useStaffLoad } from './useStaffLoad';
@@ -30,22 +31,30 @@ export function VariantRow({
   );
   const guarded = useGuarded(onNotice);
   const [confirming, setConfirming] = useState(false);
-  const current =
-    prices.state.status === 'ready'
-      ? prices.state.data.items.find((p) => p.current)
-      : undefined;
+  const [currency, setCurrency] = useState<Currency>('JOD');
+  const current = (wanted: Currency): string => {
+    const found =
+      prices.state.status === 'ready'
+        ? prices.state.data.items.find(
+            (p) => p.current && p.currency === wanted,
+          )
+        : undefined;
+    return found === undefined
+      ? t('variant.notSet')
+      : money(found.amountFils, wanted);
+  };
   const archived = variant.status === 'ARCHIVED';
 
   function savePrice(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
-    const fils = parseKwd(field(new FormData(form), 'price'));
+    const fils = parseMoney(field(new FormData(form), 'price'), currency);
     if (fils === null) {
       onNotice(t('variant.priceInvalid'));
       return;
     }
     void guarded.run(async () => {
-      await staffApi.setPrice(variant.id, fils);
+      await staffApi.setPrice(variant.id, fils, currency);
       form.reset();
       prices.reload();
       onNotice(t('variant.priceSaved'));
@@ -109,12 +118,9 @@ export function VariantRow({
         <small>{label(variant.status)}</small>
       </h3>
       <p>
-        {t('variant.price', {
-          price:
-            current === undefined
-              ? t('variant.notSet')
-              : money(current.amountFils),
-        })}
+        {t('variant.price', { price: current('JOD') })}
+        {' · '}
+        {t('variant.priceUsd', { price: current('USD') })}
       </p>
       <form
         aria-label={t('variant.priceForm', { sku: variant.sku })}
@@ -123,6 +129,19 @@ export function VariantRow({
         <label>
           {t('variant.newPrice')}
           <input name="price" inputMode="decimal" maxLength={10} />
+        </label>
+        <label>
+          {t('money.currency')}
+          <select
+            value={currency}
+            onChange={(e) => setCurrency(e.target.value as Currency)}
+          >
+            {CURRENCIES.map((code) => (
+              <option key={code} value={code}>
+                {t(`money.${code}`)}
+              </option>
+            ))}
+          </select>
         </label>
         <button type="submit">{t('variant.savePrice')}</button>
       </form>

@@ -3,6 +3,7 @@ import { recordAudit } from '../audit/audit-trail.js';
 import { runAsActor } from '../database/actor-context.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { Prisma } from '../generated/prisma/client.js';
+import { DEFAULT_CURRENCY, type Currency } from '../money/currency.js';
 import { conflict, mapError, notFound, type Rule } from './errors.js';
 
 type Tx = Prisma.TransactionClient;
@@ -47,7 +48,7 @@ export class PricingAdminService {
       Prisma.sql`SELECT t.id, t.${Prisma.raw(column)}::float8 AS "amountFils", t.currency,
           t.valid_from AS "validFrom", t.created_by AS "createdBy", t.created_at AS "createdAt",
           t.id = (SELECT c.id FROM app.${Prisma.raw(table)} c
-                   WHERE c.variant_id = ${variantId}::uuid AND c.valid_from <= clock_timestamp()
+                   WHERE c.variant_id = ${variantId}::uuid AND c.currency = t.currency AND c.valid_from <= clock_timestamp()
                    ORDER BY c.valid_from DESC LIMIT 1) AS current
         FROM app.${Prisma.raw(table)} t WHERE t.variant_id = ${variantId}::uuid
         ORDER BY t.valid_from DESC`,
@@ -61,21 +62,27 @@ export class PricingAdminService {
     });
   }
 
-  async set(actor: string, kind: Kind, variantId: string, amount: number) {
+  async set(
+    actor: string,
+    kind: Kind,
+    variantId: string,
+    amount: number,
+    currency: Currency = DEFAULT_CURRENCY,
+  ) {
     try {
       return await runAsActor(this.prisma.client, actor, async (tx) => {
         await this.variantExists(tx, variantId);
         const { table, column } = TABLE[kind];
         const latest = await tx.$queryRaw<{ amount: number }[]>(
           Prisma.sql`SELECT ${Prisma.raw(column)}::float8 AS amount FROM app.${Prisma.raw(table)}
-            WHERE variant_id = ${variantId}::uuid ORDER BY valid_from DESC LIMIT 1`,
+            WHERE variant_id = ${variantId}::uuid AND currency = ${currency} ORDER BY valid_from DESC LIMIT 1`,
         );
         if (latest.length > 0 && latest[0].amount === amount) {
           throw conflict('unchanged');
         }
         const inserted = await tx.$queryRaw<{ id: string }[]>(
           Prisma.sql`INSERT INTO app.${Prisma.raw(table)} (variant_id, ${Prisma.raw(column)}, currency, valid_from, created_by)
-            VALUES (${variantId}::uuid, ${amount}, 'KWD', clock_timestamp(), ${actor}::uuid) RETURNING id`,
+            VALUES (${variantId}::uuid, ${amount}, ${currency}, clock_timestamp(), ${actor}::uuid) RETURNING id`,
         );
         await recordAudit(tx, {
           actorId: actor,
@@ -85,6 +92,7 @@ export class PricingAdminService {
           details: {
             amountFils: amount,
             previousFils: latest[0]?.amount ?? null,
+            currency,
           },
         });
         const rows = await this.history(tx, kind, variantId);

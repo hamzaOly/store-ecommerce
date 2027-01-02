@@ -30,6 +30,7 @@ export type ExceptionItem = {
   requiredFils: number;
   receivedFils: number;
   differenceFils: number;
+  currency: string;
   credits: number;
   firstMismatchAt: string;
   settlementDeadlineAt: string | null;
@@ -115,6 +116,7 @@ export class MismatchesService {
           status: string;
           required: bigint;
           received: bigint;
+          currency: string;
           credits: bigint;
           first: Date;
           lastKind: string | null;
@@ -128,6 +130,7 @@ export class MismatchesService {
         WITH ex AS (
           SELECT o.id, o.reference, o.created_at AS created, o.payment_status::text AS payment, o.status::text AS status,
                  (SELECT products_total_fils FROM app.order_versions v WHERE v.order_id = o.id ORDER BY version_number DESC LIMIT 1) AS required,
+                 (SELECT currency FROM app.order_versions v WHERE v.order_id = o.id ORDER BY version_number DESC LIMIT 1) AS currency,
                  coalesce((SELECT sum(amount_fils) FROM app.wallet_credit_verifications c WHERE c.order_id = o.id), 0) AS received,
                  (SELECT count(*) FROM app.wallet_credit_verifications c WHERE c.order_id = o.id) AS credits,
                  (SELECT min(m.created_at) FROM app.payment_mismatches m WHERE m.order_id = o.id) AS first,
@@ -147,7 +150,7 @@ export class MismatchesService {
                       WHEN payment = 'OVERPAID' THEN 'EXCESS_PENDING'
                       ELSE 'SETTLED' END AS outcome
             FROM ex)
-        SELECT reference, payment, status, required, received, credits,
+        SELECT reference, payment, status, required, received, currency, credits,
                coalesce("first", created) AS "first", kind AS "lastKind", settle,
                notified_at AS "noticeAt", notified_by AS "noticeBy",
                (settle IS NOT NULL AND settle <= clock_timestamp()) AS elapsed,
@@ -176,6 +179,7 @@ export class MismatchesService {
           requiredFils: required,
           receivedFils: received,
           differenceFils: received - required,
+          currency: r.currency,
           credits: Number(r.credits),
           firstMismatchAt: r.first.toISOString(),
           settlementDeadlineAt: underpaid
@@ -209,6 +213,7 @@ export class MismatchesService {
     status: string;
     paymentStatus: string;
     receivedFils: number;
+    currency: string;
     reason: CancelReason;
   }> {
     try {
@@ -257,6 +262,7 @@ export class MismatchesService {
           status: 'CANCELLED',
           paymentStatus: after.paymentStatus,
           receivedFils: after.receivedFils,
+          currency: after.currency,
           reason,
         };
       });

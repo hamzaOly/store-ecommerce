@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from 'react';
 import { ApiRefusal, authApi } from '../api';
+import { GoogleSignIn } from '../GoogleSignIn';
 import { PageHeading } from '../Heading';
 import { useLocale } from '../i18n/locale';
 import type { MessageKey } from '../i18n/messages';
 import {
   COUNTRIES,
-  KUWAIT,
+  JORDAN,
   latinDigits,
   splitInternational,
   toE164,
@@ -19,8 +20,13 @@ const OTHER = 'other';
 const LRI = String.fromCharCode(0x2066);
 const PDI = String.fromCharCode(0x2069);
 
-function signInError(error: unknown): MessageKey {
+type Mode = 'signIn' | 'verify';
+
+function signInError(error: unknown, mode: Mode): MessageKey {
   const code = error instanceof ApiRefusal ? error.code : '';
+  if (mode === 'verify' && code === 'sign_in_refused') {
+    return 'verify.error.refused';
+  }
   if (code === 'try_later' || code === 'rate_limited') {
     return 'signIn.error.try_later';
   }
@@ -33,29 +39,34 @@ function signInError(error: unknown): MessageKey {
   return 'signIn.error.generic';
 }
 
-export function SignInPage({
-  next,
-  mode,
-}: {
-  next: string;
-  mode: 'signIn' | 'verify';
-}) {
+export function SignInPage({ next, mode }: { next: string; mode: Mode }) {
   const { locale, t } = useLocale();
   const { navigate } = useRouter();
   const { refresh } = useStore();
-  const [dial, setDial] = useState(KUWAIT);
+  const [dial, setDial] = useState(JORDAN);
   const [local, setLocal] = useState('');
   const [phone, setPhone] = useState<string | null>(null);
   const [code, setCode] = useState('');
   const [error, setError] = useState<MessageKey | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const fail = async (e: unknown) => {
+    if (
+      mode === 'verify' &&
+      e instanceof ApiRefusal &&
+      e.code === 'not_signed_in'
+    ) {
+      await refresh();
+    }
+    setError(signInError(e, mode));
+  };
+
   const sendCode = async (event: FormEvent) => {
     event.preventDefault();
     const full = toE164(dial, local);
     if (full === null) {
       setError(
-        dial === KUWAIT ? 'signIn.error.phoneKuwait' : 'signIn.error.phone',
+        dial === JORDAN ? 'signIn.error.phoneJordan' : 'signIn.error.phone',
       );
       return;
     }
@@ -67,7 +78,7 @@ export function SignInPage({
         : authApi.requestPhone(full, locale));
       setPhone(full);
     } catch (e) {
-      setError(signInError(e));
+      await fail(e);
     } finally {
       setBusy(false);
     }
@@ -89,15 +100,17 @@ export function SignInPage({
         ? authApi.verifyCode(phone, code, locale)
         : authApi.verifyPhone(phone, code));
       await refresh();
-      navigate(next);
+      navigate(next, { replace: mode === 'verify' });
     } catch (e) {
-      setError(signInError(e));
+      await fail(e);
       setBusy(false);
     }
   };
 
   const phoneWrong =
-    error === 'signIn.error.phone' || error === 'signIn.error.phoneKuwait';
+    error === 'signIn.error.phone' ||
+    error === 'signIn.error.phoneJordan' ||
+    (phone === null && error === 'verify.error.refused');
   const onNumber = (value: string) => {
     const text = latinDigits(value);
     const pasted = splitInternational(text);
@@ -248,27 +261,12 @@ export function SignInPage({
         </form>
       )}
       {mode === 'signIn' && (
-        <div className="mt-8 space-y-3 border-t border-line pt-6">
-          <button
-            type="button"
-            disabled
-            aria-describedby="social-soon"
-            className={secondaryClass}
-          >
-            {t('signIn.google')}
-          </button>
-          <button
-            type="button"
-            disabled
-            aria-describedby="social-soon"
-            className={secondaryClass}
-          >
-            {t('signIn.apple')}
-          </button>
-          <p id="social-soon" className="text-caption text-subtle">
-            {t('signIn.socialSoon')}
-          </p>
-        </div>
+        <GoogleSignIn
+          onDone={async () => {
+            await refresh();
+            navigate(next);
+          }}
+        />
       )}
     </div>
   );

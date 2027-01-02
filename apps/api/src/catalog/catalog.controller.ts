@@ -6,6 +6,7 @@ import {
   Query,
 } from '@nestjs/common';
 import { invalid } from '../auth/body.js';
+import { parseCurrency } from '../money/currency.js';
 import {
   CatalogService,
   SORTS,
@@ -17,7 +18,7 @@ import {
 } from './catalog.service.js';
 
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-const ALLOWED = new Set(['q', 'category', 'sort', 'page']);
+const ALLOWED = new Set(['q', 'category', 'sort', 'page', 'currency']);
 const MAX_PAGE = 1000;
 const MAX_QUERY = 64;
 
@@ -51,6 +52,7 @@ export function parseProductQuery(raw: Record<string, unknown>): ProductQuery {
     category,
     sort: sort as Sort,
     page: Number(pageText),
+    currency: parseCurrency(raw.currency),
   };
 }
 
@@ -69,11 +71,15 @@ export class CatalogController {
   }
 
   @Get('products/:slug')
-  async product(@Param('slug') slug: string): Promise<ProductDetail> {
+  async product(
+    @Param('slug') slug: string,
+    @Query() raw: Record<string, unknown>,
+  ): Promise<ProductDetail> {
+    const currency = parseCurrency(raw.currency);
     if (slug.length > 120 || !SLUG.test(slug)) {
       throw new NotFoundException({ error: 'not_found' });
     }
-    const found = await this.catalog.product(slug);
+    const found = await this.catalog.product(slug, currency);
     if (found === null) {
       throw new NotFoundException({ error: 'not_found' });
     }

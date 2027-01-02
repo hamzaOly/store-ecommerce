@@ -18,12 +18,12 @@ import /etc/caddy/global.caddy
 	handle {
 		root * {args[0]}
 		header {
-			Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'"
-			Referrer-Policy "no-referrer"
+			Content-Security-Policy "default-src 'self'; script-src 'self'{args[3]}; style-src 'self'{args[4]}; img-src 'self' data:; font-src 'self'; connect-src 'self'{args[5]}; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'"
+			Referrer-Policy "{args[6]}"
 			X-Content-Type-Options "nosniff"
 			X-Frame-Options "DENY"
 			Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
-			Cross-Origin-Opener-Policy "same-origin"
+			Cross-Origin-Opener-Policy "{args[7]}"
 			Cross-Origin-Resource-Policy "same-origin"
 		}
 		@hashed path /assets/*
@@ -42,7 +42,7 @@ import /etc/caddy/global.caddy
 		Strict-Transport-Security "max-age=86400"
 		-Server
 	}
-	import static_site /srv/storefront index.html "^/api/(?i:auth|catalog|cart|checkout|orders|payment-methods)(/|$)"
+	import static_site /srv/storefront index.html "^/api/(?i:auth|catalog|cart|checkout|orders|payment-methods|store-options)(/|$)" " https://accounts.google.com/gsi/client" " https://accounts.google.com/gsi/style" " https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/" "strict-origin-when-cross-origin" "same-origin-allow-popups"
 }
 
 {$STAFF_HOST} {
@@ -50,5 +50,5 @@ import /etc/caddy/global.caddy
 		Strict-Transport-Security "max-age=86400"
 		-Server
 	}
-	import static_site /srv/staff staff.html "^/api/(?i:staff)(/|$)"
+	import static_site /srv/staff staff.html "^/api/(?i:staff)(/|$)" "" "" "" "no-referrer" "same-origin"
 }

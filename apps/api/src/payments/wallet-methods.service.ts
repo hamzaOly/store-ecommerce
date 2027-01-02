@@ -1,9 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { mapError } from '../admin/errors.js';
+import { conflict, mapError } from '../admin/errors.js';
 import { recordAudit } from '../audit/audit-trail.js';
 import { FieldCipher, FieldCipherError } from '../crypto/field-cipher.js';
 import { runAsActor } from '../database/actor-context.js';
 import { PrismaService } from '../database/prisma.service.js';
+import { ONLINE_WALLET } from './claims.service.js';
 import type { WalletMethodInput } from './wallet-methods.input.js';
 
 export type WalletMethodView = {
@@ -53,6 +54,9 @@ export class WalletMethodsService {
     actor: string,
     input: WalletMethodInput,
   ): Promise<WalletMethodView> {
+    if (input.code === ONLINE_WALLET) {
+      throw conflict('wallet_online_only');
+    }
     const sealed = this.cipher.seal(
       'wallet_methods.payee_ciphertext',
       input.payee,
@@ -105,9 +109,9 @@ export class WalletMethodsService {
       const active = rows.filter((r) => r.active);
       const items = active.map((r) => ({
         ...view(r),
-        payee: this.reveal(r),
+        payee: r.code === ONLINE_WALLET ? null : this.reveal(r),
       }));
-      for (const r of active) {
+      for (const r of active.filter((a) => a.code !== ONLINE_WALLET)) {
         await recordAudit(tx, {
           actorId: actor,
           entityType: 'wallet_method',
@@ -144,7 +148,7 @@ export class WalletMethodsService {
           FROM app.wallet_methods ORDER BY code, version DESC`;
       return {
         items: rows
-          .filter((r) => r.active)
+          .filter((r) => r.active && r.code !== ONLINE_WALLET)
           .map((r) => ({ code: r.code, nameAr: r.nameAr, nameEn: r.nameEn })),
       };
     });

@@ -12,6 +12,7 @@ export type QuickProduct = {
   descriptionAr: string;
   descriptionEn: string;
   amountFils: number;
+  amountUsdCents: number | null;
   quantity: number;
 };
 
@@ -64,6 +65,7 @@ export function parseQuickProduct(input: unknown): QuickProduct {
     'descriptionAr',
     'descriptionEn',
     'amountFils',
+    'amountUsdCents',
     'quantity',
   ]);
   return {
@@ -74,6 +76,10 @@ export function parseQuickProduct(input: unknown): QuickProduct {
     descriptionAr: description(body, 'descriptionAr'),
     descriptionEn: description(body, 'descriptionEn'),
     amountFils: whole(body, 'amountFils', 1, MAX_FILS),
+    amountUsdCents:
+      body.amountUsdCents === undefined
+        ? null
+        : whole(body, 'amountUsdCents', 1, MAX_FILS),
     quantity: whole(body, 'quantity', 0, MAX_QUANTITY),
   };
 }

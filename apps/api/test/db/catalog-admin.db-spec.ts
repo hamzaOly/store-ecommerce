@@ -678,11 +678,11 @@ describe('staff catalog management (db)', () => {
       [offer, `obs-${offer}`, admin],
     );
     await db.query(
-      `INSERT INTO app.supplier_offer_costs (offer_id, cost_fils, currency, valid_from, valid_until, created_by) VALUES ($1, 100, 'KWD', now() - interval '1 minute', now() + interval '1 day', $2)`,
+      `INSERT INTO app.supplier_offer_costs (offer_id, cost_fils, currency, valid_from, valid_until, created_by) VALUES ($1, 100, 'JOD', now() - interval '1 minute', now() + interval '1 day', $2)`,
       [offer, admin],
     );
     await db.query(
-      `INSERT INTO app.variant_prices (variant_id, amount_fils, currency, valid_from, created_by) VALUES ($1, 2500, 'KWD', now() - interval '1 day', $2)`,
+      `INSERT INTO app.variant_prices (variant_id, amount_fils, currency, valid_from, created_by) VALUES ($1, 2500, 'JOD', now() - interval '1 day', $2)`,
       [made.id, admin],
     );
     const draftView = await request(app.getHttpServer()).get(
@@ -759,7 +759,7 @@ describe('staff catalog management (db)', () => {
     const used = await product(cat.id, 'erase-used');
     const usedVariant = await variant(used.id, 'erase-used');
     await db.query(
-      `INSERT INTO app.variant_prices (variant_id, amount_fils, currency, valid_from, created_by) VALUES ($1, 900, 'KWD', now() - interval '1 day', $2)`,
+      `INSERT INTO app.variant_prices (variant_id, amount_fils, currency, valid_from, created_by) VALUES ($1, 900, 'JOD', now() - interval '1 day', $2)`,
       [usedVariant.id, admin],
     );
     const kept = await call('delete', `/products/${used.id}`, 'owner').expect(

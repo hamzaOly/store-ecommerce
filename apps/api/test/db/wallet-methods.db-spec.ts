@@ -228,7 +228,7 @@ describe('wallet methods (db)', () => {
       [ids.finance],
     );
     expect(Number(after.rows[0].n) - Number(before.rows[0].n)).toBe(
-      res.items.length,
+      res.items.filter((i) => i.code !== 'paypal').length,
     );
     const detail = await db.query<{ details: object }>(
       `SELECT details FROM app.audit_logs WHERE actor_id = $1 AND action = 'wallet.payee_view' ORDER BY occurred_at DESC LIMIT 1`,

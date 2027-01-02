@@ -45,7 +45,7 @@ describe('limits on the money paths (db)', () => {
 
   it('limits the chat link per customer', async () => {
     const a = await w.customer();
-    const path = '/orders/KW-0000-0000/chat-link-opened';
+    const path = '/orders/ST-0000-0000/chat-link-opened';
     const first = await burst(() => w.post(path, {}, a.cookie), 30);
     expect(first.every((s) => s === 404)).toBe(true);
     expect((await w.post(path, {}, a.cookie)).status).toBe(429);
@@ -54,7 +54,7 @@ describe('limits on the money paths (db)', () => {
   });
 
   it('limits Finance writes per actor and not per network', async () => {
-    const path = '/staff/finance/orders/KW-0000-0000/underpayment-notice';
+    const path = '/staff/finance/orders/ST-0000-0000/underpayment-notice';
     const first = await burst(() => w.post(path, {}, w.staff.finance), 30);
     expect(first.every((s) => s === 404)).toBe(true);
     const over = await w.post(path, {}, w.staff.finance);
@@ -67,8 +67,8 @@ describe('limits on the money paths (db)', () => {
   });
 
   it('limits claims and instructions with the same actor budget', async () => {
-    const claims = '/staff/finance/orders/KW-0000-0000/claims';
-    const instructions = '/staff/finance/orders/KW-0000-0000/instructions-sent';
+    const claims = '/staff/finance/orders/ST-0000-0000/claims';
+    const instructions = '/staff/finance/orders/ST-0000-0000/instructions-sent';
     let refusedAt = 0;
     for (let i = 1; i <= 40 && refusedAt === 0; i += 1) {
       const res = await w.post(
@@ -87,7 +87,7 @@ describe('limits on the money paths (db)', () => {
   });
 
   it('limits supplier routes per actor and keeps them apart from Sales links', async () => {
-    const path = '/staff/suppliers/orders/KW-0000-0000/checks';
+    const path = '/staff/suppliers/orders/ST-0000-0000/checks';
     let refusedAt = 0;
     for (let i = 1; i <= 40 && refusedAt === 0; i += 1) {
       if ((await w.post(path, {}, w.staff.sales)).status === 429) {
@@ -100,14 +100,14 @@ describe('limits on the money paths (db)', () => {
   });
 
   it('counts Sales link opens apart from Finance writes', async () => {
-    const path = '/staff/finance/orders/KW-0000-0000/sales-link-opened';
+    const path = '/staff/finance/orders/ST-0000-0000/sales-link-opened';
     const first = await burst(() => w.post(path, {}, w.staff.sales), 30);
     expect(first.every((s) => s === 404)).toBe(true);
     expect((await w.post(path, {}, w.staff.sales)).status).toBe(429);
   });
 
   it('does not count a refused staff member', async () => {
-    const path = '/staff/finance/orders/KW-0000-0000/cancel';
+    const path = '/staff/finance/orders/ST-0000-0000/cancel';
     const refused = await burst(() => w.post(path, {}, w.staff.keeper), 40);
     expect(refused.every((s) => s === 403)).toBe(true);
   });

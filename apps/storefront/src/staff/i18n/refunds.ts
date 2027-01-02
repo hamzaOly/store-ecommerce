@@ -1,10 +1,12 @@
 const en = {
-  'refunds.amountInvalid': 'Enter the amount as KWD with up to three decimals.',
+  'refunds.amountInvalid':
+    'Enter an amount with up to 3 decimals for JOD or 2 for USD.',
   'refunds.requestForm': 'Request a refund',
   'refunds.orderReference': 'Order reference',
   'refunds.reason': 'Reason',
   'refunds.shortage': 'The amount is worked out from the supplier failures.',
-  'refunds.amount': 'Amount (KWD)',
+  'refunds.currency': 'Order currency',
+  'refunds.amount': 'Amount',
   'refunds.request': 'Request refund',
   'refunds.recordForm': 'Record transfer for {reference}',
   'refunds.result': 'Result',
@@ -27,12 +29,13 @@ const en = {
 
 const ar: Record<keyof typeof en, string> = {
   'refunds.amountInvalid':
-    'أدخل المبلغ بالدينار الكويتي بثلاث خانات عشرية كحد أقصى.',
+    'أدخل المبلغ بثلاث خانات عشرية كحد أقصى للدينار وخانتين للدولار.',
   'refunds.requestForm': 'طلب استرداد',
   'refunds.orderReference': 'الرقم المرجعي للطلب',
   'refunds.reason': 'السبب',
   'refunds.shortage': 'يُحسب المبلغ من حالات عجز المورد.',
-  'refunds.amount': 'المبلغ (د.ك)',
+  'refunds.currency': 'عملة الطلب',
+  'refunds.amount': 'المبلغ',
   'refunds.request': 'اطلب الاسترداد',
   'refunds.recordForm': 'تسجيل التحويل للطلب {reference}',
   'refunds.result': 'النتيجة',

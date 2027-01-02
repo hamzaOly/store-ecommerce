@@ -37,9 +37,9 @@ describe('field encryption and phone index with the database (db)', () => {
         });
         const sealed = cipher.seal(
           'user_phones.phone_ciphertext',
-          '+96550000001',
+          '+962790000001',
         );
-        const index = phones.index('+965 5000 0001');
+        const index = phones.index('+962790000001');
         const phone = await tx.userPhone.create({
           data: {
             userId: user.id,
@@ -58,9 +58,9 @@ describe('field encryption and phone index with the database (db)', () => {
             ciphertext: Buffer.from(stored.phoneCiphertext),
             keyVersion: stored.encryptionKeyVersion,
           }),
-        ).toBe('+96550000001');
+        ).toBe('+962790000001');
         expect(
-          Buffer.from(stored.phoneCiphertext).includes('96550000001'),
+          Buffer.from(stored.phoneCiphertext).includes('962790000001'),
         ).toBe(false);
         throw new Rollback('clean');
       }),
@@ -76,7 +76,7 @@ describe('field encryption and phone index with the database (db)', () => {
           });
           const sealed = cipher.seal(
             'user_phones.phone_ciphertext',
-            '+96550000002',
+            '+962790000002',
           );
           const index = phones.index(spelling);
           const phone = await tx.userPhone.create({
@@ -90,8 +90,8 @@ describe('field encryption and phone index with the database (db)', () => {
           });
           await tx.$executeRaw`UPDATE app.user_phones SET verified_at = clock_timestamp() WHERE id = ${phone.id}::uuid`;
         };
-        await verified('+96550000002');
-        await expect(verified('+965 5000-0002')).rejects.toMatchObject({
+        await verified('+962790000002');
+        await expect(verified('+962 79-000-0002')).rejects.toMatchObject({
           code: 'P2010',
           meta: {
             driverAdapterError: {

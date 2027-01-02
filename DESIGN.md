@@ -20,7 +20,7 @@ The layout pattern follows common modern fashion and lifestyle storefronts. The 
 
 Earlier direction (2026-12-01 to 2026-12-21, kept for the record): a bright, busy Gulf marketplace with a Lagoon header band, promo banner grid, round category tiles and dense product grids.
 
-The palette is named after the Kuwait coast (lagoon, reef, sand, coral). It needs no imagery to work. The teal direction was confirmed by the owner on 2026-12-07.
+The palette is named after the sea (lagoon, reef, sand, coral). It needs no imagery to work. The teal direction was confirmed by the owner on 2026-12-07.
 
 The staff screens use the same tokens but stay quiet and dense: colour only for state, no promotional elements (section 12).
 
@@ -28,8 +28,8 @@ The staff screens use the same tokens but stay quiet and dense: colour only for 
 
 These come from `docs/architecture/release-v1.5.md` and owner decisions, and win over anything below.
 
-- **KWD only**, 3 decimals (`12.500`), Latin digits in both languages (already `numberingSystem: 'latn'`).
-- **No delivery-fee amount and no "free shipping" claim** anywhere (delivery fee is symbolic, not shown, pending Kuwait legal review).
+- **JOD and USD**: 3 decimals for dinars (`12.500`), 2 for dollars (`17.63`), Latin digits in both languages (`numberingSystem: 'latn'`).
+- **No delivery-fee amount and no "free shipping" claim** anywhere (inside Jordan the carrier collects it; abroad it is agreed on WhatsApp).
 - **No invented offers.** A discount pill, was-price or "sale" badge appears only when the catalogue holds a real previous price. No countdowns, no fake stock urgency. Promo banners carry real content or are not shown.
 - **No placeholder discounts or fee amounts on any image** (owner, 2026-12-07).
 - **No discounts in release one** (owner, 2026-12-07). Discount pills, was-prices, sale prices and offer pills ship hidden; the rules for them below apply only if a later release adds discounts.
@@ -118,11 +118,11 @@ Rules:
 - No letter spacing on Arabic. No all-caps in English (it has no Arabic match).
 - Numbers in prices use `font-variant-numeric: tabular-nums` inside lists, tables, the cart and timers.
 
-## 5. Price in KWD
+## 5. Price in JOD and USD
 
-- Format comes from `formatKwd()` (3 decimals, Latin digits). Design only changes how it is shown.
+- Format comes from `formatMoney()` (3 decimals for JOD, 2 for USD, Latin digits). Design only changes how it is shown.
 - **Digits:** Western digits (`latn`) in both Arabic and English (owner, 2026-12-07). Numbers then match wallet transfer receipts.
-- Card: amount in `price` (ink, 700) and the currency in `caption` size. Both orders come from `formatKwd()` (Arabic puts the currency after the amount, English `KWD 12.500`) (Intl order is kept, not reordered by hand).
+- Card: amount in `price` (ink, 700) and the currency in `caption` size. Both orders come from `formatMoney()` (Arabic puts the currency after the amount, English `JOD 12.500`) (Intl order is kept, not reordered by hand).
 - Fils digits (the 3 decimals) may be shown at `caption` size to keep the dinar part readable. Screen readers get the full value in one string.
 - When a real previous price exists: current price in `coral`, previous price in `subtle` with a line through, plus a coral pill "-20%" (rounded down). Without a previous price, the price is plain `ink` and no pill.
 - Price direction: wrap the amount in `<bdi>` or `dir="ltr"` on the number span so `12.500` never flips in RTL.

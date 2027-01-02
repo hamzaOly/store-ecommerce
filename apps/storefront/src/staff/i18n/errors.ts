@@ -24,6 +24,10 @@ const en = {
     'This slug is used by another product. Choose a different slug.',
   'conflict.code_taken':
     'This code is used by another record. Choose a different code.',
+  'conflict.currency_mismatch':
+    'This order is in another currency. Choose its currency and enter the amount again.',
+  'conflict.wallet_online_only':
+    'PayPal payments are confirmed by the system, not recorded by hand.',
   'conflict.duplicate':
     'A record with the same value already exists. Change the value and try again.',
   'conflict.stale':
@@ -101,6 +105,9 @@ const ar: Record<keyof typeof en, string> = {
     'رقم الـ SKU ‏({sku}) مستخدم لصنف ثاني. غيّر الرقم أو عدّل الصنف الموجود.',
   'conflict.slug_taken': 'المعرّف مستخدم لمنتج ثاني. اختر معرّف غيره.',
   'conflict.code_taken': 'الرمز مستخدم لسجل آخر. اختر رمزاً غيره.',
+  'conflict.currency_mismatch':
+    'هذا الطلب بعملة أخرى. اختر عملته وأدخل المبلغ من جديد.',
+  'conflict.wallet_online_only': 'دفعات PayPal يؤكدها النظام ولا تُسجّل يدوياً.',
   'conflict.duplicate': 'يوجد سجل بنفس القيمة. غيّر القيمة وحاول مجدداً.',
   'conflict.stale': 'تغيّر هذا العنصر بعد أن فتحته. افتحه من جديد وكرّر تعديلك.',
   'conflict.version_conflict': 'يجب أن يكون الإصدار الجديد أحدث من الحالي.',

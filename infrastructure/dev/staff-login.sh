@@ -11,7 +11,7 @@ Local development only. Keeps the synthetic staff logins working between session
   staff-login.sh code   [owner|finance|sales]   print the current 6-digit code from the saved secret
   staff-login.sh qr     [owner|finance|sales]   show the TOTP secret for an authenticator app
 
-Role defaults to owner. Files live in ${STORE_DEV_DIR:-$HOME/.store-dev}, mode 600, outside the repo.
+Role defaults to owner. Files live in ${STORE_DEV_DIR:-$HOME/.store-world}, mode 600, outside the repo.
 TXT
   exit 2
 }
@@ -19,7 +19,7 @@ TXT
 action="${1:-}"
 role="${2:-owner}"
 case "$role" in owner|finance|sales) ;; *) usage ;; esac
-dir="${STORE_DEV_DIR:-$HOME/.store-dev}"
+dir="${STORE_DEV_DIR:-$HOME/.store-world}"
 file="$dir/dev.$role.env"
 repo="$(cd "$(dirname "$0")/../.." && pwd)"
 

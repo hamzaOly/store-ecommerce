@@ -13,7 +13,7 @@ describe.skipIf(API === '' || HOST === '')(
   'alert through a real SMTP server',
   () => {
     it('delivers the alert to the local mail catcher', async () => {
-      const reference = `KW-${randomBytes(2)
+      const reference = `ST-${randomBytes(2)
         .toString('hex')
         .toUpperCase()
         .replace(/[IOLU]/g, '7')}-ABCD`;
@@ -25,7 +25,8 @@ describe.skipIf(API === '' || HOST === '')(
         fulfillmentStatus: 'WAITING_FINANCE',
         deliveryMethod: 'PICKUP',
         productsTotalFils: 6250,
-        currency: 'KWD',
+        currency: 'JOD',
+        destinationCountry: null,
         items: [],
         holds: 'ACTIVE',
         holdsUntil: new Date(Date.now() + 15 * 60_000).toISOString(),
@@ -44,7 +45,7 @@ describe.skipIf(API === '' || HOST === '')(
         const body = (await res.json()) as { messages: Message[] };
         found = body.messages.find((m) => m.Subject.includes(reference));
       }
-      expect(found?.Subject).toBe(`New order ${reference} - 6.250 KWD`);
+      expect(found?.Subject).toBe(`New order ${reference} - 6.250 JOD`);
       expect(found?.To[0].Address).toBe('finance@example.invalid');
     });
   },

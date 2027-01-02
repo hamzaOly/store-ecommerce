@@ -70,7 +70,7 @@ const reference = () => {
     Array.from({ length: 4 }, () => ALPHABET[randomInt(ALPHABET.length)]).join(
       '',
     );
-  return `KW-${part()}-${part()}`;
+  return `ST-${part()}-${part()}`;
 };
 
 type World = {
@@ -183,7 +183,7 @@ describe('staff permission matrix and IDOR (db)', () => {
       ],
     );
     const version = await one(
-      `INSERT INTO app.order_versions (order_id, version_number, delivery_method, address_ciphertext, address_key_version, delivery_fee_notice_version, products_total_fils) VALUES ($1, 1, 'DELIVERY', $2, $3, 'fee-v1', 3000) RETURNING id`,
+      `INSERT INTO app.order_versions (order_id, version_number, delivery_method, address_ciphertext, address_key_version, delivery_fee_notice_version, destination_country, products_total_fils) VALUES ($1, 1, 'DELIVERY', $2, $3, 'fee-v1', 'DE', 3000) RETURNING id`,
       [id, address.ciphertext, address.keyVersion],
     );
     const item = await one(
@@ -298,7 +298,7 @@ describe('staff permission matrix and IDOR (db)', () => {
     w.customer = await one(
       `INSERT INTO app.users (kind, locale, updated_at) VALUES ('CUSTOMER', 'en', now()) RETURNING id`,
     );
-    const phone = seal('user_phones.phone_ciphertext', '+96551234567');
+    const phone = seal('user_phones.phone_ciphertext', '+962791234567');
     const phoneId = await one(
       `INSERT INTO app.user_phones (user_id, phone_ciphertext, encryption_key_version, phone_blind_index, blind_index_key_version, verified_at) VALUES ($1, $2, $3, $4, 1, now()) RETURNING id`,
       [w.customer, phone.ciphertext, phone.keyVersion, randomBytes(32)],
@@ -586,7 +586,7 @@ describe('staff permission matrix and IDOR (db)', () => {
     ).expect(200);
     expect(warehouse.body).toEqual({
       scope: 'fulfilment',
-      reference: expect.stringMatching(/^KW-/),
+      reference: expect.stringMatching(/^ST-/),
       items: [{ variantId: w.catalog.variant, sku: 'SKU-PERM', quantity: 2 }],
     });
     await get(`/staff/orders/${w.unpaid}`, cookies.keeper).expect(404);
@@ -602,11 +602,11 @@ describe('staff permission matrix and IDOR (db)', () => {
     const body = JSON.stringify(
       (await get(`/staff/orders/${w.paid}`, cookies.owner)).body,
     );
-    expect(body).not.toMatch(/cost|9655|Block/);
+    expect(body).not.toMatch(/cost|96279|Block/);
   });
 
   it('decrypts contact data by role and payment state and records every view', async () => {
-    const phone = '+96551234567';
+    const phone = '+962791234567';
     const address = 'Block 3, Street 7, House 12';
     const location = '29.3759,47.9774';
     const all = { phone, address, location };
@@ -647,7 +647,7 @@ describe('staff permission matrix and IDOR (db)', () => {
       [w.finance, w.paid, ['phone']],
       [w.sales, w.paid, ['address', 'location', 'phone']],
     ]);
-    expect(JSON.stringify(rows)).not.toMatch(/9655|Block|29\.37/);
+    expect(JSON.stringify(rows)).not.toMatch(/96279|Block|29\.37/);
   });
 
   it('decides each contact field by its own permission and the payment state', async () => {
@@ -670,7 +670,7 @@ describe('staff permission matrix and IDOR (db)', () => {
         only('customers:read_location_unpaid', 'customers:read_phone_paid'),
       ),
     ).toEqual({
-      phone: '+96551234567',
+      phone: '+962791234567',
     });
     expect(
       await ordersService.contact(

@@ -2,9 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { recordAudit } from '../audit/audit-trail.js';
 import { runAsActor } from '../database/actor-context.js';
 import { PrismaService } from '../database/prisma.service.js';
+import type { Currency } from '../money/currency.js';
 import { csvCell, type Period } from './reports.input.js';
 
-const ZONE = 'Asia/Kuwait';
+const ZONE = 'Asia/Amman';
 const CSV_LIMIT = 10_000;
 
 export type RevenueRow = {
@@ -20,6 +21,7 @@ export type RevenueReport = {
   from: string;
   to: string;
   unit: string;
+  currency: Currency;
   rows: RevenueRow[];
   totals: Omit<RevenueRow, 'period'>;
   notes: string[];
@@ -41,6 +43,7 @@ export type OpenRefund = {
   id: string;
   orderReference: string;
   amountFils: number;
+  currency: string;
   reason: string;
   status: string;
   ageHours: number;
@@ -50,7 +53,10 @@ export type OpenRefund = {
 export class ReportsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async revenue(actor: string, period: Period): Promise<RevenueReport> {
+  async revenue(
+    actor: string,
+    period: Period & { currency: Currency },
+  ): Promise<RevenueReport> {
     return runAsActor(this.prisma.client, actor, async (tx) => {
       const posted = await tx.$queryRaw<
         { bucket: string; kind: string; sum: bigint }[]
@@ -58,14 +64,16 @@ export class ReportsService {
         SELECT to_char(date_trunc(${period.unit}::text, created_at AT TIME ZONE ${ZONE}::text), 'YYYY-MM-DD') AS bucket,
                kind::text AS kind, sum(amount_fils) AS sum
           FROM app.financial_postings
-         WHERE created_at >= (${period.from}::date)::timestamp AT TIME ZONE ${ZONE}::text
+         WHERE currency = ${period.currency}
+           AND created_at >= (${period.from}::date)::timestamp AT TIME ZONE ${ZONE}::text
            AND created_at < ((${period.to}::date + 1)::timestamp AT TIME ZONE ${ZONE}::text)
          GROUP BY 1, 2`;
       const costs = await tx.$queryRaw<{ bucket: string; sum: bigint }[]>`
         SELECT to_char(date_trunc(${period.unit}::text, confirmed_at AT TIME ZONE ${ZONE}::text), 'YYYY-MM-DD') AS bucket,
                sum(accepted_quantity::bigint * confirmed_unit_cost_fils) AS sum
           FROM app.supplier_confirmations
-         WHERE confirmed_at >= (${period.from}::date)::timestamp AT TIME ZONE ${ZONE}::text
+         WHERE ${period.currency} = 'JOD'
+           AND confirmed_at >= (${period.from}::date)::timestamp AT TIME ZONE ${ZONE}::text
            AND confirmed_at < ((${period.to}::date + 1)::timestamp AT TIME ZONE ${ZONE}::text)
          GROUP BY 1`;
       const byBucket = new Map<string, RevenueRow>();
@@ -121,12 +129,14 @@ export class ReportsService {
         from: period.from,
         to: period.to,
         unit: period.unit,
+        currency: period.currency,
         rows,
         totals,
         notes: [
           'Refunds and expenses are negative amounts; profit is receipts plus refunds plus expenses minus confirmed supplier cost.',
           'Warehouse stock cost is not included: the cost recognition rule is pending owner.',
-          'Periods use the Asia/Kuwait calendar.',
+          'Each report covers one currency only; amounts are never converted. Supplier costs and store expenses are kept in JOD.',
+          'Periods use the Asia/Amman calendar.',
         ],
       };
     });
@@ -185,12 +195,15 @@ export class ReportsService {
           id: string;
           reference: string;
           amount: bigint;
+          currency: string;
           reason: string;
           status: string;
           hours: number;
         }[]
       >`
-        SELECT r.id, o.reference, r.amount_fils AS amount, r.reason::text AS reason, r.status::text AS status,
+        SELECT r.id, o.reference, r.amount_fils AS amount,
+               (SELECT currency FROM app.order_versions v WHERE v.order_id = o.id ORDER BY v.version_number DESC LIMIT 1) AS currency,
+               r.reason::text AS reason, r.status::text AS status,
                floor(extract(epoch FROM (clock_timestamp() - r.requested_at)) / 3600)::int AS hours
           FROM app.refund_requests r JOIN app.orders o ON o.id = r.order_id
          WHERE r.status NOT IN ('VERIFIED_COMPLETE', 'FAILED')
@@ -205,6 +218,7 @@ export class ReportsService {
           id: r.id,
           orderReference: r.reference,
           amountFils: Number(r.amount),
+          currency: r.currency,
           reason: r.reason,
           status: r.status,
           ageHours: r.hours,
@@ -222,12 +236,13 @@ export class ReportsService {
           at: Date;
           kind: string;
           amount: bigint;
+          currency: string;
           reference: string | null;
           refund: string | null;
           reversal: string | null;
         }[]
       >`
-        SELECT p.posting_key AS key, p.created_at AS at, p.kind::text AS kind, p.amount_fils AS amount,
+        SELECT p.posting_key AS key, p.created_at AS at, p.kind::text AS kind, p.amount_fils AS amount, p.currency,
                o.reference, p.refund_request_id AS refund, p.reversal_of AS reversal
           FROM app.financial_postings p LEFT JOIN app.orders o ON o.id = p.order_id
          WHERE p.created_at >= (${period.from}::date)::timestamp AT TIME ZONE ${ZONE}::text
@@ -242,7 +257,7 @@ export class ReportsService {
         details: { from: period.from, to: period.to, rows: rows.length },
       });
       const lines = [
-        'posting_key,created_at,kind,amount_fils,order_reference,refund_request,reversal_of',
+        'posting_key,created_at,kind,amount_minor,order_reference,refund_request,reversal_of,currency',
       ];
       for (const r of rows) {
         lines.push(
@@ -254,6 +269,7 @@ export class ReportsService {
             csvCell(r.reference ?? ''),
             r.refund ?? '',
             r.reversal ?? '',
+            r.currency,
           ].join(','),
         );
       }

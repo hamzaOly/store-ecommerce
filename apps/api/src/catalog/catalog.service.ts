@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { runAsActor } from '../database/actor-context.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { Prisma } from '../generated/prisma/client.js';
+import { DEFAULT_CURRENCY, type Currency } from '../money/currency.js';
 
 export const PAGE_SIZE = 24;
 export const SORTS = ['newest', 'price_asc', 'price_desc'] as const;
@@ -27,6 +28,7 @@ export type ProductCard = {
 };
 
 export type ProductPage = {
+  currency: Currency;
   items: ProductCard[];
   page: number;
   pageSize: number;
@@ -41,6 +43,7 @@ export type VariantView = {
 };
 
 export type ProductDetail = {
+  currency: Currency;
   slug: string;
   nameAr: string;
   nameEn: string;
@@ -56,6 +59,7 @@ export type ProductQuery = {
   category?: string;
   sort: Sort;
   page: number;
+  currency: Currency;
 };
 
 function fils(value: bigint): number {
@@ -80,7 +84,7 @@ export const LIVE_CATEGORIES = Prisma.sql`
      WHERE c.status = 'ACTIVE'
   )`;
 
-export const VARIANT_VIEW = Prisma.sql`
+export const variantView = (currency: Currency) => Prisma.sql`
   variant_view AS (
     SELECT v.id, v.product_id, v.attributes, v.created_at, price.amount_fils,
            CASE v.fulfillment_mode
@@ -91,7 +95,7 @@ export const VARIANT_VIEW = Prisma.sql`
       FROM app.product_variants v
       CROSS JOIN LATERAL (
         SELECT p.amount_fils FROM app.variant_prices p
-         WHERE p.variant_id = v.id AND p.currency = 'KWD' AND p.valid_from <= clock_timestamp()
+         WHERE p.variant_id = v.id AND p.currency = ${currency} AND p.valid_from <= clock_timestamp()
          ORDER BY p.valid_from DESC LIMIT 1
       ) price
       CROSS JOIN LATERAL (
@@ -135,7 +139,7 @@ export class CatalogService {
           UNION ALL
           SELECT s.root, l.id FROM live_categories l JOIN subtree s ON l.parent_id = s.id
         ),
-        ${VARIANT_VIEW}
+        ${variantView(DEFAULT_CURRENCY)}
         SELECT c.slug, parent.slug AS "parentSlug", c.name_ar AS "nameAr", c.name_en AS "nameEn",
                cover.slug AS "coverSlug", cover.image_id AS "coverImageId"
           FROM live_categories l
@@ -190,7 +194,7 @@ export class CatalogService {
             total: bigint;
           }[]
         >`
-        WITH RECURSIVE ${LIVE_CATEGORIES}, ${VARIANT_VIEW}
+        WITH RECURSIVE ${LIVE_CATEGORIES}, ${variantView(query.currency)}
         SELECT p.slug, p.name_ar, p.name_en, min(vv.amount_fils) AS price,
                bool_or(vv.available) AS available,
                (SELECT i.id FROM app.product_images i
@@ -215,13 +219,17 @@ export class CatalogService {
         imageId: r.image_id,
         singleVariantId: r.single_variant_id,
       })),
+      currency: query.currency,
       page: query.page,
       pageSize: PAGE_SIZE,
       total: rows.length === 0 ? 0 : Number(rows[0].total),
     };
   }
 
-  async product(slug: string): Promise<ProductDetail | null> {
+  async product(
+    slug: string,
+    currency: Currency,
+  ): Promise<ProductDetail | null> {
     return runAsActor(this.prisma.client, null, async (tx) => {
       const products = await tx.$queryRaw<
         {
@@ -255,7 +263,7 @@ export class CatalogService {
           available: boolean;
         }[]
       >`
-        WITH ${VARIANT_VIEW}
+        WITH ${variantView(currency)}
         SELECT vv.id, vv.attributes, vv.amount_fils, vv.available
           FROM variant_view vv
          WHERE vv.product_id = ${product.id}::uuid
@@ -270,6 +278,7 @@ export class CatalogService {
          WHERE product_id = ${product.id}::uuid AND scan_status = 'CLEAN'
          ORDER BY position, created_at, id`;
       return {
+        currency,
         slug: product.slug,
         nameAr: product.name_ar,
         nameEn: product.name_en,

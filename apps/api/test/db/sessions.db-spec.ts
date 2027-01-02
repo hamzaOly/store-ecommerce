@@ -73,7 +73,7 @@ describe('customer sessions over HTTP (db)', () => {
     return req;
   };
   const newPhone = (): string => {
-    const phone = `+9656${randomInt(0, 10_000_000).toString().padStart(7, '0')}`;
+    const phone = `+96278${randomInt(0, 10_000_000).toString().padStart(7, '0')}`;
     indexes.push(phones.index(phone).index);
     return phone;
   };

@@ -154,7 +154,7 @@ describe('refund routes (db)', () => {
     await ask(unpaid).expect(409);
     await w
       .post(
-        '/staff/orders/KW-AAAA-AAAA/refunds',
+        '/staff/orders/ST-AAAA-AAAA/refunds',
         { requestKey: 'x', amountFils: 1, reason: 'PAYMENT_ERROR' },
         w.staff.finance,
       )

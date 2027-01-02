@@ -140,7 +140,7 @@ describe('Sales fulfilment steps (db)', () => {
       const res = await step(unpaid, name).expect(409);
       expect((res.body as Json).reason).toBe('not_paid');
     }
-    await step({ ...unpaid, reference: 'KW-ZZZZ-ZZZZ' }, 'prepared').expect(
+    await step({ ...unpaid, reference: 'ST-ZZZZ-ZZZZ' }, 'prepared').expect(
       404,
     );
   });

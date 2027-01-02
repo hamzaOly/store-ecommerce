@@ -2,7 +2,7 @@ import { act, fireEvent, screen } from '@testing-library/react';
 import { mockApi, renderAt } from '../test/render';
 import { initialLocale } from './locale';
 import { interpolate, LOCALES, MESSAGES } from './messages';
-import { formatKwd, kwdParts } from './money';
+import { formatMoney, moneyParts } from './money';
 
 const ARABIC = /[؀-ۿ]/;
 const EMPTY_PAGE = { items: [], page: 1, pageSize: 24, total: 0 };
@@ -61,28 +61,35 @@ describe('messages', () => {
   });
 });
 
-describe('formatKwd', () => {
+describe('formatMoney', () => {
   it('shows three decimals from integer fils with Latin digits', () => {
-    expect(formatKwd(1250, 'en')).toMatch(/KWD\s?1\.250/);
-    expect(formatKwd(1, 'en')).toMatch(/0\.001/);
-    expect(formatKwd(1250, 'ar')).toMatch(/1[.,٫]250/);
-    expect(formatKwd(1250, 'ar')).not.toMatch(/[٠-٩]/);
+    expect(formatMoney(1250, 'JOD', 'en')).toMatch(/JOD\s?1\.250/);
+    expect(formatMoney(1, 'JOD', 'en')).toMatch(/0\.001/);
+    expect(formatMoney(1250, 'JOD', 'ar')).toMatch(/1[.,٫]250/);
+    expect(formatMoney(1250, 'JOD', 'ar')).not.toMatch(/[٠-٩]/);
+  });
+
+  it('shows dollars with two decimals from integer cents', () => {
+    expect(formatMoney(1450, 'USD', 'en')).toMatch(/\$\s?14\.50$/);
+    expect(formatMoney(5, 'USD', 'ar')).toMatch(/0[.,٫]05/);
   });
 
   it('refuses non-integer fils', () => {
-    expect(() => formatKwd(1.5, 'en')).toThrow(RangeError);
-    expect(() => formatKwd(Number.NaN, 'ar')).toThrow(RangeError);
-    expect(() => kwdParts(1.5, 'ar')).toThrow(RangeError);
+    expect(() => formatMoney(1.5, 'JOD', 'en')).toThrow(RangeError);
+    expect(() => formatMoney(Number.NaN, 'USD', 'ar')).toThrow(RangeError);
+    expect(() => moneyParts(1.5, 'JOD', 'ar')).toThrow(RangeError);
   });
 
   it('splits the same text into parts with the currency marked', () => {
     for (const locale of LOCALES) {
       for (const fils of [1, 1250, 1234567]) {
-        const parts = kwdParts(fils, locale);
-        expect(parts.map((p) => p.text).join('')).toBe(formatKwd(fils, locale));
+        const parts = moneyParts(fils, 'JOD', locale);
+        expect(parts.map((p) => p.text).join('')).toBe(
+          formatMoney(fils, 'JOD', locale),
+        );
         const currency = parts.filter((p) => p.currency).map((p) => p.text);
         expect(currency).toHaveLength(1);
-        expect(currency[0]).toMatch(locale === 'ar' ? /د\.ك/ : /KWD/);
+        expect(currency[0]).toMatch(locale === 'ar' ? /د\.أ/ : /JOD/);
       }
     }
   });

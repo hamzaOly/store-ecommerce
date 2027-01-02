@@ -40,6 +40,8 @@ describe('finance WhatsApp message', () => {
         }),
       ],
       totalFils: 28000,
+      currency: 'JOD',
+      country: null,
       method: 'PICKUP',
     });
     expect(text.split('\n')).toEqual([
@@ -52,7 +54,7 @@ describe('finance WhatsApp message', () => {
       '- Item 4 (s4) × 4',
       '- Item 5 (s5) × 5',
       '- and 2 more',
-      expect.stringMatching(/^Products total: KWD\s?28\.000$/),
+      expect.stringMatching(/^Products total: JOD\s?28\.000$/),
       FINANCE_TEXT.en.pickup,
       FINANCE_TEXT.en.closing,
     ]);
@@ -66,9 +68,11 @@ describe('finance WhatsApp message', () => {
       reference: 'R',
       lines: [line(1)],
       totalFils: 1000,
+      currency: 'JOD',
+      country: 'JO',
       method: 'DELIVERY',
     });
-    expect(ar).toContain(FINANCE_TEXT.ar.delivery);
+    expect(ar).toContain('طريقة الاستلام: توصيل إلى الأردن');
     expect(ar).toContain(FINANCE_TEXT.ar.fee);
     expect(ar).toContain('منتج 1 (s1) × 1');
     expect(ar).not.toMatch(/[٠-٩]/);
@@ -77,19 +81,37 @@ describe('finance WhatsApp message', () => {
       reference: 'R',
       lines: [line(1)],
       totalFils: 1000,
+      currency: 'JOD',
+      country: null,
       method: 'PICKUP',
     });
     expect(pickup).not.toContain(FINANCE_TEXT.ar.fee);
   });
 
+  it('states dollars, the country and the shipping notice for an order abroad', () => {
+    const text = financeMessage({
+      locale: 'en',
+      reference: 'R',
+      lines: [line(1)],
+      totalFils: 1450,
+      currency: 'USD',
+      country: 'BR',
+      method: 'DELIVERY',
+    });
+    expect(text).toMatch(/Products total: \D*14\.50/);
+    expect(text).toContain('Fulfilment: delivery to Brazil');
+    expect(text).toContain(FINANCE_TEXT.en.shipping);
+    expect(text).not.toContain(FINANCE_TEXT.en.fee);
+  });
+
   it('builds a wa.me link only for a valid number', () => {
-    expect(whatsappHref('+96550000000', 'a b&c\nد')).toBe(
-      `https://wa.me/96550000000?text=${encodeURIComponent('a b&c\nد')}`,
+    expect(whatsappHref('+962790000000', 'a b&c\nد')).toBe(
+      `https://wa.me/962790000000?text=${encodeURIComponent('a b&c\nد')}`,
     );
     for (const bad of [
-      '96550000000',
+      '962790000000',
       '+0123',
-      '+965 5000 0000',
+      '+9627',
       '',
       'javascript:alert(1)',
     ]) {
@@ -100,7 +122,7 @@ describe('finance WhatsApp message', () => {
 
 describe('approved wording', () => {
   it('uses the owner-approved fee notice and closing line', () => {
-    expect(FEE_NOTICE_VERSION).toBe('owner-2026-12-01');
+    expect(FEE_NOTICE_VERSION).toBe('world-2026-12-29');
     expect(FINANCE_TEXT.ar.fee).toBe(
       'يُضاف رسم توصيل رمزي تحدده شركة التوصيل وتحصّله منك عند الاستلام، وهو غير مشمول في مبلغ التحويل.',
     );
@@ -120,6 +142,8 @@ describe('approved wording', () => {
       reference: 'R',
       lines: [long],
       totalFils: 1000,
+      currency: 'JOD',
+      country: null,
       method: 'PICKUP',
     });
     expect(text).toContain(`- ${'X'.repeat(59)}… × 1`);
@@ -127,30 +151,25 @@ describe('approved wording', () => {
 });
 
 describe('address checks', () => {
-  it('requires area, block, street and building and limits lengths', () => {
+  it('requires the country, city and street and limits lengths', () => {
     const empty = {
-      area: '',
-      block: '',
+      country: 'JO',
+      city: '',
+      region: '',
       street: '',
-      avenue: '',
       building: '',
-      floor: '',
-      apartment: '',
+      postalCode: '',
       notes: '',
     };
     expect(addressProblems(empty)).toEqual({
-      area: 'checkout.required',
-      block: 'checkout.required',
+      city: 'checkout.required',
       street: 'checkout.required',
-      building: 'checkout.required',
     });
     expect(
       addressProblems({
         ...empty,
-        area: 'Salmiya',
-        block: '4',
+        city: 'Irbid',
         street: '  ',
-        building: '12',
         notes: 'x'.repeat(201),
       }),
     ).toEqual({ street: 'checkout.required', notes: 'checkout.tooLong' });
@@ -164,6 +183,7 @@ function setup(
   const cart: Cart = {
     lines,
     subtotalFils: lines.reduce((s, l) => s + (l.lineTotalFils ?? 0), 0),
+    currency: 'JOD' as const,
     itemCount: lines.reduce((s, l) => s + (l.purchasable ? l.quantity : 0), 0),
   };
   return mockApi((url) => {
@@ -219,7 +239,7 @@ describe('checkout page', () => {
       await screen.findByRole('radio', { name: 'Office pickup' }),
     ).toBeChecked();
     expect(screen.getByText(/sales team will contact you/)).toBeInTheDocument();
-    expect(screen.queryByRole('textbox', { name: 'Area' })).toBeNull();
+    expect(screen.queryByRole('textbox', { name: 'City' })).toBeNull();
     expect(screen.queryByText(FINANCE_TEXT.en.fee)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Review order' }));
     const preview = await screen.findByTestId('message-preview');
@@ -238,35 +258,33 @@ describe('checkout page', () => {
     const fee = screen.getByRole('region', { name: 'Delivery fee' });
     expect(within(fee).getByText(FINANCE_TEXT.en.fee)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Review order' }));
-    const area = screen.getByRole('textbox', { name: 'Area' });
-    expect(area).toHaveAttribute('aria-invalid', 'true');
-    expect(area).toHaveAccessibleDescription('This field is required.');
+    const city = screen.getByRole('textbox', { name: 'City' });
+    expect(city).toHaveAttribute('aria-invalid', 'true');
+    expect(city).toHaveAccessibleDescription('This field is required.');
     const errors = screen.getAllByTestId('field-error');
-    expect(errors).toHaveLength(4);
+    expect(errors).toHaveLength(2);
     for (const error of errors) {
       expect(error).toHaveClass('text-coral');
       expect(error).toHaveTextContent('⚠');
     }
     expect(
-      screen.getByRole('textbox', { name: 'Avenue (optional)' }),
+      screen.getByRole('textbox', { name: 'Postal code (optional)' }),
     ).toHaveAttribute('aria-invalid', 'false');
     expect(screen.queryByTestId('message-preview')).toBeNull();
     const fill = (name: string, value: string) =>
       fireEvent.change(screen.getByRole('textbox', { name }), {
         target: { value },
       });
-    fill('Area', 'Salmiya');
-    fill('Block', '4');
-    fill('Street', 'Secret Street 77');
-    fill('House or building', '12');
+    fill('City', 'Irbid');
+    fill('Street and house number', 'Secret Street 77');
     fireEvent.click(screen.getByRole('button', { name: 'Review order' }));
     const preview = await screen.findByTestId('message-preview');
-    expect(area).toHaveAttribute('aria-invalid', 'false');
+    expect(city).toHaveAttribute('aria-invalid', 'false');
     expect(screen.queryByTestId('field-error')).toBeNull();
-    expect(preview.textContent).toContain(FINANCE_TEXT.en.delivery);
+    expect(preview.textContent).toContain('Fulfilment: delivery to Jordan');
     expect(preview.textContent).toContain(FINANCE_TEXT.en.fee);
     expect(preview.textContent).not.toContain('Secret Street');
-    expect(preview.textContent).not.toContain('Salmiya');
+    expect(preview.textContent).not.toContain('Irbid');
     const stored: string[] = [];
     for (const store of [window.localStorage, window.sessionStorage]) {
       for (let k = 0; k < store.length; k += 1) {

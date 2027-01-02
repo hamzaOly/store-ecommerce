@@ -92,6 +92,10 @@ export class HoldReleaseService
              (o.payment_status IN ('AWAITING_WALLET_INSTRUCTIONS', 'AWAITING_TRANSFER')
               AND r.expires_at <= ${now}::timestamptz
               AND NOT EXISTS (
+                SELECT 1 FROM app.online_payments op
+                 WHERE op.order_id = o.id AND op.status IN ('CAPTURING', 'PENDING')
+                   AND op.created_at > ${now}::timestamptz - interval '1 day')
+              AND NOT EXISTS (
                 SELECT 1 FROM app.message_receipt_confirmations c
                  WHERE c.order_id = o.id AND c.sender_phone_matched AND c.confirmed_at <= r.expires_at))
            )

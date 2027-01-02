@@ -16,8 +16,8 @@ describe('local Finance number', () => {
   });
 
   it('uses a valid number from any country and tidies the separators', () => {
-    expect(devNumbers('+96550000099')).toEqual({
-      finance: '+96550000099',
+    expect(devNumbers('+962790000099')).toEqual({
+      finance: '+962790000099',
       sales: SYNTHETIC_SALES,
       custom: true,
     });
@@ -33,12 +33,12 @@ describe('local Finance number', () => {
 
   it('refuses a bad value without printing it', () => {
     for (const raw of [
-      '0096550000099',
-      '96550000099',
+      '00962790000099',
+      '962790000099',
       '+0123456789',
-      '+9655',
-      '+96550000099x',
-      '+9655000009912345678',
+      '+96279',
+      '+962790000099x',
+      '+9627900009912345678',
       'abc',
     ]) {
       let message = '';

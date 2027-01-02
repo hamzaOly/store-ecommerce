@@ -3,7 +3,6 @@ import { Logger } from '@nestjs/common';
 import {
   FinanceAlertService,
   SEND_WAIT_MS,
-  kwd,
   minutesLeft,
 } from './finance-alert.service.js';
 import {
@@ -19,14 +18,15 @@ const NOW = new Date('2026-12-03T10:00:00.000Z');
 
 function order(overrides: Partial<OrderView> = {}): OrderView {
   return {
-    reference: 'KW-7F3K-9Q2M',
+    reference: 'ST-7F3K-9Q2M',
     status: 'OPEN',
     communicationStatus: 'ORDER_CREATED',
     paymentStatus: 'AWAITING_WALLET_INSTRUCTIONS',
     fulfillmentStatus: 'WAITING_FINANCE',
     deliveryMethod: 'PICKUP',
     productsTotalFils: 4750,
-    currency: 'KWD',
+    currency: 'JOD',
+    destinationCountry: null,
     items: [],
     holds: 'ACTIVE',
     holdsUntil: '2026-12-03T10:15:00.000Z',
@@ -46,15 +46,7 @@ function recorder() {
   return { sent, mailer };
 }
 
-describe('KWD amounts and time left', () => {
-  it('writes whole fils as three decimals', () => {
-    expect(kwd(0)).toBe('0.000');
-    expect(kwd(5)).toBe('0.005');
-    expect(kwd(1250)).toBe('1.250');
-    expect(kwd(4750)).toBe('4.750');
-    expect(kwd(1_000_000)).toBe('1000.000');
-  });
-
+describe('time left', () => {
   it('counts whole minutes left and never goes below zero', () => {
     expect(minutesLeft(null, NOW)).toBeNull();
     expect(minutesLeft('2026-12-03T10:15:00.000Z', NOW)).toBe(15);
@@ -73,10 +65,10 @@ describe('Finance alert', () => {
     expect(sent[0]).toMatchObject({
       from: CONFIG.from,
       to: CONFIG.to,
-      subject: 'New order KW-7F3K-9Q2M - 4.750 KWD',
+      subject: 'New order ST-7F3K-9Q2M - 4.750 JOD',
     });
-    expect(sent[0].text).toContain('Order: KW-7F3K-9Q2M');
-    expect(sent[0].text).toContain('Total: 4.750 KWD');
+    expect(sent[0].text).toContain('Order: ST-7F3K-9Q2M');
+    expect(sent[0].text).toContain('Total: 4.750 JOD');
     expect(sent[0].text).toContain('Placed: 2026-12-03T10:00:00.000Z');
     expect(sent[0].text).toContain(
       'Time left before the hold is released: 15 min (until 2026-12-03T10:15:00.000Z).',

@@ -17,6 +17,7 @@ export type OrderLock = {
   payment: string;
   communication: string;
   total: number;
+  currency: string;
 };
 
 export type WalletRow = {
@@ -36,13 +37,18 @@ export async function lockOrder(tx: Tx, reference: string): Promise<OrderLock> {
       payment: string;
       communication: string;
       total: bigint;
+      currency: string;
     }[]
   >`
     SELECT o.id, o.status::text AS status, o.payment_status::text AS payment,
            o.communication_status::text AS communication,
-           (SELECT products_total_fils FROM app.order_versions v
-             WHERE v.order_id = o.id ORDER BY version_number DESC LIMIT 1) AS total
-      FROM app.orders o WHERE o.reference = ${reference} FOR UPDATE`;
+           v.products_total_fils AS total, v.currency
+      FROM app.orders o
+      JOIN LATERAL (
+        SELECT products_total_fils, currency FROM app.order_versions
+         WHERE order_id = o.id ORDER BY version_number DESC LIMIT 1
+      ) v ON true
+     WHERE o.reference = ${reference} FOR UPDATE OF o`;
   if (rows.length === 0) {
     throw notFound();
   }
@@ -52,6 +58,7 @@ export async function lockOrder(tx: Tx, reference: string): Promise<OrderLock> {
     payment: rows[0].payment,
     communication: rows[0].communication,
     total: Number(rows[0].total),
+    currency: rows[0].currency,
   };
 }
 
@@ -69,6 +76,15 @@ export async function activeWallet(tx: Tx, code: string): Promise<WalletRow> {
   return rows[0];
 }
 
+export const ONLINE_WALLET = 'paypal';
+
+export async function manualWallet(tx: Tx, code: string): Promise<WalletRow> {
+  if (code === ONLINE_WALLET) {
+    throw conflict('wallet_online_only');
+  }
+  return activeWallet(tx, code);
+}
+
 export type ClaimView = {
   id: string;
   walletCode: string;
@@ -81,7 +97,7 @@ export type ClaimView = {
 export type Instructions = {
   reference: string;
   amountFils: number;
-  currency: 'KWD';
+  currency: string;
   paymentStatus: string;
   holds: 'ACTIVE' | 'RELEASED' | 'NONE';
   wallet: { code: string; nameAr: string; nameEn: string; payee: string };
@@ -115,7 +131,7 @@ export class ClaimsService {
         ) {
           throw conflict('payment_state');
         }
-        const wallet = await activeWallet(tx, walletCodeValue);
+        const wallet = await manualWallet(tx, walletCodeValue);
         let payment = order.payment;
         if (payment === 'AWAITING_WALLET_INSTRUCTIONS') {
           await tx.$executeRaw`
@@ -139,7 +155,7 @@ export class ClaimsService {
         return {
           reference,
           amountFils: order.total,
-          currency: 'KWD',
+          currency: order.currency,
           paymentStatus: payment,
           holds: (await holdState(tx, order.id)).holds,
           wallet: {
@@ -169,7 +185,7 @@ export class ClaimsService {
         if (order.status === 'CLOSED') {
           throw conflict('order_closed');
         }
-        const wallet = await activeWallet(tx, input.walletCode);
+        const wallet = await manualWallet(tx, input.walletCode);
         const saved =
           input.receipt === null
             ? null

@@ -1,3 +1,5 @@
+import type { Currency } from '../i18n/money';
+
 export type Status = 'ACTIVE' | 'ARCHIVED';
 export type ProductStatus = Status | 'DRAFT';
 export type Mode = 'WAREHOUSE' | 'DROPSHIPPING' | 'HYBRID';
@@ -60,6 +62,7 @@ export type Movement = {
 export type PriceVersion = {
   id: string;
   amountFils: number;
+  currency: Currency;
   validFrom: string;
   current: boolean;
 };
@@ -88,6 +91,7 @@ export type QuickInput = {
   descriptionAr: string;
   descriptionEn: string;
   amountFils: number;
+  amountUsdCents?: number;
   quantity: number;
 };
 
@@ -116,7 +120,7 @@ export type OrderRow = {
   status: string;
   paymentStatus: string;
   productsTotalFils: number;
-  currency: string;
+  currency: Currency;
   deliveryMethod: string;
   createdAt: string;
 };
@@ -136,7 +140,9 @@ export type OrderDetail = {
   paymentStatus: string;
   fulfillmentStatus: string;
   deliveryMethod: string;
+  destinationCountry: string | null;
   productsTotalFils: number;
+  currency: Currency;
   holds: string;
   holdsUntil: string | null;
   createdAt: string;
@@ -219,6 +225,7 @@ export type LateReturn = {
   verificationId: string;
   orderReference: string;
   amountFils: number;
+  currency: Currency;
   walletCode: string;
   transactionReference: string;
   creditedAt: string;
@@ -231,6 +238,7 @@ export type Refund = {
   orderReference: string;
   requestKey: string;
   amountFils: number;
+  currency: Currency;
   reason: RefundReason;
   status: RefundStatus;
   ownerApprovalRequired: boolean;
@@ -254,6 +262,19 @@ export type ExecutionBody = {
   walletCode?: string;
   outboundReference?: string;
   proof?: { data: string };
+};
+
+export type ReportRange = {
+  from: string;
+  to: string;
+  unit: 'day' | 'month';
+  currency: Currency;
+};
+
+export type Contact = {
+  phone?: string;
+  address?: string;
+  location?: string;
 };
 
 export type RevenueRow = {
@@ -287,6 +308,7 @@ export type OpenRefund = {
   id: string;
   orderReference: string;
   amountFils: number;
+  currency: Currency;
   reason: string;
   status: string;
   ageHours: number;
@@ -468,6 +490,8 @@ export const staffApi = {
       ...detail.order,
       deadline: detail.deadline ?? null,
     })),
+  contact: (reference: string) =>
+    call<Contact>('GET', `/orders/${encodeURIComponent(reference)}/contact`),
   financeWallets: (signal?: AbortSignal) =>
     call<{ items: (FinanceWallet & { active: boolean })[] }>(
       'GET',
@@ -548,9 +572,10 @@ export const staffApi = {
       undefined,
       signal,
     ),
-  setPrice: (variantId: string, amountFils: number) =>
+  setPrice: (variantId: string, amountFils: number, currency: Currency) =>
     call<unknown>('POST', `/variants/${encodeURIComponent(variantId)}/prices`, {
       amountFils,
+      currency,
     }),
   refunds: (status: string, offset: number, signal?: AbortSignal) => {
     const params = new URLSearchParams({ limit: '20' });
@@ -569,7 +594,12 @@ export const staffApi = {
     call<{ items: LateReturn[] }>('GET', '/late-payments', undefined, signal),
   requestRefund: (
     reference: string,
-    body: { requestKey: string; reason: RefundReason; amountFils?: number },
+    body: {
+      requestKey: string;
+      reason: RefundReason;
+      currency: Currency;
+      amountFils?: number;
+    },
   ) =>
     call<{ refund: { id: string; status: string }; replayed: boolean }>(
       'POST',
@@ -584,10 +614,7 @@ export const staffApi = {
     ),
   executeRefund: (id: string, body: ExecutionBody) =>
     call<Refund>('POST', `/refunds/${encodeURIComponent(id)}/executions`, body),
-  revenue: (
-    range: { from: string; to: string; unit: 'day' | 'month' },
-    signal?: AbortSignal,
-  ) =>
+  revenue: (range: ReportRange, signal?: AbortSignal) =>
     call<RevenueReport>(
       'GET',
       `/reports/revenue?${new URLSearchParams(range).toString()}`,

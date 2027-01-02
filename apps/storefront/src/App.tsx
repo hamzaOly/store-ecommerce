@@ -1,4 +1,5 @@
 import { useLocale } from './i18n/locale';
+import { CURRENCIES, isCurrency } from './i18n/money';
 import { CategoryBar } from './CategoryBar';
 import { CartPage } from './pages/CartPage';
 import { CatalogPage } from './pages/CatalogPage';
@@ -8,6 +9,7 @@ import { OrderPage } from './pages/OrderPage';
 import { ProductPage } from './pages/ProductPage';
 import { SearchBox } from './SearchBox';
 import { SignInPage } from './pages/SignInPage';
+import { VerifyPhonePage } from './pages/VerifyPhonePage';
 import { Link, useRouter } from './router';
 import { useStore } from './store';
 
@@ -34,7 +36,7 @@ function Wordmark({ name }: { name: string }) {
 export function App() {
   const { locale, setLocale, t } = useLocale();
   const { route } = useRouter();
-  const { cart, session, signOut } = useStore();
+  const { cart, session, signOut, currency, setCurrency } = useStore();
   const count = cart?.itemCount ?? 0;
   return (
     <div className="flex min-h-dvh flex-col bg-surface text-ink">
@@ -52,7 +54,25 @@ export function App() {
           >
             <Wordmark name={t('app.name')} />
           </Link>
-          <SearchBox className="order-last w-full lg:order-none lg:flex-1" />
+          <div className="order-last flex w-full items-center gap-2 lg:order-none lg:w-auto lg:flex-1">
+            <SearchBox className="min-w-0 flex-1" />
+            <select
+              aria-label={t('nav.currency')}
+              value={currency}
+              onChange={(e) => {
+                if (isCurrency(e.target.value)) {
+                  setCurrency(e.target.value);
+                }
+              }}
+              className={`${ghost} shrink-0 cursor-pointer bg-surface text-sm`}
+            >
+              {CURRENCIES.map((code) => (
+                <option key={code} value={code}>
+                  {t(`nav.currency.${code}`)}
+                </option>
+              ))}
+            </select>
+          </div>
           <nav
             aria-label={t('app.name')}
             className="ms-auto flex items-center gap-0.5 text-sm sm:gap-1"
@@ -126,9 +146,7 @@ export function App() {
         {route.name === 'signIn' && (
           <SignInPage key="signIn" mode="signIn" next={route.next} />
         )}
-        {route.name === 'verifyPhone' && (
-          <SignInPage key="verify" mode="verify" next={route.next} />
-        )}
+        {route.name === 'verifyPhone' && <VerifyPhonePage next={route.next} />}
         {route.name === 'checkout' && <CheckoutPage />}
         {route.name === 'order' && (
           <OrderPage key={route.reference} reference={route.reference} />

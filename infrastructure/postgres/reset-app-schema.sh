@@ -2,8 +2,8 @@
 set -eu
 
 project="${1:?usage: reset-app-schema.sh <compose-project>}"
-if [ "$project" = "store-local" ] && [ "${RESET_STORE_LOCAL:-}" != "yes" ]; then
-  echo "refused: store-local is the development project; set RESET_STORE_LOCAL=yes to reset it" >&2
+if { [ "$project" = "store-local" ] || [ "$project" = "store-world" ]; } && [ "${RESET_STORE_LOCAL:-}" != "yes" ]; then
+  echo "refused: $project is a development project; set RESET_STORE_LOCAL=yes to reset it" >&2
   exit 3
 fi
 

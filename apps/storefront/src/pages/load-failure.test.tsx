@@ -2,7 +2,12 @@ import { fireEvent, screen } from '@testing-library/react';
 import type { Cart, Session } from '../api';
 import { mockApi, renderAt } from '../test/render';
 
-const EMPTY: Cart = { lines: [], subtotalFils: 0, itemCount: 0 };
+const EMPTY: Cart = {
+  lines: [],
+  subtotalFils: 0,
+  currency: 'JOD' as const,
+  itemCount: 0,
+};
 const SIGNED: Session = {
   audience: 'CUSTOMER',
   authStrength: 'PHONE_OTP',

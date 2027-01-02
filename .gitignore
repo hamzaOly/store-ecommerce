@@ -12,3 +12,4 @@ coverage/
 apps/api/src/generated/
 
 .vscode/
+.store-world/

@@ -11,6 +11,7 @@ const PUBLIC_WRITES = new Set(['POST auth/otp/request']);
 const ACTOR_BUCKETS = new Set([
   'checkout',
   'order_link',
+  'online_payment',
   'finance_write',
   'sales_write',
   'supplier_write',

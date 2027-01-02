@@ -61,10 +61,10 @@ test('the refunds screen lists refunds and the request form works', async ({
     page.getByRole('form', { name: 'Request a refund' }),
   ).toBeVisible();
   await page.getByLabel('Reason').selectOption('SUPPLIER_SHORTAGE');
-  await expect(page.getByLabel('Amount (KWD)')).toHaveCount(0);
+  await expect(page.getByLabel('Amount')).toHaveCount(0);
   await page.getByLabel('Reason').selectOption('PAYMENT_ERROR');
-  await page.getByLabel('Order reference').fill('KW-ZZZZ-ZZZZ');
-  await page.getByLabel('Amount (KWD)').fill('0.100');
+  await page.getByLabel('Order reference').fill('ST-ZZZZ-ZZZZ');
+  await page.getByLabel('Amount').fill('0.100');
   await page.getByRole('button', { name: 'Request refund' }).click();
   await expect(page.getByRole('alert')).toBeVisible();
   const result = await new AxeBuilder({ page }).withTags(TAGS).analyze();

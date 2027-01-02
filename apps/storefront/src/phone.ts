@@ -6,13 +6,12 @@ export type Country = {
 };
 
 export const COUNTRIES: readonly Country[] = [
-  { dial: '+965', ar: 'الكويت', en: 'Kuwait', trunk: false },
+  { dial: '+962', ar: 'الأردن', en: 'Jordan', trunk: true },
   { dial: '+966', ar: 'السعودية', en: 'Saudi Arabia', trunk: true },
   { dial: '+971', ar: 'الإمارات', en: 'United Arab Emirates', trunk: true },
   { dial: '+973', ar: 'البحرين', en: 'Bahrain', trunk: false },
   { dial: '+974', ar: 'قطر', en: 'Qatar', trunk: false },
   { dial: '+968', ar: 'عُمان', en: 'Oman', trunk: false },
-  { dial: '+962', ar: 'الأردن', en: 'Jordan', trunk: true },
   { dial: '+20', ar: 'مصر', en: 'Egypt', trunk: true },
   { dial: '+963', ar: 'سوريا', en: 'Syria', trunk: true },
   { dial: '+961', ar: 'لبنان', en: 'Lebanon', trunk: true },
@@ -28,11 +27,11 @@ export const COUNTRIES: readonly Country[] = [
   },
 ];
 
-export const KUWAIT = '+965';
+export const JORDAN = '+962';
 
 const SEPARATORS = /[\s\-.()]/g;
 const E164 = /^\+[1-9][0-9]{7,14}$/;
-const KUWAIT_LOCAL = /^[4569][0-9]{7}$/;
+const JORDAN_LOCAL = /^7[789][0-9]{7}$/;
 
 export function latinDigits(text: string): string {
   return Array.from(text, (char) => {
@@ -71,8 +70,8 @@ export function toE164(dial: string, local: string): string | null {
     return null;
   }
   if (
-    full.startsWith(KUWAIT) &&
-    !KUWAIT_LOCAL.test(full.slice(KUWAIT.length))
+    full.startsWith(JORDAN) &&
+    !JORDAN_LOCAL.test(full.slice(JORDAN.length))
   ) {
     return null;
   }

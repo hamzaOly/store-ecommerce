@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { staffApi, type QueueKind } from './api';
+import { countryName } from '../checkout/countries';
 import { Back } from './Back';
+import { ContactCard } from './ContactCard';
 import { Countdown } from './Countdown';
 import { FinanceActions } from './FinanceActions';
 import { LateReturns } from './LateReturns';
@@ -22,7 +24,7 @@ function Detail({
   reference: string;
   onBack: () => void;
 }) {
-  const { t } = useStaffLocale();
+  const { t, locale } = useStaffLocale();
   const label = useLabel();
   const money = useMoney();
   const [notice, setNotice] = useState<string | null>(null);
@@ -77,11 +79,18 @@ function Detail({
               <span className="pill">{label(order.fulfillmentStatus)}</span>
             </dd>
             <dt>{t('orders.delivery')}</dt>
-            <dd>{label(order.deliveryMethod)}</dd>
+            <dd>
+              {label(order.deliveryMethod)}
+              {order.destinationCountry === null
+                ? null
+                : ` · ${countryName(order.destinationCountry, locale)}`}
+            </dd>
             <dt>{t('orders.holds')}</dt>
             <dd>{order.holds}</dd>
             <dt>{t('common.total')}</dt>
-            <dd className="num">{money(order.productsTotalFils)}</dd>
+            <dd className="num">
+              {money(order.productsTotalFils, order.currency)}
+            </dd>
             {kind === 'finance' ? (
               <>
                 <dt>{t('actions.timeLeft')}</dt>
@@ -107,7 +116,9 @@ function Detail({
                     <td dir="ltr">{line.sku}</td>
                     <td>{line.nameEn}</td>
                     <td className="num">{line.quantity}</td>
-                    <td className="num">{money(line.lineTotalFils)}</td>
+                    <td className="num">
+                      {money(line.lineTotalFils, order.currency)}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -115,6 +126,7 @@ function Detail({
           </TableScroll>
         </div>
         <div>
+          <ContactCard reference={order.reference} />
           {kind === 'finance' ? (
             <FinanceActions order={order} onDone={after} onFail={after} />
           ) : (
@@ -182,7 +194,9 @@ export function OrdersScreen({ kind }: { kind: QueueKind }) {
                 <td>
                   <span className="pill">{label(row.paymentStatus)}</span>
                 </td>
-                <td className="num">{money(row.productsTotalFils)}</td>
+                <td className="num">
+                  {money(row.productsTotalFils, row.currency)}
+                </td>
                 {kind === 'finance' ? (
                   <td>
                     <Countdown deadline={row.deadline} />

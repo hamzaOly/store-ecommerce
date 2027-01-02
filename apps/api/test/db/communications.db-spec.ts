@@ -29,7 +29,7 @@ function reference(): string {
     Array.from({ length: 4 }, () => ALPHABET[randomInt(ALPHABET.length)]).join(
       '',
     );
-  return `KW-${part()}-${part()}`;
+  return `ST-${part()}-${part()}`;
 }
 
 async function one(
@@ -243,29 +243,29 @@ describe('wallet and contact channel constraints (db)', () => {
       const version = randomInt(1, 2_000_000_000);
       await owner.query(CHANNELS, [
         version,
-        '+96550000001',
-        '+96550000002',
+        '+962790000001',
+        '+962790000002',
         admin,
       ]);
       await rejects(owner, UNIQUE, CHANNELS, [
         version,
-        '+96550000003',
-        '+96550000004',
+        '+962790000003',
+        '+962790000004',
         admin,
       ]);
       await rejects(owner, CHECK, CHANNELS, [
         version + 1,
-        '+96550000001',
-        '+96550000001',
+        '+962790000001',
+        '+962790000001',
         admin,
       ]);
     }));
 
   it.each([
-    ['96550000001', '+96550000002'],
-    ['+96550000001', '+0123456789'],
-    ['+965 5000 0001', '+96550000002'],
-    ['+9655', '+96550000002'],
+    ['962790000001', '+962790000002'],
+    ['+962790000001', '+0123456789'],
+    ['+962 79 000 0001', '+962790000002'],
+    ['+96279', '+962790000002'],
   ])('rejects malformed numbers %s and %s', (finance: string, sales: string) =>
     inRollback(owner, async () => {
       const admin = await staff(owner);
@@ -475,8 +475,8 @@ describe('store_app communication privileges (db)', () => {
       await expect(
         app.query(CHANNELS, [
           randomInt(1, 2_000_000_000),
-          '+96550000001',
-          '+96550000002',
+          '+962790000001',
+          '+962790000002',
           admin,
         ]),
       ).rejects.toMatchObject({ code: INSUFFICIENT_PRIVILEGE });
@@ -486,7 +486,7 @@ describe('store_app communication privileges (db)', () => {
     ['UPDATE app.wallet_methods SET active = false'],
     ['DELETE FROM app.wallet_methods'],
     [
-      `UPDATE app.contact_channel_policies SET sales_whatsapp_e164 = '+96550000009'`,
+      `UPDATE app.contact_channel_policies SET sales_whatsapp_e164 = '+962790000009'`,
     ],
     ['DELETE FROM app.contact_channel_policies'],
     ['UPDATE app.chat_link_events SET opened_at = now()'],

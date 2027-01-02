@@ -36,7 +36,7 @@ function reference(): string {
     Array.from({ length: 4 }, () => ALPHABET[randomInt(ALPHABET.length)]).join(
       '',
     );
-  return `KW-${part()}-${part()}`;
+  return `ST-${part()}-${part()}`;
 }
 
 async function one(

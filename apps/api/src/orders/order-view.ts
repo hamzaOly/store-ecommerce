@@ -11,6 +11,7 @@ export type OrderView = {
   deliveryMethod: string;
   productsTotalFils: number;
   currency: string;
+  destinationCountry: string | null;
   items: {
     variantId: string;
     sku: string;
@@ -48,6 +49,7 @@ export async function loadOrderView(
       method: string;
       total: bigint;
       currency: string;
+      country: string | null;
       versionId: string;
       createdAt: Date;
     }[]
@@ -55,6 +57,7 @@ export async function loadOrderView(
     SELECT o.reference, o.status::text AS status, o.communication_status::text AS communication,
            o.payment_status::text AS payment, o.fulfillment_status::text AS fulfillment,
            v.delivery_method::text AS method, v.products_total_fils AS total, v.currency,
+           v.destination_country AS country,
            v.id AS "versionId", o.created_at AS "createdAt"
       FROM app.orders o
       JOIN app.order_versions v ON v.order_id = o.id
@@ -87,6 +90,7 @@ export async function loadOrderView(
     deliveryMethod: h.method,
     productsTotalFils: safe(h.total),
     currency: h.currency,
+    destinationCountry: h.country,
     items: items.map((i) => ({
       variantId: i.variantId,
       sku: i.sku,

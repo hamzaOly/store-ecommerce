@@ -107,8 +107,8 @@ describe('OriginGuard', () => {
 describe('body checks', () => {
   it('accepts only expected keys and bounded strings', () => {
     expect(
-      text(fields({ phone: '+96550000001' }, ['phone']), 'phone', 32),
-    ).toBe('+96550000001');
+      text(fields({ phone: '+962790000001' }, ['phone']), 'phone', 32),
+    ).toBe('+962790000001');
     expect(() => fields({ phone: 'x', admin: true }, ['phone'])).toThrow(
       'Bad Request',
     );

@@ -1,4 +1,5 @@
 import { fields, invalid, text } from '../auth/body.js';
+import { parseCurrency, type Currency } from '../money/currency.js';
 import {
   filsAmount,
   printable,
@@ -50,10 +51,20 @@ export type RefundRequestInput = {
   requestKey: string;
   amountFils: number | null;
   reason: (typeof REFUND_REASONS)[number];
+  currency?: Currency;
 };
 
 export function parseRefundRequest(body: unknown): RefundRequestInput {
-  const input = fields(body, ['requestKey', 'amountFils', 'reason']);
+  const input = fields(body, [
+    'requestKey',
+    'amountFils',
+    'reason',
+    'currency',
+  ]);
+  const currency =
+    input.currency === undefined
+      ? {}
+      : { currency: parseCurrency(input.currency) };
   const key = text(input, 'requestKey', 100);
   if (!KEY.test(key)) {
     throw invalid();
@@ -63,9 +74,14 @@ export function parseRefundRequest(body: unknown): RefundRequestInput {
     if (input.amountFils !== undefined) {
       throw invalid();
     }
-    return { requestKey: key, amountFils: null, reason };
+    return { requestKey: key, amountFils: null, reason, ...currency };
   }
-  return { requestKey: key, amountFils: filsAmount(input.amountFils), reason };
+  return {
+    requestKey: key,
+    amountFils: filsAmount(input.amountFils),
+    reason,
+    ...currency,
+  };
 }
 
 export function parseNoBody(body: unknown): void {

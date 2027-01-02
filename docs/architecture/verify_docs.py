@@ -956,6 +956,7 @@ def self_test():
         for filename in REQUIRED:
             (base / filename).write_text((BASE / filename).read_text(), encoding="utf-8")
         (base / "verify_docs.py").write_text("# Link target fixture only\n")
+        (base / "release-global.md").write_text("# Link target fixture only\n")
         assert not (check_documents(base) + check_traceability(base) + check_consistency(base) + check_hybrid(base) + check_v13(base) + check_v14(base) + check_v15(base)), "valid fixture rejected"
         checks += 1
         path = base / "README.md"

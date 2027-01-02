@@ -23,7 +23,7 @@ function Row({
   return (
     <tr>
       <td dir="ltr">{item.orderReference}</td>
-      <td className="num">{money(item.amountFils)}</td>
+      <td className="num">{money(item.amountFils, item.currency)}</td>
       <td dir="ltr">{item.walletCode}</td>
       <td dir="ltr">{item.transactionReference}</td>
       <td>
@@ -45,6 +45,7 @@ function Row({
                 await staffApi.requestRefund(item.orderReference, {
                   requestKey: `late-${item.verificationId}`,
                   reason: 'LATE_PAYMENT',
+                  currency: item.currency,
                   amountFils: item.amountFils,
                 });
                 onDone(t('late.done'));
@@ -94,7 +95,7 @@ export function LateReturns() {
               <thead>
                 <tr>
                   <th>{t('late.order')}</th>
-                  <th>{t('actions.amount')}</th>
+                  <th>{t('reports.amount')}</th>
                   <th>{t('actions.wallet')}</th>
                   <th>{t('actions.transfer')}</th>
                   <th>

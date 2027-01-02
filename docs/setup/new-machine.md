@@ -45,7 +45,7 @@ docker context use rootless
 ```bash
 git clone https://github.com/hamzaOly/store-ecommerce.git ~/ecommerce
 cd ~/ecommerce
-git switch stage-2/data-model
+git switch global
 ```
 
 - [ ] `git log --oneline -1` matches the latest pushed commit.
@@ -162,7 +162,7 @@ npm run test:db'
 
 - [ ] Both services healthy; the roles script ran once.
 - [ ] One migration applied, `Database schema is up to date!`, `No difference detected.`, 4 database tests passed.
-- [ ] Never run `prisma migrate reset` or `prisma migrate dev`. Use `infrastructure/postgres/reset-app-schema.sh <compose-project>`. The script refuses the `store-local` project unless `RESET_STORE_LOCAL=yes` is set; use a disposable project name for tests.
+- [ ] Never run `prisma migrate reset` or `prisma migrate dev`. Use `infrastructure/postgres/reset-app-schema.sh <compose-project>`. The script refuses the `store-world` project unless `RESET_STORE_LOCAL=yes` is set; use a disposable project name for tests.
 
 ## 10. Documentation verifier
 

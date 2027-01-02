@@ -67,6 +67,7 @@ networks:
     internal: true
 EOF
 cat > "$T/client.mjs" <<'EOF'
+const STORE_CSP = "default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' https://accounts.google.com/gsi/style; img-src 'self' data:; font-src 'self'; connect-src 'self' https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'";
 const CSP = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'";
 import https from 'node:https';
 let bad = 0;
@@ -89,12 +90,12 @@ async function get(url, init) {
 }
 const page = await get('https://shop.test/');
 eq('store page answers 200', 200, page.status);
-eq('page CSP', CSP, page.headers.get('content-security-policy'));
-eq('page referrer policy', 'no-referrer', page.headers.get('referrer-policy'));
+eq('page CSP', STORE_CSP, page.headers.get('content-security-policy'));
+eq('page referrer policy', 'strict-origin-when-cross-origin', page.headers.get('referrer-policy'));
 eq('page nosniff', 'nosniff', page.headers.get('x-content-type-options'));
 eq('page frame option', 'DENY', page.headers.get('x-frame-options'));
 has('page permissions policy denies camera', (page.headers.get('permissions-policy') ?? '').includes('camera=()'));
-eq('page opener policy', 'same-origin', page.headers.get('cross-origin-opener-policy'));
+eq('page opener policy', 'same-origin-allow-popups', page.headers.get('cross-origin-opener-policy'));
 eq('page resource policy', 'same-origin', page.headers.get('cross-origin-resource-policy'));
 eq('HSTS has a short max-age only', 'max-age=86400', page.headers.get('strict-transport-security'));
 eq('the page is not cached', 'no-cache', page.headers.get('cache-control'));
@@ -112,7 +113,7 @@ for (const path of ['/api/staff/me', '/api/STAFF/me', '/api/Staff/me', '/api//st
   const r = await raw('shop.test', path);
   eq(`store host blocks ${path}`, '404:', `${r.status}:${r.body}`);
 }
-for (const prefix of ['auth/session', 'catalog/products', 'cart', 'checkout', 'orders/KW-1', 'payment-methods']) {
+for (const prefix of ['auth/session', 'catalog/products', 'cart', 'checkout', 'orders/ST-1', 'payment-methods', 'store-options']) {
   const r = await raw('shop.test', `/api/${prefix}?a=1`);
   eq(`store host passes /api/${prefix}`, `200:/${prefix}?a=1`, `${r.status}:${r.status === 200 ? JSON.parse(r.body).url : r.body}`);
 }

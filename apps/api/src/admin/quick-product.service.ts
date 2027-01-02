@@ -3,6 +3,7 @@ import { recordAudit } from '../audit/audit-trail.js';
 import { runAsActor } from '../database/actor-context.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { Prisma } from '../generated/prisma/client.js';
+import type { Currency } from '../money/currency.js';
 import { conflict, mapError, type Rule } from './errors.js';
 import {
   nextFree,
@@ -126,16 +127,25 @@ export class QuickProductService {
       details: { sku, fulfillmentMode: 'WAREHOUSE' },
     });
 
-    await tx.$executeRaw`
-      INSERT INTO app.variant_prices (variant_id, amount_fils, currency, valid_from, created_by)
-      VALUES (${variantId}::uuid, ${input.amountFils}, 'KWD', clock_timestamp(), ${actor}::uuid)`;
-    await recordAudit(tx, {
-      actorId: actor,
-      entityType: 'variant',
-      entityId: variantId,
-      action: 'price.set',
-      details: { amountFils: input.amountFils, previousFils: null },
-    });
+    const prices: [Currency, number | null][] = [
+      ['JOD', input.amountFils],
+      ['USD', input.amountUsdCents],
+    ];
+    for (const [currency, amount] of prices) {
+      if (amount === null) {
+        continue;
+      }
+      await tx.$executeRaw`
+        INSERT INTO app.variant_prices (variant_id, amount_fils, currency, valid_from, created_by)
+        VALUES (${variantId}::uuid, ${amount}, ${currency}, clock_timestamp(), ${actor}::uuid)`;
+      await recordAudit(tx, {
+        actorId: actor,
+        entityType: 'variant',
+        entityId: variantId,
+        action: 'price.set',
+        details: { amountFils: amount, previousFils: null, currency },
+      });
+    }
 
     if (input.quantity > 0) {
       await this.stock(tx, actor, variantId, input.quantity);

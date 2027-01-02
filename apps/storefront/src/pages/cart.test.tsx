@@ -12,11 +12,12 @@ import {
   type ProductDetail,
   type Session,
 } from '../api';
-import { formatKwd } from '../i18n/money';
+import { formatMoney } from '../i18n/money';
 import { parseRoute, safeNext } from '../router';
 import { mockApi, renderAt } from '../test/render';
 
 const DETAIL: ProductDetail = {
+  currency: 'JOD',
   slug: 'arabic-coffee',
   nameAr: 'قهوة عربية',
   nameEn: 'Arabic coffee',
@@ -70,6 +71,7 @@ function cartOf(world: World): Cart {
   return {
     lines,
     subtotalFils: lines.reduce((s, l) => s + (l.lineTotalFils ?? 0), 0),
+    currency: 'JOD' as const,
     itemCount: lines.reduce((s, l) => s + (l.purchasable ? l.quantity : 0), 0),
   };
 }
@@ -118,6 +120,9 @@ function world(start: Partial<World> = {}) {
         : { status: 202, body: { status: 'sent' } };
     }
     if (path === '/api/auth/otp/verify' || path === '/api/auth/phone/verify') {
+      if (w.refuse !== undefined) {
+        return { status: w.refuse.status, body: { error: w.refuse.error } };
+      }
       if (!w.codeOk) {
         return { status: 401, body: { error: 'invalid_code' } };
       }
@@ -281,7 +286,7 @@ describe('cart page', () => {
     ).toBeNull();
     const summary = screen.getByTestId('summary');
     expect(within(summary).getByTestId('price').textContent).toBe(
-      formatKwd(2500, 'en'),
+      formatMoney(2500, 'JOD', 'en'),
     );
     fireEvent.click(
       screen.getByRole('button', {
@@ -290,7 +295,7 @@ describe('cart page', () => {
     );
     await waitFor(() =>
       expect(within(summary).getByTestId('price').textContent).toBe(
-        formatKwd(3750, 'en'),
+        formatMoney(3750, 'JOD', 'en'),
       ),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Remove Cardamom' }));
@@ -437,21 +442,21 @@ describe('phone from any country', () => {
   const send = () =>
     fireEvent.click(screen.getByRole('button', { name: 'أرسل الرمز' }));
 
-  it('offers a labelled country list with Kuwait first and an open choice', async () => {
+  it('offers a labelled country list with Jordan first and an open choice', async () => {
     const { country, phone } = await open();
-    expect(country).toHaveValue('+965');
+    expect(country).toHaveValue('+962');
     expect(phone).toHaveAttribute('autocomplete', 'tel');
     expect(phone).toHaveAttribute('inputmode', 'tel');
     expect(phone).toHaveAttribute('maxlength', '20');
     expect(country).toHaveAttribute('dir', 'rtl');
     expect(phone.parentElement).toHaveAttribute('dir', 'ltr');
     const options = within(country).getAllByRole('option');
-    expect(options[0]).toHaveValue('+965');
+    expect(options[0]).toHaveValue('+962');
     expect(options.at(-1)).toHaveValue('other');
     expect(within(country).getByRole('option', { name: /الأردن/ })).toHaveValue(
       '+962',
     );
-    expect(options[0]?.textContent).toContain(`${LRI}+965${PDI}`);
+    expect(options[0]?.textContent).toContain(`${LRI}+962${PDI}`);
   });
 
   it('builds a Jordan number from the chosen code and drops the trunk zero', async () => {
@@ -473,9 +478,9 @@ describe('phone from any country', () => {
     fireEvent.change(phone, { target: { value: '+966 51 234 5678' } });
     expect(country).toHaveValue('+966');
     expect(phone).toHaveValue('512345678');
-    fireEvent.change(phone, { target: { value: '00965 5000 0000' } });
-    expect(country).toHaveValue('+965');
-    expect(phone).toHaveValue('50000000');
+    fireEvent.change(phone, { target: { value: '00971 50 000 0000' } });
+    expect(country).toHaveValue('+971');
+    expect(phone).toHaveValue('500000000');
   });
 
   it('takes the full number for another country', async () => {
@@ -495,25 +500,25 @@ describe('phone from any country', () => {
 
   it('reads Arabic-Indic digits', async () => {
     const { calls, phone } = await open();
-    fireEvent.change(phone, { target: { value: arabicDigits('50000000') } });
-    expect(phone).toHaveValue('50000000');
+    fireEvent.change(phone, { target: { value: arabicDigits('790000000') } });
+    expect(phone).toHaveValue('790000000');
     send();
     await screen.findByRole('textbox', { name: 'رمز التحقق' });
     expect(
       calls.requests.find((r) => r.path === '/api/auth/otp/request')?.body,
-    ).toEqual({ phone: '+96550000000', locale: 'ar' });
+    ).toEqual({ phone: '+962790000000', locale: 'ar' });
   });
 
   it('explains a bad number without sending it', async () => {
     const { calls, country, phone } = await open();
-    fireEvent.change(phone, { target: { value: '+965 1000 0000' } });
+    fireEvent.change(phone, { target: { value: '+962 1000 0000' } });
     send();
     expect(
-      await screen.findByText(/رقم الكويت يتكون من 8 أرقام/),
+      await screen.findByText(/رقم الأردن يتكون من 9 أرقام/),
     ).toBeInTheDocument();
     expect(phone).toHaveAttribute('aria-invalid', 'true');
-    fireEvent.change(country, { target: { value: '+962' } });
-    fireEvent.change(phone, { target: { value: '79abc4567' } });
+    fireEvent.change(country, { target: { value: '+966' } });
+    fireEvent.change(phone, { target: { value: '51abc4567' } });
     send();
     expect(
       await screen.findByText('أدخل رقم هاتف صحيحاً مع مفتاح الدولة.'),
@@ -549,7 +554,7 @@ describe('phone from any country', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Send code' }));
     expect(
       await screen.findByText(
-        'A Kuwait number has 8 digits and starts with 4, 5, 6 or 9.',
+        'A Jordan mobile number has 9 digits after the country code and starts with 77, 78 or 79.',
       ),
     ).toBeInTheDocument();
   });
@@ -579,17 +584,17 @@ describe('sign-in', () => {
     fireEvent.click(screen.getByRole('button', { name: 'أرسل الرمز' }));
     expect(
       await screen.findByText(
-        'رقم الكويت يتكون من 8 أرقام ويبدأ بـ 4 أو 5 أو 6 أو 9.',
+        'رقم الأردن يتكون من 9 أرقام بعد مفتاح الدولة ويبدأ بـ 77 أو 78 أو 79.',
       ),
     ).toBeInTheDocument();
     expect(calls.requests.some((r) => r.path === '/api/auth/otp/request')).toBe(
       false,
     );
-    fireEvent.change(phone, { target: { value: '5000 0000' } });
+    fireEvent.change(phone, { target: { value: '079 000 0000' } });
     fireEvent.click(screen.getByRole('button', { name: 'أرسل الرمز' }));
     const code = await screen.findByRole('textbox', { name: 'رمز التحقق' });
-    expect(screen.getByText(/\+96550000000/).textContent).toContain(
-      '\u2066+96550000000\u2069',
+    expect(screen.getByText(/\+962790000000/).textContent).toContain(
+      '\u2066+962790000000\u2069',
     );
     fireEvent.change(code, { target: { value: '12345' } });
     fireEvent.click(screen.getByRole('button', { name: 'تحقّق' }));
@@ -609,14 +614,14 @@ describe('sign-in', () => {
     ).toBeInTheDocument();
     const posts = calls.requests.filter((r) => r.method === 'POST');
     expect(posts.map((r) => [r.path, r.body])).toEqual([
-      ['/api/auth/otp/request', { phone: '+96550000000', locale: 'ar' }],
+      ['/api/auth/otp/request', { phone: '+962790000000', locale: 'ar' }],
       [
         '/api/auth/otp/verify',
-        { phone: '+96550000000', code: '123456', locale: 'ar' },
+        { phone: '+962790000000', code: '123456', locale: 'ar' },
       ],
       [
         '/api/auth/otp/verify',
-        { phone: '+96550000000', code: '123456', locale: 'ar' },
+        { phone: '+962790000000', code: '123456', locale: 'ar' },
       ],
     ]);
     const after = calls.requests.findLastIndex(
@@ -635,7 +640,7 @@ describe('sign-in', () => {
     fireEvent.change(phone, { target: { value: '1234' } });
     fireEvent.click(screen.getByRole('button', { name: 'أرسل الرمز' }));
     await waitFor(() => expect(phone).toHaveAttribute('aria-invalid', 'true'));
-    expect(phone).toHaveAccessibleDescription(/رقم الكويت يتكون من 8 أرقام/);
+    expect(phone).toHaveAccessibleDescription(/رقم الأردن يتكون من 9 أرقام/);
     const error = screen.getByTestId('field-error');
     expect(error).toHaveClass('text-coral');
     expect(error).toHaveTextContent('⚠');
@@ -643,13 +648,13 @@ describe('sign-in', () => {
       Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
     expect(after(phone, error)).toBe(true);
     w.refuse = { status: 429, error: 'rate_limited' };
-    fireEvent.change(phone, { target: { value: '5000 0000' } });
+    fireEvent.change(phone, { target: { value: '079 000 0000' } });
     fireEvent.click(screen.getByRole('button', { name: 'أرسل الرمز' }));
     expect(
       await screen.findByText('طلبات كثيرة. حاول مرة أخرى لاحقاً.'),
     ).toBeInTheDocument();
     expect(phone).toHaveAttribute('aria-invalid', 'false');
-    expect(phone).not.toHaveAccessibleDescription(/رقم الكويت/);
+    expect(phone).not.toHaveAccessibleDescription(/رقم الأردن/);
     expect(after(screen.getByTestId('field-error'), phone)).toBe(true);
     w.refuse = undefined;
     fireEvent.click(screen.getByRole('button', { name: 'أرسل الرمز' }));
@@ -668,17 +673,14 @@ describe('sign-in', () => {
     expect(code).toHaveAttribute('aria-invalid', 'true');
   });
 
-  it('shows the rate limit message and keeps Google and Apple disabled', async () => {
+  it('shows the rate limit message and keeps Google disabled until it is set up', async () => {
     world({ refuse: { status: 429, error: 'try_later' } });
     renderAt('/sign-in', 'en');
     expect(
       await screen.findByRole('button', { name: 'Continue with Google' }),
     ).toBeDisabled();
-    expect(
-      screen.getByRole('button', { name: 'Continue with Apple' }),
-    ).toBeDisabled();
     fireEvent.change(screen.getByRole('textbox', { name: 'Phone number' }), {
-      target: { value: '60000000' },
+      target: { value: '790000000' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Send code' }));
     expect(
@@ -695,6 +697,7 @@ describe('sign-in', () => {
       },
     });
     renderAt('/verify-phone?next=%2Fcart', 'en');
+    const depth = window.history.length;
     expect(
       await screen.findByRole('heading', {
         level: 1,
@@ -705,7 +708,7 @@ describe('sign-in', () => {
       screen.queryByRole('button', { name: 'Continue with Google' }),
     ).toBeNull();
     fireEvent.change(screen.getByRole('textbox', { name: 'Phone number' }), {
-      target: { value: '90000000' },
+      target: { value: '780000000' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Send code' }));
     fireEvent.change(
@@ -716,14 +719,130 @@ describe('sign-in', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Verify' }));
     await waitFor(() => expect(window.location.pathname).toBe('/cart'));
+    expect(window.history.length).toBe(depth);
     expect(
       calls.requests
         .filter((r) => r.method === 'POST')
         .map((r) => [r.path, r.body]),
     ).toEqual([
-      ['/api/auth/phone/request', { phone: '+96590000000', locale: 'en' }],
-      ['/api/auth/phone/verify', { phone: '+96590000000', code: '654321' }],
+      ['/api/auth/phone/request', { phone: '+962780000000', locale: 'en' }],
+      ['/api/auth/phone/verify', { phone: '+962780000000', code: '654321' }],
     ]);
+  });
+
+  it('sends a signed-out customer to sign-in and back to the same place', async () => {
+    const { calls } = world();
+    const depth = window.history.length;
+    renderAt('/verify-phone?next=%2Fcheckout', 'en');
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Sign in' }),
+    ).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/sign-in');
+    expect(new URLSearchParams(window.location.search).get('next')).toBe(
+      '/verify-phone?next=%2Fcheckout',
+    );
+    expect(calls.requests.some((r) => r.method === 'POST')).toBe(false);
+    expect(window.history.length).toBeLessThanOrEqual(depth + 1);
+    fireEvent.change(screen.getByRole('textbox', { name: 'Phone number' }), {
+      target: { value: '790000000' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Send code' }));
+    fireEvent.change(
+      await screen.findByRole('textbox', { name: 'Verification code' }),
+      { target: { value: '123456' } },
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Verify' }));
+    await waitFor(() => expect(window.location.pathname).toBe('/checkout'));
+  });
+
+  it('skips verification when the phone is already verified', async () => {
+    const { calls } = world({
+      session: {
+        audience: 'CUSTOMER',
+        authStrength: 'PHONE_OTP',
+        phoneVerified: true,
+      },
+    });
+    renderAt('/verify-phone?next=%2Fcart', 'en');
+    await waitFor(() => expect(window.location.pathname).toBe('/cart'));
+    expect(screen.queryByRole('textbox', { name: 'Phone number' })).toBeNull();
+    expect(calls.requests.some((r) => r.method === 'POST')).toBe(false);
+  });
+
+  it('asks for sign-in again when the session ended before the code was sent', async () => {
+    const { w } = world({
+      session: {
+        audience: 'CUSTOMER',
+        authStrength: 'SOCIAL',
+        phoneVerified: false,
+      },
+    });
+    renderAt('/verify-phone?next=%2Fcheckout', 'en');
+    fireEvent.change(
+      await screen.findByRole('textbox', { name: 'Phone number' }),
+      { target: { value: '790000000' } },
+    );
+    w.session = null;
+    w.refuse = { status: 401, error: 'not_signed_in' };
+    fireEvent.click(screen.getByRole('button', { name: 'Send code' }));
+    await waitFor(() => expect(window.location.pathname).toBe('/sign-in'));
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Sign in' }),
+    ).toBeInTheDocument();
+  });
+
+  it.each([
+    ['en', 'Phone number', 'Send code', /cannot be added to your account/],
+    ['ar', 'رقم الهاتف', 'أرسل الرمز', /لا يمكن إضافة هذا الرقم إلى حسابك/],
+  ] as const)(
+    'says the number is the problem when it cannot be added (%s)',
+    async (locale, field, send, message) => {
+      world({
+        session: {
+          audience: 'CUSTOMER',
+          authStrength: 'SOCIAL',
+          phoneVerified: false,
+        },
+        refuse: { status: 403, error: 'sign_in_refused' },
+      });
+      renderAt('/verify-phone?next=%2Fcheckout', locale);
+      const phone = await screen.findByRole('textbox', { name: field });
+      fireEvent.change(phone, { target: { value: '790000000' } });
+      fireEvent.click(screen.getByRole('button', { name: send }));
+      expect(await screen.findByText(message)).toBeInTheDocument();
+      expect(phone).toHaveAttribute('aria-invalid', 'true');
+      expect(phone).toHaveAccessibleDescription(message);
+      expect(
+        screen.queryByText(/This account cannot sign in|لا يمكن تسجيل الدخول/),
+      ).toBeNull();
+    },
+  );
+
+  it('shows the refusal next to the code when the number is taken meanwhile', async () => {
+    const { w } = world({
+      session: {
+        audience: 'CUSTOMER',
+        authStrength: 'SOCIAL',
+        phoneVerified: false,
+      },
+    });
+    renderAt('/verify-phone?next=%2Fcheckout', 'en');
+    fireEvent.change(
+      await screen.findByRole('textbox', { name: 'Phone number' }),
+      { target: { value: '790000000' } },
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Send code' }));
+    const code = await screen.findByRole('textbox', {
+      name: 'Verification code',
+    });
+    w.refuse = { status: 403, error: 'sign_in_refused' };
+    fireEvent.change(code, { target: { value: '123456' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Verify' }));
+    expect(
+      await screen.findByText(/cannot be added to your account/),
+    ).toBeInTheDocument();
+    expect(code).toHaveAttribute('aria-invalid', 'false');
+    expect(window.location.pathname).toBe('/verify-phone');
   });
 
   it('signs out from the header', async () => {

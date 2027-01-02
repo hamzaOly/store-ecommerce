@@ -1,3 +1,5 @@
+import type { Currency } from './i18n/money';
+
 export type Category = {
   slug: string;
   parentSlug: string | null;
@@ -18,6 +20,7 @@ export type ProductCard = {
 };
 
 export type ProductPage = {
+  currency: Currency;
   items: ProductCard[];
   page: number;
   pageSize: number;
@@ -32,6 +35,7 @@ export type Variant = {
 };
 
 export type ProductDetail = {
+  currency: Currency;
   slug: string;
   nameAr: string;
   nameEn: string;
@@ -77,6 +81,13 @@ async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
   return (await res.json()) as T;
 }
 
+function inCurrency(path: string, currency: Currency): string {
+  if (currency === 'JOD') {
+    return path;
+  }
+  return `${path}${path.includes('?') ? '&' : '?'}currency=${currency}`;
+}
+
 export function listSearch(query: ListQuery): string {
   const params = new URLSearchParams();
   if (query.q !== undefined) {
@@ -90,14 +101,21 @@ export function listSearch(query: ListQuery): string {
   return params.toString();
 }
 
+export type StoreOptions = { googleClientId: string | null; paypal: boolean };
+
 export const api = {
   categories: (signal?: AbortSignal) =>
     getJson<Category[]>('/catalog/categories', signal),
-  products: (query: ListQuery, signal?: AbortSignal) =>
-    getJson<ProductPage>(`/catalog/products?${listSearch(query)}`, signal),
-  product: (slug: string, signal?: AbortSignal) =>
+  options: (signal?: AbortSignal) =>
+    getJson<StoreOptions>('/store-options', signal),
+  products: (query: ListQuery, currency: Currency, signal?: AbortSignal) =>
+    getJson<ProductPage>(
+      inCurrency(`/catalog/products?${listSearch(query)}`, currency),
+      signal,
+    ),
+  product: (slug: string, currency: Currency, signal?: AbortSignal) =>
     getJson<ProductDetail>(
-      `/catalog/products/${encodeURIComponent(slug)}`,
+      inCurrency(`/catalog/products/${encodeURIComponent(slug)}`, currency),
       signal,
     ),
 };
@@ -117,6 +135,7 @@ export type CartLine = {
 export type Cart = {
   lines: CartLine[];
   subtotalFils: number;
+  currency: Currency;
   itemCount: number;
 };
 
@@ -170,13 +189,20 @@ async function send<T>(
 }
 
 export const cartApi = {
-  get: (signal?: AbortSignal) => getJson<Cart>('/cart', signal),
-  set: (variantId: string, quantity: number) =>
-    send<Cart>('PUT', `/cart/items/${encodeURIComponent(variantId)}`, {
-      quantity,
-    }),
-  remove: (variantId: string) =>
-    send<Cart>('DELETE', `/cart/items/${encodeURIComponent(variantId)}`, {}),
+  get: (currency: Currency, signal?: AbortSignal) =>
+    getJson<Cart>(inCurrency('/cart', currency), signal),
+  set: (variantId: string, quantity: number, currency: Currency) =>
+    send<Cart>(
+      'PUT',
+      inCurrency(`/cart/items/${encodeURIComponent(variantId)}`, currency),
+      { quantity },
+    ),
+  remove: (variantId: string, currency: Currency) =>
+    send<Cart>(
+      'DELETE',
+      inCurrency(`/cart/items/${encodeURIComponent(variantId)}`, currency),
+      {},
+    ),
 };
 
 export const authApi = {
@@ -205,6 +231,12 @@ export const authApi = {
       phone,
       code,
     }),
+  socialNonce: () => send<{ nonce: string }>('POST', '/auth/social/nonce', {}),
+  google: (idToken: string, locale: string) =>
+    send<{ signedIn: true }>('POST', '/auth/social/google', {
+      idToken,
+      locale,
+    }),
   signOut: () => send<unknown>('POST', '/auth/sign-out', {}),
 };
 
@@ -226,8 +258,9 @@ export type Order = {
   paymentStatus: string;
   fulfillmentStatus: string;
   deliveryMethod: 'PICKUP' | 'DELIVERY';
+  destinationCountry: string | null;
   productsTotalFils: number;
-  currency: string;
+  currency: Currency;
   items: OrderItem[];
   holds: 'ACTIVE' | 'RELEASED' | 'NONE';
   holdsUntil: string | null;
@@ -237,14 +270,22 @@ export type Order = {
 export type MyOrder = { order: Order; financeWhatsappE164: string | null };
 
 export type CheckoutRequest =
-  | { checkoutKey: string; deliveryMethod: 'PICKUP'; consent: true }
+  | {
+      checkoutKey: string;
+      deliveryMethod: 'PICKUP';
+      consent: true;
+      currency: Currency;
+    }
   | {
       checkoutKey: string;
       deliveryMethod: 'DELIVERY';
       consent: true;
+      currency: Currency;
       feeNoticeVersion: string;
       address: Record<string, string>;
     };
+
+export type OnlineState = { enabled: boolean; status: string | null };
 
 export const orderApi = {
   checkout: (body: CheckoutRequest) =>
@@ -255,6 +296,23 @@ export const orderApi = {
     send<undefined>(
       'POST',
       `/orders/${encodeURIComponent(reference)}/chat-link-opened`,
+      {},
+    ),
+  paypalState: (reference: string, signal?: AbortSignal) =>
+    getJson<OnlineState>(
+      `/orders/${encodeURIComponent(reference)}/paypal`,
+      signal,
+    ),
+  paypalStart: (reference: string) =>
+    send<{ approveUrl: string }>(
+      'POST',
+      `/orders/${encodeURIComponent(reference)}/paypal`,
+      {},
+    ),
+  paypalCapture: (reference: string) =>
+    send<{ status: string; paymentStatus: string }>(
+      'POST',
+      `/orders/${encodeURIComponent(reference)}/paypal/capture`,
       {},
     ),
 };

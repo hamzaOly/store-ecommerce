@@ -1,8 +1,9 @@
-import { useRef, useState, type FormEvent } from 'react';
-import { ApiRefusal, orderApi, type CheckoutRequest } from '../api';
+import { useMemo, useRef, useState, type FormEvent } from 'react';
+import { api, ApiRefusal, orderApi, type CheckoutRequest } from '../api';
+import { countryOptions, HOME_COUNTRY } from '../checkout/countries';
 import {
   FEE_NOTICE_VERSION,
-  FINANCE_TEXT,
+  feeText,
   financeMessage,
   type Method,
 } from '../checkout/message';
@@ -14,32 +15,33 @@ import { Link, useRouter } from '../router';
 import { Price } from '../Price';
 import { LoadFailed } from '../LoadFailed';
 import { useStore } from '../store';
+import { useLoad } from '../useLoad';
 import { CHOICE, FIELD, LABEL, PANEL, PRIMARY, SECONDARY } from '../ui';
 
 const FIELDS = [
-  { name: 'area', max: 60, required: true },
-  { name: 'block', max: 10, required: true },
-  { name: 'street', max: 60, required: true },
-  { name: 'avenue', max: 60, required: false },
-  { name: 'building', max: 20, required: true },
-  { name: 'floor', max: 10, required: false },
-  { name: 'apartment', max: 10, required: false },
-  { name: 'notes', max: 200, required: false },
+  { name: 'country', max: 2, required: true, auto: 'country' },
+  { name: 'city', max: 80, required: true, auto: 'address-level2' },
+  { name: 'region', max: 80, required: false, auto: 'address-level1' },
+  { name: 'street', max: 120, required: true, auto: 'address-line1' },
+  { name: 'building', max: 80, required: false, auto: 'address-line2' },
+  { name: 'postalCode', max: 20, required: false, auto: 'postal-code' },
+  { name: 'notes', max: 200, required: false, auto: 'off' },
 ] as const;
 
 type FieldName = (typeof FIELDS)[number]['name'];
 type Address = Record<FieldName, string>;
 
 const EMPTY: Address = {
-  area: '',
-  block: '',
+  country: HOME_COUNTRY,
+  city: '',
+  region: '',
   street: '',
-  avenue: '',
   building: '',
-  floor: '',
-  apartment: '',
+  postalCode: '',
   notes: '',
 };
+
+const WIDE: readonly FieldName[] = ['country', 'street', 'building', 'notes'];
 
 export function addressProblems(
   address: Address,
@@ -95,6 +97,9 @@ export function CheckoutPage() {
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<MessageKey | null>(null);
   const key = useRef<string | null>(null);
+  const countries = useMemo(() => countryOptions(locale), [locale]);
+  const options = useLoad((signal) => api.options(signal), 'options').state;
+  const keyCurrency = useRef<string | null>(null);
 
   if (session.status === 'loading' || cart === null) {
     if (loadFailed) {
@@ -136,6 +141,11 @@ export function CheckoutPage() {
     );
   }
 
+  const change = (name: FieldName, value: string) => {
+    setAddress({ ...address, [name]: value });
+    setReviewing(false);
+  };
+
   const review = (event: FormEvent) => {
     event.preventDefault();
     const found = method === 'DELIVERY' ? addressProblems(address) : {};
@@ -146,9 +156,14 @@ export function CheckoutPage() {
   };
 
   const confirm = () => {
+    if (keyCurrency.current !== cart.currency) {
+      key.current = null;
+      keyCurrency.current = cart.currency;
+    }
     key.current ??= crypto.randomUUID();
     const base = {
       checkoutKey: key.current,
+      currency: cart.currency,
       consent: true,
     } as const;
     const body: CheckoutRequest =
@@ -181,7 +196,9 @@ export function CheckoutPage() {
     reference: `[${t('checkout.referencePending')}]`,
     lines,
     totalFils: cart.subtotalFils,
+    currency: cart.currency,
     method,
+    country: method === 'DELIVERY' ? address.country : null,
   });
 
   return (
@@ -236,33 +253,42 @@ export function CheckoutPage() {
                     <div
                       key={field.name}
                       className={
-                        field.name === 'notes' || field.name === 'area'
-                          ? 'col-span-2'
-                          : 'min-w-0'
+                        WIDE.includes(field.name) ? 'col-span-2' : 'min-w-0'
                       }
                     >
                       <label htmlFor={id} className={LABEL}>
                         {t(`checkout.field.${field.name}` as MessageKey)}
                       </label>
-                      <input
-                        id={id}
-                        type="text"
-                        maxLength={field.max}
-                        required={field.required}
-                        aria-invalid={problem !== undefined}
-                        aria-describedby={
-                          problem !== undefined ? `${id}-error` : undefined
-                        }
-                        value={address[field.name]}
-                        onChange={(e) => {
-                          setAddress({
-                            ...address,
-                            [field.name]: e.target.value,
-                          });
-                          setReviewing(false);
-                        }}
-                        className={`${FIELD} mt-1`}
-                      />
+                      {field.name === 'country' ? (
+                        <select
+                          id={id}
+                          autoComplete={field.auto}
+                          value={address.country}
+                          onChange={(e) => change('country', e.target.value)}
+                          className={`${FIELD} mt-1`}
+                        >
+                          {countries.map((c) => (
+                            <option key={c.code} value={c.code}>
+                              {c.name}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <input
+                          id={id}
+                          type="text"
+                          autoComplete={field.auto}
+                          maxLength={field.max}
+                          required={field.required}
+                          aria-invalid={problem !== undefined}
+                          aria-describedby={
+                            problem !== undefined ? `${id}-error` : undefined
+                          }
+                          value={address[field.name]}
+                          onChange={(e) => change(field.name, e.target.value)}
+                          className={`${FIELD} mt-1`}
+                        />
+                      )}
                       {problem !== undefined && (
                         <FieldError id={`${id}-error`}>{t(problem)}</FieldError>
                       )}
@@ -276,13 +302,22 @@ export function CheckoutPage() {
               className="rounded-lg border border-gold border-s-4 bg-gold-50 p-4 text-sm sm:p-6"
             >
               <h2 id="fee-title" className="font-semibold">
-                {t('checkout.feeTitle')}
+                {address.country === HOME_COUNTRY
+                  ? t('checkout.feeTitle')
+                  : t('checkout.shippingTitle')}
               </h2>
-              <p className="mt-1">{FINANCE_TEXT[locale].fee}</p>
+              <p className="mt-1">{feeText(locale, address.country)}</p>
               <p className="mt-2">{t('checkout.deliveryNote')}</p>
               <p className="mt-2">{t('checkout.shipment')}</p>
             </section>
           </>
+        )}
+        {options.status === 'ready' && options.data.paypal && (
+          <p className="text-sm text-subtle">
+            {cart.currency === 'USD'
+              ? t('checkout.paypalReady')
+              : t('checkout.paypalSwitch')}
+          </p>
         )}
         <button
           type="submit"
@@ -310,6 +345,7 @@ export function CheckoutPage() {
                 </span>
                 <Price
                   fils={line.lineTotalFils ?? 0}
+                  currency={cart.currency}
                   className="font-semibold"
                 />
               </li>
@@ -320,6 +356,7 @@ export function CheckoutPage() {
             <dd>
               <Price
                 fils={cart.subtotalFils}
+                currency={cart.currency}
                 className="text-price-lg font-bold"
               />
             </dd>

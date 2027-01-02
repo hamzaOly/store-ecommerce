@@ -20,7 +20,7 @@ const version = (): number => randomInt(1, 2_000_000_000);
 const INSERTS: [string, string, () => unknown[]][] = [
   [
     'contact channel policies',
-    `INSERT INTO app.contact_channel_policies (version, finance_whatsapp_e164, sales_whatsapp_e164, active_from, created_by) VALUES ($1, '+96550000001', '+96550000002', now(), $2)`,
+    `INSERT INTO app.contact_channel_policies (version, finance_whatsapp_e164, sales_whatsapp_e164, active_from, created_by) VALUES ($1, '+962790000001', '+962790000002', now(), $2)`,
     () => [version()],
   ],
   [

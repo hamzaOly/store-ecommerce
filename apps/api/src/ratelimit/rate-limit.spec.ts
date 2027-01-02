@@ -133,6 +133,12 @@ describe('rate limit buckets', () => {
         failClosed: true,
         networkMax: 300,
       },
+      online_payment: {
+        max: 10,
+        windowSeconds: 60,
+        failClosed: true,
+        networkMax: 100,
+      },
       cart_write: {
         max: 60,
         windowSeconds: 60,

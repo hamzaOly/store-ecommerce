@@ -7,10 +7,10 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { formatKwd } from '../i18n/money';
+import { formatMoney } from '../i18n/money';
 import { mockApi } from '../test/render';
 import { parseAttributes, showAttributes } from './attributes';
-import { parseKwd, showKwd } from './money';
+import { parseMoney, suggestDollars } from './money';
 import { StaffLocaleProvider } from './i18n/locale';
 import { StaffApp } from './StaffApp';
 
@@ -47,28 +47,30 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function kwd(fils: number): string {
-  return formatKwd(fils, 'en').replace(/\s/g, ' ');
+function jod(fils: number): string {
+  return formatMoney(fils, 'JOD', 'en').replace(/\s/g, ' ');
 }
 
 describe('money and attribute helpers', () => {
-  it('parses KWD text into whole fils and rejects bad text', () => {
-    expect(parseKwd('1.250')).toBe(1250);
-    expect(parseKwd('2')).toBe(2000);
-    expect(parseKwd('0.5')).toBe(500);
-    expect(parseKwd('0')).toBeNull();
-    expect(parseKwd('1.2345')).toBeNull();
-    expect(parseKwd('-1')).toBeNull();
-    expect(parseKwd('1e3')).toBeNull();
-    expect(parseKwd('')).toBeNull();
+  it('parses JOD text into whole fils and rejects bad text', () => {
+    expect(parseMoney('1.250', 'JOD')).toBe(1250);
+    expect(parseMoney('2', 'JOD')).toBe(2000);
+    expect(parseMoney('0.5', 'JOD')).toBe(500);
+    expect(parseMoney('0', 'JOD')).toBeNull();
+    expect(parseMoney('1.2345', 'JOD')).toBeNull();
+    expect(parseMoney('-1', 'JOD')).toBeNull();
+    expect(parseMoney('1e3', 'JOD')).toBeNull();
+    expect(parseMoney('', 'JOD')).toBeNull();
   });
 
-  it('shows fils as KWD with three decimals', () => {
-    expect(showKwd(1250)).toBe('1.250 KWD');
-    expect(showKwd(5)).toBe('0.005 KWD');
-    expect(showKwd(-300)).toBe('-0.300 KWD');
-    expect(showKwd(-1250)).toBe('-1.250 KWD');
-    expect(showKwd(0)).toBe('0.000 KWD');
+  it('parses dollars into whole cents and suggests them from dinars', () => {
+    expect(parseMoney('14.5', 'USD')).toBe(1450);
+    expect(parseMoney('3', 'USD')).toBe(300);
+    expect(parseMoney('0.005', 'USD')).toBeNull();
+    expect(suggestDollars('0.709')).toBe('1.00');
+    expect(suggestDollars('10')).toBe('14.10');
+    expect(suggestDollars('0.001')).toBe('0.01');
+    expect(suggestDollars('x')).toBe('');
   });
 
   it('reads key=value lines and refuses bad lines', () => {
@@ -176,7 +178,13 @@ describe('staff catalog', () => {
         return {
           body: {
             items: [
-              { id: 'x', amountFils: 1250, validFrom: 'z', current: true },
+              {
+                id: 'x',
+                amountFils: 1250,
+                currency: 'JOD',
+                validFrom: 'z',
+                current: true,
+              },
             ],
           },
         };
@@ -204,7 +212,7 @@ describe('staff catalog', () => {
   it('shows the current price and attributes of an item', async () => {
     mockApi(routes({ erase: 'DELETED', stepUp: false }));
     await open();
-    expect(await screen.findByText(new RegExp(kwd(1250)))).toBeInTheDocument();
+    expect(await screen.findByText(new RegExp(jod(1250)))).toBeInTheDocument();
     expect(
       screen.getByRole('form', { name: 'Attributes for TEA-1' }),
     ).toBeInTheDocument();
@@ -213,7 +221,7 @@ describe('staff catalog', () => {
   it('asks for a fresh code, then repeats the price change', async () => {
     const calls = mockApi(routes({ erase: 'DELETED', stepUp: true }));
     await open();
-    fireEvent.change(screen.getByLabelText('New price (KWD)'), {
+    fireEvent.change(screen.getByLabelText('New price'), {
       target: { value: '2' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Save price' }));
@@ -231,17 +239,20 @@ describe('staff catalog', () => {
     const sent = calls.requests.filter(
       (r) => r.method === 'POST' && r.path.endsWith('/prices'),
     );
-    expect(sent.at(-1)?.body).toEqual({ amountFils: 2000 });
+    expect(sent.at(-1)?.body).toEqual({
+      amountFils: 2000,
+      currency: 'JOD',
+    });
   });
 
   it('refuses a bad price without calling the server', async () => {
     const calls = mockApi(routes({ erase: 'DELETED', stepUp: false }));
     await open();
-    fireEvent.change(screen.getByLabelText('New price (KWD)'), {
+    fireEvent.change(screen.getByLabelText('New price'), {
       target: { value: '1.2345' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Save price' }));
-    expect(await screen.findByRole('status')).toHaveTextContent('KWD');
+    expect(await screen.findByRole('status')).toHaveTextContent('JOD');
     expect(
       calls.requests.some(
         (r) => r.method === 'POST' && r.path.includes('prices'),
@@ -314,11 +325,11 @@ describe('staff catalog', () => {
 
 describe('staff order screens', () => {
   const ROW = {
-    reference: 'KW-AAAA-BBBB',
+    reference: 'ST-AAAA-BBBB',
     status: 'OPEN',
     paymentStatus: 'AWAITING_WALLET_INSTRUCTIONS',
     productsTotalFils: 3500,
-    currency: 'KWD',
+    currency: 'JOD',
     deliveryMethod: 'PICKUP',
     createdAt: '2026-12-03T10:00:00.000Z',
   };
@@ -353,7 +364,7 @@ describe('staff order screens', () => {
     if (path === '/finance/orders') {
       return { body: { items: [ROW], total: 1 } };
     }
-    if (path === '/finance/orders/KW-AAAA-BBBB') {
+    if (path === '/finance/orders/ST-AAAA-BBBB') {
       return { body: { id: 'x', order: ORDER } };
     }
     if (path === '/sales/orders') {
@@ -368,12 +379,40 @@ describe('staff order screens', () => {
     fireEvent.click(
       await screen.findByRole('button', { name: 'Finance inbox' }),
     );
-    expect(await screen.findByText('KW-AAAA-BBBB')).toBeInTheDocument();
-    expect(screen.getByText(kwd(3500))).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Open KW-AAAA-BBBB' }));
+    expect(await screen.findByText('ST-AAAA-BBBB')).toBeInTheDocument();
+    expect(screen.getByText(jod(3500))).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Open ST-AAAA-BBBB' }));
     expect(await screen.findByText('TEA-1')).toBeInTheDocument();
     expect(screen.getByText('ACTIVE')).toBeInTheDocument();
     expect(calls.requests.every((r) => r.method === 'GET')).toBe(true);
+  });
+
+  it('shows the customer address of an order abroad only when asked', async () => {
+    const calls = mockApi((url) =>
+      url.pathname === '/api/staff/orders/ST-AAAA-BBBB/contact'
+        ? {
+            body: {
+              phone: '+5511900000000',
+              address: JSON.stringify({ country: 'BR', city: 'Recife' }),
+            },
+          }
+        : routes(url),
+    );
+    render(<StaffApp />);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Finance inbox' }),
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Open ST-AAAA-BBBB' }),
+    );
+    const show = await screen.findByRole('button', {
+      name: 'Show customer contact and address',
+    });
+    expect(calls.some((c) => c.endsWith('/contact'))).toBe(false);
+    fireEvent.click(show);
+    expect(await screen.findByText('Brazil')).toBeInTheDocument();
+    expect(screen.getByText('Recife')).toBeInTheDocument();
+    expect(screen.getByText('+5511900000000')).toBeInTheDocument();
   });
 
   it('says plainly when a role may not see the Sales queue', async () => {
@@ -390,9 +429,10 @@ type Seen = { path: string; body: unknown };
 
 const REFUND = {
   id: 'r1',
-  orderReference: 'KW-AAAA-BBBB',
+  orderReference: 'ST-AAAA-BBBB',
   requestKey: 'k1',
   amountFils: 300,
+  currency: 'JOD',
   reason: 'PAYMENT_ERROR',
   status: 'REQUESTED',
   ownerApprovalRequired: false,
@@ -442,12 +482,12 @@ describe('staff refunds', () => {
     mockApi(routes(state));
     render(<StaffApp />);
     fireEvent.click(await screen.findByRole('button', { name: 'Refunds' }));
-    await screen.findByText('KW-AAAA-BBBB');
+    await screen.findByText('ST-AAAA-BBBB');
   }
 
-  it('lists refunds with the amount in KWD', async () => {
+  it('lists refunds with the amount in JOD', async () => {
     await open({ status: 'REQUESTED', stepUp: false, seen: [] as Seen[] });
-    expect(screen.getByText(kwd(300))).toBeInTheDocument();
+    expect(screen.getByText(jod(300))).toBeInTheDocument();
     expect(
       screen.getByRole('cell', { name: 'Payment error' }),
     ).toBeInTheDocument();
@@ -457,18 +497,39 @@ describe('staff refunds', () => {
     const state = { status: 'REQUESTED', stepUp: false, seen: [] as Seen[] };
     await open(state);
     fireEvent.change(screen.getByLabelText('Order reference'), {
-      target: { value: 'kw-aaaa-bbbb' },
+      target: { value: 'st-aaaa-bbbb' },
     });
-    fireEvent.change(screen.getByLabelText('Amount (KWD)'), {
+    fireEvent.change(screen.getByLabelText('Amount'), {
       target: { value: '0.300' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Request refund' }));
     await waitFor(() => expect(state.seen).toHaveLength(1));
-    expect(state.seen[0]?.path).toBe('/orders/KW-AAAA-BBBB/refunds');
+    expect(state.seen[0]?.path).toBe('/orders/ST-AAAA-BBBB/refunds');
     expect(state.seen[0]?.body).toEqual({
       requestKey: expect.stringMatching(/^[0-9a-f-]{36}$/),
       reason: 'PAYMENT_ERROR',
+      currency: 'JOD',
       amountFils: 300,
+    });
+  });
+
+  it('reads a dollar amount in cents and sends the currency', async () => {
+    const state = { status: 'REQUESTED', stepUp: false, seen: [] as Seen[] };
+    await open(state);
+    fireEvent.change(screen.getByLabelText('Order reference'), {
+      target: { value: 'ST-AAAA-BBBB' },
+    });
+    fireEvent.change(screen.getByLabelText('Order currency'), {
+      target: { value: 'USD' },
+    });
+    fireEvent.change(screen.getByLabelText('Amount'), {
+      target: { value: '3.50' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Request refund' }));
+    await waitFor(() => expect(state.seen).toHaveLength(1));
+    expect(state.seen[0]?.body).toMatchObject({
+      currency: 'USD',
+      amountFils: 350,
     });
   });
 
@@ -478,9 +539,9 @@ describe('staff refunds', () => {
     fireEvent.change(screen.getByLabelText('Reason'), {
       target: { value: 'SUPPLIER_SHORTAGE' },
     });
-    expect(screen.queryByLabelText('Amount (KWD)')).toBeNull();
+    expect(screen.queryByLabelText('Amount')).toBeNull();
     fireEvent.change(screen.getByLabelText('Order reference'), {
-      target: { value: 'KW-AAAA-BBBB' },
+      target: { value: 'ST-AAAA-BBBB' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Request refund' }));
     await waitFor(() => expect(state.seen).toHaveLength(1));
@@ -491,14 +552,14 @@ describe('staff refunds', () => {
     const state = { status: 'REQUESTED', stepUp: false, seen: [] as Seen[] };
     await open(state);
     fireEvent.change(screen.getByLabelText('Order reference'), {
-      target: { value: 'KW-AAAA-BBBB' },
+      target: { value: 'ST-AAAA-BBBB' },
     });
-    fireEvent.change(screen.getByLabelText('Amount (KWD)'), {
+    fireEvent.change(screen.getByLabelText('Amount'), {
       target: { value: '1.2345' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Request refund' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'three decimals',
+      'up to 3 decimals',
     );
     expect(state.seen).toHaveLength(0);
   });
@@ -612,8 +673,9 @@ describe('staff reports', () => {
             items: [
               {
                 id: 'r1',
-                orderReference: 'KW-AAAA-BBBB',
+                orderReference: 'ST-AAAA-BBBB',
                 amountFils: 300,
+                currency: 'JOD',
                 reason: 'PAYMENT_ERROR',
                 status: 'REQUESTED',
                 ageHours: 5,
@@ -653,12 +715,12 @@ describe('staff reports', () => {
     render(<StaffApp />);
     fireEvent.click(await screen.findByRole('button', { name: 'Reports' }));
     expect(await screen.findByText('2026-12-01')).toBeInTheDocument();
-    expect(screen.getAllByText(kwd(660)).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(kwd(-300)).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(jod(660)).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(jod(-300)).length).toBeGreaterThan(0);
     expect(
       screen.getByText('Warehouse stock cost is not included.'),
     ).toBeInTheDocument();
-    expect(await screen.findByText('KW-AAAA-BBBB')).toBeInTheDocument();
+    expect(await screen.findByText('ST-AAAA-BBBB')).toBeInTheDocument();
     expect(await screen.findByText('Gulf Supply')).toBeInTheDocument();
     expect(
       screen.getByRole('link', { name: 'Download postings (CSV)' }),
@@ -984,13 +1046,13 @@ describe('staff language and role tabs', () => {
 
 describe('Finance actions on an order', () => {
   const BASE = {
-    reference: 'KW-CCCC-DDDD',
+    reference: 'ST-CCCC-DDDD',
     status: 'OPEN',
     communicationStatus: 'ORDER_CREATED',
     paymentStatus: 'AWAITING_WALLET_INSTRUCTIONS',
     fulfillmentStatus: 'WAITING_FINANCE',
     productsTotalFils: 3500,
-    currency: 'KWD',
+    currency: 'JOD',
     deliveryMethod: 'PICKUP',
     holds: 'ACTIVE',
     holdsUntil: null,
@@ -1029,7 +1091,7 @@ describe('Finance actions on an order', () => {
           },
         };
       }
-      if (path === '/finance/orders/KW-CCCC-DDDD' && method === 'GET') {
+      if (path === '/finance/orders/ST-CCCC-DDDD' && method === 'GET') {
         return {
           body: { id: 'x', order: state.order, deadline: state.deadline },
         };
@@ -1038,7 +1100,12 @@ describe('Finance actions on an order', () => {
         return {
           body: {
             items: [
-              { code: 'knet-1', nameAr: 'كي نت', nameEn: 'KNET', active: true },
+              {
+                code: 'wallet-1',
+                nameAr: 'محفظة',
+                nameEn: 'Wallet one',
+                active: true,
+              },
             ],
           },
         };
@@ -1059,7 +1126,9 @@ describe('Finance actions on an order', () => {
         return { body: { status: 'CANCELLED' } };
       }
       if (path.endsWith('/sales-message')) {
-        return { body: { toE164: '+96550000000', text: 'Order KW-CCCC-DDDD' } };
+        return {
+          body: { toE164: '+962790000000', text: 'Order ST-CCCC-DDDD' },
+        };
       }
       if (path.endsWith('/sales-link-opened')) {
         return { status: 204, body: null };
@@ -1075,7 +1144,7 @@ describe('Finance actions on an order', () => {
       await screen.findByRole('button', { name: 'Finance inbox' }),
     );
     fireEvent.click(
-      await screen.findByRole('button', { name: 'Open KW-CCCC-DDDD' }),
+      await screen.findByRole('button', { name: 'Open ST-CCCC-DDDD' }),
     );
     await screen.findByRole('heading', { name: 'Actions' });
     return calls;
@@ -1107,8 +1176,8 @@ describe('Finance actions on an order', () => {
       deadline: { kind: 'HOLD', at: soon() },
       permissions: FINANCE,
     });
-    fireEvent.change(screen.getByLabelText('Sender phone (+965…)'), {
-      target: { value: '+96512345678' },
+    fireEvent.change(screen.getByLabelText('Sender phone (+962…)'), {
+      target: { value: '+962791234567' },
     });
     fireEvent.click(
       screen.getByRole('button', { name: 'WhatsApp message received' }),
@@ -1131,8 +1200,8 @@ describe('Finance actions on an order', () => {
     ).toBeInTheDocument();
     expect(posts(calls)).toEqual([
       expect.objectContaining({
-        path: '/api/staff/finance/orders/KW-CCCC-DDDD/message-receipt',
-        body: { senderPhone: '+96512345678' },
+        path: '/api/staff/finance/orders/ST-CCCC-DDDD/message-receipt',
+        body: { senderPhone: '+962791234567' },
       }),
     ]);
   });
@@ -1147,8 +1216,8 @@ describe('Finance actions on an order', () => {
         body: { error: 'conflict', reason: 'already_confirmed' },
       },
     });
-    fireEvent.change(screen.getByLabelText('Sender phone (+965…)'), {
-      target: { value: '+96512345678' },
+    fireEvent.change(screen.getByLabelText('Sender phone (+962…)'), {
+      target: { value: '+962791234567' },
     });
     fireEvent.click(
       screen.getByRole('button', { name: 'WhatsApp message received' }),
@@ -1173,11 +1242,11 @@ describe('Finance actions on an order', () => {
       screen.getByRole('button', { name: 'WhatsApp message received' }),
     ).toBeDisabled();
     const form = screen.getByRole('form', { name: 'Confirm payment' });
-    await within(form).findByRole('option', { name: 'KNET' });
+    await within(form).findByRole('option', { name: 'Wallet one' });
     fireEvent.change(within(form).getByLabelText('Wallet'), {
-      target: { value: 'knet-1' },
+      target: { value: 'wallet-1' },
     });
-    fireEvent.change(within(form).getByLabelText('Amount received (KWD)'), {
+    fireEvent.change(within(form).getByLabelText('Amount received (JOD)'), {
       target: { value: '3.500' },
     });
     fireEvent.change(within(form).getByLabelText('Transfer reference'), {
@@ -1203,10 +1272,10 @@ describe('Finance actions on an order', () => {
     const [sent] = posts(calls);
     expect(sent).toBeDefined();
     expect(sent?.path).toBe(
-      '/api/staff/finance/orders/KW-CCCC-DDDD/verifications',
+      '/api/staff/finance/orders/ST-CCCC-DDDD/verifications',
     );
     expect(sent?.body).toEqual({
-      walletCode: 'knet-1',
+      walletCode: 'wallet-1',
       transactionReference: 'TX-1',
       amountFils: 3500,
       creditedAt: new Date('2026-12-06T10:00').toISOString(),
@@ -1245,7 +1314,7 @@ describe('Finance actions on an order', () => {
     ).toBeInTheDocument();
     expect(posts(calls)).toEqual([
       expect.objectContaining({
-        path: '/api/staff/finance/orders/KW-CCCC-DDDD/cancel',
+        path: '/api/staff/finance/orders/ST-CCCC-DDDD/cancel',
         body: { reason: 'UNDERPAID_WINDOW' },
       }),
     ]);
@@ -1269,14 +1338,14 @@ describe('Finance actions on an order', () => {
     });
     expect(link).toHaveAttribute(
       'href',
-      'https://wa.me/96550000000?text=Order%20KW-CCCC-DDDD',
+      'https://wa.me/962790000000?text=Order%20ST-CCCC-DDDD',
     );
     fireEvent.click(link);
     expect(
       await screen.findByText('Hand-off to Sales recorded.'),
     ).toBeInTheDocument();
     expect(posts(calls).map((r) => r.path)).toEqual([
-      '/api/staff/finance/orders/KW-CCCC-DDDD/sales-link-opened',
+      '/api/staff/finance/orders/ST-CCCC-DDDD/sales-link-opened',
     ]);
   });
 
@@ -1300,13 +1369,13 @@ describe('Finance actions on an order', () => {
 
 describe('Sales fulfilment actions', () => {
   const ORDER = {
-    reference: 'KW-EEEE-FFFF',
+    reference: 'ST-EEEE-FFFF',
     status: 'OPEN',
     communicationStatus: 'MESSAGE_MANUALLY_CONFIRMED',
     paymentStatus: 'PAID_VERIFIED',
     fulfillmentStatus: 'SALES_REVIEW',
     productsTotalFils: 3500,
-    currency: 'KWD',
+    currency: 'JOD',
     deliveryMethod: 'DELIVERY',
     holds: 'ACTIVE',
     holdsUntil: null,
@@ -1338,7 +1407,7 @@ describe('Sales fulfilment actions', () => {
           },
         };
       }
-      if (path === '/sales/orders/KW-EEEE-FFFF' && method === 'GET') {
+      if (path === '/sales/orders/ST-EEEE-FFFF' && method === 'GET') {
         return {
           body: {
             id: 'x',
@@ -1360,9 +1429,9 @@ describe('Sales fulfilment actions', () => {
   async function detail() {
     fireEvent.click(await screen.findByRole('button', { name: 'Sales queue' }));
     fireEvent.click(
-      await screen.findByRole('button', { name: 'Open KW-EEEE-FFFF' }),
+      await screen.findByRole('button', { name: 'Open ST-EEEE-FFFF' }),
     );
-    await screen.findByRole('heading', { name: 'KW-EEEE-FFFF' });
+    await screen.findByRole('heading', { name: 'ST-EEEE-FFFF' });
   }
 
   const SALES = ['orders:read_paid', 'fulfilment:update'];
@@ -1388,7 +1457,7 @@ describe('Sales fulfilment actions', () => {
     ).toBeInTheDocument();
     expect(
       calls.requests.filter((r) => r.method === 'POST').map((r) => r.path),
-    ).toEqual(['/api/staff/sales/orders/KW-EEEE-FFFF/prepared']);
+    ).toEqual(['/api/staff/sales/orders/ST-EEEE-FFFF/prepared']);
   });
 
   it('records arrival for a delivery order that was handed to delivery', async () => {
@@ -1408,7 +1477,7 @@ describe('Sales fulfilment actions', () => {
     ).toBeInTheDocument();
     expect(
       calls.requests.filter((r) => r.method === 'POST').map((r) => r.path),
-    ).toEqual(['/api/staff/sales/orders/KW-EEEE-FFFF/delivered']);
+    ).toEqual(['/api/staff/sales/orders/ST-EEEE-FFFF/delivered']);
   });
 
   it('has no arrival step for a pickup order', async () => {
@@ -1464,22 +1533,23 @@ describe('Sales fulfilment actions', () => {
 describe('Late payments to return', () => {
   const ITEM = {
     verificationId: 'v-1',
-    orderReference: 'KW-EEEE-FFFF',
+    orderReference: 'ST-EEEE-FFFF',
     amountFils: 700,
-    walletCode: 'knet-1',
+    currency: 'JOD',
+    walletCode: 'wallet-1',
     transactionReference: 'TX-LATE-1',
     creditedAt: '2026-12-06T10:00:00.000Z',
     recordedAt: '2026-12-06T10:05:00.000Z',
     returnRequested: false,
   };
   const CLOSED = {
-    reference: 'KW-EEEE-FFFF',
+    reference: 'ST-EEEE-FFFF',
     status: 'CLOSED',
     communicationStatus: 'MESSAGE_MANUALLY_CONFIRMED',
     paymentStatus: 'REFUNDED',
     fulfillmentStatus: 'WAITING_FINANCE',
     productsTotalFils: 1200,
-    currency: 'KWD',
+    currency: 'JOD',
     deliveryMethod: 'PICKUP',
     holds: 'NONE',
     holdsUntil: null,
@@ -1517,14 +1587,19 @@ describe('Late payments to return', () => {
       if (path === '/finance/orders') {
         return { body: { items: [CLOSED], total: 1 } };
       }
-      if (path === '/finance/orders/KW-EEEE-FFFF' && method === 'GET') {
+      if (path === '/finance/orders/ST-EEEE-FFFF' && method === 'GET') {
         return { body: { id: 'x', order: CLOSED, deadline: null } };
       }
       if (path === '/finance/wallet-methods') {
         return {
           body: {
             items: [
-              { code: 'knet-1', nameAr: 'كي نت', nameEn: 'KNET', active: true },
+              {
+                code: 'wallet-1',
+                nameAr: 'محفظة',
+                nameEn: 'Wallet one',
+                active: true,
+              },
             ],
           },
         };
@@ -1532,7 +1607,7 @@ describe('Late payments to return', () => {
       if (path === '/late-payments') {
         return { body: { items: state.items } };
       }
-      if (path === '/orders/KW-EEEE-FFFF/refunds' && method === 'POST') {
+      if (path === '/orders/ST-EEEE-FFFF/refunds' && method === 'POST') {
         return (
           state.refund ?? {
             status: 201,
@@ -1583,11 +1658,12 @@ describe('Late payments to return', () => {
     ).toBeInTheDocument();
     expect(calls.requests.filter((r) => r.method === 'POST')).toEqual([
       expect.objectContaining({
-        path: '/api/staff/orders/KW-EEEE-FFFF/refunds',
+        path: '/api/staff/orders/ST-EEEE-FFFF/refunds',
         body: {
           requestKey: 'late-v-1',
           reason: 'LATE_PAYMENT',
           amountFils: 700,
+          currency: 'JOD',
         },
       }),
     ]);
@@ -1608,7 +1684,7 @@ describe('Late payments to return', () => {
       permissions: ['orders:read_unpaid', 'orders:read_paid'],
       items: [ITEM],
     });
-    await screen.findByRole('button', { name: 'Open KW-EEEE-FFFF' });
+    await screen.findByRole('button', { name: 'Open ST-EEEE-FFFF' });
     expect(
       screen.queryByRole('region', { name: 'Late payments to return' }),
     ).toBeNull();
@@ -1620,7 +1696,7 @@ describe('Late payments to return', () => {
   it('lets Finance record a late payment on a closed order', async () => {
     await finance({ permissions: FINANCE, items: [] });
     fireEvent.click(
-      await screen.findByRole('button', { name: 'Open KW-EEEE-FFFF' }),
+      await screen.findByRole('button', { name: 'Open ST-EEEE-FFFF' }),
     );
     const form = await screen.findByRole('form', {
       name: 'Record a late payment to return',
@@ -1985,7 +2061,7 @@ describe('Create a whole product and manage photos and stock', () => {
     for (const [label, value] of [
       ['Name (English)', 'New tea'],
       ['Name (Arabic)', 'شاي'],
-      ['Price (KWD)', '2.500'],
+      ['Price (JOD)', '2.500'],
       ['Quantity in stock', '7'],
     ] as const) {
       fireEvent.change(screen.getByLabelText(label), { target: { value } });
@@ -2106,7 +2182,13 @@ describe('Create a whole product and manage photos and stock', () => {
         return {
           body: {
             items: [
-              { id: 'x', amountFils: 1000, validFrom: 'now', current: true },
+              {
+                id: 'x',
+                amountFils: 1000,
+                currency: 'JOD',
+                validFrom: 'now',
+                current: true,
+              },
             ],
           },
         };
@@ -2233,11 +2315,11 @@ describe('Create a whole product and manage photos and stock', () => {
   it('refuses a bad price and a wrong file type without calling the server', async () => {
     const calls = mockApi(routes(fresh()));
     await fill(false);
-    fireEvent.change(screen.getByLabelText('Price (KWD)'), {
+    fireEvent.change(screen.getByLabelText('Price (JOD)'), {
       target: { value: 'abc' },
     });
     save();
-    expect(await screen.findByText(/Enter a price in KWD/)).toBeInTheDocument();
+    expect(await screen.findByText(/Enter a price with/)).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/Photo \(PNG/), {
       target: {
         files: [new File(['x'], 'a.gif', { type: 'image/gif' })],
@@ -2358,7 +2440,15 @@ describe('draft products', () => {
         return {
           body: {
             items: state.price
-              ? [{ id: 'x', amountFils: 1000, validFrom: 'now', current: true }]
+              ? [
+                  {
+                    id: 'x',
+                    amountFils: 1000,
+                    currency: 'JOD',
+                    validFrom: 'now',
+                    current: true,
+                  },
+                ]
               : [],
           },
         };

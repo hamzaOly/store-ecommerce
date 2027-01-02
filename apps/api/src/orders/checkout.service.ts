@@ -12,6 +12,7 @@ import { FieldCipher } from '../crypto/field-cipher.js';
 import { runAsActor } from '../database/actor-context.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { Prisma } from '../generated/prisma/client.js';
+import type { Currency } from '../money/currency.js';
 import { FinanceAlertService } from '../notify/finance-alert.service.js';
 import { AllocationError, allocateOrder } from './allocation.js';
 import { FEE_NOTICE_VERSION, type CheckoutInput } from './checkout.input.js';
@@ -33,7 +34,7 @@ const RULES: Rule[] = [
 export function newReference(): string {
   const part = (): string =>
     Array.from(randomBytes(4), (b) => ALPHABET[b & 31]).join('');
-  return `KW-${part()}-${part()}`;
+  return `ST-${part()}-${part()}`;
 }
 
 @Injectable()
@@ -91,15 +92,20 @@ export class CheckoutService {
     userId: string,
     input: CheckoutInput,
   ): Promise<{ order: OrderView; replayed: true } | null> {
-    const rows = await tx.$queryRaw<{ id: string; method: string }[]>`
-      SELECT o.id, v.delivery_method::text AS method
+    const rows = await tx.$queryRaw<
+      { id: string; method: string; currency: string }[]
+    >`
+      SELECT o.id, v.delivery_method::text AS method, v.currency
         FROM app.orders o
         JOIN app.order_versions v ON v.order_id = o.id AND v.version_number = 1
        WHERE o.user_id = ${userId}::uuid AND o.checkout_key = ${input.key}`;
     if (rows.length === 0) {
       return null;
     }
-    if (rows[0].method !== input.method) {
+    if (
+      rows[0].method !== input.method ||
+      rows[0].currency !== input.currency
+    ) {
       throw conflict('checkout_key_conflict');
     }
     return { order: await loadOrderView(tx, rows[0].id), replayed: true };
@@ -124,7 +130,7 @@ export class CheckoutService {
     if (phone.length === 0) {
       throw new ForbiddenException({ error: 'phone_not_verified' });
     }
-    const lines = await this.lines(tx, cart[0]?.id ?? null);
+    const lines = await this.lines(tx, cart[0]?.id ?? null, input.currency);
     const orderId = await this.insertOrder(tx, userId, phone[0].id, input.key);
     const total = lines.reduce(
       (sum, l) => sum + l.amount * BigInt(l.quantity),
@@ -146,12 +152,21 @@ export class CheckoutService {
       entityType: 'order',
       entityId: orderId,
       action: 'create',
-      details: { deliveryMethod: input.method, lines: lines.length },
+      details: {
+        deliveryMethod: input.method,
+        lines: lines.length,
+        currency: input.currency,
+        ...(input.method === 'DELIVERY' ? { country: input.country } : {}),
+      },
     });
     return { order: await loadOrderView(tx, orderId), replayed: false };
   }
 
-  private async lines(tx: Tx, cart: string | null): Promise<PricedLine[]> {
+  private async lines(
+    tx: Tx,
+    cart: string | null,
+    currency: Currency,
+  ): Promise<PricedLine[]> {
     const wanted =
       cart === null
         ? []
@@ -161,7 +176,7 @@ export class CheckoutService {
     if (wanted.length === 0) {
       throw conflict('cart_empty');
     }
-    return priceLines(tx, wanted);
+    return priceLines(tx, wanted, currency);
   }
 
   private async insertOrder(
@@ -191,8 +206,8 @@ export class CheckoutService {
   ): Promise<void> {
     if (input.method === 'PICKUP') {
       await tx.$executeRaw`
-        INSERT INTO app.order_versions (order_id, version_number, delivery_method, products_total_fils, consented_at)
-        VALUES (${orderId}::uuid, 1, 'PICKUP', ${total}, now())`;
+        INSERT INTO app.order_versions (order_id, version_number, delivery_method, products_total_fils, currency, consented_at)
+        VALUES (${orderId}::uuid, 1, 'PICKUP', ${total}, ${input.currency}, now())`;
       return;
     }
     if (input.feeNotice !== FEE_NOTICE_VERSION) {
@@ -203,7 +218,7 @@ export class CheckoutService {
       JSON.stringify(input.address),
     );
     await tx.$executeRaw`
-      INSERT INTO app.order_versions (order_id, version_number, delivery_method, address_ciphertext, address_key_version, delivery_fee_notice_version, products_total_fils, consented_at)
-      VALUES (${orderId}::uuid, 1, 'DELIVERY', ${new Uint8Array(sealed.ciphertext)}, ${sealed.keyVersion}, ${input.feeNotice}, ${total}, now())`;
+      INSERT INTO app.order_versions (order_id, version_number, delivery_method, address_ciphertext, address_key_version, delivery_fee_notice_version, products_total_fils, currency, destination_country, consented_at)
+      VALUES (${orderId}::uuid, 1, 'DELIVERY', ${new Uint8Array(sealed.ciphertext)}, ${sealed.keyVersion}, ${input.feeNotice}, ${total}, ${input.currency}, ${input.country}, now())`;
   }
 }

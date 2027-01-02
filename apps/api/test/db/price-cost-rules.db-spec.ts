@@ -3,9 +3,9 @@ import { readFileSync } from 'node:fs';
 import pg from 'pg';
 
 const CHECK = '23514';
-const PRICE = `INSERT INTO app.variant_prices (variant_id, amount_fils, currency, valid_from, created_by) VALUES ($1, 1000, 'KWD', $2::timestamptz, $3)`;
-const COST = `INSERT INTO app.product_costs (variant_id, cost_fils, currency, valid_from, created_by) VALUES ($1, 700, 'KWD', $2::timestamptz, $3)`;
-const OFFER_COST = `INSERT INTO app.supplier_offer_costs (offer_id, cost_fils, currency, valid_from, created_by) VALUES ($1, 700, 'KWD', $2::timestamptz, $3)`;
+const PRICE = `INSERT INTO app.variant_prices (variant_id, amount_fils, currency, valid_from, created_by) VALUES ($1, 1000, 'JOD', $2::timestamptz, $3)`;
+const COST = `INSERT INTO app.product_costs (variant_id, cost_fils, currency, valid_from, created_by) VALUES ($1, 700, 'JOD', $2::timestamptz, $3)`;
+const OFFER_COST = `INSERT INTO app.supplier_offer_costs (offer_id, cost_fils, currency, valid_from, created_by) VALUES ($1, 700, 'JOD', $2::timestamptz, $3)`;
 
 function connect(user: string, secret: string): pg.Client {
   return new pg.Client({

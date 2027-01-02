@@ -5,6 +5,7 @@ import { PageHeading } from '../Heading';
 import { useLocale } from '../i18n/locale';
 import { Link } from '../router';
 import { Price } from '../Price';
+import { isPaid, PayPalPanel } from '../PayPalPanel';
 import { useStore } from '../store';
 import { ALERT, PANEL, PRIMARY, SECONDARY } from '../ui';
 import { useLoad } from '../useLoad';
@@ -70,18 +71,22 @@ export function OrderPage({ reference }: { reference: string }) {
   }
 
   const { order, financeWhatsappE164 } = state.data;
+  const paid = isPaid(order);
   const text = financeMessage({
     locale,
     reference: order.reference,
     lines: asLines(order),
     totalFils: order.productsTotalFils,
+    currency: order.currency,
     method: order.deliveryMethod,
+    country: order.destinationCountry,
+    paid,
   });
   const href = whatsappHref(financeWhatsappE164 ?? '', text);
   const time =
     order.holdsUntil === null
       ? ''
-      : new Intl.DateTimeFormat(locale === 'ar' ? 'ar-KW-u-nu-latn' : 'en-GB', {
+      : new Intl.DateTimeFormat(locale === 'ar' ? 'ar-JO-u-nu-latn' : 'en-GB', {
           hour: '2-digit',
           minute: '2-digit',
         }).format(new Date(order.holdsUntil));
@@ -136,6 +141,7 @@ export function OrderPage({ reference }: { reference: string }) {
             <dd className="mt-1">
               <Price
                 fils={order.productsTotalFils}
+                currency={order.currency}
                 className="text-price-lg font-bold"
               />
             </dd>
@@ -143,7 +149,7 @@ export function OrderPage({ reference }: { reference: string }) {
         </dl>
         <p className="mt-4 border-t border-gold pt-4">{t('order.saved')}</p>
       </div>
-      {received ? (
+      {received || paid ? (
         <p
           className="mt-4 flex items-start gap-3 rounded-lg border p-4 border-line bg-muted"
           data-testid="order-state"
@@ -160,7 +166,7 @@ export function OrderPage({ reference }: { reference: string }) {
           >
             <path d="m5 12.5 4.5 4.5L19 7.5" />
           </svg>
-          {t('order.received')}
+          {paid ? t('order.paid') : t('order.received')}
         </p>
       ) : order.holds === 'ACTIVE' ? (
         <p
@@ -209,6 +215,7 @@ export function OrderPage({ reference }: { reference: string }) {
           {t('checkout.deliveryNote')}
         </p>
       )}
+      {!paid && <PayPalPanel order={order} onPaid={retry} />}
       <section aria-labelledby="send-title" className={`mt-6 ${PANEL}`}>
         <h2 id="send-title" className="font-serif text-h2 font-bold">
           {t('order.sendTitle')}

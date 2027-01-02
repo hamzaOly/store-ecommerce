@@ -103,7 +103,7 @@ describe('staff warehouse management (db)', () => {
   };
   const READY = {
     addressText: 'Synthetic address',
-    contactPhone: '+96550000000',
+    contactPhone: '+962790000000',
     contactEmail: 'wh@example.test',
   };
   const audit = async (entity: string) =>

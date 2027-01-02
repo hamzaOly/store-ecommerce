@@ -116,7 +116,7 @@ describe('rate limits in Redis (db)', () => {
         .post(path)
         .set('Origin', ORIGIN)
         .set('Content-Type', 'application/json')
-        .send(JSON.stringify({ phone: '+96550000000', code: '000000' }));
+        .send(JSON.stringify({ phone: '+962790000000', code: '000000' }));
     for (let i = 0; i < 15; i += 1) {
       expect((await send('/auth/otp/verify')).status).not.toBe(429);
       expect((await send('/auth/phone/verify')).status).not.toBe(429);

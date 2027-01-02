@@ -98,7 +98,7 @@ infrastructure/dev/staff-login.sh qr owner
 infrastructure/dev/staff-login.sh code owner
 ```
 
-- **setup:** creates `dev.owner` once and saves login, password, TOTP secret and recovery codes to `~/.store-dev/dev.owner.env` (folder 700, file 600, outside the repo). If the account already has an active credential it changes nothing and uses no invite request.
+- **setup:** creates `dev.owner` once and saves login, password, TOTP secret and recovery codes to `~/.store-world/dev.owner.env` (folder 700, file 600, outside the repo). If the account already has an active credential it changes nothing and uses no invite request.
 - **qr:** shows the TOTP secret as a QR code (needs `qrencode`) or as a setup key, to add once to an authenticator app.
 - **code:** prints the current 6-digit code from the saved secret, when the phone is not at hand.
 - **rotate:** replaces the password and TOTP secret and saves the new ones. Only this revokes the old credential.
@@ -136,7 +136,7 @@ infrastructure/dev/staff-login.sh code owner
 | `GET /catalog/products/:slug` | Names, descriptions, category and variants (`id`, `attributes`, `priceFils`, `available`); otherwise `404 not_found` |
 
 **Rules:**
-- A product is listed only if it and its category tree are active and it has at least one active variant with a current KWD price.
+- A product is listed only if it and its category tree are active and it has at least one active variant with a current price in the requested currency (JOD by default).
 - `available` is true for a warehouse variant with free stock at an active location of an active warehouse, and for a supplier variant with an active offer from an active supplier. A hybrid variant needs either.
 - The API never returns stock counts, SKUs, fulfilment modes, suppliers or lead times.
 - Unknown query parameters, repeated parameters and out-of-range values return `400 invalid_request`.

@@ -7580,9 +7580,35 @@ The disposable project was removed with `down -v`; no container, volume or netwo
 
 **store_dev configuration (adopted by Claude, pending owner review, each after a backup in `~/store-backups/postgres/`):** the database had no order, payment or contact policy, so checkout could not create an order. Added the synthetic values of `seed-e2e-customer.ts` (reservation 15 minutes, extension 30 minutes, 2 extensions, 50 open orders; settlement window 420 minutes; synthetic Finance and Sales numbers); then, at the owner's request, the owner's own Finance WhatsApp number as contact policy version 2 (Sales stays synthetic); then the synthetic wallet `knet-wallet` through `POST /staff/config/wallet-methods`, with a temporary synthetic owner session revoked right after. These are local development values, not release decisions.
 
+### Phone verification page and the first real Google and PayPal run — 2027-01-02
+
+**Scope:** branch `global` from `0379c7e`, owner approval of 2027-01-02. Storefront only (`VerifyPhonePage.tsx`, `SignInPage.tsx`, `router.tsx`, `App.tsx`, messages) and the secrets step of `new-machine.md`; no API, schema or migration change.
+
+**Found while the owner tested with the real services on 2026-12-30:**
+
+- `/verify-phone` opened without a session showed the form, and "Send code" answered "Something went wrong" (API: 401 `not_signed_in`).
+- A number that belongs to another account was refused with "This account cannot sign in", which points at the wrong problem.
+- `new-machine.md` still created `redis_app_password.txt` with mode 600, so on a new machine the API stopped with `EACCES`. The mode had been changed to 644 for existing checkouts only.
+
+**Fix:** a signed-out customer goes to sign-in and comes back to verification; a customer with a verified phone goes straight on; a session that ended meanwhile leads to sign-in. These moves replace the history entry, so Back does not return to them. The refusal now reads "This number cannot be added to your account. Try another number." It does not say that the number belongs to someone else (adopted by Claude, pending owner review). The secrets step uses 644 for every file.
+
+| Check | Result |
+|---|---|
+| New tests on the old code | 5 of 5 failed. A sixth test, for a refusal at the code step, was added later and is covered by a mutation |
+| Storefront unit, lint, Prettier, storefront and staff builds, budget | 226 passed; 0 warnings and 0 errors; clean; both builds exit 0; first-page JS 80.5 KiB gzip |
+| Mutations of the redirect, the return path, the ended session, the history entry and the message | 7 of 7 killed; one survived at first, so the verification test now checks the history length |
+| Chromium with axe on the running store, 360 and 1280 px, Arabic (refusal answer simulated) | redirect and message correct, 0 violations, no horizontal overflow |
+| Secrets step run in an empty folder | 9 files, all 644 |
+
+**Real services, sandbox only (2026-12-30):** Google sign-in and then phone verification on that account; a PayPal payment of 6.70 USD, captured once, with the same amount in the database and at PayPal, and shown as paid to Finance and Sales; a cancelled payment left its order unpaid.
+
+**Local configuration:** the owner's Finance WhatsApp number is contact policy version 2 in the `store-world` database, after the backup `store-world-20270102T061522Z-before-finance-number.dump` (72 tables listed by `pg_restore -l`). The number is only in `.env` and the database.
+
+**Limits:** the API database suite was not run, because no API code changed. `npm audit` lists 4 findings in the API packages (2 high, `mysql2` through the Prisma command-line tool); they are also on `main` and were not changed here.
+
 ### Audit findings of the API packages — 2027-01-02
 
-**Scope:** branch `fix/api-audit-overrides` from `main` at `41b0117`, owner approval of 2027-01-02. `apps/api/package.json` (`overrides`) and `package-lock.json` only; no code, API, schema or migration change. The same change was made first on the `global` branch.
+**Scope:** branch `global` from `3cb53f4`, owner approval of 2027-01-02. `apps/api/package.json` (`overrides`) and `package-lock.json` only; no code, API, schema or migration change.
 
 **Finding:** `npm audit` reported 5 findings (2 high, 2 moderate, 1 low) in the API packages and 0 in the storefront. All come from development tools: `mysql2` 3.24.4 (GHSA-f763-mv98-7rv9, high) through the Prisma command-line tool, and `minimatch` 11.0.9 with `@isaacs/nonrecursive-glob-match` 1.1.0 through the NestJS command-line tool. The store uses PostgreSQL, and a production install of the old lock file (`--omit=dev --omit=optional`) contained none of them. The migration image did.
 
@@ -7597,15 +7623,14 @@ The disposable project was removed with `down -v`; no container, volume or netwo
 | Check | Result |
 |---|---|
 | `npm ci`, `npm audit` | exit 0; 0 vulnerabilities; the Prisma schema engine has the same SHA-256 as before |
-| Unit, lint, types, build | 306 passed; 0 warnings and 0 errors; `tsc` 0; `dist` identical to a build of `main` with the old packages |
-| Full database suite in three parts on fresh databases | 902 passed, 1 skipped (`smtp-alert`, needs Mailpit), after a rerun of the third part |
+| Unit, lint, types, build | 317 passed; 0 warnings and 0 errors; `tsc` 0; `dist` identical to the build before the change |
+| Full database suite in three parts on three fresh databases | 922 passed, 1 skipped (`smtp-alert`, needs Mailpit) |
 | Production images built locally | runtime image without `mysql2` and `minimatch`; migration image with the fixed versions |
 | Migration image on a fresh database, twice | all migrations applied; then no pending migrations |
 | Runtime image on that database, with development settings | started; `/health` answers 200 |
+| `store-world` after the restart | schema up to date; storefront and staff checked in Chromium |
 
-**One failure on the first run:** in the third part, `staff.db-spec.ts` "lets only a Store Owner create and reset accounts, never their own" passed the 5 second limit. The three parts, two image builds and the unit tests were running together (load average 12 on 4 cores), and this test hashes several passwords with Argon2id. The whole part was run again alone on a fresh database: 335 of 335 passed, and that test took 1.2 seconds. The test was not changed.
-
-**Limits:** the browser tests were not run, because the storefront did not change and the API build is identical. `store_dev` was not touched. The overrides use newer versions than Prisma (3.24.4) and NestJS (11.0.9) pin. Remove each one when an update of that tool brings a fixed version, and run `npm audit` again.
+**Limits:** the overrides use newer versions than Prisma (3.24.4) and NestJS (11.0.9) pin. Remove each one when an update of that tool brings a fixed version, and run `npm audit` again. The same change reached `main` in PR #92.
 
 ### Clean stop of the API — 2027-01-02
 
@@ -7647,3 +7672,36 @@ The disposable project was removed with `down -v`; no container, volume or netwo
 **One failure on the first database run:** `checkout.db-spec.ts` did not finish closing within 10 seconds. It uses a mail server that never answers, and the first version of this change waited for emails without a limit. The code was wrong, not the test: the 2 second limit was added with its own unit test, which fails without it, and the whole suite was run again.
 
 **Limits:** a request or query that runs longer than the limit is still cut, and the container is then killed after 10 seconds as before. A signal that arrives before NestJS has started the application is still ignored. The browser tests were not run, because no route or storefront file changed.
+
+### Clean stop on `global` — 2027-01-02
+
+**Scope:** merge of `main` at `7411438` into `global`. The section above is the record of the `main` branch; its numbers belong to that branch.
+
+**Added for this edition (adopted by Claude, pending owner review):** the job that checks unfinished PayPal payments exists only here, and `main` could not cover it. On shutdown it now starts no new check, stops after the payment it is working on, and is waited for up to 2 seconds. A check that is cut is safe: the payment stays `CAPTURING` or `PENDING`, and the job checks it again after the restart.
+
+| Check | Result |
+|---|---|
+| Unit, lint, types, build | 322 passed (2 new); 0 warnings and 0 errors; `tsc` 0; build 0 |
+| `test:e2e` | 8 passed |
+| Database suite | 919 passed, 4 skipped. Three skips come from demo products already in that database; on a fresh one those tests pass |
+| `db:check` | no difference |
+
+**Limits:** the stop was not measured on the production image of this branch. If requests, emails and a PayPal check all use their full limits, the total passes the 10 seconds of Docker and the container is killed. The browser tests were not run, because no route or storefront file changed.
+
+### PayPal check on shutdown, one limit for all — 2027-01-02
+
+**Scope:** branch `global` from `0ce9974`, owner approval of 2027-01-02. `online-payments.service.ts` and its test only. It closes the first two limits of the section above.
+
+**Change (adopted by Claude, pending owner review):** the 2 second wait for the PayPal check came on top of the 7 seconds for requests and the 2 for emails, 11 in total. The check now gets the same 7 seconds as open requests, counted from the signal, so the three limits end after 9 of Docker's 10 seconds.
+
+**Money safety of a cut** is unchanged: `CAPTURING` is stored before PayPal is asked for the money, the result is written in one transaction, and `online-payments.db-spec.ts` covers the recovery of a lost reply with a single credit.
+
+| Check | Result |
+|---|---|
+| Unit, `test:e2e`, lint, types, build | 324 and 8 passed; 0 warnings and 0 errors; `tsc` 0; build 0 |
+| 10 mutations on temporary copies | 8 caught at first; the two left (a timer left behind, two checks at once) are caught after one more assertion each |
+| Full database suite in three parts on fresh databases | 922 passed, 1 skipped (`smtp-alert`, needs Mailpit) |
+| Production image on a fresh database, `docker compose stop` | no traffic: 0.4 s, exit 0; a request held by a table lock: answered with 200 after 3.1 s, stop 2.8 s, exit 0 |
+| `store-world`, same database, no payment in progress | build before the fix: 10.4 s, exit 137; this build: 0.4 s, exit 0; payments and orders unchanged after the restart |
+
+**Limits:** a capture whose customer closed the page is not waited for; the check resolves it after the next start. Stopping during a PayPal call was tested with a fake client only.

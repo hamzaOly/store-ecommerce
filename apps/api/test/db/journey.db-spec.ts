@@ -12,7 +12,7 @@ type Json = {
   refund?: { id: string; status: string };
 };
 
-const SYSTEM_NUMBER = '+96550000001';
+const SYSTEM_NUMBER = '+962790000001';
 
 describe('release-one journey (db)', () => {
   const w = new World();
@@ -35,7 +35,7 @@ describe('release-one journey (db)', () => {
       await w.db.query(
         `INSERT INTO app.contact_channel_policies (version, finance_whatsapp_e164, sales_whatsapp_e164, active_from, created_by)
          VALUES (1, $1, $2, clock_timestamp() - interval '1 minute', $3)`,
-        [SYSTEM_NUMBER, '+96550000002', w.admin],
+        [SYSTEM_NUMBER, '+962790000002', w.admin],
       );
     }
   });
@@ -97,7 +97,7 @@ describe('release-one journey (db)', () => {
         .body as Json;
       expect(detail.variants?.map((v) => v.id)).toContain(variant.id);
 
-      const phone = `+9655${randomInt(0, 10_000_000).toString().padStart(7, '0')}`;
+      const phone = `+96279${randomInt(0, 10_000_000).toString().padStart(7, '0')}`;
       await w.post('/auth/otp/request', { phone, locale }).expect(202);
       const text = w.otp.lastTo(phone)?.text ?? '';
       const code = /\d{6}/.exec(text)?.[0] ?? '';

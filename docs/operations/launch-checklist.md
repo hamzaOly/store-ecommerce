@@ -1,5 +1,7 @@
 # Launch checklist: what needs the owner or the client
 
+> This list was written for the Kuwait store. For the global edition, start with the [open items](../architecture/release-global.md#open-before-launch) and skip the Kuwait lines below.
+
 Nothing below was decided or activated by Claude. Each line is blocked until a person provides the item. Items marked **legal** or **money** are never decided by the tooling.
 
 ## Business and legal

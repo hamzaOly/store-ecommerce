@@ -94,10 +94,10 @@ test('Finance confirms a payment and Sales takes the order to the customer', asy
   await shopper.getByRole('button', { name: 'متابعة' }).click();
   await shopper.getByRole('button', { name: 'مراجعة الطلب' }).click();
   await shopper.getByRole('button', { name: 'تأكيد الطلب' }).click();
-  await expect(shopper).toHaveURL(/\/orders\/KW-/);
+  await expect(shopper).toHaveURL(/\/orders\/ST-/);
   const reference =
     (await shopper.getByTestId('reference').textContent())?.trim() ?? '';
-  expect(reference).toMatch(/^KW-/);
+  expect(reference).toMatch(/^ST-/);
 
   const finance = await staff(browser, FINANCE);
   const fp = finance.page;
@@ -117,7 +117,7 @@ test('Finance confirms a payment and Sales takes the order to the customer', asy
   await form.getByLabel('Wallet').selectOption({
     label: `Synthetic wallet ${wallet}`,
   });
-  await form.getByLabel('Amount received (KWD)').fill('1.250');
+  await form.getByLabel('Amount received (JOD)').fill('1.250');
   await form.getByLabel('Transfer reference').fill(`TX-${wallet}`);
   await form.getByLabel('Credited at').fill(total);
   await form.getByLabel('Evidence image').setInputFiles({

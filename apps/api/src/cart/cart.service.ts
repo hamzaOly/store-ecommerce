@@ -1,9 +1,10 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { LIVE_CATEGORIES, VARIANT_VIEW } from '../catalog/catalog.service.js';
+import { LIVE_CATEGORIES, variantView } from '../catalog/catalog.service.js';
 import { runAsActor } from '../database/actor-context.js';
 import { PrismaService } from '../database/prisma.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
+import { DEFAULT_CURRENCY, type Currency } from '../money/currency.js';
 
 export const CART = {
   lineMax: 10,
@@ -27,6 +28,7 @@ export type CartLine = {
 };
 
 export type CartView = {
+  currency: Currency;
   lines: CartLine[];
   subtotalFils: number;
   itemCount: number;
@@ -56,10 +58,10 @@ type Tx = Prisma.TransactionClient;
 export class CartService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async view(owner: CartOwner): Promise<CartView> {
+  async view(owner: CartOwner, currency: Currency): Promise<CartView> {
     return runAsActor(this.prisma.client, actor(owner), async (tx) => {
       const cart = await this.find(tx, owner, false);
-      return cart === null ? empty() : this.lines(tx, cart);
+      return cart === null ? empty(currency) : this.lines(tx, cart, currency);
     });
   }
 
@@ -67,6 +69,7 @@ export class CartService {
     owner: CartOwner,
     variantId: string,
     quantity: number,
+    currency: Currency,
   ): Promise<{ view: CartView; issuedToken: string | null }> {
     return runAsActor(this.prisma.client, actor(owner), async (tx) => {
       let cart = await this.find(tx, owner, true);
@@ -74,11 +77,14 @@ export class CartService {
         if (cart !== null) {
           await tx.$executeRaw`DELETE FROM app.cart_items WHERE cart_id = ${cart}::uuid AND variant_id = ${variantId}::uuid`;
           await this.touch(tx, cart, owner);
-          return { view: await this.lines(tx, cart), issuedToken: null };
+          return {
+            view: await this.lines(tx, cart, currency),
+            issuedToken: null,
+          };
         }
-        return { view: empty(), issuedToken: null };
+        return { view: empty(currency), issuedToken: null };
       }
-      const cap = await this.capacity(tx, variantId);
+      const cap = await this.capacity(tx, variantId, currency);
       if (cap === null) {
         throw new VariantUnavailableError();
       }
@@ -103,7 +109,7 @@ export class CartService {
         ON CONFLICT (cart_id, variant_id)
         DO UPDATE SET quantity = EXCLUDED.quantity, updated_at = EXCLUDED.updated_at`;
       await this.touch(tx, cart, owner);
-      return { view: await this.lines(tx, cart), issuedToken };
+      return { view: await this.lines(tx, cart, currency), issuedToken };
     });
   }
 
@@ -123,7 +129,7 @@ export class CartService {
         { variant_id: string; quantity: number }[]
       >`SELECT variant_id, quantity FROM app.cart_items WHERE cart_id = ${anonymous}::uuid ORDER BY created_at, id`;
       for (const line of incoming) {
-        const cap = await this.capacity(tx, line.variant_id);
+        const cap = await this.capacity(tx, line.variant_id, DEFAULT_CURRENCY);
         if (cap === null || cap <= 0) {
           continue;
         }
@@ -211,9 +217,13 @@ export class CartService {
     }
   }
 
-  private async capacity(tx: Tx, variantId: string): Promise<number | null> {
+  private async capacity(
+    tx: Tx,
+    variantId: string,
+    currency: Currency,
+  ): Promise<number | null> {
     const rows = await tx.$queryRaw<{ mode: string; free: bigint }[]>`
-      WITH RECURSIVE ${LIVE_CATEGORIES}, ${VARIANT_VIEW}
+      WITH RECURSIVE ${LIVE_CATEGORIES}, ${variantView(currency)}
       SELECT v.fulfillment_mode::text AS mode,
              coalesce((
                SELECT sum(i.on_hand - i.reserved) FROM app.inventory i
@@ -235,7 +245,11 @@ export class CartService {
       : CART.lineMax;
   }
 
-  private async lines(tx: Tx, cart: string): Promise<CartView> {
+  private async lines(
+    tx: Tx,
+    cart: string,
+    currency: Currency,
+  ): Promise<CartView> {
     const rows = await tx.$queryRaw<
       {
         variant_id: string;
@@ -248,7 +262,7 @@ export class CartService {
         purchasable: boolean;
       }[]
     >`
-      WITH RECURSIVE ${LIVE_CATEGORIES}, ${VARIANT_VIEW}
+      WITH RECURSIVE ${LIVE_CATEGORIES}, ${variantView(currency)}
       SELECT ci.variant_id, ci.quantity, p.slug, p.name_ar, p.name_en, v.attributes,
              vv.amount_fils,
              coalesce(vv.available, false) AND p.status = 'ACTIVE' AND lc.id IS NOT NULL AS purchasable
@@ -275,6 +289,7 @@ export class CartService {
       };
     });
     return {
+      currency,
       lines,
       subtotalFils: lines.reduce((sum, l) => sum + (l.lineTotalFils ?? 0), 0),
       itemCount: lines.reduce(
@@ -289,6 +304,6 @@ function actor(owner: CartOwner): string | null {
   return 'userId' in owner ? owner.userId : null;
 }
 
-function empty(): CartView {
-  return { lines: [], subtotalFils: 0, itemCount: 0 };
+function empty(currency: Currency): CartView {
+  return { currency, lines: [], subtotalFils: 0, itemCount: 0 };
 }

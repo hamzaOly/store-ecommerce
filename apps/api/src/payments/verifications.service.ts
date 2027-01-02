@@ -6,8 +6,8 @@ import { databaseCode } from '../database/db-error.js';
 import { PrismaService } from '../database/prisma.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { AllocationError, allocateOrder } from '../orders/allocation.js';
-import { activeWallet, lockOrder } from './claims.service.js';
-import { EvidenceService } from './evidence.service.js';
+import { lockOrder, manualWallet } from './claims.service.js';
+import { EvidenceService, type SavedEvidence } from './evidence.service.js';
 import type { VerificationInput } from './verifications.input.js';
 
 type Tx = Prisma.TransactionClient;
@@ -23,6 +23,7 @@ export type PaymentSummary = {
   requiredFils: number;
   receivedFils: number;
   differenceFils: number;
+  currency: string;
   handedToSales: boolean;
 };
 
@@ -63,14 +64,20 @@ export async function summary(
       payment: string;
       required: bigint;
       received: bigint;
+      currency: string;
       handed: boolean;
     }[]
   >`
     SELECT o.payment_status::text AS payment,
-           (SELECT products_total_fils FROM app.order_versions v WHERE v.order_id = o.id ORDER BY version_number DESC LIMIT 1) AS required,
+           v.products_total_fils AS required, v.currency,
            coalesce((SELECT sum(amount_fils) FROM app.wallet_credit_verifications c WHERE c.order_id = o.id), 0) AS received,
            EXISTS (SELECT 1 FROM app.sales_handoffs h WHERE h.order_id = o.id) AS handed
-      FROM app.orders o WHERE o.id = ${orderId}::uuid`;
+      FROM app.orders o
+      JOIN LATERAL (
+        SELECT products_total_fils, currency FROM app.order_versions
+         WHERE order_id = o.id ORDER BY version_number DESC LIMIT 1
+      ) v ON true
+     WHERE o.id = ${orderId}::uuid`;
   const required = Number(rows[0].required);
   const received = Number(rows[0].received);
   return {
@@ -78,6 +85,7 @@ export async function summary(
     requiredFils: required,
     receivedFils: received,
     differenceFils: received - required,
+    currency: rows[0].currency,
     handedToSales: rows[0].handed,
   };
 }
@@ -176,7 +184,7 @@ export class VerificationsService {
     if (input.creditedAt.getTime() < created[0].at.getTime()) {
       throw conflict('credit_before_order');
     }
-    const wallet = await activeWallet(tx, input.walletCode);
+    const wallet = await manualWallet(tx, input.walletCode);
     if (input.claimId !== null) {
       const claim = await tx.$queryRaw<{ id: string }[]>`
         SELECT id FROM app.transfer_claims
@@ -185,8 +193,37 @@ export class VerificationsService {
         throw notFound();
       }
     }
+    return this.credit(tx, {
+      actor,
+      order,
+      wallet,
+      transactionReference: input.transactionReference,
+      amountFils: input.amountFils,
+      creditedAt: input.creditedAt,
+      evidence: () => this.evidence.save(order.id, input.evidence),
+      claimId: input.claimId,
+    });
+  }
+
+  async credit(
+    tx: Tx,
+    input: {
+      actor: string;
+      order: { id: string; status: string };
+      wallet: { id: string; code: string };
+      transactionReference: string;
+      amountFils: number;
+      creditedAt: Date;
+      evidence: SavedEvidence | (() => Promise<SavedEvidence>);
+      claimId: string | null;
+    },
+  ): Promise<VerifyResult> {
+    const { actor, order, wallet } = input;
     await this.retake(tx, actor, order, input.amountFils);
-    const saved = await this.evidence.save(order.id, input.evidence);
+    const saved =
+      typeof input.evidence === 'function'
+        ? await input.evidence()
+        : input.evidence;
     const rows = await tx.$queryRaw<{ id: string }[]>`
       INSERT INTO app.wallet_credit_verifications (order_id, wallet_method_id, wallet_code, transaction_reference, amount_fils, credited_at, evidence_object_key, evidence_sha256, evidence_media_type, evidence_size_bytes, claim_id, verified_by)
       VALUES (${order.id}::uuid, ${wallet.id}::uuid, ${wallet.code}, ${input.transactionReference}, ${input.amountFils},
@@ -205,7 +242,7 @@ export class VerificationsService {
         status: payment.paymentStatus,
       },
     });
-    if (late) {
+    if (order.status === 'CLOSED') {
       await recordAudit(tx, {
         actorId: actor,
         entityType: 'order',

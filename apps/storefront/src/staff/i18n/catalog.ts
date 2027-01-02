@@ -22,7 +22,10 @@ const en = {
     'There is no active stock location. Add one under Warehouses first.',
   'conflict.no_location_grant':
     'You have no access to this stock location. Ask for a location grant first.',
-  'editor.price': 'Price (KWD)',
+  'editor.price': 'Price (JOD)',
+  'editor.priceUsd': 'Price (USD)',
+  'editor.priceUsdHint':
+    'Suggested from the dinar price at 1 USD = 0.709 JOD. You can change it. Leave it empty to sell in dinars only.',
   'editor.quantityInvalid': 'Quantity must be a whole number.',
   'quick.hint':
     'Fill these and press Save. The product goes into the store at once; its code and link are made for you.',
@@ -103,15 +106,17 @@ const en = {
   'editor.attributes': 'Attributes',
   'editor.addItem': 'Add item',
   'editor.usedArchived': 'This product is used, so it was archived instead.',
-  'variant.priceInvalid': 'Enter a price in KWD with up to 3 decimals.',
+  'variant.priceInvalid':
+    'Enter a price with up to 3 decimals for JOD or 2 for USD.',
   'variant.priceSaved': 'Price saved.',
   'variant.saved': 'Item saved.',
   'variant.deleted': 'Item deleted.',
   'variant.usedArchived': 'This item is used, so it was archived instead.',
   'variant.price': 'Price: {price}',
+  'variant.priceUsd': 'In dollars: {price}',
   'variant.notSet': 'not set',
   'variant.priceForm': 'Price for {sku}',
-  'variant.newPrice': 'New price (KWD)',
+  'variant.newPrice': 'New price',
   'variant.savePrice': 'Save price',
   'variant.attributesForm': 'Attributes for {sku}',
   'variant.saveAttributes': 'Save attributes',
@@ -140,7 +145,10 @@ const ar: Record<keyof typeof en, string> = {
     'لا يوجد موقع مخزون فعّال. أضف موقعاً من المستودعات أولاً.',
   'conflict.no_location_grant':
     'ليس لديك صلاحية على موقع المخزون هذا. اطلب منحك صلاحية الموقع أولاً.',
-  'editor.price': 'السعر (د.ك)',
+  'editor.price': 'السعر (د.أ)',
+  'editor.priceUsd': 'السعر بالدولار',
+  'editor.priceUsdHint':
+    'مقترح من سعر الدينار على أساس 1 دولار = 0.709 دينار، ويمكنك تغييره. اتركه فارغاً للبيع بالدينار فقط.',
   'editor.quantityInvalid': 'الكمية يجب أن تكون عدداً صحيحاً.',
   'quick.hint':
     'املأ هذه الخانات واضغط حفظ. يظهر المنتج في المتجر فوراً، ورمز المنتج ورابطه يُنشآن تلقائياً.',
@@ -220,15 +228,16 @@ const ar: Record<keyof typeof en, string> = {
   'editor.addItem': 'إضافة صنف',
   'editor.usedArchived': 'هذا المنتج مستخدم، لذلك تمت أرشفته بدل حذفه.',
   'variant.priceInvalid':
-    'أدخل السعر بالدينار الكويتي بثلاث خانات عشرية كحد أقصى.',
+    'أدخل السعر بثلاث خانات عشرية كحد أقصى للدينار وخانتين للدولار.',
   'variant.priceSaved': 'تم حفظ السعر.',
   'variant.saved': 'تم حفظ الصنف.',
   'variant.deleted': 'تم حذف الصنف.',
   'variant.usedArchived': 'هذا الصنف مستخدم، لذلك تمت أرشفته بدل حذفه.',
   'variant.price': 'السعر: {price}',
+  'variant.priceUsd': 'بالدولار: {price}',
   'variant.notSet': 'غير محدد',
   'variant.priceForm': 'سعر {sku}',
-  'variant.newPrice': 'السعر الجديد (د.ك)',
+  'variant.newPrice': 'السعر الجديد',
   'variant.savePrice': 'حفظ السعر',
   'variant.attributesForm': 'خصائص {sku}',
   'variant.saveAttributes': 'حفظ الخصائص',

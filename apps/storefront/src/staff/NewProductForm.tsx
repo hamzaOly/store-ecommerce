@@ -4,7 +4,7 @@ import { encode } from './file';
 import { field } from './form';
 import { useStaffLocale } from './i18n/locale';
 import { ImagePicker } from './ImagePicker';
-import { parseKwd } from './money';
+import { parseMoney, suggestDollars } from './money';
 import { messageFor, useGuarded } from './useGuarded';
 
 function read(form: FormData, key: string): string {
@@ -22,14 +22,22 @@ export function NewProductForm({
   const [notice, setNotice] = useState<string | null>(null);
   const [image, setImage] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
+  const [dollars, setDollars] = useState('');
+  const typed = useRef(false);
   const requestKey = useRef(crypto.randomUUID());
   const guarded = useGuarded(setNotice);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    const amountFils = parseKwd(read(data, 'price'));
+    const amountFils = parseMoney(read(data, 'price'), 'JOD');
     if (amountFils === null) {
+      setNotice(t('variant.priceInvalid'));
+      return;
+    }
+    const amountUsdCents =
+      dollars.trim() === '' ? undefined : parseMoney(dollars, 'USD');
+    if (amountUsdCents === null) {
       setNotice(t('variant.priceInvalid'));
       return;
     }
@@ -46,6 +54,7 @@ export function NewProductForm({
       descriptionAr: read(data, 'descriptionAr'),
       descriptionEn: read(data, 'descriptionEn'),
       amountFils,
+      ...(amountUsdCents === undefined ? {} : { amountUsdCents }),
       quantity: Number(raw),
     };
     setNotice(null);
@@ -111,7 +120,27 @@ export function NewProductForm({
             inputMode="decimal"
             maxLength={10}
             dir="ltr"
+            onChange={(e) => {
+              if (!typed.current) {
+                setDollars(suggestDollars(e.target.value));
+              }
+            }}
           />
+        </label>
+        <label>
+          {t('editor.priceUsd')}
+          <input
+            name="priceUsd"
+            inputMode="decimal"
+            maxLength={9}
+            dir="ltr"
+            value={dollars}
+            onChange={(e) => {
+              typed.current = true;
+              setDollars(e.target.value);
+            }}
+          />
+          <small>{t('editor.priceUsdHint')}</small>
         </label>
         <label>
           {t('quick.quantity')}

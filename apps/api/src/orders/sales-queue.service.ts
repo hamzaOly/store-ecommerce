@@ -4,7 +4,7 @@ import { recordAudit } from '../audit/audit-trail.js';
 import { runAsActor } from '../database/actor-context.js';
 import { PrismaService } from '../database/prisma.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
-import { kwd } from '../notify/finance-alert.service.js';
+import { amountText } from '../money/currency.js';
 import { loadOrderView, type OrderView } from './order-view.js';
 import type { SalesQuery } from './sales-queue.input.js';
 
@@ -116,8 +116,8 @@ export class SalesQueueService {
         text: [
           'Paid order ready for Sales',
           `Order: ${order.reference}`,
-          `Total: ${kwd(order.productsTotalFils)} ${order.currency} (products only)`,
-          `Fulfilment: ${order.deliveryMethod === 'DELIVERY' ? 'Delivery' : 'Pickup'}`,
+          `Total: ${amountText(order.productsTotalFils, order.currency)} ${order.currency} (products only)`,
+          `Fulfilment: ${order.deliveryMethod === 'DELIVERY' ? `Delivery to ${order.destinationCountry}` : 'Pickup'}`,
           'Items:',
           ...lines,
           'Contact details are in the Sales dashboard.',

@@ -4,6 +4,7 @@ import {
   Logger,
   type OnApplicationShutdown,
 } from '@nestjs/common';
+import { amountText } from '../money/currency.js';
 import type { OrderView } from '../orders/order-view.js';
 import {
   ALERT_CONFIG,
@@ -13,12 +14,6 @@ import {
 } from './mailer.js';
 
 export const SEND_WAIT_MS = 2_000;
-
-export function kwd(fils: number): string {
-  const whole = Math.floor(fils / 1000);
-  const part = String(fils % 1000).padStart(3, '0');
-  return `${whole}.${part}`;
-}
 
 export function minutesLeft(until: string | null, now: Date): number | null {
   if (until === null) {
@@ -53,11 +48,11 @@ export class FinanceAlertService implements OnApplicationShutdown {
         mailer.send({
           from: config.from,
           to: config.to,
-          subject: `New order ${order.reference} - ${kwd(order.productsTotalFils)} ${order.currency}`,
+          subject: `New order ${order.reference} - ${amountText(order.productsTotalFils, order.currency)} ${order.currency}`,
           text: [
             'A customer confirmed a new order.',
             `Order: ${order.reference}`,
-            `Total: ${kwd(order.productsTotalFils)} ${order.currency}`,
+            `Total: ${amountText(order.productsTotalFils, order.currency)} ${order.currency}`,
             `Placed: ${order.createdAt}`,
             hold,
             'Open the Finance inbox and mark the WhatsApp message as received when it arrives.',
