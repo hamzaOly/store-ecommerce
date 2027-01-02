@@ -175,6 +175,7 @@ backup() {
   load
   local to
   to="${STORE_BACKUP_DIR:-$HOME/store-backups/online}/$(date -u +%Y%m%dT%H%M%SZ)"
+  dc up -d --wait postgres
   mkdir -p "$to.part"
   as_admin "pg_dump -Fc -U store_admin store_online" > "$to.part/database.dump"
   docker run --rm --network none --user 0:0 -v "${project}_image-store:/images:ro" -v "${project}_evidence-store:/evidence:ro" \
