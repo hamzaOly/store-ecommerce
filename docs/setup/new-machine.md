@@ -83,7 +83,7 @@ files = {
     'postgres_password.txt': 0o644,
     'pg_migrator_password.txt': 0o644,
     'pg_app_password.txt': 0o644,
-    'redis_app_password.txt': 0o600,
+    'redis_app_password.txt': 0o644,
     'redis_health_password.txt': 0o644,
 }
 values = {}
@@ -105,7 +105,7 @@ print('created', len(files) + 4, 'files')
 EOF
 ```
 
-- [ ] `ls -la .secrets`: directory 700, `redis_app_password.txt` 600, the others 644 (read inside containers).
+- [ ] `ls -la .secrets`: directory 700, every file 644 (read inside containers). With `redis_app_password.txt` at 600 the API stops with `EACCES`.
 - [ ] For an existing checkout without the three keyrings, run only the keyring loop above; it refuses to overwrite existing files.
 - [ ] `git status --short` shows nothing from `.secrets/`.
 
