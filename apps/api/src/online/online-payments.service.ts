@@ -26,6 +26,7 @@ import {
   summary,
   VerificationsService,
 } from '../payments/verifications.service.js';
+import { DRAIN_LIMIT_MS } from '../shutdown/http-drain.service.js';
 import {
   PAYPAL_CLIENT,
   PayPalError,
@@ -40,7 +41,6 @@ const PAYPAL = 'PAYPAL';
 const REUSE_HOURS = 2;
 const STALE_SECONDS = 60;
 const SWEEP_MS = 60_000;
-export const SWEEP_WAIT_MS = 2_000;
 const BATCH = 20;
 const UNPAID = ['AWAITING_WALLET_INSTRUCTIONS', 'AWAITING_TRANSFER'];
 
@@ -84,7 +84,7 @@ export class OnlinePaymentsService
   private readonly log = new Logger(OnlinePaymentsService.name);
   private timer: NodeJS.Timeout | null = null;
   private running: Promise<void> | null = null;
-  private stopping = false;
+  private stopBy: number | null = null;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -112,7 +112,7 @@ export class OnlinePaymentsService
   }
 
   onModuleDestroy(): void {
-    this.stopping = true;
+    this.stopBy = Date.now() + DRAIN_LIMIT_MS;
     if (this.timer !== null) {
       clearInterval(this.timer);
       this.timer = null;
@@ -120,12 +120,13 @@ export class OnlinePaymentsService
   }
 
   async onApplicationShutdown(): Promise<void> {
-    if (this.running === null) {
+    if (this.running === null || this.stopBy === null) {
       return;
     }
+    const left = Math.max(0, this.stopBy - Date.now());
     let timer: NodeJS.Timeout | undefined;
     const limit = new Promise<void>((resolve) => {
-      timer = setTimeout(resolve, SWEEP_WAIT_MS);
+      timer = setTimeout(resolve, left);
     });
     await Promise.race([this.running, limit]);
     clearTimeout(timer);
@@ -331,7 +332,7 @@ export class OnlinePaymentsService
          ORDER BY updated_at LIMIT ${BATCH}`,
     );
     for (const row of rows) {
-      if (this.stopping) {
+      if (this.stopBy !== null) {
         break;
       }
       try {
