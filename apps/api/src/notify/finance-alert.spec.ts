@@ -1,6 +1,8 @@
 import { setTimeout as delay } from 'node:timers/promises';
+import { Logger } from '@nestjs/common';
 import {
   FinanceAlertService,
+  SEND_WAIT_MS,
   kwd,
   minutesLeft,
 } from './finance-alert.service.js';
@@ -137,6 +139,67 @@ describe('Finance alert', () => {
       ).not.toThrow();
     }
     await delay(20);
+  });
+
+  it('waits on shutdown for the emails that are still being sent', async () => {
+    const finish: (() => void)[] = [];
+    const mailer: Mailer = {
+      send: (mail) =>
+        new Promise<void>((resolve, reject) => {
+          finish.push(
+            mail.subject.includes('KW-FA11')
+              ? () => reject(new Error('down'))
+              : resolve,
+          );
+        }),
+    };
+    const alerts = new FinanceAlertService(mailer, CONFIG);
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockReturnValue(undefined);
+    await alerts.onApplicationShutdown();
+    alerts.orderPlaced(order(), NOW);
+    alerts.orderPlaced(order({ reference: 'KW-FA11-0000' }), NOW);
+    let done = false;
+    const stopped = alerts.onApplicationShutdown().then(() => {
+      done = true;
+    });
+    await delay(10);
+    expect(finish).toHaveLength(2);
+    finish[0]();
+    await delay(10);
+    expect(done).toBe(false);
+    finish[1]();
+    await stopped;
+    expect(done).toBe(true);
+    expect(alerts['sending'].size).toBe(0);
+    expect(warn.mock.calls).toEqual([['finance alert failed: Error']]);
+    warn.mockRestore();
+  });
+
+  it('gives up on shutdown when the mail server hangs', async () => {
+    vi.useFakeTimers();
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockReturnValue(undefined);
+    try {
+      const alerts = new FinanceAlertService(
+        { send: () => new Promise<void>(() => undefined) },
+        CONFIG,
+      );
+      alerts.orderPlaced(order(), NOW);
+      let done = false;
+      const stopped = alerts.onApplicationShutdown().then(() => {
+        done = true;
+      });
+      await vi.advanceTimersByTimeAsync(SEND_WAIT_MS - 1);
+      expect(done).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(done).toBe(true);
+      await stopped;
+      expect(warn).toHaveBeenCalledExactlyOnceWith(
+        'finance alerts not sent before shutdown: 1',
+      );
+    } finally {
+      warn.mockRestore();
+      vi.useRealTimers();
+    }
   });
 });
 

@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { Logger, type OnModuleDestroy } from '@nestjs/common';
+import { Logger, type OnApplicationShutdown } from '@nestjs/common';
 import { createClient } from '@redis/client';
 import type { Hit, RateLimitStore } from './rate-limits.js';
 
@@ -35,7 +35,9 @@ export function redisSettings(
   };
 }
 
-export class RedisRateLimitStore implements RateLimitStore, OnModuleDestroy {
+export class RedisRateLimitStore
+  implements RateLimitStore, OnApplicationShutdown
+{
   private readonly logger = new Logger(RedisRateLimitStore.name);
   private readonly client;
   private readonly ready: Promise<unknown>;
@@ -86,7 +88,7 @@ export class RedisRateLimitStore implements RateLimitStore, OnModuleDestroy {
     }
   }
 
-  onModuleDestroy(): void {
+  onApplicationShutdown(): void {
     if (this.client.isOpen) {
       this.client.destroy();
     }
